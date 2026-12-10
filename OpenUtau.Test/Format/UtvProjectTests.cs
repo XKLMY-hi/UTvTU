@@ -12,6 +12,91 @@ namespace OpenUtau.Test.Format {
 
     [Collection("UtvDesktop")]
     public class UtvProjectTests {
+        [Fact]
+        public void ImportedTrackAndWaveShareOnePersistentGesture() {
+            if (!OperatingSystem.IsWindows()) return;
+            using var dispatcher = OpenUtau.Test.TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel:true,installScheduler:false);
+            var folder = Directory.CreateTempSubdirectory("utv-import-track-");
+            var manager = DocManager.Inst;
+            var previous = manager.Project;
+            try {
+                var fixture = Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp");
+                var legacy = File.ReadAllBytes(fixture);
+                var source = Formats.ReadProject(new[]{fixture})!;
+                source.parts.RemoveAll(part => part is UWavePart);
+                var manifest = UtvProject.CreateCopy(Path.Combine(folder.FullName,"project"),source);
+                Formats.LoadProject(new[]{manifest});
+                var path = Path.Combine(folder.FullName,"sample.wav");
+                using (var writer = new NAudio.Wave.WaveFileWriter(path,new NAudio.Wave.WaveFormat(44100,16,1)))
+                    writer.Write(new byte[88200],0,88200);
+                var bytes = File.ReadAllBytes(path);
+                var project = manager.Project;
+                var count = project.tracks.Count;
+                var name = project.tracks[0].TrackName;
+                manager.StartUndoGroup();
+                manager.ExecuteCmd(TrackMixCommands.Volume(project.tracks[0],-5));
+                manager.EndUndoGroup();
+                OpenUtau.App.ViewModels.MainWindowViewModel.ImportAudioOnNewTrack(project,path);
+                var tail = project.tracks.Last();
+                var wave = project.parts.OfType<UWavePart>().Single();
+                Assert.Equal(count,tail.TrackNo);
+                Assert.Equal(count,wave.trackNo);
+                wave.Peaks?.GetAwaiter().GetResult();
+                manager.Undo();
+                Assert.Equal(count,project.tracks.Count);
+                Assert.Empty(project.parts.OfType<UWavePart>());
+                manager.ExecuteCmd(new SaveProjectNotification(""));
+                Assert.True(manager.ChangesSaved);
+                File.Delete(path);
+                Formats.LoadProject(new[]{manifest});
+                manager.Redo();
+                project = manager.Project;
+                tail = project.tracks.Last();
+                wave = project.parts.OfType<UWavePart>().Single();
+                Assert.Equal(count,wave.trackNo);
+                Assert.Equal(bytes,File.ReadAllBytes(wave.FilePath));
+                Assert.Equal(-5,project.tracks[0].Volume);
+                Assert.Equal(name,project.tracks[0].TrackName);
+                tail.VstSlots.Add(new OpenUtau.Core.Vst.VstPluginSlot {
+                    PluginUid="utv-test-unavailable", Bypassed=true, StateData=new byte[]{5,7,18}
+                });
+                manager.StartUndoGroup();
+                manager.ExecuteCmd(TrackMixCommands.Volume(tail,-9));
+                manager.EndUndoGroup();
+                manager.ExecuteCmd(new SaveProjectNotification(""));
+                Assert.True(manager.ChangesSaved);
+                manager.StartUndoGroup();
+                manager.ExecuteCmd(new RemoveTrackCommand(project,tail));
+                manager.EndUndoGroup();
+                Assert.Empty(project.parts.OfType<UWavePart>());
+                manager.ExecuteCmd(new SaveProjectNotification(""));
+                Assert.True(manager.ChangesSaved);
+                Formats.LoadProject(new[]{manifest});
+                project = manager.Project;
+                Assert.Equal(count,project.tracks.Count);
+                manager.Undo();
+                tail = project.tracks.Last();
+                Assert.Equal((count,-9d),(tail.TrackNo,tail.Volume));
+                var slot = tail.VstSlots.Single(s => s.PluginUid == "utv-test-unavailable");
+                Assert.True(slot.Bypassed);
+                Assert.Equal(new byte[]{5,7,18},slot.StateData);
+                wave = project.parts.OfType<UWavePart>().Single();
+                Assert.Equal(count,wave.trackNo);
+                Assert.Equal(bytes,File.ReadAllBytes(wave.FilePath));
+                manager.Undo();
+                Assert.Equal(-5,project.tracks[0].Volume);
+                Assert.NotEqual(-9,tail.Volume);
+                manager.Undo();
+                Assert.Empty(project.parts.OfType<UWavePart>());
+                Assert.Equal(count,project.tracks.Count);
+                Assert.Equal(Enumerable.Range(0,count),project.tracks.Select(t => t.TrackNo));
+                Assert.Equal(legacy,File.ReadAllBytes(fixture));
+            } finally {
+                if (previous != null) manager.ExecuteCmd(new LoadProjectNotification(previous));
+                folder.Delete(true);
+            }
+        }
+
         [Theory]
         [InlineData(false)]
         [InlineData(true)]

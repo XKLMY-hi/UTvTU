@@ -70,6 +70,7 @@ namespace OpenUtau.Core.Format {
         }
 
         bool ExecuteArrangement(UCommand cmd) {
+            if (cmd is TrackCommand trackCommand && TryTrack(trackCommand)) return true;
             if (cmd is PartCommand { part: UWavePart member } &&
                 (cmd is AddPartCommand or RemovePartCommand || cmd is ReplacePartCommand { newPart: UWavePart })) {
                 Guid? removed = cmd is AddPartCommand ? null : WaveId(member);
@@ -117,6 +118,13 @@ namespace OpenUtau.Core.Format {
         }
 
         UCommand? RestoreArrangement(UProject project, Step step) {
+            if (step.Track is { } trackEdit) {
+                var track = trackIds.Single(pair => pair.Value == trackEdit.Id).Key;
+                if (trackEdit.Add) return new AddTrackCommand(project,track);
+                return new RemoveTrackCommand(project,track) {
+                    removedParts = trackEdit.Waves.Select(id => (UPart)waveIds.Single(pair => pair.Value == id).Key).ToList()
+                };
+            }
             if (step.Membership is { } membership) {
                 UWavePart Find(Guid id) => waveIds.Single(pair => pair.Value == id).Key;
                 if (membership.Removed is Guid removed)
@@ -160,6 +168,8 @@ namespace OpenUtau.Core.Format {
         internal IEnumerable<(Guid Id,UWavePart Wave)> Retained(UProject p, Document doc) {
             var referenced = doc.Groups.SelectMany(g => g.Steps).Where(s => s.Membership != null)
                 .SelectMany(s => new[]{s.Membership!.Removed,s.Membership.Added}).Where(id => id.HasValue).ToHashSet();
+            foreach (var step in doc.Groups.SelectMany(g => g.Steps))
+                if (step.Track != null) foreach (var id in step.Track.Waves) referenced.Add(id);
             return waveIds.Where(pair => referenced.Contains(pair.Value) && !p.parts.Contains(pair.Key))
                 .Select(pair => (pair.Value,pair.Key));
         }
@@ -169,7 +179,7 @@ namespace OpenUtau.Core.Format {
             var used = waveIds.Values.ToHashSet();
             foreach (var r in records) {
                 if (!used.Add(r.Id) || r.Hash.Length != 64 || !r.Hash.All(Uri.IsHexDigit) || !hashes.Contains(r.Hash)
-                    || r.Value.Track < 0 || r.Value.Track >= p.tracks.Count)
+                    || r.Value.Track < -1 || r.Value.Track >= trackIds.Count)
                     throw new InvalidDataException("Invalid retained audio reference.");
                 string relative = "media/" + r.Hash;
                 var wave = new UWavePart { relativePath=relative, fileDurationMs=r.Milliseconds, comment=r.Comment };
@@ -185,7 +195,8 @@ namespace OpenUtau.Core.Format {
                     if (Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream)).ToLowerInvariant() != r.Hash)
                         throw new InvalidDataException("Retained media checksum mismatch.");
                 }
-                wave.AfterLoad(p,p.tracks[wave.trackNo]);
+                wave.FilePath = Path.GetFullPath(path);
+                wave.Load(p);
                 wave.name = r.Name;
                 waveIds.Add(wave,r.Id);
             }

@@ -92,7 +92,7 @@ namespace OpenUtau.Core.Format {
                 mixer = new { master = root, channels, routes, devices = new JsonObject() } })!.AsObject();
             var audio = ProjectAudio(project,session!,history,body);
             string yaml = DesktopYaml(project,audio.Paths);
-            body[ExtensionKey] = new JsonObject { ["projection"] = Digest(body), ["yaml"] = yaml, ["wave_ids"] = WaveIds(project,session!), ["retained_waves"] = JsonSerializer.SerializeToNode(audio.Dormant), ["migration"] = provenance, ["history"] = JsonSerializer.SerializeToNode(history) };
+            body[ExtensionKey] = new JsonObject { ["projection"] = Digest(body), ["yaml"] = yaml, ["wave_ids"] = WaveIds(project,session!), ["retained_waves"] = JsonSerializer.SerializeToNode(audio.Dormant), ["retained_tracks"] = JsonSerializer.SerializeToNode(session!.InactiveTracks(project,history)), ["migration"] = provenance, ["history"] = JsonSerializer.SerializeToNode(history) };
             var stage = Path.Combine(Path.GetDirectoryName(directory)!, ".utv-" + Id());
             Directory.CreateDirectory(stage);
             try {
@@ -245,6 +245,51 @@ namespace OpenUtau.Core.Format {
             return plan;
         }
 
+        static JsonArray UpdateTrackOrder(UProject project,UtvHistory session,JsonObject body,JsonObject extension) {
+            var order = body["order"]!.AsArray();
+            var active = project.tracks.Select(track => session.TrackId(track).ToString()).ToArray();
+            if (order.Select(x => (string)x!).SequenceEqual(active)) return order;
+            var mixer = body["mixer"]!.AsObject();
+            var tracks = body["tracks"]!.AsObject();
+            var channels = mixer["channels"]!.AsObject();
+            var routes = mixer["routes"]!.AsObject();
+            var archived = extension["inactive_layout"]?.AsObject() ?? new JsonObject();
+            if (archived.Parent == null) extension["inactive_layout"] = archived;
+            if (body["automation"]!.AsObject().Count != 0 || mixer["devices"]!.AsObject().Count != 0)
+                throw new NotSupportedException("Track layout with framework automation or devices cannot be updated. Save as USTXP.");
+            foreach (var id in order.Select(n => (string)n!).Except(active)) {
+                var track = tracks[id]!;
+                string channel = (string)track["channel"]!;
+                var connections = routes.Where(r => (string?)r.Value?["source"] == channel ||
+                    (string?)r.Value?["target"] == channel).ToArray();
+                if (connections.Length != 1 || (string?)connections[0].Value?["target"] != (string?)mixer["master"] ||
+                    (string?)connections[0].Value?["role"] != "output")
+                    throw new NotSupportedException("Unsupported track routing. Save as USTXP.");
+                var route = connections[0];
+                archived[id] = new JsonObject { ["track"]=track.DeepClone(), ["channel"]=channels[channel]!.DeepClone(),
+                    ["routeId"]=route.Key, ["route"]=route.Value!.DeepClone() };
+                tracks.Remove(id);
+                channels.Remove(channel);
+                routes.Remove(route.Key);
+            }
+            foreach (var id in active.Where(id => !tracks.ContainsKey(id))) {
+                if (archived[id] is JsonObject snapshot) {
+                    tracks[id] = snapshot["track"]!.DeepClone();
+                    channels[(string)tracks[id]!["channel"]!] = snapshot["channel"]!.DeepClone();
+                    routes[(string)snapshot["routeId"]!] = snapshot["route"]!.DeepClone();
+                    archived.Remove(id);
+                } else {
+                    string channel = Id();
+                    tracks[id] = new JsonObject { ["channel"]=channel };
+                    channels[channel] = new JsonObject { ["role"]="track" };
+                    routes[Id()] = new JsonObject { ["source"]=channel, ["target"]=(string)mixer["master"]!, ["role"]="output" };
+                }
+            }
+            order.Clear();
+            foreach (var id in active) order.Add(id);
+            return order;
+        }
+
         sealed class EditingFile {
             public required string Path;
             public required string Body;
@@ -270,8 +315,7 @@ namespace OpenUtau.Core.Format {
                     note["lyric"] = n.Value.Lyric;
                 }
             }
-            var order = body["order"]!.AsArray();
-            if (order.Count != project.tracks.Count) throw new InvalidDataException("Track layout changed.");
+            var order = UpdateTrackOrder(project,session,body,extension);
             for (int i = 0; i < order.Count; i++) {
                 var track = project.tracks[i];
                 var saved = body["tracks"]![(string)order[i]!]!;
@@ -287,6 +331,7 @@ namespace OpenUtau.Core.Format {
             extension["projection"] = Digest(body);
             extension["yaml"] = DesktopYaml(project,audio.Paths);
             extension["retained_waves"] = JsonSerializer.SerializeToNode(audio.Dormant);
+            extension["retained_tracks"] = JsonSerializer.SerializeToNode(session.InactiveTracks(project,history));
             extension["wave_ids"] = WaveIds(project,session);
             extension["history"] = JsonSerializer.SerializeToNode(history);
             body[ExtensionKey] = extension;
@@ -333,7 +378,7 @@ namespace OpenUtau.Core.Format {
             var history = key == LegacyExtensionKey ? null : ext["history"]?.Deserialize<UtvHistory.Document>()
                 ?? throw new InvalidDataException("Missing UTV history.");
             if (history != null) UtvHistory.ValidateProjection(history, body);
-            UtvHistory.Attach(p, history, body, ext["wave_ids"]?.Deserialize<Guid[]>(), ext["retained_waves"]?.Deserialize<UtvHistory.Dormant[]>());
+            UtvHistory.Attach(p, history, body, ext["wave_ids"]?.Deserialize<Guid[]>(), ext["retained_waves"]?.Deserialize<UtvHistory.Dormant[]>(),ext["retained_tracks"]?.Deserialize<UtvHistory.SavedTrack[]>());
             if (key == ExtensionKey) {
                 p.FilePath = Path.GetFullPath(file);
                 p.Saved = true;

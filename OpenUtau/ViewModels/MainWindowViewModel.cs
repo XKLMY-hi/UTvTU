@@ -481,10 +481,10 @@ namespace OpenUtau.App.ViewModels {
         }
 
         public void ImportAudio(string file) {
-            if (file == null) {
-                return;
-            }
-            var project = DocManager.Inst.Project;
+            if (file != null) ImportAudioOnNewTrack(DocManager.Inst.Project,file);
+        }
+
+        internal static void ImportAudioOnNewTrack(UProject project,string file) {
             UWavePart part = new UWavePart() {
                 FilePath = file,
             };
