@@ -71,7 +71,7 @@ namespace OpenUtau.Core.Format {
             var sources = new Dictionary<string, object>();
             var channels = new Dictionary<string, object> { [root] = new { role = "master" } };
             var routes = new Dictionary<string, object>();
-            var order = project.tracks.Select(_ => Id()).ToArray();
+            var order = project.tracks.Select(t => session!.TrackId(t).ToString()).ToArray();
             for (int i = 0; i < order.Length; i++) {
                 var t = project.tracks[i];
                 string channel = Id();
@@ -110,7 +110,7 @@ namespace OpenUtau.Core.Format {
                     sources.Add(source,new { kind = "audio", resource });
                     audioSources.Add(hash,source);
                 }
-                clips.Add(Id(),new { source, track = order[wave.trackNo], anchor = "beat", tick = wave.position,
+                clips.Add(session!.WaveId(wave).ToString(),new { source, track = order[wave.trackNo], anchor = "beat", tick = wave.position,
                     skip_ticks = wave.skip, trim_ticks = wave.trim, fadein_ticks = wave.fadein, fadeout_ticks = wave.fadeout });
             }
             var body = JsonSerializer.SerializeToNode(new { schema = 3, id = Id(), ppq = project.resolution,
@@ -119,7 +119,7 @@ namespace OpenUtau.Core.Format {
                 tracks, clips, sources, order, resources, automation = new JsonObject(),
                 mixer = new { master = root, channels, routes, devices = new JsonObject() } })!.AsObject();
             string yaml = DesktopYaml(project,wavePaths);
-            body[ExtensionKey] = new JsonObject { ["projection"] = Digest(body), ["yaml"] = yaml, ["migration"] = provenance, ["history"] = JsonSerializer.SerializeToNode(history) };
+            body[ExtensionKey] = new JsonObject { ["projection"] = Digest(body), ["yaml"] = yaml, ["wave_ids"] = WaveIds(project,session!), ["migration"] = provenance, ["history"] = JsonSerializer.SerializeToNode(history) };
             var stage = Path.Combine(Path.GetDirectoryName(directory)!, ".utv-" + Id());
             Directory.CreateDirectory(stage);
             try {
@@ -150,6 +150,11 @@ namespace OpenUtau.Core.Format {
             }
             return Path.Combine(directory, "project.utv");
         }
+
+        // Same stable sort as UProject.BeforeSave uses for the serialized wave_parts sequence.
+        static JsonNode? WaveIds(UProject project, UtvHistory session) =>
+            JsonSerializer.SerializeToNode(project.parts.OfType<UWavePart>().OrderBy(w => w.trackNo)
+                .ThenBy(w => w.position).Select(w => session.WaveId(w)));
 
         static string DesktopYaml(UProject project, Dictionary<UWavePart,string>? embedded = null) {
             var oldPaths = project.parts.OfType<UWavePart>().ToDictionary(w => w,w => w.relativePath);
@@ -206,9 +211,19 @@ namespace OpenUtau.Core.Format {
                 channel["mute"] = track.Mute;
                 channel["solo"] = track.Solo;
             }
+            foreach (var wave in project.parts.OfType<UWavePart>()) {
+                var clip = body["clips"]![session.WaveId(wave).ToString()]!;
+                clip["track"] = (string)order[wave.trackNo]!;
+                clip["tick"] = wave.position;
+                clip["skip_ticks"] = wave.skip;
+                clip["trim_ticks"] = wave.trim;
+                clip["fadein_ticks"] = wave.fadein;
+                clip["fadeout_ticks"] = wave.fadeout;
+            }
             UtvHistory.ValidateProjection(history,body);
             extension["projection"] = Digest(body);
             extension["yaml"] = DesktopYaml(project);
+            extension["wave_ids"] = WaveIds(project,session);
             extension["history"] = JsonSerializer.SerializeToNode(history);
             body[ExtensionKey] = extension;
             string next = body.ToJsonString();
@@ -247,7 +262,7 @@ namespace OpenUtau.Core.Format {
             var history = key == LegacyExtensionKey ? null : ext["history"]?.Deserialize<UtvHistory.Document>()
                 ?? throw new InvalidDataException("Missing UTV history.");
             if (history != null) UtvHistory.ValidateProjection(history, body);
-            UtvHistory.Attach(p, history);
+            UtvHistory.Attach(p, history, body, ext["wave_ids"]?.Deserialize<Guid[]>());
             if (key == ExtensionKey) {
                 p.FilePath = Path.GetFullPath(file);
                 p.Saved = true;

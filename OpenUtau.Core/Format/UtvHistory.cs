@@ -7,14 +7,14 @@ using System.Text.Json.Nodes;
 using OpenUtau.Core.Ustx;
 
 namespace OpenUtau.Core.Format {
-    internal sealed class UtvHistory {
+    internal sealed partial class UtvHistory {
         internal sealed record Value(int Tick, int Pitch, string Lyric) {
             public static Value Of(UNote note) => new(note.position, note.tone, note.lyric);
         }
         internal sealed record NoteBinding(Guid Id, Value Value, int Length);
         internal sealed record PartBinding(Guid Id, int Track, int Tick, string Name, int Length, NoteBinding[] Notes);
         internal sealed record Change(Guid Id, Value Before, Value After);
-        internal sealed record Step(Guid Part, int BeforeLength, int AfterLength, Change[] Notes);
+        internal sealed record Step(Guid Part, int BeforeLength, int AfterLength, Change[] Notes, WaveEdit? Wave = null, MixEdit[]? Mix = null, TrackMixProperty? Property = null);
         internal sealed record Gesture(string? Name, Step[] Steps);
         internal sealed record Document(int Version, PartBinding[] Parts, Gesture[] Groups, int Cursor);
 
@@ -34,6 +34,7 @@ namespace OpenUtau.Core.Format {
         internal Guid NoteId(UNote note) => Identity(notes, note);
 
         internal void Execute(UCommand cmd) {
+            if (ExecuteArrangement(cmd)) return;
             if (cmd is not (MoveNoteCommand or ChangeNoteLyricCommand)) {
                 cmd.Execute();
                 unsupported = true;
@@ -53,12 +54,16 @@ namespace OpenUtau.Core.Format {
                 part.position,part.name,part.Duration,part.notes.Select(n => new NoteBinding(NoteId(n),Value.Of(n),n.duration)).ToArray())).ToArray();
             var gestures = groups.Select(group => new Gesture(group.NameKey, group.Commands.Select(cmd =>
                 steps.TryGetValue(cmd,out var step) ? step : throw new NotSupportedException("Unsupported history group. Save as USTXP.")).ToArray())).ToArray();
-            var doc = new Document(1, bindings, gestures, cursor);
-            Bind(p,doc); // Check identity and both replay directions before publishing a new copy.
+            var doc = new Document(gestures.Any(g => g.Steps.Any(s => s.Wave != null || s.Mix != null)) ? 2 : 1, bindings, gestures, cursor);
+            Bind(p,doc,this); // Check identity and both replay directions before publishing a new copy.
             return doc;
         }
 
-        internal static void Attach(UProject p, Document? doc) => sessions.Add(p,doc == null ? new UtvHistory() : Bind(p,doc));
+        internal static void Attach(UProject p, Document? doc, JsonObject body, Guid[]? waveIds) {
+            var ids = new UtvHistory();
+            ids.BindArrangement(p,body,waveIds);
+            sessions.Add(p,doc == null ? ids : Bind(p,doc,ids));
+        }
         internal static void ValidateProjection(Document doc, JsonObject body) {
             var sources = body["sources"]!.AsObject();
             var clips = body["clips"]!.AsObject().Select(c => c.Value!).ToLookup(c => (string)c["source"]!);
@@ -79,10 +84,10 @@ namespace OpenUtau.Core.Format {
                 }
             }
         }
-        static UtvHistory Bind(UProject p, Document doc) {
-            if (doc.Version != 1 || doc.Cursor < 0 || doc.Cursor > doc.Groups.Length)
+        static UtvHistory Bind(UProject p, Document doc, UtvHistory ids) {
+            if (doc.Version is not (1 or 2) || doc.Cursor < 0 || doc.Cursor > doc.Groups.Length)
                 throw new InvalidDataException("Unsupported UTV history version or cursor.");
-            var history = new UtvHistory();
+            var history = new UtvHistory { waveIds = ids.waveIds, trackIds = ids.trackIds, unsupported = ids.unsupported };
             var byPart = new Dictionary<Guid,UVoicePart>();
             var byNote = new Dictionary<Guid,UNote>();
             var owners = new Dictionary<Guid,Guid>();
@@ -112,9 +117,16 @@ namespace OpenUtau.Core.Format {
             void Verify(IEnumerable<Gesture> groups, bool forward) {
                 var state = new Dictionary<Guid,Value>(values);
                 var duration = new Dictionary<Guid,int>(lengths);
+                var waveState = ids.waveIds.ToDictionary(k => k.Value,k => WaveValue.Of(k.Key));
+                var mixState = ids.trackIds.ToDictionary(k => k.Value,k => MixValue.Of(k.Key));
                 foreach (var group in groups) {
                     if (group.Steps.Length == 0) throw new InvalidDataException("Empty history gesture.");
                     foreach (var s in forward ? group.Steps.AsEnumerable() : group.Steps.Reverse()) {
+                        if (s.Wave != null || s.Mix != null) {
+                            if (doc.Version != 2) throw new InvalidDataException("Unexpected arrangement operation.");
+                            VerifyArrangement(s,forward,waveState,mixState,p.tracks.Count);
+                            continue;
+                        }
                         if (duration[s.Part] != (forward ? s.BeforeLength : s.AfterLength)) throw new InvalidDataException("Invalid part history.");
                         duration[s.Part] = forward ? s.AfterLength : s.BeforeLength;
                         foreach (var n in s.Notes) {
@@ -130,7 +142,7 @@ namespace OpenUtau.Core.Format {
             history.Groups = doc.Groups.Select(g => {
                 var group = new UCommandGroup(g.Name,true);
                 foreach (var step in g.Steps) {
-                    var cmd = new Replay(byPart[step.Part],step.Notes.Select(n => byNote[n.Id]),step);
+                    var cmd = history.RestoreArrangement(p,step) ?? new Replay(byPart[step.Part],step.Notes.Select(n => byNote[n.Id]),step);
                     history.steps.Add(cmd,step);
                     group.Commands.Add(cmd);
                 }

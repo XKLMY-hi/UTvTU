@@ -402,7 +402,9 @@ namespace OpenUtau.Core {
             if (undoGroup.DeferValidate && affectsSynthesis) {
                 Project.ValidateFull();
             }
-            undoGroup.Merge();
+            // Keep the individual mixer transitions in a single gesture for portable replay.
+            if (Format.UtvHistory.For(Project) == null || !undoGroup.Commands.Any(c => c is TrackMixCommand))
+                undoGroup.Merge();
             undoGroup = null;
             Log.Information("undoGroup ended");
             Publish(new CommandHistoryChangedNotification());
