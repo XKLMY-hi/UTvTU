@@ -474,6 +474,19 @@ namespace OpenUtau.App.Views {
             }
         }
 
+        async void OnMenuUtvCopy(object sender, RoutedEventArgs args) {
+            var project = DocManager.Inst.Project;
+            try {
+                var path = await FilePicker.SaveFile(this, "menu.file.utvcopy", FilePicker.UTV);
+                if (string.IsNullOrEmpty(path) || !ReferenceEquals(project, DocManager.Inst.Project)) return;
+                string file = UtvProject.CreateCopy(path, project);
+                await MessageBox.Show(this, ThemeManager.GetString("utv.copy.created") + "\n" + file,
+                    "UTV", MessageBox.MessageBoxButtons.Ok);
+            } catch (Exception ex) {
+                DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(ex));
+            }
+        }
+
         async void OnMenuSaveAs(object sender, RoutedEventArgs args) => await SaveAs();
         internal async Task SaveAs() {
             var project = DocManager.Inst.Project;

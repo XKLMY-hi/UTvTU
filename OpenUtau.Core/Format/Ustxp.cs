@@ -121,7 +121,12 @@ namespace OpenUtau.Core.Format {
         ///   只有**解析失败**才抛（并给出可操作提示），因为"能读一部分"远好于"完全打不开"。
         /// </summary>
         public static UProject Load(string filePath) {
-            string text = File.ReadAllText(filePath, Encoding.UTF8);
+            return Deserialize(File.ReadAllText(filePath, Encoding.UTF8), filePath, false);
+        }
+
+        internal static UProject DeserializeDesktopCopy(string text) => Deserialize(text, string.Empty, true);
+
+        static UProject Deserialize(string text, string filePath, bool desktopCopy) {
             UProject project;
             YamlMappingNode? tree = null;
             try {
@@ -140,6 +145,11 @@ namespace OpenUtau.Core.Format {
                 UstxYaml.CaptureAll(tree, project, message => Log.Warning($"Unknown key passthrough skipped: {message}"));
             } catch (Exception ex) {
                 Log.Warning(ex, "Failed to capture unknown keys; the file will still load.");
+            }
+
+            if (desktopCopy && (project.waveParts?.Count > 0 || project.ustxVersion != Ustx.kUstxVersion ||
+                project.ustxpVersion != kUstxpVersion)) {
+                throw new InvalidDataException("Unsupported desktop copy payload.");
             }
 
             // Register default expressions

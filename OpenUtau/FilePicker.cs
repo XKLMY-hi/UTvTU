@@ -9,9 +9,10 @@ using OpenUtau.Core.Util;
 namespace OpenUtau.App {
     internal class FilePicker {
         public static FilePickerFileType ProjectFiles { get; } = new("Project Files") {
-            Patterns = new[] { "*.ustxp", "*.ustx", "*.vsqx", "*.ust", "*.mid", "*.midi", "*.ufdata", "*.musicxml", "*.svp", "*.sv2" },
+            Patterns = new[] { "*.ustxp", "*.ustx", "*.utv", "*.vsqx", "*.ust", "*.mid", "*.midi", "*.ufdata", "*.musicxml", "*.svp", "*.sv2" },
         };
         public static FilePickerFileType ExpressionGraph { get; } = new("Expression graph") { Patterns = new[] { "*.ougraph" } };
+        public static FilePickerFileType UTV { get; } = new("UTV") { Patterns = new[] { "*.utv" } };
         public static FilePickerFileType USTX { get; } = new("USTX") {
             Patterns = new[] { "*.ustx" },
         };

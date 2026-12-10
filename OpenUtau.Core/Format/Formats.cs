@@ -56,6 +56,9 @@ namespace OpenUtau.Core.Format {
                 return null;
             }
             // Route .ustxp files to Ustxp.Load, .ustx to the same for unified loading
+            if (string.Equals(Path.GetExtension(files[0]), ".utv", System.StringComparison.OrdinalIgnoreCase)) {
+                return UtvProject.OpenCopy(files[0]);
+            }
             if (Ustxp.IsUstxpFile(files[0])) {
                 return Ustxp.Load(files[0]);
             }

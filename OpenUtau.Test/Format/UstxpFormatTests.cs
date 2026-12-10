@@ -81,16 +81,16 @@ namespace OpenUtau.Test.Format {
         public void UnknownKeys_SurviveLoadAndSave_AtAllFourLevels() {
             string file = CopyFixture("unknown.ustxp",
                 ("ustx_version: \"0.10\"",
-                 "ustx_version: \"0.10\"\nfuture_project_key:\n  nested: 7\nexpression_graphs:\n  g1: [1, 2, 3]"),
-                ("tracks:", "future_track_key: hello\ntracks:"),
-                ("voice_parts:", "future_part_key: 3.5\nvoice_parts:"));
+                 "ustx_version: \"0.10\"\nfuture_project_key:\n  nested: 7\nfuture_expression_graphs:\n  g1: [1, 2, 3]"),
+                ("- phonemizer:", "- future_track_key: hello\n  phonemizer:"),
+                ("- duration: 0", "- future_part_key: 3.5\n  duration: 0"));
             string[] lines = File.ReadAllLines(file);
             int notesAt = Array.FindIndex(lines, l => l.TrimStart().StartsWith("notes:"));
             if (notesAt >= 0) {
                 for (int i = notesAt + 1; i < lines.Length; i++) {
-                    if (lines[i].TrimStart().StartsWith("position:")) {
+                    if (lines[i].TrimStart().StartsWith("- position:")) {
                         string indent = lines[i].Substring(0, lines[i].Length - lines[i].TrimStart().Length);
-                        lines[i] = lines[i].TrimEnd() + "\n" + indent + "future_note_key: {a: 1, b: two}";
+                        lines[i] = lines[i].TrimEnd() + "\n" + indent + "  future_note_key: {a: 1, b: two}";
                         break;
                     }
                 }
@@ -104,7 +104,7 @@ namespace OpenUtau.Test.Format {
 
             string saved = Ustxp.SerializeForSave(loaded);
             foreach (string key in new[] {
-                "future_project_key", "expression_graphs", "future_track_key", "future_part_key", "future_note_key" }) {
+                "future_project_key", "future_expression_graphs", "future_track_key", "future_part_key", "future_note_key" }) {
                 Assert.Contains(key, saved);
             }
             Assert.Contains("nested: 7", saved);

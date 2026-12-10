@@ -234,7 +234,9 @@
   <system:String x:Key="menu.file.openprojectlocation">打开工程位置</system:String>
   <system:String x:Key="menu.file.openrecent">最近打开...</system:String>
   <system:String x:Key="menu.file.save">保存</system:String>
-  <system:String x:Key="menu.file.saveas">另存为...</system:String>
+  <system:String x:Key="menu.file.utvcopy">另存实验 UTV 工程副本…</system:String>
+    <system:String x:Key="utv.copy.created">打开新目录中的 project.utv 可编辑副本。副本从新的撤销历史开始。编辑后请另存。</system:String>
+    <system:String x:Key="menu.file.saveas">另存为...</system:String>
   <system:String x:Key="menu.file.savetemplate">保存模板...</system:String>
   <system:String x:Key="menu.help">帮助</system:String>
   <system:String x:Key="menu.help.about">关于 UTvTU</system:String>

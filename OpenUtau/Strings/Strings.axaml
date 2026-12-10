@@ -319,7 +319,9 @@ Do you want to continue by splitting at the nearest position after current playh
   <system:String x:Key="menu.file.openprojectlocation">Open Project Location</system:String>
   <system:String x:Key="menu.file.openrecent">Open Recent</system:String>
   <system:String x:Key="menu.file.save">Save</system:String>
-  <system:String x:Key="menu.file.saveas">Save As...</system:String>
+  <system:String x:Key="menu.file.utvcopy">Save experimental UTV project copy…</system:String>
+    <system:String x:Key="utv.copy.created">Open project.utv inside the new folder to edit a copy. This copy starts a new undo history. Use Save As to save edits.</system:String>
+    <system:String x:Key="menu.file.saveas">Save As...</system:String>
   <system:String x:Key="menu.file.savetemplate">Save Template...</system:String>
   <system:String x:Key="menu.help">Help</system:String>
   <system:String x:Key="menu.help.about">About UTvTU</system:String>
