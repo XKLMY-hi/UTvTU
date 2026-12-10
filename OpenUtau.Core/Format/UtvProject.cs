@@ -85,52 +85,19 @@ namespace OpenUtau.Core.Format {
                 sources.Add(source, new { kind = "singing", events = Array.Empty<object>(), notes = part.notes.Select(n =>
                     new { id = session?.NoteId(n).ToString() ?? Id(), tick = n.position, length = n.duration, pitch = n.tone, lyric = n.lyric }).ToArray() });
             }
-            var media = new Dictionary<string,string>();
-            var wavePaths = new Dictionary<UWavePart,string>();
-            var resources = new Dictionary<string,object>();
-            var audioSources = new Dictionary<string,string>();
-            foreach (var wave in project.parts.OfType<UWavePart>()) {
-                if (string.IsNullOrWhiteSpace(wave.FilePath)) throw new NotSupportedException("Audio has no source reference.");
-                if (!File.Exists(wave.FilePath))
-                    throw new FileNotFoundException("Relink missing audio before converting this project.",wave.FilePath);
-                using var stream = File.OpenRead(wave.FilePath);
-                using var reader = new BinaryReader(stream, Encoding.UTF8, true);
-                if (Encoding.ASCII.GetString(reader.ReadBytes(4)) != "RIFF" || stream.Length < 12)
-                    throw new NotSupportedException("Embedding currently requires RIFF/WAVE media.");
-                stream.Position = 8;
-                if (Encoding.ASCII.GetString(reader.ReadBytes(4)) != "WAVE") throw new InvalidDataException("Not WAVE audio.");
-                stream.Position = 0;
-                string hash = Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
-                media.TryAdd(hash,wave.FilePath);
-                wavePaths.Add(wave,"media/" + hash);
-                if (!audioSources.TryGetValue(hash,out var source)) {
-                    string resource = Id();
-                    source = Id();
-                    resources.Add(resource,new { mode = "embedded", sha256 = hash });
-                    sources.Add(source,new { kind = "audio", resource });
-                    audioSources.Add(hash,source);
-                }
-                clips.Add(session!.WaveId(wave).ToString(),new { source, track = order[wave.trackNo], anchor = "beat", tick = wave.position,
-                    skip_ticks = wave.skip, trim_ticks = wave.trim, fadein_ticks = wave.fadein, fadeout_ticks = wave.fadeout });
-            }
             var body = JsonSerializer.SerializeToNode(new { schema = 3, id = Id(), ppq = project.resolution,
                 tempos = project.tempos.Select(t => new double[] { t.position, t.bpm }),
                 meters = project.timeSignatures.Select(m => new[] { project.timeAxis.BarBeatToTickPos(m.barPosition, 0), m.beatPerBar, m.beatUnit }),
-                tracks, clips, sources, order, resources, automation = new JsonObject(),
+                tracks, clips, sources, order, resources = new JsonObject(), automation = new JsonObject(),
                 mixer = new { master = root, channels, routes, devices = new JsonObject() } })!.AsObject();
-            string yaml = DesktopYaml(project,wavePaths);
-            body[ExtensionKey] = new JsonObject { ["projection"] = Digest(body), ["yaml"] = yaml, ["wave_ids"] = WaveIds(project,session!), ["migration"] = provenance, ["history"] = JsonSerializer.SerializeToNode(history) };
+            var audio = ProjectAudio(project,session!,history,body);
+            string yaml = DesktopYaml(project,audio.Paths);
+            body[ExtensionKey] = new JsonObject { ["projection"] = Digest(body), ["yaml"] = yaml, ["wave_ids"] = WaveIds(project,session!), ["retained_waves"] = JsonSerializer.SerializeToNode(audio.Dormant), ["migration"] = provenance, ["history"] = JsonSerializer.SerializeToNode(history) };
             var stage = Path.Combine(Path.GetDirectoryName(directory)!, ".utv-" + Id());
             Directory.CreateDirectory(stage);
             try {
                 Directory.CreateDirectory(Path.Combine(stage, "media"));
-                foreach (var entry in media) {
-                    var destination = Path.Combine(stage,"media",entry.Key);
-                    File.Copy(entry.Value,destination);
-                    using var copy = File.OpenRead(destination);
-                    if (!Convert.ToHexString(SHA256.HashData(copy)).Equals(entry.Key,StringComparison.OrdinalIgnoreCase))
-                        throw new IOException("Media changed while copying.");
-                }
+                audio.Publish(stage);
                 using (var db = new Database(Path.Combine(stage, "project.utv"), 6)) {
                     string revision = Id();
                     db.Run($"PRAGMA application_id={Magic};");
@@ -164,7 +131,7 @@ namespace OpenUtau.Core.Format {
                 project.ustxVersion = Ustx.kUstxVersion;
                 project.ustxpVersion = Ustxp.kUstxpVersion;
                 project.BeforeSave();
-                if (embedded != null) foreach (var entry in embedded) entry.Key.relativePath = entry.Value;
+                if (embedded != null) foreach (var wave in oldPaths.Keys) wave.relativePath = embedded[wave];
                 return Ustxp.SerializeForSave(project);
             } finally {
                 project.ustxVersion = oldBase;
@@ -172,6 +139,110 @@ namespace OpenUtau.Core.Format {
                 project.AfterSave();
                 foreach (var entry in oldPaths) entry.Key.relativePath = entry.Value;
             }
+        }
+
+        sealed class AudioPlan {
+            internal readonly Dictionary<UWavePart,string> Paths = new();
+            internal readonly Dictionary<string,string> Files = new();
+            internal readonly List<UtvHistory.Dormant> Dormant = new();
+            internal void Publish(string directory) {
+                string media = Path.Combine(directory,"media");
+                foreach (var pair in Files) {
+                    var destination = Path.Combine(media,pair.Key);
+                    if (File.Exists(destination)) {
+                        using var existing = File.OpenRead(destination);
+                        if (Hash(existing) != pair.Key) throw new InvalidDataException("Embedded media checksum mismatch.");
+                        continue;
+                    }
+                    string temporary = Path.Combine(media,".import-" + Id());
+                    try {
+                        File.Copy(pair.Value,temporary);
+                        using (var copy = File.OpenRead(temporary))
+                            if (Hash(copy) != pair.Key) throw new IOException("Media changed while copying.");
+                        File.Move(temporary,destination);
+                    } finally { if (File.Exists(temporary)) File.Delete(temporary); }
+                }
+            }
+        }
+        static string Hash(Stream stream) => Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
+
+        static string ReadWaveHash(string path) {
+            using var stream = File.OpenRead(path);
+            using var reader = new BinaryReader(stream,Encoding.UTF8,true);
+            if (stream.Length < 12 || Encoding.ASCII.GetString(reader.ReadBytes(4)) != "RIFF")
+                throw new NotSupportedException("Embedding currently requires RIFF/WAVE media.");
+            stream.Position = 8;
+            if (Encoding.ASCII.GetString(reader.ReadBytes(4)) != "WAVE") throw new InvalidDataException("Not WAVE audio.");
+            stream.Position = 0;
+            return Hash(stream);
+        }
+
+        static AudioPlan ProjectAudio(UProject project,UtvHistory session,UtvHistory.Document history,JsonObject body) {
+            var plan = new AudioPlan();
+            var clips = body["clips"]!.AsObject();
+            var sources = body["sources"]!.AsObject();
+            var resources = body["resources"]!.AsObject();
+            var order = body["order"]!.AsArray();
+            var sourceIds = sources.Where(pair => (string?)pair.Value?["kind"] == "audio").ToDictionary(
+                pair => (string)resources[(string)pair.Value!["resource"]!]!["sha256"]!,pair => pair.Key);
+            var active = project.parts.OfType<UWavePart>().ToHashSet();
+            var retained = session.Retained(project,history).Select(pair => pair.Wave);
+            var liveIds = active.Select(w => session.WaveId(w).ToString()).ToHashSet();
+            foreach (var key in clips.Where(c => (string?)sources[(string)c.Value!["source"]!]?["kind"] == "audio" &&
+                !liveIds.Contains(c.Key)).Select(c => c.Key).ToArray()) clips.Remove(key);
+            var hashByPath = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+            string? mediaDirectory = files.TryGetValue(project,out var owner)
+                ? Path.Combine(Path.GetDirectoryName(owner.Path)!,"media") : null;
+            HashSet<string?>? knownHashes = null;
+            foreach (var wave in active.Concat(retained)) {
+                if (string.IsNullOrWhiteSpace(wave.FilePath)) throw new NotSupportedException("Audio has no source reference.");
+                string path = Path.GetFullPath(wave.FilePath);
+                if (!hashByPath.TryGetValue(path, out var hash)) {
+                    string name = Path.GetFileName(path);
+                    bool managed = mediaDirectory != null && name.Length == 64 && name.All(Uri.IsHexDigit) &&
+                        string.Equals(Path.GetDirectoryName(path),mediaDirectory,StringComparison.OrdinalIgnoreCase);
+                    if (File.Exists(path)) {
+                        hash = ReadWaveHash(path);
+                        if (managed && name != hash) throw new InvalidDataException("Embedded media changed.");
+                        plan.Files.TryAdd(hash,path);
+                    } else {
+                        if (!managed) throw new FileNotFoundException("Relink missing audio before embedding.",path);
+                        knownHashes ??= JsonNode.Parse(owner!.Body)!["resources"]!.AsObject()
+                            .Select(r => (string?)r.Value?["sha256"]).ToHashSet();
+                        if (!knownHashes.Contains(name)) throw new FileNotFoundException("Unknown missing audio.",path);
+                        hash = name;
+                    }
+                    hashByPath.Add(path,hash);
+                }
+                string relative = "media/" + hash;
+                if (Path.GetFileName(wave.FilePath).Length == 64 && files.TryGetValue(project,out var attached) &&
+                    Path.GetFullPath(wave.FilePath).Equals(Path.Combine(Path.GetDirectoryName(attached.Path)!,"media",Path.GetFileName(wave.FilePath)),StringComparison.OrdinalIgnoreCase) &&
+                    hash != Path.GetFileName(wave.FilePath)) throw new InvalidDataException("Embedded media changed.");
+                plan.Paths.Add(wave,relative);
+                if (!sourceIds.TryGetValue(hash,out var source)) {
+                    string resource = Id();
+                    source = Id();
+                    resources[resource] = JsonSerializer.SerializeToNode(new { mode="embedded",sha256=hash });
+                    sources[source] = JsonSerializer.SerializeToNode(new { kind="audio",resource });
+                    sourceIds.Add(hash,source);
+                }
+                var id = session.WaveId(wave);
+                if (active.Contains(wave)) {
+                    var clip = clips[id.ToString()]?.AsObject() ?? new JsonObject();
+                    clip["source"]=source;
+                    clip["track"]=(string)order[wave.trackNo]!;
+                    clip["anchor"]="beat";
+                    clip["tick"]=wave.position;
+                    clip["skip_ticks"]=wave.skip;
+                    clip["trim_ticks"]=wave.trim;
+                    clip["fadein_ticks"]=wave.fadein;
+                    clip["fadeout_ticks"]=wave.fadeout;
+                    if (clip.Parent == null) clips[id.ToString()]=clip;
+                } else {
+                    plan.Dormant.Add(UtvHistory.Dormant.Capture(id,hash,wave));
+                }
+            }
+            return plan;
         }
 
         sealed class EditingFile {
@@ -211,18 +282,11 @@ namespace OpenUtau.Core.Format {
                 channel["mute"] = track.Mute;
                 channel["solo"] = track.Solo;
             }
-            foreach (var wave in project.parts.OfType<UWavePart>()) {
-                var clip = body["clips"]![session.WaveId(wave).ToString()]!;
-                clip["track"] = (string)order[wave.trackNo]!;
-                clip["tick"] = wave.position;
-                clip["skip_ticks"] = wave.skip;
-                clip["trim_ticks"] = wave.trim;
-                clip["fadein_ticks"] = wave.fadein;
-                clip["fadeout_ticks"] = wave.fadeout;
-            }
+            var audio = ProjectAudio(project,session,history,body);
             UtvHistory.ValidateProjection(history,body);
             extension["projection"] = Digest(body);
-            extension["yaml"] = DesktopYaml(project);
+            extension["yaml"] = DesktopYaml(project,audio.Paths);
+            extension["retained_waves"] = JsonSerializer.SerializeToNode(audio.Dormant);
             extension["wave_ids"] = WaveIds(project,session);
             extension["history"] = JsonSerializer.SerializeToNode(history);
             body[ExtensionKey] = extension;
@@ -235,10 +299,17 @@ namespace OpenUtau.Core.Format {
                 db.Read("SELECT id FROM timeline JOIN head ON pos=cursor WHERE pos=0 AND id=saved") != file.Revision ||
                 db.Read("SELECT body FROM revision WHERE id=?1",file.Revision) != file.Body)
                 throw new IOException("This UTV was changed outside this session. Save to a new directory.");
+            audio.Publish(Path.GetDirectoryName(file.Path)!);
             db.Run("UPDATE revision SET body=?1 WHERE id=?2",next,file.Revision);
             beforeCommit?.Invoke();
             db.Run("COMMIT");
             file.Body = next;
+            foreach (var pair in audio.Paths) {
+                var name = pair.Key.name;
+                pair.Key.FilePath = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file.Path)!,pair.Value));
+                pair.Key.relativePath = pair.Value;
+                pair.Key.name = name;
+            }
         }
 
         public static UProject OpenCopy(string file) {
@@ -262,7 +333,7 @@ namespace OpenUtau.Core.Format {
             var history = key == LegacyExtensionKey ? null : ext["history"]?.Deserialize<UtvHistory.Document>()
                 ?? throw new InvalidDataException("Missing UTV history.");
             if (history != null) UtvHistory.ValidateProjection(history, body);
-            UtvHistory.Attach(p, history, body, ext["wave_ids"]?.Deserialize<Guid[]>());
+            UtvHistory.Attach(p, history, body, ext["wave_ids"]?.Deserialize<Guid[]>(), ext["retained_waves"]?.Deserialize<UtvHistory.Dormant[]>());
             if (key == ExtensionKey) {
                 p.FilePath = Path.GetFullPath(file);
                 p.Saved = true;
@@ -275,7 +346,7 @@ namespace OpenUtau.Core.Format {
         }
 
         // Windows supplies this SQLite ABI. Bind text parameters and never interpolate project data into SQL.
-        sealed class Database : IDisposable {
+        internal sealed class Database : IDisposable {
             const string Lib = "winsqlite3.dll";
             IntPtr handle;
             [DllImport(Lib, CallingConvention=CallingConvention.Cdecl)] static extern int sqlite3_open_v2(byte[] file,out IntPtr db,int flags,IntPtr vfs);

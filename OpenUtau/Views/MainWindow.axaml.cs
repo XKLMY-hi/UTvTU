@@ -81,6 +81,7 @@ namespace OpenUtau.App.Views {
         private readonly ReactiveCommand<UPart, Unit> PartRenameCommand;
         private readonly ReactiveCommand<UPart, Unit> PartGotoFileCommand;
         private readonly ReactiveCommand<UPart, Unit> PartReplaceAudioCommand;
+        private readonly ReactiveCommand<UPart, Unit> PartAddAudioCommand;
         private readonly ReactiveCommand<UPart, Unit> PartTranscribeCommand;
         private readonly ReactiveCommand<UPart, Unit> PartMergeCommand;
         private readonly ReactiveCommand<UPart, Unit> PartSplitCommand;
@@ -158,6 +159,7 @@ namespace OpenUtau.App.Views {
             PartRenameCommand = ReactiveCommand.Create<UPart>(part => RenamePart(part));
             PartGotoFileCommand = ReactiveCommand.Create<UPart>(part => GotoFile(part));
             PartReplaceAudioCommand = ReactiveCommand.Create<UPart>(part => ReplaceAudio(part));
+            PartAddAudioCommand = ReactiveCommand.Create<UPart>(part => ReplaceAudio(part,insertAfter:true));
             PartTranscribeCommand = ReactiveCommand.Create<UPart>(part => Transcribe(part));
             PartMergeCommand = ReactiveCommand.Create<UPart>(part => MergePart(part));
             PartSplitCommand = ReactiveCommand.Create<UPart>(async part =>  await SplitPart(part));
@@ -1960,6 +1962,7 @@ namespace OpenUtau.App.Views {
                             PartDeleteCommand = viewModel.PartDeleteCommand,
                             PartGotoFileCommand = PartGotoFileCommand,
                             PartReplaceAudioCommand = PartReplaceAudioCommand,
+                            PartAddAudioCommand = PartAddAudioCommand,
                             PartRenameCommand = PartRenameCommand,
                             PartTranscribeCommand = PartTranscribeCommand,
                             PartMergeCommand = PartMergeCommand,
@@ -2353,20 +2356,22 @@ namespace OpenUtau.App.Views {
             }
         }
 
-        async void ReplaceAudio(UPart part) {
+        async void ReplaceAudio(UPart part,bool insertAfter = false) {
+            var project = DocManager.Inst.Project;
             var file = await FilePicker.OpenFileAboutProject(
-                this, "context.part.replaceaudio", FilePicker.AudioFiles);
-            if (file == null) {
+                this, insertAfter ? "context.part.addaudioafter" : "context.part.replaceaudio", FilePicker.AudioFiles);
+            if (file == null || project != DocManager.Inst.Project || !project.parts.Contains(part)) {
                 return;
             }
             UWavePart newPart = new UWavePart() {
                 FilePath = file,
                 trackNo = part.trackNo,
-                position = part.position
+                position = insertAfter ? part.End : part.position
             };
             newPart.Load(DocManager.Inst.Project);
             DocManager.Inst.StartUndoGroup("command.import.audio");
-            DocManager.Inst.ExecuteCmd(new ReplacePartCommand(DocManager.Inst.Project, part, newPart));
+            if (insertAfter) DocManager.Inst.ExecuteCmd(new AddPartCommand(project,newPart));
+            else DocManager.Inst.ExecuteCmd(new ReplacePartCommand(project,part,newPart));
             DocManager.Inst.EndUndoGroup();
         }
 

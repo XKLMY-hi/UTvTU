@@ -14,7 +14,7 @@ namespace OpenUtau.Core.Format {
         internal sealed record NoteBinding(Guid Id, Value Value, int Length);
         internal sealed record PartBinding(Guid Id, int Track, int Tick, string Name, int Length, NoteBinding[] Notes);
         internal sealed record Change(Guid Id, Value Before, Value After);
-        internal sealed record Step(Guid Part, int BeforeLength, int AfterLength, Change[] Notes, WaveEdit? Wave = null, MixEdit[]? Mix = null, TrackMixProperty? Property = null);
+        internal sealed record Step(Guid Part, int BeforeLength, int AfterLength, Change[] Notes, WaveEdit? Wave = null, MixEdit[]? Mix = null, TrackMixProperty? Property = null, Membership? Membership = null);
         internal sealed record Gesture(string? Name, Step[] Steps);
         internal sealed record Document(int Version, PartBinding[] Parts, Gesture[] Groups, int Cursor);
 
@@ -54,14 +54,19 @@ namespace OpenUtau.Core.Format {
                 part.position,part.name,part.Duration,part.notes.Select(n => new NoteBinding(NoteId(n),Value.Of(n),n.duration)).ToArray())).ToArray();
             var gestures = groups.Select(group => new Gesture(group.NameKey, group.Commands.Select(cmd =>
                 steps.TryGetValue(cmd,out var step) ? step : throw new NotSupportedException("Unsupported history group. Save as USTXP.")).ToArray())).ToArray();
-            var doc = new Document(gestures.Any(g => g.Steps.Any(s => s.Wave != null || s.Mix != null)) ? 2 : 1, bindings, gestures, cursor);
+            var recorded = gestures.SelectMany(g => g.Steps).ToArray();
+            int version = 1;
+            if (recorded.Any(step => step.Membership != null)) version = 3;
+            else if (recorded.Any(step => step.Wave != null || step.Mix != null)) version = 2;
+            var doc = new Document(version,bindings,gestures,cursor);
             Bind(p,doc,this); // Check identity and both replay directions before publishing a new copy.
             return doc;
         }
 
-        internal static void Attach(UProject p, Document? doc, JsonObject body, Guid[]? waveIds) {
+        internal static void Attach(UProject p, Document? doc, JsonObject body, Guid[]? waveIds, Dormant[]? dormant) {
             var ids = new UtvHistory();
             ids.BindArrangement(p,body,waveIds);
+            ids.RestoreDormant(p,body,dormant);
             sessions.Add(p,doc == null ? ids : Bind(p,doc,ids));
         }
         internal static void ValidateProjection(Document doc, JsonObject body) {
@@ -85,7 +90,7 @@ namespace OpenUtau.Core.Format {
             }
         }
         static UtvHistory Bind(UProject p, Document doc, UtvHistory ids) {
-            if (doc.Version is not (1 or 2) || doc.Cursor < 0 || doc.Cursor > doc.Groups.Length)
+            if (doc.Version is not (1 or 2 or 3) || doc.Cursor < 0 || doc.Cursor > doc.Groups.Length)
                 throw new InvalidDataException("Unsupported UTV history version or cursor.");
             var history = new UtvHistory { waveIds = ids.waveIds, trackIds = ids.trackIds, unsupported = ids.unsupported };
             var byPart = new Dictionary<Guid,UVoicePart>();
@@ -119,11 +124,18 @@ namespace OpenUtau.Core.Format {
                 var duration = new Dictionary<Guid,int>(lengths);
                 var waveState = ids.waveIds.ToDictionary(k => k.Value,k => WaveValue.Of(k.Key));
                 var mixState = ids.trackIds.ToDictionary(k => k.Value,k => MixValue.Of(k.Key));
+                var present = p.parts.OfType<UWavePart>().Where(ids.waveIds.ContainsKey).Select(w => ids.waveIds[w]).ToHashSet();
                 foreach (var group in groups) {
                     if (group.Steps.Length == 0) throw new InvalidDataException("Empty history gesture.");
                     foreach (var s in forward ? group.Steps.AsEnumerable() : group.Steps.Reverse()) {
+                        if (s.Membership is { } membership) {
+                            if (doc.Version != 3) throw new InvalidDataException("Unexpected clip membership operation.");
+                            membership.Verify(present,waveState,forward);
+                            continue;
+                        }
                         if (s.Wave != null || s.Mix != null) {
-                            if (doc.Version != 2) throw new InvalidDataException("Unexpected arrangement operation.");
+                            if (s.Wave != null && !present.Contains(s.Wave.Clip)) throw new InvalidDataException("Audio clip is absent.");
+                            if (doc.Version < 2) throw new InvalidDataException("Unexpected arrangement operation.");
                             VerifyArrangement(s,forward,waveState,mixState,p.tracks.Count);
                             continue;
                         }

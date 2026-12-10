@@ -70,6 +70,15 @@ namespace OpenUtau.Core.Format {
         }
 
         bool ExecuteArrangement(UCommand cmd) {
+            if (cmd is PartCommand { part: UWavePart member } &&
+                (cmd is AddPartCommand or RemovePartCommand || cmd is ReplacePartCommand { newPart: UWavePart })) {
+                Guid? removed = cmd is AddPartCommand ? null : WaveId(member);
+                Guid? added = cmd is ReplacePartCommand replace ? WaveId((UWavePart)replace.newPart) :
+                    cmd is AddPartCommand ? WaveId(member) : null;
+                cmd.Execute();
+                steps.Add(cmd,new Step(Guid.Empty,0,0,Array.Empty<Change>(),Membership:new Membership(removed,added)));
+                return true;
+            }
             if (cmd is PartCommand { part: UWavePart wave } &&
                 cmd is (MovePartCommand or ResizeWavePartCommand or PartFadeInCommand or PartFadeOutCommand)) {
                 var before = WaveValue.Of(wave);
@@ -108,6 +117,14 @@ namespace OpenUtau.Core.Format {
         }
 
         UCommand? RestoreArrangement(UProject project, Step step) {
+            if (step.Membership is { } membership) {
+                UWavePart Find(Guid id) => waveIds.Single(pair => pair.Value == id).Key;
+                if (membership.Removed is Guid removed)
+                    return membership.Added is Guid replacement
+                        ? new ReplacePartCommand(project,Find(removed),Find(replacement))
+                        : new RemovePartCommand(project,Find(removed));
+                return new AddPartCommand(project,Find(membership.Added!.Value));
+            }
             if (step.Wave is { } wave)
                 return new WaveReplay(project,waveIds.Single(x => x.Value == wave.Clip).Key,wave);
             if (step.Mix is not { } edits) return null;
@@ -117,6 +134,61 @@ namespace OpenUtau.Core.Format {
                 TrackMixCommands.RefreshMuted(project.tracks);
             }
             return new TrackMixCommand(targets,step.Property!.Value,() => Apply(true),() => Apply(false),"Edit track mix");
+        }
+
+        internal sealed record Membership(Guid? Removed, Guid? Added) {
+            internal void Verify(HashSet<Guid> present, Dictionary<Guid,WaveValue> all, bool forward) {
+                var remove = forward ? Removed : Added;
+                var add = forward ? Added : Removed;
+                if ((remove == null && add == null) || (remove is Guid r && (!all.ContainsKey(r) || !present.Remove(r))) ||
+                    (add is Guid a && (!all.ContainsKey(a) || !present.Add(a))))
+                    throw new InvalidDataException("Invalid audio clip membership transition.");
+            }
+        }
+
+        internal sealed record Dormant(Guid Id,string Hash,string Name,string Comment,double Milliseconds,WaveValue Value,string? ExtraYaml = null) {
+            internal static Dormant Capture(Guid id,string hash,UWavePart wave) {
+                string? extras = null;
+                if (wave.Unknown is { IsEmpty:false } unknown) {
+                    var mapping = new YamlDotNet.RepresentationModel.YamlMappingNode();
+                    foreach (var entry in unknown.Entries) mapping.Add(entry.Key,entry.Value);
+                    extras = UstxYaml.SerializeTree(mapping);
+                }
+                return new Dormant(id,hash,wave.name,wave.comment,wave.fileDurationMs,WaveValue.Of(wave),extras);
+            }
+        }
+        internal IEnumerable<(Guid Id,UWavePart Wave)> Retained(UProject p, Document doc) {
+            var referenced = doc.Groups.SelectMany(g => g.Steps).Where(s => s.Membership != null)
+                .SelectMany(s => new[]{s.Membership!.Removed,s.Membership.Added}).Where(id => id.HasValue).ToHashSet();
+            return waveIds.Where(pair => referenced.Contains(pair.Value) && !p.parts.Contains(pair.Key))
+                .Select(pair => (pair.Value,pair.Key));
+        }
+        void RestoreDormant(UProject p,JsonObject body,Dormant[]? records) {
+            if (records == null) return;
+            var hashes = body["resources"]!.AsObject().Select(r => (string?)r.Value?["sha256"]).ToHashSet();
+            var used = waveIds.Values.ToHashSet();
+            foreach (var r in records) {
+                if (!used.Add(r.Id) || r.Hash.Length != 64 || !r.Hash.All(Uri.IsHexDigit) || !hashes.Contains(r.Hash)
+                    || r.Value.Track < 0 || r.Value.Track >= p.tracks.Count)
+                    throw new InvalidDataException("Invalid retained audio reference.");
+                string relative = "media/" + r.Hash;
+                var wave = new UWavePart { relativePath=relative, fileDurationMs=r.Milliseconds, comment=r.Comment };
+                if (r.ExtraYaml != null) {
+                    wave.Unknown = new UnknownYaml();
+                    foreach (var entry in UstxYaml.ParseTree(r.ExtraYaml).Children)
+                        wave.Unknown.Add(entry.Key.ToString(),entry.Value);
+                }
+                r.Value.Apply(wave);
+                var path = Path.Combine(Path.GetDirectoryName(p.FilePath)!,relative);
+                if (File.Exists(path)) {
+                    using var stream = File.OpenRead(path);
+                    if (Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream)).ToLowerInvariant() != r.Hash)
+                        throw new InvalidDataException("Retained media checksum mismatch.");
+                }
+                wave.AfterLoad(p,p.tracks[wave.trackNo]);
+                wave.name = r.Name;
+                waveIds.Add(wave,r.Id);
+            }
         }
 
         sealed class WaveReplay : PartCommand {

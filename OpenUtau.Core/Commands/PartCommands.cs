@@ -177,7 +177,7 @@ namespace OpenUtau.Core {
             this.newPart = newPart;
         }
         public override string ToString() => "Replace part";
-        public override void Execute() => project.parts[index] = newPart;
-        public override void Unexecute() => project.parts[index] = part;
+        public override void Execute() => project.parts[project.parts.IndexOf(part)] = newPart;
+        public override void Unexecute() => project.parts[project.parts.IndexOf(newPart)] = part;
     }
 }

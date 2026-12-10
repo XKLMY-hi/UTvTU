@@ -321,6 +321,7 @@
                         <MenuItem Header="{DynamicResource context.part.delete}" Command="{Binding PartDeleteCommand}" CommandParameter="{Binding Part}"/>
                         <MenuItem Header="{DynamicResource context.part.gotofile}" IsVisible="{Binding IsWavePart}" Command="{Binding PartGotoFileCommand}" CommandParameter="{Binding Part}"/>
                         <MenuItem Header="{DynamicResource context.part.replaceaudio}" IsVisible="{Binding IsWavePart}" Command="{Binding PartReplaceAudioCommand}" CommandParameter="{Binding Part}"/>
+                        <MenuItem Header="{DynamicResource context.part.addaudioafter}" Command="{Binding PartAddAudioCommand}" CommandParameter="{Binding Part}"/>
                         <MenuItem Header="{DynamicResource context.part.transcribe}" IsVisible="{Binding IsWavePart}" Command="{Binding PartTranscribeCommand}" CommandParameter="{Binding Part}"/>
                         <MenuItem Header="{DynamicResource context.part.rename}" IsVisible="{Binding IsVoicePart}" Command="{Binding PartRenameCommand}" CommandParameter="{Binding Part}"/>
                         <MenuItem Header="{DynamicResource context.part.merge}" IsVisible="{Binding IsVoicePart}" Command="{Binding PartMergeCommand}" CommandParameter="{Binding Part}"/>

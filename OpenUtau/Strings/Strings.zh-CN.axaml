@@ -13,6 +13,7 @@
   <system:String x:Key="context.part.gotofile">打开文件位置</system:String>
   <system:String x:Key="context.part.rename">重命名片段</system:String>
   <system:String x:Key="context.part.replaceaudio">替换音频</system:String>
+  <system:String x:Key="context.part.addaudioafter">在此片段后添加音频…</system:String>
   <system:String x:Key="context.part.transcribe">将音频识别为音符区段</system:String>
   <system:String x:Key="context.part.transcribing">正在识别音符</system:String>
   <system:String x:Key="context.part.applypitch">从音频区段应用音高</system:String>

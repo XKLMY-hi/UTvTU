@@ -12,6 +12,159 @@ namespace OpenUtau.Test.Format {
 
     [Collection("UtvDesktop")]
     public class UtvProjectTests {
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void PriorHistoryShapeCanReopenEditAndSave(bool mixerGesture) {
+            if (!OperatingSystem.IsWindows()) return;
+            using var dispatcher = OpenUtau.Test.TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel:true,installScheduler:false);
+            var folder = Directory.CreateTempSubdirectory("utv-prior-");
+            var manager = DocManager.Inst;
+            var previous = manager.Project;
+            try {
+                var fixture = Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp");
+                var source = Formats.ReadProject(new[]{fixture})!;
+                source.parts.RemoveAll(p => p is UWavePart);
+                var manifest = UtvProject.CreateCopy(Path.Combine(folder.FullName,"project"),source);
+                Formats.LoadProject(new[]{manifest});
+                if (mixerGesture) {
+                    manager.StartUndoGroup();
+                    manager.ExecuteCmd(TrackMixCommands.Volume(manager.Project.tracks[0],-11));
+                    manager.EndUndoGroup();
+                    manager.ExecuteCmd(new SaveProjectNotification(""));
+                }
+                using (var db = new UtvProject.Database(manifest,2)) {
+                    var body = System.Text.Json.Nodes.JsonNode.Parse(db.Read("SELECT body FROM revision"))!;
+                    var desktop = body["utvtu_desktop_v2"]!.AsObject();
+                    desktop.Remove("retained_waves");
+                    var history = desktop["history"]!;
+                    Assert.Equal(mixerGesture ? 2 : 1,(int)history["Version"]!);
+                    foreach (var group in history["Groups"]!.AsArray())
+                        foreach (var step in group!["Steps"]!.AsArray()) step!.AsObject().Remove("Membership");
+                    db.Run("UPDATE revision SET body=?1",body.ToJsonString());
+                }
+                Formats.LoadProject(new[]{manifest});
+                if (mixerGesture) {
+                    manager.Undo();
+                    Assert.Equal(source.tracks[0].Volume,manager.Project.tracks[0].Volume);
+                }
+                manager.StartUndoGroup();
+                manager.ExecuteCmd(TrackMixCommands.Volume(manager.Project.tracks[0],-9));
+                manager.EndUndoGroup();
+                manager.ExecuteCmd(new SaveProjectNotification(""));
+                Assert.True(manager.ChangesSaved);
+                Formats.LoadProject(new[]{manifest});
+                Assert.Equal(-9,manager.Project.tracks[0].Volume);
+            } finally {
+                if (previous != null) manager.ExecuteCmd(new LoadProjectNotification(previous));
+                folder.Delete(true);
+            }
+        }
+
+        [Fact]
+        public void RetainsSharedWaveMediaAcrossRemovalReplacementAndPortableCopy() {
+            if (!OperatingSystem.IsWindows()) return;
+            using var dispatcher = OpenUtau.Test.TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel:true,installScheduler:false);
+            var folder = Directory.CreateTempSubdirectory("utv-membership-");
+            var manager = DocManager.Inst;
+            var previous = manager.Project;
+            try {
+                string MakeAudio(string name,byte sample) {
+                    var path = Path.Combine(folder.FullName,name);
+                    using var writer = new NAudio.Wave.WaveFileWriter(path,new NAudio.Wave.WaveFormat(44100,16,1));
+                    writer.Write(Enumerable.Repeat(sample,88200).ToArray(),0,88200);
+                    return path;
+                }
+                var audioA = MakeAudio("A.wav",1);
+                var audioB = MakeAudio("B.wav",2);
+                var bytesA = File.ReadAllBytes(audioA);
+                var bytesB = File.ReadAllBytes(audioB);
+                var fixture = Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp");
+                var original = Formats.ReadProject(new[]{fixture})!;
+                original.parts.RemoveAll(p => p is UWavePart);
+                var manifest = UtvProject.CreateCopy(Path.Combine(folder.FullName,"edited"),original);
+                Formats.LoadProject(new[]{manifest});
+                var project = manager.Project;
+                UWavePart Clip(string path,int tick) {
+                    var wave = new UWavePart {FilePath=path,position=tick,trackNo=1};
+                    wave.Load(project);
+                    return wave;
+                }
+                var first = Clip(audioA,0);
+                var duplicate = Clip(audioA,0);
+                var replacement = Clip(audioB,240);
+                replacement.comment = "alternate take";
+                replacement.Unknown = new UnknownYaml();
+                replacement.Unknown.Add("future_audio_key",new YamlDotNet.RepresentationModel.YamlScalarNode("preserve me"));
+                manager.StartUndoGroup();
+                manager.ExecuteCmd(new AddPartCommand(project,first));
+                manager.ExecuteCmd(new AddPartCommand(project,duplicate));
+                manager.EndUndoGroup();
+                manager.StartUndoGroup();
+                manager.ExecuteCmd(new MovePartCommand(project,duplicate,240,1));
+                manager.ExecuteCmd(new ReplacePartCommand(project,duplicate,replacement));
+                manager.ExecuteCmd(new RemovePartCommand(project,first));
+                manager.ExecuteCmd(TrackMixCommands.Volume(project.tracks[1],-8));
+                manager.EndUndoGroup();
+                manager.Undo();
+                Assert.Contains(first,project.parts);
+                Assert.Contains(duplicate,project.parts);
+                Assert.DoesNotContain(replacement,project.parts);
+                manager.ExecuteCmd(new SaveProjectNotification(""));
+                Assert.True(manager.ChangesSaved);
+                var copy = UtvProject.CreateCopy(Path.Combine(folder.FullName,"copy"),project);
+                foreach (var wave in new[]{first,duplicate,replacement}) wave.Peaks?.GetAwaiter().GetResult();
+                File.Delete(audioA);
+                File.Delete(audioB);
+                foreach (var file in new[]{manifest,copy}) {
+                    Formats.LoadProject(new[]{file});
+                    project = manager.Project;
+                    Assert.Equal(2,project.parts.OfType<UWavePart>().Count());
+                    var shared = project.parts.OfType<UWavePart>().Select(w => w.FilePath).Distinct().Single();
+                    Assert.Equal(bytesA,File.ReadAllBytes(shared));
+                    manager.Redo();
+                    var b = project.parts.OfType<UWavePart>().Single();
+                    Assert.Equal(bytesB,File.ReadAllBytes(b.FilePath));
+                    Assert.Equal("alternate take",b.comment);
+                    Assert.Equal("preserve me",b.Unknown!.Entries["future_audio_key"].ToString());
+                    Assert.Equal((240,-8d),(b.position,project.tracks[1].Volume));
+                    manager.ExecuteCmd(new SaveProjectNotification(""));
+                    Assert.True(manager.ChangesSaved);
+                    Formats.LoadProject(new[]{file});
+                    manager.Undo();
+                    Assert.Equal(2,manager.Project.parts.OfType<UWavePart>().Count(w => w.position == 0 && w.FilePath == shared));
+                    manager.Undo();
+                    Assert.Empty(manager.Project.parts.OfType<UWavePart>());
+                    manager.ExecuteCmd(new SaveProjectNotification(""));
+                    Assert.True(manager.ChangesSaved);
+                    Assert.Equal(bytesA,File.ReadAllBytes(shared));
+                    Assert.Equal(bytesB,File.ReadAllBytes(b.FilePath));
+                    Formats.LoadProject(new[]{file});
+                    manager.Redo();
+                    Assert.Equal(2,manager.Project.parts.OfType<UWavePart>().Count());
+                }
+                manager.ExecuteCmd(new SaveProjectNotification(""));
+                Assert.True(manager.ChangesSaved);
+                var missingDir = Directory.CreateDirectory(Path.Combine(folder.FullName,"missing"));
+                missingDir.CreateSubdirectory("media");
+                var offline = Path.Combine(missingDir.FullName,"project.utv");
+                File.Copy(copy,offline);
+                Formats.LoadProject(new[]{offline});
+                Assert.All(manager.Project.parts.OfType<UWavePart>(),w => Assert.StartsWith("[Missing]",w.DisplayName));
+                manager.Redo();
+                var missing = manager.Project.parts.OfType<UWavePart>().Single();
+                Assert.StartsWith("[Missing]",missing.DisplayName);
+                manager.ExecuteCmd(new SaveProjectNotification(""));
+                Assert.True(manager.ChangesSaved);
+                Formats.LoadProject(new[]{offline});
+                Assert.Equal(missing.FilePath,manager.Project.parts.OfType<UWavePart>().Single().FilePath);
+                Assert.False(File.Exists(missing.FilePath));
+            } finally {
+                if (previous != null) manager.ExecuteCmd(new LoadProjectNotification(previous));
+                folder.Delete(true);
+            }
+        }
+
         [Fact]
         public void ReadOnlyMigrationEmbedsWaveAndSurvivesRelocation() {
             if (!OperatingSystem.IsWindows()) return;
