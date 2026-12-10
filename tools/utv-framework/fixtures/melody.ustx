@@ -1,0 +1,7 @@
+ustx_version: "0.10"
+tempos: [{position: 0, bpm: 120}]
+tracks: [{track_name: Vocal}]
+voice_parts:
+- track_no: 0
+  position: 120
+  notes: [{position: 0, duration: 240, tone: 62, lyric: あ}]
