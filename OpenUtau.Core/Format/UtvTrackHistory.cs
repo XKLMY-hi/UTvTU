@@ -8,18 +8,26 @@ using YamlDotNet.RepresentationModel;
 
 namespace OpenUtau.Core.Format {
     internal sealed partial class UtvHistory {
-        internal sealed record TrackEdit(Guid Id, int Index, bool Add, Guid[] Waves) {
+        internal sealed record TrackEdit(Guid Id, int Index, bool Add, Guid[] Waves, Guid? Neighbor = null, bool Swap = false) {
             internal void Verify(List<Guid> order, HashSet<Guid> present, Dictionary<Guid,WaveValue> states, bool forward) {
+                var previous = order.ToArray();
+                var owners = present.ToDictionary(clip => clip, clip => previous[states[clip].Track]);
                 bool insert = forward == Add;
-                if (insert) {
-                    if (Index != order.Count || order.Contains(Id)) throw new InvalidDataException("Invalid track insertion.");
-                    order.Add(Id);
+                if (Swap) {
+                    var left = forward ? Id : Neighbor;
+                    var right = forward ? Neighbor : Id;
+                    if (Index < 0 || Index + 1 >= order.Count || order[Index] != left || order[Index + 1] != right)
+                        throw new InvalidDataException("Track neighbors differ from recorded order.");
+                    order.Reverse(Index, 2);
+                } else if (insert) {
+                    if (Index < 0 || Index > order.Count || (Index < order.Count ? (Guid?)order[Index] : null) != Neighbor || order.Contains(Id)) throw new InvalidDataException("Invalid track insertion.");
+                    order.Insert(Index, Id);
                     foreach (var clip in Waves) {
                         if (!present.Add(clip) || states[clip].Track != -1) throw new InvalidDataException("Invalid restored clip.");
                         states[clip] = states[clip] with { Track = Index };
                     }
                 } else {
-                    if (Index != order.Count - 1 || order[Index] != Id ||
+                    if (Index < 0 || Index >= order.Count || order[Index] != Id || (Index + 1 < order.Count ? (Guid?)order[Index + 1] : null) != Neighbor ||
                         !present.Where(id => states[id].Track == Index).ToHashSet().SetEquals(Waves))
                         throw new InvalidDataException("Track removal does not match its clips.");
                     order.RemoveAt(Index);
@@ -27,6 +35,9 @@ namespace OpenUtau.Core.Format {
                         present.Remove(clip);
                         states[clip] = states[clip] with { Track = -1 };
                     }
+                }
+                foreach (var (clip, owner) in owners) {
+                    if (present.Contains(clip)) states[clip] = states[clip] with { Track = order.IndexOf(owner) };
                 }
             }
         }
@@ -36,15 +47,29 @@ namespace OpenUtau.Core.Format {
             var track = cmd.track;
             bool add = cmd is AddTrackCommand;
             int index = track.TrackNo;
-            if (add ? index != project.tracks.Count :
-                cmd is not RemoveTrackCommand || index != project.tracks.Count - 1 ||
+            if (cmd is MoveTrackCommand move) {
+                int left = move.index;
+                if (left < 0 || left + 1 >= project.tracks.Count) return false;
+                if (project.tracks.Skip(left).Take(2).Any(t => t.VstSlots.Any(slot => slot.IsLoaded))) return false;
+                var edit = new TrackEdit(TrackId(project.tracks[left]),left,false,Array.Empty<Guid>(),TrackId(project.tracks[left + 1]),true);
+                cmd.Execute();
+                steps.Add(cmd,new Step(Guid.Empty,0,0,Array.Empty<Change>(),Track:edit));
+                return true;
+            }
+            if (add ? index < 0 || index > project.tracks.Count :
+                cmd is not RemoveTrackCommand || index < 0 || index >= project.tracks.Count ||
                 project.parts.Any(part => part.trackNo == index && part is not UWavePart)) return false;
+            int adjacent = add ? index : index + 1;
+            // The live plugin host indexes loaded effects by ordinal. Restrict history to saved slots
+            // when insert/remove shifts other tracks until live-host remapping is verified.
+            if (adjacent < project.tracks.Count && project.tracks.Skip(index).Any(t => t.VstSlots.Any(slot => slot.IsLoaded))) return false;
+            Guid? neighbor = adjacent < project.tracks.Count ? TrackId(project.tracks[adjacent]) : null;
             var waves = cmd is RemoveTrackCommand remove
                 ? remove.removedParts.Cast<UWavePart>().Select(WaveId).ToArray() : Array.Empty<Guid>();
             if (!add && track.VstSlots.Any(slot => slot.IsLoaded))
                 Vst.VstPluginManager.Inst.SaveAllStates(index);
             cmd.Execute();
-            steps.Add(cmd,new Step(Guid.Empty,0,0,Array.Empty<Change>(),Track:new TrackEdit(TrackId(track),index,add,waves)));
+            steps.Add(cmd,new Step(Guid.Empty,0,0,Array.Empty<Change>(),Track:new TrackEdit(TrackId(track),index,add,waves,neighbor)));
             return true;
         }
 

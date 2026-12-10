@@ -13,6 +13,78 @@ namespace OpenUtau.Test.Format {
     [Collection("UtvDesktop")]
     public class UtvProjectTests {
         [Fact]
+        public void MiddleTracksRestoreTheirNeighborsAndMedia() {
+            if (!OperatingSystem.IsWindows()) return;
+            using var dispatcher = OpenUtau.Test.TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel:true,installScheduler:false);
+            var folder = Directory.CreateTempSubdirectory("utv-middle-tracks-");
+            var manager = DocManager.Inst;
+            var previous = manager.Project;
+            try {
+                var fixture = Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp");
+                var source = Formats.ReadProject(new[]{fixture})!;
+                source.parts.RemoveAll(part => part is UWavePart);
+                var manifest = UtvProject.CreateCopy(Path.Combine(folder.FullName,"project"),source);
+                Formats.LoadProject(new[]{manifest});
+                var project = manager.Project;
+                var path = Path.Combine(folder.FullName,"middle.wav");
+                using (var writer = new NAudio.Wave.WaveFileWriter(path,new NAudio.Wave.WaveFormat(44100,16,1)))
+                    writer.Write(new byte[88200],0,88200);
+                var bytes = File.ReadAllBytes(path);
+                OpenUtau.App.ViewModels.MainWindowViewModel.ImportAudioOnNewTrack(project,path);
+                var audio = project.tracks.Last();
+                project.parts.OfType<UWavePart>().Single().Peaks?.GetAwaiter().GetResult();
+                void Edit(UCommand cmd) {
+                    manager.StartUndoGroup();
+                    manager.ExecuteCmd(cmd);
+                    manager.EndUndoGroup();
+                }
+                var singing = project.parts.OfType<UVoicePart>().First();
+                var initial = singing.trackNo;
+                var first = project.tracks[0];
+                Edit(new AddTrackCommand(project,new UTrack(project){TrackNo=0}));
+                Assert.Equal(initial+1,singing.trackNo);
+                Edit(new MoveTrackCommand(project,first,true));
+                Assert.Equal(0,first.TrackNo);
+                Edit(new MoveTrackCommand(project,audio,true));
+                int middle = audio.TrackNo;
+                Assert.InRange(middle,1,project.tracks.Count-2);
+                Edit(TrackMixCommands.Volume(audio,-11));
+                Edit(new RemoveTrackCommand(project,audio));
+                manager.ExecuteCmd(new SaveProjectNotification(""));
+                Assert.True(manager.ChangesSaved);
+                File.Delete(path);
+                Formats.LoadProject(new[]{manifest});
+                project = manager.Project;
+                Assert.Empty(project.parts.OfType<UWavePart>());
+                manager.Undo();
+                var restored = project.parts.OfType<UWavePart>().Single();
+                restored.Peaks?.GetAwaiter().GetResult();
+                Assert.Equal(middle,restored.trackNo);
+                Assert.Equal(-11,project.tracks[middle].Volume);
+                Assert.Equal(bytes,File.ReadAllBytes(restored.FilePath));
+                manager.Redo();
+                Assert.Empty(project.parts.OfType<UWavePart>());
+                manager.Undo();
+                manager.Undo();
+                manager.Undo();
+                Assert.Equal(project.tracks.Count-1,restored.trackNo);
+                manager.Undo();
+                manager.Undo();
+                Assert.Equal(initial,project.parts.OfType<UVoicePart>().First().trackNo);
+                var voice = project.parts.OfType<UVoicePart>().First();
+                Edit(new RemoveTrackCommand(project,project.tracks[voice.trackNo]));
+                Assert.Throws<NotSupportedException>(() => UtvProject.SaveExisting(manifest,project));
+                Formats.LoadProject(new[]{manifest});
+                Assert.NotEmpty(manager.Project.parts.OfType<UVoicePart>());
+                manager.Undo();
+                manager.Project.parts.OfType<UWavePart>().Single().Peaks?.GetAwaiter().GetResult();
+            } finally {
+                if (previous != null) manager.ExecuteCmd(new LoadProjectNotification(previous));
+                folder.Delete(true);
+            }
+        }
+
+        [Fact]
         public void ImportedTrackAndWaveShareOnePersistentGesture() {
             if (!OperatingSystem.IsWindows()) return;
             using var dispatcher = OpenUtau.Test.TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel:true,installScheduler:false);

@@ -57,7 +57,8 @@ namespace OpenUtau.Core.Format {
                 steps.TryGetValue(cmd,out var step) ? step : throw new NotSupportedException("Unsupported history group. Save as USTXP.")).ToArray())).ToArray();
             var recorded = gestures.SelectMany(g => g.Steps).ToArray();
             int version = 1;
-            if (recorded.Any(step => step.Track != null)) version = 4;
+            if (recorded.Any(step => step.Track?.Neighbor != null)) version = 5;
+            else if (recorded.Any(step => step.Track != null)) version = 4;
             else if (recorded.Any(step => step.Membership != null)) version = 3;
             else if (recorded.Any(step => step.Wave != null || step.Mix != null)) version = 2;
             var doc = new Document(version,bindings,gestures,cursor);
@@ -93,7 +94,7 @@ namespace OpenUtau.Core.Format {
             }
         }
         static UtvHistory Bind(UProject p, Document doc, UtvHistory ids) {
-            if (doc.Version is not (1 or 2 or 3 or 4) || doc.Cursor < 0 || doc.Cursor > doc.Groups.Length)
+            if (doc.Version is not (1 or 2 or 3 or 4 or 5) || doc.Cursor < 0 || doc.Cursor > doc.Groups.Length)
                 throw new InvalidDataException("Unsupported UTV history version or cursor.");
             var history = new UtvHistory { waveIds = ids.waveIds, trackIds = ids.trackIds, unsupported = ids.unsupported };
             var byPart = new Dictionary<Guid,UVoicePart>();
@@ -133,7 +134,7 @@ namespace OpenUtau.Core.Format {
                     if (group.Steps.Length == 0) throw new InvalidDataException("Empty history gesture.");
                     foreach (var s in forward ? group.Steps.AsEnumerable() : group.Steps.Reverse()) {
                         if (s.Track is { } trackEdit) {
-                            if (doc.Version < 4 || !mixState.ContainsKey(trackEdit.Id)) throw new InvalidDataException("Invalid track history.");
+                            if (doc.Version < 4 || (doc.Version < 5 && (trackEdit.Neighbor != null || trackEdit.Swap)) || !mixState.ContainsKey(trackEdit.Id)) throw new InvalidDataException("Invalid track history.");
                             trackEdit.Verify(order,present,waveState,forward);
                             continue;
                         }

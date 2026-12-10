@@ -120,6 +120,7 @@ namespace OpenUtau.Core.Format {
         UCommand? RestoreArrangement(UProject project, Step step) {
             if (step.Track is { } trackEdit) {
                 var track = trackIds.Single(pair => pair.Value == trackEdit.Id).Key;
+                if (trackEdit.Swap) return new MoveTrackCommand(project,track,trackEdit.Index);
                 if (trackEdit.Add) return new AddTrackCommand(project,track);
                 return new RemoveTrackCommand(project,track) {
                     removedParts = trackEdit.Waves.Select(id => (UPart)waveIds.Single(pair => pair.Value == id).Key).ToList()

@@ -76,6 +76,11 @@ namespace OpenUtau.Core {
             this.track = track;
             index = track.TrackNo + (up ? -1 : 0);
         }
+        internal MoveTrackCommand(UProject project, UTrack track, int leftIndex) {
+            this.project = project;
+            this.track = track;
+            index = leftIndex;
+        }
         public override string ToString() => "Move track";
         public override void Execute() {
             project.tracks.Reverse(index, 2);
