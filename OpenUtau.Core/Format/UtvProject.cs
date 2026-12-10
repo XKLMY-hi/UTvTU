@@ -342,9 +342,19 @@ namespace OpenUtau.Core.Format {
             ReconcileVoiceProjection(body,extension,history,project.tracks.Select(t => session.TrackId(t).ToString()).ToArray(),session);
             foreach (var part in history.Parts) {
                 var source = body["sources"]![part.Id.ToString()]!;
-                var bindings = part.Notes.ToDictionary(n => n.Id.ToString());
-                foreach (var note in source["notes"]!.AsArray()) {
-                    var n = bindings[(string)note!["id"]!];
+                var array = source["notes"]!.AsArray();
+                var existing = array.ToDictionary(note => (string)note!["id"]!);
+                var activeIds = part.Notes.Select(n => n.Id.ToString()).ToHashSet();
+                foreach (var previous in existing.Where(k => !activeIds.Contains(k.Key))) {
+                    if (previous.Value!.AsObject().Any(field => field.Key is not ("id" or "length" or "tick" or "pitch" or "lyric")))
+                        throw new NotSupportedException("Cannot remove an extended framework note losslessly. Save as USTXP.");
+                }
+                array.Clear();
+                foreach (var n in part.Notes) {
+                    var id = n.Id.ToString();
+                    var note = existing.GetValueOrDefault(id) ?? new JsonObject { ["id"] = id };
+                    array.Add(note);
+                    note["length"] = n.Length;
                     note["tick"] = n.Value.Tick;
                     note["pitch"] = n.Value.Pitch;
                     note["lyric"] = n.Value.Lyric;
@@ -409,9 +419,9 @@ namespace OpenUtau.Core.Format {
             body.Remove(key);
             if ((string?)ext["projection"] != Digest(body))
                 throw new NotSupportedException("The arrangement was changed by another editor. Its desktop snapshot is no longer current.");
-            var p = Ustxp.DeserializeDesktopCopy((string?)ext["yaml"] ?? throw new InvalidDataException("Missing desktop data."),Path.GetFullPath(file),body["resources"]!.AsObject().Select(r => (string)r.Value!["sha256"]!).ToHashSet());
             var history = key == LegacyExtensionKey ? null : ext["history"]?.Deserialize<UtvHistory.Document>()
                 ?? throw new InvalidDataException("Missing UTV history.");
+            var p = Ustxp.DeserializeDesktopCopy((string?)ext["yaml"] ?? throw new InvalidDataException("Missing desktop data."),Path.GetFullPath(file),body["resources"]!.AsObject().Select(r => (string)r.Value!["sha256"]!).ToHashSet(),history);
             if (history != null) UtvHistory.ValidateProjection(history, body);
             UtvHistory.Attach(p, history, body, ext["wave_ids"]?.Deserialize<Guid[]>(), ext["retained_waves"]?.Deserialize<UtvHistory.Dormant[]>(),ext["retained_tracks"]?.Deserialize<UtvHistory.SavedTrack[]>());
             if (key == ExtensionKey) {

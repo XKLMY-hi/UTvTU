@@ -13,6 +13,100 @@ namespace OpenUtau.Test.Format {
     [Collection("UtvDesktop")]
     public class UtvProjectTests {
         [Fact]
+        public void NoteEntryResizeAndRemovalSurviveDifferentSaveCursors() {
+            if (!OperatingSystem.IsWindows()) return;
+            using var dispatcher = OpenUtau.Test.TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel:true,installScheduler:false);
+            var folder = Directory.CreateTempSubdirectory("utv-note-entry-");
+            var manager = DocManager.Inst;
+            var previous = manager.Project;
+            try {
+                var fixture = Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp");
+                var originalBytes = File.ReadAllBytes(fixture);
+                var source = Formats.ReadProject(new[]{fixture})!;
+                source.parts.RemoveAll(part => part is UWavePart);
+                var path = UtvProject.CreateCopy(Path.Combine(folder.FullName,"project"),source);
+                Formats.LoadProject(new[]{path});
+                UVoicePart Part() => manager.Project.parts.OfType<UVoicePart>().Single();
+                void Reload() {
+                    manager.ExecuteCmd(new SaveProjectNotification(""));
+                    Assert.True(manager.ChangesSaved);
+                    Formats.LoadProject(new[]{path});
+                }
+                var part = Part();
+                var first = part.notes.First();
+                var added = first.Clone();
+                added.lyric = "entered";
+                added.pitch.data.Last().Y = 19;
+                added.phonemeOverrides.Add(new UPhonemeOverride {index=0,phoneme="kept"});
+                added.phonemeExpressions.Add(new UExpression(manager.Project.expressions["vel"]){index=0,value=72});
+                added.Unknown = new UnknownYaml();
+                added.Unknown.Add("future_edit",new YamlDotNet.RepresentationModel.YamlScalarNode("kept"));
+                var late = first.Clone();
+                int initialLength = part.Duration, initialDuration = added.duration;
+                late.position = initialLength + 480;
+                late.lyric = "late";
+                manager.StartUndoGroup();
+                manager.ExecuteCmd(new AddNoteCommand(part,new System.Collections.Generic.List<UNote>{added,late}));
+                manager.ExecuteCmd(new ResizeNoteCommand(part,added,60));
+                manager.EndUndoGroup();
+                int extended = part.Duration;
+                Assert.True(extended > initialLength);
+                manager.StartUndoGroup();
+                manager.ExecuteCmd(new RemoveNoteCommand(part,new System.Collections.Generic.List<UNote>{added,late}));
+                manager.EndUndoGroup();
+                Reload();
+                Assert.DoesNotContain(Part().notes,n => n.lyric=="entered");
+                manager.Undo();
+                part = Part();
+                var restored = part.notes.Single(n => n.lyric=="entered");
+                Assert.Equal(initialDuration+60,restored.duration);
+                Assert.Equal(19,restored.pitch.data.Last().Y);
+                Assert.Equal("kept",restored.Unknown!.Entries["future_edit"].ToString());
+                Assert.Contains(restored.phonemeOverrides,o => o.phoneme=="kept");
+                Assert.Contains(restored.phonemeExpressions,e => e.abbr=="vel" && e.value==72);
+                Assert.Contains(part.notes,n => n.position==restored.position && n.tone==restored.tone && n.lyric==first.lyric && n.duration==initialDuration);
+                Reload();
+                manager.Redo();
+                Assert.DoesNotContain(Part().notes,n => n.lyric=="late" || n.lyric=="entered");
+                manager.Undo();
+                manager.Undo();
+                Assert.Equal(initialLength,Part().Duration);
+                Reload();
+                manager.Redo();
+                Assert.Equal(extended,Part().Duration);
+                restored = Part().notes.Single(n => n.lyric=="entered");
+                manager.StartUndoGroup();
+                manager.ExecuteCmd(new ResizeNoteCommand(Part(),restored,20));
+                manager.EndUndoGroup();
+                Assert.False(manager.GetRedoState(out _));
+                Reload();
+                Assert.False(manager.GetRedoState(out _));
+                Assert.Equal(initialDuration+80,Part().notes.Single(n => n.lyric=="entered").duration);
+                manager.Undo();
+                Assert.Equal(initialDuration+60,Part().notes.Single(n => n.lyric=="entered").duration);
+                // Same musical values, different identities and archived tuning.
+                part = Part();
+                var twin = part.notes.Single(n => n.lyric=="entered").Clone();
+                twin.pitch.data.Last().Y = 31;
+                manager.StartUndoGroup();
+                manager.ExecuteCmd(new AddNoteCommand(part,twin));
+                manager.EndUndoGroup();
+                Reload();
+                part = Part();
+                var twins = part.notes.Where(n => n.lyric=="entered").ToArray();
+                Assert.Equal(2,twins.Length);
+                manager.Undo();
+                Assert.Equal(19,part.notes.Single(n => n.lyric=="entered").pitch.data.Last().Y);
+                manager.Redo();
+                Assert.Contains(part.notes,n => n.lyric=="entered" && n.pitch.data.Last().Y==31);
+                Assert.Equal(originalBytes,File.ReadAllBytes(fixture));
+            } finally {
+                if (previous != null) manager.ExecuteCmd(new LoadProjectNotification(previous));
+                folder.Delete(true);
+            }
+        }
+
+        [Fact]
         public void MiddleTracksRestoreTheirNeighborsAndMedia() {
             if (!OperatingSystem.IsWindows()) return;
             using var dispatcher = OpenUtau.Test.TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel:true,installScheduler:false);
@@ -435,7 +529,7 @@ namespace OpenUtau.Test.Format {
                     Assert.Contains(Formats.ReadProject(new[]{manifest})!.parts.OfType<UVoicePart>().First().notes,n => n.lyric == "newer");
                     manager.StartUndoGroup();
                     manager.ExecuteCmd(TrackMixCommands.Volume(stale.tracks[0],-6));
-                    manager.ExecuteCmd(new ResizeNoteCommand(stale.parts.OfType<UVoicePart>().First(),stale.parts.OfType<UVoicePart>().First().notes.First(),1));
+                    manager.ExecuteCmd(new BpmCommand(stale,133));
                     manager.EndUndoGroup();
                     Assert.Throws<NotSupportedException>(() => UtvProject.SaveExisting(manifest,stale));
                     var fallback = Path.Combine(folder.FullName,"fallback.ustxp");
@@ -590,7 +684,7 @@ namespace OpenUtau.Test.Format {
                 part = manager.Project.parts.OfType<UVoicePart>().Single();
                 note = part.notes.Single(n => n.lyric == "deleted-track-note");
                 manager.StartUndoGroup();
-                manager.ExecuteCmd(new ResizeNoteCommand(part,note,10));
+                manager.ExecuteCmd(new BpmCommand(manager.Project,134));
                 manager.EndUndoGroup();
                 var unsupported = Path.Combine(folder.FullName,"unsupported");
                 Assert.Throws<NotSupportedException>(() => UtvProject.CreateCopy(unsupported,manager.Project));

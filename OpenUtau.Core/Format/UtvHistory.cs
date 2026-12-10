@@ -11,12 +11,12 @@ namespace OpenUtau.Core.Format {
         internal sealed record Value(int Tick, int Pitch, string Lyric) {
             public static Value Of(UNote note) => new(note.position, note.tone, note.lyric);
         }
-        internal sealed record NoteBinding(Guid Id, Value Value, int Length);
+        internal sealed record NoteBinding(Guid Id, Value Value, int Length, string? Image = null);
         internal sealed record PartBinding(Guid Id, int Track, int Tick, string Name, int Length, NoteBinding[] Notes);
-        internal sealed record Change(Guid Id, Value Before, Value After);
-        internal sealed record Step(Guid Part, int BeforeLength, int AfterLength, Change[] Notes, WaveEdit? Wave = null, MixEdit[]? Mix = null, TrackMixProperty? Property = null, Membership? Membership = null, TrackEdit? Track = null);
+        internal sealed record Change(Guid Id, Value Before, Value After, int? BeforeTicks = null, int? AfterTicks = null);
+        internal sealed record Step(Guid Part, int BeforeLength, int AfterLength, Change[] Notes, WaveEdit? Wave = null, MixEdit[]? Mix = null, TrackMixProperty? Property = null, Membership? Membership = null, TrackEdit? Track = null, bool? Insert = null);
         internal sealed record Gesture(string? Name, Step[] Steps);
-        internal sealed record Document(int Version, PartBinding[] Parts, Gesture[] Groups, int Cursor, SavedVoice[]? Inactive = null);
+        internal sealed record Document(int Version, PartBinding[] Parts, Gesture[] Groups, int Cursor, SavedVoice[]? Inactive = null, DetachedNote[]? Detached = null);
 
         static readonly ConditionalWeakTable<UProject, UtvHistory> sessions = new();
         readonly Dictionary<UVoicePart, Guid> parts = new();
@@ -35,34 +35,43 @@ namespace OpenUtau.Core.Format {
 
         internal void Execute(UCommand cmd) {
             if (ExecuteArrangement(cmd)) return;
-            if (cmd is not (MoveNoteCommand or ChangeNoteLyricCommand)) {
+            if (cmd is not (MoveNoteCommand or ChangeNoteLyricCommand or AddNoteCommand or RemoveNoteCommand or ResizeNoteCommand)) {
                 cmd.Execute();
                 unsupported = true;
                 return;
             }
             var edit = (NoteCommand)cmd;
             var before = edit.Notes.Select(Value.Of).ToArray();
+            var ticks = edit.Notes.Select(n => n.duration).ToArray();
+            bool? insert = cmd is AddNoteCommand ? true : cmd is RemoveNoteCommand ? false : null;
             int length = edit.Part.Duration;
             cmd.Execute();
-            var changes = edit.Notes.Select((n,i) => new Change(NoteId(n), before[i], Value.Of(n))).ToArray();
-            steps.Add(cmd,new Step(PartId(edit.Part),length,edit.Part.Duration,changes));
+            var changes = edit.Notes.Select((n,i) => new Change(NoteId(n),before[i],Value.Of(n),
+                insert.HasValue || cmd is ResizeNoteCommand ? ticks[i] : null,
+                insert.HasValue || cmd is ResizeNoteCommand ? n.duration : null)).ToArray();
+            steps.Add(cmd,new Step(PartId(edit.Part),length,edit.Part.Duration,changes,Insert:insert));
         }
 
         internal Document Capture(UProject p, UCommandGroup[] groups, int cursor) {
             if (unsupported) throw new NotSupportedException("This session used an unsupported edit. Save your current work as USTXP.");
             foreach (var track in p.tracks) TrackId(track);
-            var bindings = p.parts.OfType<UVoicePart>().Select(part => new PartBinding(PartId(part),part.trackNo,
-                part.position,part.name,part.Duration,part.notes.Select(n => new NoteBinding(NoteId(n),Value.Of(n),n.duration)).ToArray())).ToArray();
+            var bindings = p.parts.OfType<UVoicePart>().Select(part => {
+                var simultaneous = part.notes.GroupBy(n => n.position).Where(g => g.Skip(1).Any()).Select(g => g.Key).ToHashSet();
+                return new PartBinding(PartId(part),part.trackNo,part.position,part.name,part.Duration,
+                    part.notes.Select(n => new NoteBinding(NoteId(n),Value.Of(n),n.duration,
+                        simultaneous.Contains(n.position) ? TwinImage(p,part,n) : null)).ToArray());
+            }).ToArray();
             var gestures = groups.Select(group => new Gesture(group.NameKey, group.Commands.Select(cmd =>
                 steps.TryGetValue(cmd,out var step) ? step : throw new NotSupportedException("Unsupported history group. Save as USTXP.")).ToArray())).ToArray();
             var recorded = gestures.SelectMany(g => g.Steps).ToArray();
             int version = 1;
-            if (recorded.Any(step => step.Track?.Voices != null)) version = 6;
+            if (bindings.Any(part => part.Notes.Any(n => n.Image != null)) || recorded.Any(step => step.Insert.HasValue || step.Notes.Any(n => n.BeforeTicks.HasValue))) version = 7;
+            else if (recorded.Any(step => step.Track?.Voices != null)) version = 6;
             else if (recorded.Any(step => step.Track?.Neighbor != null)) version = 5;
             else if (recorded.Any(step => step.Track != null)) version = 4;
             else if (recorded.Any(step => step.Membership != null)) version = 3;
             else if (recorded.Any(step => step.Wave != null || step.Mix != null)) version = 2;
-            var doc = new Document(version,bindings,gestures,cursor,ArchiveVoices(p,recorded));
+            var doc = new Document(version,bindings,gestures,cursor,ArchiveVoices(p,recorded),ArchiveNotes(recorded));
             Bind(p,doc,this); // Check identity and both replay directions before publishing a new copy.
             return doc;
         }
@@ -104,7 +113,7 @@ namespace OpenUtau.Core.Format {
             }
         }
         static UtvHistory Bind(UProject p, Document doc, UtvHistory ids) {
-            if (doc.Version is not (1 or 2 or 3 or 4 or 5 or 6) || doc.Cursor < 0 || doc.Cursor > doc.Groups.Length)
+            if (doc.Version is not (1 or 2 or 3 or 4 or 5 or 6 or 7) || doc.Cursor < 0 || doc.Cursor > doc.Groups.Length)
                 throw new InvalidDataException("Unsupported UTV history version or cursor.");
             var history = new UtvHistory { voiceClips = ids.voiceClips, waveIds = ids.waveIds, trackIds = ids.trackIds, unsupported = ids.unsupported };
             var byPart = new Dictionary<Guid,UVoicePart>();
@@ -114,7 +123,7 @@ namespace OpenUtau.Core.Format {
             var values = new Dictionary<Guid,Value>();
             var projectParts = p.parts.OfType<UVoicePart>().ToLookup(x => (x.trackNo,x.position,x.name));
             var archived = new Dictionary<Guid,UVoicePart>();
-            if (doc.Inactive != null && doc.Version != 6) throw new InvalidDataException("Unexpected archived voice.");
+            if (doc.Inactive != null && doc.Version < 6) throw new InvalidDataException("Unexpected archived voice.");
             var recordedOwners = doc.Groups.SelectMany(group => group.Steps)
                 .Where(step => step.Track?.Voices != null)
                 .SelectMany(step => step.Track!.Voices!.Select(id => (id,step.Track.Id))).Distinct().ToDictionary(pair => pair.id,pair => pair.Id);
@@ -136,7 +145,8 @@ namespace OpenUtau.Core.Format {
                 lengths.Add(part.Id,part.Length);
                 var lookup = actual.notes.ToLookup(n => (Value.Of(n),n.duration));
                 foreach (var n in part.Notes) {
-                    var candidates = lookup[(n.Value,n.Length)].ToArray();
+                    var candidates = lookup[(n.Value,n.Length)].Where(note => n.Image == null ||
+                        ids.notes.GetValueOrDefault(note) == n.Id || loadedTwinIds.TryGetValue(note,out var binding) && binding.Id == n.Id).ToArray();
                     if (candidates.Length != 1) throw new InvalidDataException("Ambiguous or missing UTV note identity.");
                     history.notes.Add(candidates[0],n.Id);
                     byNote.Add(n.Id,candidates[0]);
@@ -145,7 +155,20 @@ namespace OpenUtau.Core.Format {
                 }
             }
             if (history.parts.Count != p.parts.OfType<UVoicePart>().Count() + archived.Count) throw new InvalidDataException("Incomplete part map.");
+            var presentNotes = byNote.Keys.ToHashSet();
+            foreach (var entry in doc.Detached ?? Array.Empty<DetachedNote>()) {
+                if (doc.Version < 7) throw new InvalidDataException("Unexpected detached note.");
+                var part = byPart[entry.Part];
+                var track = archived.ContainsKey(entry.Part) ? ids.trackIds.Single(t => t.Value == recordedOwners[entry.Part]).Key : p.tracks[part.trackNo];
+                var note = ReadDetachedNote(entry.Yaml,p,track,part);
+                history.notes.Add(note,entry.Id);
+                byNote.Add(entry.Id,note);
+                owners.Add(entry.Id,entry.Part);
+                values.Add(entry.Id,Value.Of(note));
+            }
             void Verify(IEnumerable<Gesture> groups, bool forward) {
+                var presentAtStep = presentNotes.ToHashSet();
+                var ticks = byNote.ToDictionary(pair => pair.Key,pair => pair.Value.duration);
                 var state = new Dictionary<Guid,Value>(values);
                 var duration = new Dictionary<Guid,int>(lengths);
                 var waveState = ids.waveIds.ToDictionary(k => k.Value,k => WaveValue.Of(k.Key));
@@ -194,6 +217,20 @@ namespace OpenUtau.Core.Format {
                         foreach (var n in s.Notes) {
                             if (owners[n.Id] != s.Part || state[n.Id] != (forward ? n.Before : n.After))
                                 throw new InvalidDataException("Invalid note history.");
+                            if (s.Insert.HasValue) {
+                                bool add = s.Insert.Value == forward;
+                                if (doc.Version < 7 || !(add ? presentAtStep.Add(n.Id) : presentAtStep.Remove(n.Id)))
+                                    throw new InvalidDataException("Invalid note membership transition.");
+                            } else if (!presentAtStep.Contains(n.Id)) {
+                                throw new InvalidDataException("Edited note is absent.");
+                            }
+                            if (n.BeforeTicks.HasValue || n.AfterTicks.HasValue || s.Insert.HasValue) {
+                                int? expected = forward ? n.BeforeTicks : n.AfterTicks;
+                                int? next = forward ? n.AfterTicks : n.BeforeTicks;
+                                if (doc.Version < 7 || ticks[n.Id] != expected || next is not > 0)
+                                    throw new InvalidDataException("Invalid note duration transition.");
+                                ticks[n.Id] = next.Value;
+                            }
                             state[n.Id] = forward ? n.After : n.Before;
                         }
                     }
@@ -225,7 +262,9 @@ namespace OpenUtau.Core.Format {
                         n.position=value.Tick;
                         n.tone=value.Pitch;
                         n.lyric=value.Lyric;
-                        Part.notes.Add(n);
+                        var ticks = forward ? step.Notes[i].AfterTicks : step.Notes[i].BeforeTicks;
+                        if (ticks.HasValue) n.duration = ticks.Value;
+                        if (step.Insert == null || step.Insert == forward) Part.notes.Add(n);
                     }
                     Part.Duration=forward ? step.AfterLength : step.BeforeLength;
                 }

@@ -126,9 +126,9 @@ namespace OpenUtau.Core.Format {
 
         internal static UProject ReadForMigration(string text,string path) => Deserialize(text,path,false,readOnlyMigration:true);
 
-        internal static UProject DeserializeDesktopCopy(string text,string path, System.Collections.Generic.HashSet<string> media) => Deserialize(text, path, true, media);
+        internal static UProject DeserializeDesktopCopy(string text,string path, System.Collections.Generic.HashSet<string> media, UtvHistory.Document? history = null) => Deserialize(text, path, true, media,history:history);
 
-        static UProject Deserialize(string text, string filePath, bool desktopCopy, System.Collections.Generic.HashSet<string>? media = null, bool readOnlyMigration = false) {
+        static UProject Deserialize(string text, string filePath, bool desktopCopy, System.Collections.Generic.HashSet<string>? media = null, bool readOnlyMigration = false,UtvHistory.Document? history = null) {
             UProject project;
             YamlMappingNode? tree = null;
             try {
@@ -174,6 +174,7 @@ namespace OpenUtau.Core.Format {
 
             project.FilePath = filePath;
             project.Saved = true;
+            if (desktopCopy) UtvHistory.RestoreTwinNotes(project,history,tree);
             project.PreserveMissingRendererSettings = desktopCopy;
             var waveNames = desktopCopy ? project.waveParts?.Select(w => (w,w.name)).ToArray() : null;
             project.AfterLoad();

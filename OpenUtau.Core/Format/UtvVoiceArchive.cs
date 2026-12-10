@@ -29,6 +29,80 @@ namespace OpenUtau.Core.Format {
             return records.Count == 0 ? null : records.ToArray();
         }
 
+        internal sealed record DetachedNote(Guid Part, Guid Id, string Yaml);
+
+        DetachedNote[]? ArchiveNotes(Step[] recorded) {
+            var references = recorded.Where(s => s.Insert.HasValue)
+                .SelectMany(s => s.Notes.Select(n => (s.Part,n.Id))).Distinct().ToArray();
+            if (references.Length == 0) return null;
+            var byPart = parts.ToDictionary(pair => pair.Value,pair => pair.Key);
+            var byNote = notes.ToDictionary(pair => pair.Value,pair => pair.Key);
+            return references.Where(r => !byPart[r.Part].notes.Contains(byNote[r.Id]))
+                .Select(r => new DetachedNote(r.Part,r.Id,UstxYaml.SerializeTree(NoteTree(byNote[r.Id])))).ToArray();
+        }
+
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UNote,NoteBinding> loadedTwinIds = new();
+
+        static string TwinImage(UProject project,UVoicePart part,UNote note) {
+            note.BeforeSave(project,project.tracks[part.trackNo],part);
+            return UstxYaml.SerializeTree(NoteTree(note));
+        }
+
+        // Equally timed, equally pitched notes may reorder in SortedSet after deserialization.
+        // Rehydrate each ambiguous cohort from its ID-keyed images before desktop validation.
+        internal static void RestoreTwinNotes(UProject project,Document? doc,YamlMappingNode? root) {
+            if (doc == null || doc.Version < 7) return;
+            foreach (var binding in doc.Parts.Where(p => p.Notes.Any(n => n.Image != null))) {
+                var part = project.voiceParts.Single(p => p.trackNo == binding.Track && p.position == binding.Tick && p.name == binding.Name);
+                var partNodes = root?["voice_parts"] as YamlSequenceNode ?? throw new InvalidDataException("Missing desktop voice parts.");
+                var rawNotes = (YamlSequenceNode)((YamlMappingNode)partNodes[project.voiceParts.IndexOf(part)])["notes"];
+                var desktopNotes = rawNotes.Cast<YamlMappingNode>().ToLookup(node => {
+                    var note = Yaml.DefaultDeserializer.Deserialize<UNote>(UstxYaml.SerializeTree(node));
+                    return (Value.Of(note),note.duration);
+                });
+                var originalNotes = part.notes.ToLookup(n => (Value.Of(n),n.duration));
+                var restoredTicks = binding.Notes.Where(n => n.Image != null).Select(n => n.Value.Tick).ToHashSet();
+                foreach (var note in part.notes.Where(n => !restoredTicks.Contains(n.position))) {
+                    var raw = desktopNotes[(Value.Of(note),note.duration)].Single();
+                    note.Unknown = null;
+                    UstxYaml.CaptureUnknown(raw,note);
+                }
+                foreach (var group in binding.Notes.Where(n => n.Image != null).GroupBy(n => (n.Value,n.Length))) {
+                    var old = originalNotes[group.Key];
+                    var images = desktopNotes[group.Key].ToList();
+                    var rebound = new List<UNote>();
+                    foreach (var n in group) {
+                        var node = UstxYaml.ParseTree(n.Image!);
+                        int match = images.FindIndex(image => image.Equals(node));
+                        if (match < 0) throw new InvalidDataException("Saved note images differ from the desktop project.");
+                        images.RemoveAt(match);
+                        var note = Yaml.DefaultDeserializer.Deserialize<UNote>(n.Image!);
+                        UstxYaml.CaptureUnknown(node,note);
+                        loadedTwinIds.Add(note,n);
+                        rebound.Add(note);
+                    }
+                    if (images.Count != 0) throw new InvalidDataException("Incomplete note image set.");
+                    foreach (var note in old) part.notes.Remove(note);
+                    foreach (var note in rebound) part.notes.Add(note);
+                }
+            }
+        }
+
+        static YamlMappingNode NoteTree(UNote note) {
+            var node = UstxYaml.ParseTree(Yaml.DefaultSerializer.Serialize(note));
+            UstxYaml.MergeInto(node,note);
+            return node;
+        }
+
+        static UNote ReadDetachedNote(string yaml,UProject project,UTrack track,UVoicePart part) {
+            var node = UstxYaml.ParseTree(yaml);
+            var note = Yaml.DefaultDeserializer.Deserialize<UNote>(yaml);
+            UstxYaml.CaptureUnknown(node,note);
+            note.AfterLoad(project,track,part);
+            if (!node.Equals(NoteTree(note))) throw new InvalidDataException("Cannot restore detached note losslessly. Save as USTXP.");
+            return note;
+        }
+
         static UVoicePart ReadVoice(UProject project,UTrack track,SavedVoice record) {
             var root = UstxYaml.ParseTree(record.Yaml);
             var part = Yaml.DefaultDeserializer.Deserialize<UVoicePart>(record.Yaml);
