@@ -174,6 +174,7 @@ namespace OpenUtau.Core.Format {
 
             project.FilePath = filePath;
             project.Saved = true;
+            project.PreserveMissingRendererSettings = desktopCopy;
             var waveNames = desktopCopy ? project.waveParts?.Select(w => (w,w.name)).ToArray() : null;
             project.AfterLoad();
             if (waveNames != null) foreach (var (wave,name) in waveNames) wave.name = name;

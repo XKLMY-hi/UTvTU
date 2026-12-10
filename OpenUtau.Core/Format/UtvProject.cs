@@ -81,7 +81,7 @@ namespace OpenUtau.Core.Format {
             }
             foreach (var part in project.parts.OfType<UVoicePart>()) {
                 string source = session?.PartId(part).ToString() ?? Id();
-                clips.Add(Id(), new { source, track = order[part.trackNo], anchor = "beat", tick = part.position });
+                clips.Add(session!.VoiceClipId(Guid.Parse(source)).ToString(), new { source, track = order[part.trackNo], anchor = "beat", tick = part.position });
                 sources.Add(source, new { kind = "singing", events = Array.Empty<object>(), notes = part.notes.Select(n =>
                     new { id = session?.NoteId(n).ToString() ?? Id(), tick = n.position, length = n.duration, pitch = n.tone, lyric = n.lyric }).ToArray() });
             }
@@ -125,12 +125,18 @@ namespace OpenUtau.Core.Format {
 
         static string DesktopYaml(UProject project, Dictionary<UWavePart,string>? embedded = null) {
             var oldPaths = project.parts.OfType<UWavePart>().ToDictionary(w => w,w => w.relativePath);
+            var missingSingerColors = project.tracks.Where(track => track.Singer?.Found != true)
+                .ToDictionary(track => track,track => track.VoiceColorNames);
             var oldBase = project.ustxVersion;
             var oldPlus = project.ustxpVersion;
             try {
                 project.ustxVersion = Ustx.kUstxVersion;
                 project.ustxpVersion = Ustxp.kUstxpVersion;
                 project.BeforeSave();
+                foreach (var pair in missingSingerColors) {
+                    pair.Key.VoiceColorNames = pair.Value;
+                    pair.Key.singer ??= pair.Key.Singer?.Name;
+                }
                 if (embedded != null) foreach (var wave in oldPaths.Keys) wave.relativePath = embedded[wave];
                 return Ustxp.SerializeForSave(project);
             } finally {
@@ -290,6 +296,34 @@ namespace OpenUtau.Core.Format {
             return order;
         }
 
+        static void ReconcileVoiceProjection(JsonObject body,JsonObject extension,UtvHistory.Document history,string[] activeTracks,UtvHistory session) {
+            var sources = body["sources"]!.AsObject();
+            var clips = body["clips"]!.AsObject();
+            var retained = extension["inactive_voices"]?.AsObject() ?? new JsonObject();
+            var hidden = (history.Inactive ?? Array.Empty<UtvHistory.SavedVoice>()).Select(v => v.Binding.Id.ToString()).ToHashSet();
+            foreach (var id in hidden.Where(sources.ContainsKey)) {
+                var clip = clips.Single(c => (string?)c.Value?["source"] == id);
+                retained[id] = new JsonObject { ["clipId"]=clip.Key, ["clip"]=clip.Value!.DeepClone(), ["source"]=sources[id]!.DeepClone() };
+                clips.Remove(clip.Key);
+                sources.Remove(id);
+            }
+            foreach (var part in history.Parts.Where(p => !sources.ContainsKey(p.Id.ToString()))) {
+                var id = part.Id.ToString();
+                if (retained[id] is JsonObject entry) {
+                    sources.Add(id,entry["source"]!.DeepClone());
+                    clips.Add((string)entry["clipId"]!,entry["clip"]!.DeepClone());
+                    retained.Remove(id);
+                } else {
+                    // A copy created while the track was absent has no active framework objects yet.
+                    sources.Add(id,JsonSerializer.SerializeToNode(new { kind="singing", events=Array.Empty<object>(),
+                        notes=part.Notes.Select(n => new {id=n.Id,tick=n.Value.Tick,length=n.Length,pitch=n.Value.Pitch,lyric=n.Value.Lyric}) }));
+                    clips.Add(session.VoiceClipId(part.Id).ToString(),JsonSerializer.SerializeToNode(new { source=id,track=activeTracks[part.Track],anchor="beat",tick=part.Tick }));
+                }
+            }
+            foreach (var stale in retained.Select(k => k.Key).Except(hidden).ToArray()) retained.Remove(stale);
+            if (retained.Count > 0 && retained.Parent == null) extension.Add("inactive_voices",retained);
+        }
+
         sealed class EditingFile {
             public required string Path;
             public required string Body;
@@ -305,6 +339,7 @@ namespace OpenUtau.Core.Format {
             var body = JsonNode.Parse(file.Body)!.AsObject();
             var extension = body[ExtensionKey]!.AsObject();
             body.Remove(ExtensionKey);
+            ReconcileVoiceProjection(body,extension,history,project.tracks.Select(t => session.TrackId(t).ToString()).ToArray(),session);
             foreach (var part in history.Parts) {
                 var source = body["sources"]![part.Id.ToString()]!;
                 var bindings = part.Notes.ToDictionary(n => n.Id.ToString());

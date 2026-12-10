@@ -81,6 +81,7 @@ namespace OpenUtau.Core.Ustx {
         public List<UWavePart>? waveParts;
 
         [YamlIgnore] public string FilePath { get; set; } = string.Empty;
+        [YamlIgnore] internal bool PreserveMissingRendererSettings { get; set; }
         [YamlIgnore] public bool Saved { get; set; } = false;
         [YamlIgnore] public int EndTick => parts.Count == 0 ? 0 : parts.Max(p => p.End);
 

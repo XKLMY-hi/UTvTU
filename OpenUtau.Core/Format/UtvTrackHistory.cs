@@ -8,7 +8,7 @@ using YamlDotNet.RepresentationModel;
 
 namespace OpenUtau.Core.Format {
     internal sealed partial class UtvHistory {
-        internal sealed record TrackEdit(Guid Id, int Index, bool Add, Guid[] Waves, Guid? Neighbor = null, bool Swap = false) {
+        internal sealed record TrackEdit(Guid Id, int Index, bool Add, Guid[] Waves, Guid? Neighbor = null, bool Swap = false, Guid[]? Voices = null) {
             internal void Verify(List<Guid> order, HashSet<Guid> present, Dictionary<Guid,WaveValue> states, bool forward) {
                 var previous = order.ToArray();
                 var owners = present.ToDictionary(clip => clip, clip => previous[states[clip].Track]);
@@ -58,18 +58,19 @@ namespace OpenUtau.Core.Format {
             }
             if (add ? index < 0 || index > project.tracks.Count :
                 cmd is not RemoveTrackCommand || index < 0 || index >= project.tracks.Count ||
-                project.parts.Any(part => part.trackNo == index && part is not UWavePart)) return false;
+                project.parts.Any(part => part.trackNo == index && part is not (UWavePart or UVoicePart))) return false;
             int adjacent = add ? index : index + 1;
             // The live plugin host indexes loaded effects by ordinal. Restrict history to saved slots
             // when insert/remove shifts other tracks until live-host remapping is verified.
             if (adjacent < project.tracks.Count && project.tracks.Skip(index).Any(t => t.VstSlots.Any(slot => slot.IsLoaded))) return false;
             Guid? neighbor = adjacent < project.tracks.Count ? TrackId(project.tracks[adjacent]) : null;
             var waves = cmd is RemoveTrackCommand remove
-                ? remove.removedParts.Cast<UWavePart>().Select(WaveId).ToArray() : Array.Empty<Guid>();
+                ? remove.removedParts.OfType<UWavePart>().Select(WaveId).ToArray() : Array.Empty<Guid>();
+            var voices = cmd is RemoveTrackCommand deletion ? deletion.removedParts.OfType<UVoicePart>().Select(PartId).ToArray() : null;
             if (!add && track.VstSlots.Any(slot => slot.IsLoaded))
                 Vst.VstPluginManager.Inst.SaveAllStates(index);
             cmd.Execute();
-            steps.Add(cmd,new Step(Guid.Empty,0,0,Array.Empty<Change>(),Track:new TrackEdit(TrackId(track),index,add,waves,neighbor)));
+            steps.Add(cmd,new Step(Guid.Empty,0,0,Array.Empty<Change>(),Track:new TrackEdit(TrackId(track),index,add,waves,neighbor,Voices:voices is { Length: > 0 } ? voices : null)));
             return true;
         }
 
@@ -79,7 +80,12 @@ namespace OpenUtau.Core.Format {
                 .Select(step => step.Track!.Id).ToHashSet();
             return trackIds.Where(pair => mentioned.Contains(pair.Value) && !p.tracks.Contains(pair.Key)).Select(pair => {
                 var track = pair.Key;
+                var colors = track.VoiceColorNames;
                 track.BeforeSave();
+                if (track.Singer?.Found != true) {
+                    track.VoiceColorNames = colors;
+                    track.singer ??= track.Singer?.Name;
+                }
                 var node = UstxYaml.ParseTree(Yaml.DefaultSerializer.Serialize(track));
                 if (track.Unknown != null)
                     foreach (var entry in track.Unknown.Entries)

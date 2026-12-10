@@ -179,7 +179,14 @@ namespace OpenUtau.Core.Ustx {
             if (RendererSettings == null) {
                 RendererSettings = new URenderSettings();
             }
-            RendererSettings.Validate(this);
+            if (project.PreserveMissingRendererSettings && Singer?.Found != true) {
+                // Resolve the runtime fallback while retaining the project settings for a missing bank.
+                var saved = (RendererSettings.renderer,RendererSettings.resampler,RendererSettings.wavtool);
+                RendererSettings.Validate(this);
+                (RendererSettings.renderer,RendererSettings.resampler,RendererSettings.wavtool) = saved;
+            } else {
+                RendererSettings.Validate(this);
+            }
             if (project.expressions.TryGetValue(Format.Ustx.CLR, out var descriptor)) {
                 if (VoiceColorExp == null && Singer != null && Singer.Found && Singer.Loaded) {
                     // 声库没有子库色时不要建 CLR 表达式：options 空数组 + max = -1 会让

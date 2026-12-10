@@ -123,7 +123,8 @@ namespace OpenUtau.Core.Format {
                 if (trackEdit.Swap) return new MoveTrackCommand(project,track,trackEdit.Index);
                 if (trackEdit.Add) return new AddTrackCommand(project,track);
                 return new RemoveTrackCommand(project,track) {
-                    removedParts = trackEdit.Waves.Select(id => (UPart)waveIds.Single(pair => pair.Value == id).Key).ToList()
+                    removedParts = trackEdit.Waves.Select(id => (UPart)waveIds.Single(pair => pair.Value == id).Key)
+                        .Concat((trackEdit.Voices ?? Array.Empty<Guid>()).Select(id => (UPart)parts.Single(pair => pair.Value == id).Key)).ToList()
                 };
             }
             if (step.Membership is { } membership) {
