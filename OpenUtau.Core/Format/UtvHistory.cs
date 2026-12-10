@@ -1,0 +1,164 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Text.Json.Nodes;
+using OpenUtau.Core.Ustx;
+
+namespace OpenUtau.Core.Format {
+    internal sealed class UtvHistory {
+        internal sealed record Value(int Tick, int Pitch, string Lyric) {
+            public static Value Of(UNote note) => new(note.position, note.tone, note.lyric);
+        }
+        internal sealed record NoteBinding(Guid Id, Value Value, int Length);
+        internal sealed record PartBinding(Guid Id, int Track, int Tick, string Name, int Length, NoteBinding[] Notes);
+        internal sealed record Change(Guid Id, Value Before, Value After);
+        internal sealed record Step(Guid Part, int BeforeLength, int AfterLength, Change[] Notes);
+        internal sealed record Gesture(string? Name, Step[] Steps);
+        internal sealed record Document(int Version, PartBinding[] Parts, Gesture[] Groups, int Cursor);
+
+        static readonly ConditionalWeakTable<UProject, UtvHistory> sessions = new();
+        readonly Dictionary<UVoicePart, Guid> parts = new();
+        readonly Dictionary<UNote, Guid> notes = new();
+        readonly ConditionalWeakTable<UCommand, Step> steps = new();
+        internal UCommandGroup[] Groups = Array.Empty<UCommandGroup>();
+        internal int Cursor;
+        bool unsupported;
+        internal static UtvHistory? For(UProject p) => sessions.TryGetValue(p, out var session) ? session : null;
+        static Guid Identity<T>(Dictionary<T, Guid> map, T item) where T : notnull {
+            if (!map.TryGetValue(item, out var id)) map.Add(item, id = Guid.NewGuid());
+            return id;
+        }
+        internal Guid PartId(UVoicePart part) => Identity(parts, part);
+        internal Guid NoteId(UNote note) => Identity(notes, note);
+
+        internal void Execute(UCommand cmd) {
+            if (cmd is not (MoveNoteCommand or ChangeNoteLyricCommand)) {
+                cmd.Execute();
+                unsupported = true;
+                return;
+            }
+            var edit = (NoteCommand)cmd;
+            var before = edit.Notes.Select(Value.Of).ToArray();
+            int length = edit.Part.Duration;
+            cmd.Execute();
+            var changes = edit.Notes.Select((n,i) => new Change(NoteId(n), before[i], Value.Of(n))).ToArray();
+            steps.Add(cmd,new Step(PartId(edit.Part),length,edit.Part.Duration,changes));
+        }
+
+        internal Document Capture(UProject p, UCommandGroup[] groups, int cursor) {
+            if (unsupported) throw new NotSupportedException("This session used an unsupported edit. Save your current work as USTXP.");
+            var bindings = p.parts.Cast<UVoicePart>().Select(part => new PartBinding(PartId(part),part.trackNo,
+                part.position,part.name,part.Duration,part.notes.Select(n => new NoteBinding(NoteId(n),Value.Of(n),n.duration)).ToArray())).ToArray();
+            var gestures = groups.Select(group => new Gesture(group.NameKey, group.Commands.Select(cmd =>
+                steps.TryGetValue(cmd,out var step) ? step : throw new NotSupportedException("Unsupported history group. Save as USTXP.")).ToArray())).ToArray();
+            var doc = new Document(1, bindings, gestures, cursor);
+            Bind(p,doc); // Check identity and both replay directions before publishing a new copy.
+            return doc;
+        }
+
+        internal static void Attach(UProject p, Document? doc) => sessions.Add(p,doc == null ? new UtvHistory() : Bind(p,doc));
+        internal static void ValidateProjection(Document doc, JsonObject body) {
+            var sources = body["sources"]!.AsObject();
+            var clips = body["clips"]!.AsObject().Select(c => c.Value!).ToLookup(c => (string)c["source"]!);
+            var order = body["order"]!.AsArray();
+            if (doc.Parts.Length != sources.Count) throw new InvalidDataException("Incomplete UTV source identities.");
+            foreach (var part in doc.Parts) {
+                string id = part.Id.ToString();
+                var clip = clips[id].Single();
+                if ((int)clip["tick"]! != part.Tick || (string)clip["track"]! != (string)order[part.Track]!)
+                    throw new InvalidDataException("UTV source binding differs from the arrangement.");
+                var notes = sources[id]!["notes"]!.AsArray().ToDictionary(n => (string)n!["id"]!);
+                if (notes.Count != part.Notes.Length) throw new InvalidDataException("Incomplete UTV note identities.");
+                foreach (var binding in part.Notes) {
+                    var note = notes[binding.Id.ToString()]!;
+                    if ((int)note["length"]! != binding.Length ||
+                        new Value((int)note["tick"]!, (int)note["pitch"]!, (string)note["lyric"]!) != binding.Value)
+                        throw new InvalidDataException("UTV note identity differs from the arrangement.");
+                }
+            }
+        }
+        static UtvHistory Bind(UProject p, Document doc) {
+            if (doc.Version != 1 || doc.Cursor < 0 || doc.Cursor > doc.Groups.Length)
+                throw new InvalidDataException("Unsupported UTV history version or cursor.");
+            var history = new UtvHistory();
+            var byPart = new Dictionary<Guid,UVoicePart>();
+            var byNote = new Dictionary<Guid,UNote>();
+            var owners = new Dictionary<Guid,Guid>();
+            var lengths = new Dictionary<Guid,int>();
+            var values = new Dictionary<Guid,Value>();
+            var projectParts = p.parts.OfType<UVoicePart>().ToLookup(x => (x.trackNo,x.position,x.name));
+            foreach (var part in doc.Parts) {
+                var matches = projectParts[(part.Track,part.Tick,part.Name)].ToArray();
+                if (matches.Length != 1) throw new InvalidDataException("Ambiguous or missing UTV part identity.");
+                var actual = matches[0];
+                if (part.Length != actual.Duration || part.Notes.Length != actual.notes.Count)
+                    throw new InvalidDataException("UTV part differs from the saved history.");
+                history.parts.Add(actual,part.Id);
+                byPart.Add(part.Id,actual);
+                lengths.Add(part.Id,part.Length);
+                var lookup = actual.notes.ToLookup(n => (Value.Of(n),n.duration));
+                foreach (var n in part.Notes) {
+                    var candidates = lookup[(n.Value,n.Length)].ToArray();
+                    if (candidates.Length != 1) throw new InvalidDataException("Ambiguous or missing UTV note identity.");
+                    history.notes.Add(candidates[0],n.Id);
+                    byNote.Add(n.Id,candidates[0]);
+                    owners.Add(n.Id,part.Id);
+                    values.Add(n.Id,n.Value);
+                }
+            }
+            if (history.parts.Count != p.parts.Count) throw new InvalidDataException("Incomplete part map.");
+            void Verify(IEnumerable<Gesture> groups, bool forward) {
+                var state = new Dictionary<Guid,Value>(values);
+                var duration = new Dictionary<Guid,int>(lengths);
+                foreach (var group in groups) {
+                    if (group.Steps.Length == 0) throw new InvalidDataException("Empty history gesture.");
+                    foreach (var s in forward ? group.Steps.AsEnumerable() : group.Steps.Reverse()) {
+                        if (duration[s.Part] != (forward ? s.BeforeLength : s.AfterLength)) throw new InvalidDataException("Invalid part history.");
+                        duration[s.Part] = forward ? s.AfterLength : s.BeforeLength;
+                        foreach (var n in s.Notes) {
+                            if (owners[n.Id] != s.Part || state[n.Id] != (forward ? n.Before : n.After))
+                                throw new InvalidDataException("Invalid note history.");
+                            state[n.Id] = forward ? n.After : n.Before;
+                        }
+                    }
+                }
+            }
+            Verify(doc.Groups.Take(doc.Cursor).Reverse(),false);
+            Verify(doc.Groups.Skip(doc.Cursor),true);
+            history.Groups = doc.Groups.Select(g => {
+                var group = new UCommandGroup(g.Name,true);
+                foreach (var step in g.Steps) {
+                    var cmd = new Replay(byPart[step.Part],step.Notes.Select(n => byNote[n.Id]),step);
+                    history.steps.Add(cmd,step);
+                    group.Commands.Add(cmd);
+                }
+                return group;
+            }).ToArray();
+            history.Cursor = doc.Cursor;
+            return history;
+        }
+        sealed class Replay : NoteCommand {
+            readonly Step step;
+            internal Replay(UVoicePart part,IEnumerable<UNote> notes,Step step) : base(part,notes) { this.step=step; }
+            void Apply(bool forward) {
+                lock (Part) {
+                    for (int i=0;i<Notes.Length;i++) {
+                        var n=Notes[i];
+                        var value=forward ? step.Notes[i].After : step.Notes[i].Before;
+                        Part.notes.Remove(n);
+                        n.position=value.Tick;
+                        n.tone=value.Pitch;
+                        n.lyric=value.Lyric;
+                        Part.notes.Add(n);
+                    }
+                    Part.Duration=forward ? step.AfterLength : step.BeforeLength;
+                }
+            }
+            public override void Execute() => Apply(true);
+            public override void Unexecute() => Apply(false);
+            public override string ToString() => "Edit singing notes";
+        }
+    }
+}

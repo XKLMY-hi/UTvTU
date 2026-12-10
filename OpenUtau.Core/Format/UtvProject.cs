@@ -13,7 +13,8 @@ namespace OpenUtau.Core.Format {
     /// <summary>Explicit desktop copy of a singing arrangement in the experimental schema-3 directory.</summary>
     public static class UtvProject {
         const int Magic = 0x55545631;
-        const string ExtensionKey = "utvtu_desktop_v1";
+        const string LegacyExtensionKey = "utvtu_desktop_v1";
+        const string ExtensionKey = "utvtu_desktop_v2";
         static string Id() => Guid.NewGuid().ToString();
         static string Digest(JsonObject body) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(body.ToJsonString())));
 
@@ -23,6 +24,10 @@ namespace OpenUtau.Core.Format {
             if (Directory.Exists(directory) || File.Exists(directory)) throw new IOException("Choose a new project directory.");
             if (project.parts.Any(p => p is not UVoicePart))
                 throw new NotSupportedException("UTV desktop copies currently support singing parts only. Save audio projects as USTXP.");
+            var session = UtvHistory.For(project);
+            var history = session == null
+                ? (session = new UtvHistory()).Capture(project, Array.Empty<UCommandGroup>(), 0)
+                : DocManager.Inst.CaptureUtvHistory(project, session);
             string root = Id();
             var tracks = new Dictionary<string, object>();
             var clips = new Dictionary<string, object>();
@@ -38,10 +43,10 @@ namespace OpenUtau.Core.Format {
                 routes.Add(Id(), new { source = channel, target = root, role = "output" });
             }
             foreach (var part in project.parts.Cast<UVoicePart>()) {
-                string source = Id();
+                string source = session?.PartId(part).ToString() ?? Id();
                 clips.Add(Id(), new { source, track = order[part.trackNo], anchor = "beat", tick = part.position });
                 sources.Add(source, new { kind = "singing", events = Array.Empty<object>(), notes = part.notes.Select(n =>
-                    new { id = Id(), tick = n.position, length = n.duration, pitch = n.tone, lyric = n.lyric }).ToArray() });
+                    new { id = session?.NoteId(n).ToString() ?? Id(), tick = n.position, length = n.duration, pitch = n.tone, lyric = n.lyric }).ToArray() });
             }
             var body = JsonSerializer.SerializeToNode(new { schema = 3, id = Id(), ppq = project.resolution,
                 tempos = project.tempos.Select(t => new double[] { t.position, t.bpm }),
@@ -61,7 +66,7 @@ namespace OpenUtau.Core.Format {
                 project.ustxpVersion = oldPlus;
                 project.AfterSave();
             }
-            body[ExtensionKey] = new JsonObject { ["projection"] = Digest(body), ["yaml"] = yaml };
+            body[ExtensionKey] = new JsonObject { ["projection"] = Digest(body), ["yaml"] = yaml, ["history"] = JsonSerializer.SerializeToNode(history) };
             var stage = Path.Combine(Path.GetDirectoryName(directory)!, ".utv-" + Id());
             Directory.CreateDirectory(stage);
             try {
@@ -92,12 +97,19 @@ namespace OpenUtau.Core.Format {
             db.Run("PRAGMA trusted_schema=OFF");
             if (db.Read("PRAGMA application_id") != Magic.ToString() || db.Read("PRAGMA user_version") != "3")
                 throw new InvalidDataException("Unsupported UTV format or version.");
+            if (db.Read("SELECT count(*) FROM timeline") != "1" || db.Read("SELECT cursor FROM head") != "0")
+                throw new NotSupportedException("This project contains framework revisions. Open it in the UTV framework.");
             var body = JsonNode.Parse(db.Read("SELECT body FROM head JOIN timeline ON pos=cursor JOIN revision ON revision.id=timeline.id"))!.AsObject();
-            var ext = body[ExtensionKey]?.AsObject() ?? throw new NotSupportedException("This UTV has no desktop fidelity data. Open it in the UTV framework.");
-            body.Remove(ExtensionKey);
+            var key = body.ContainsKey(ExtensionKey) ? ExtensionKey : LegacyExtensionKey;
+            var ext = body[key]?.AsObject() ?? throw new NotSupportedException("This UTV has no desktop fidelity data. Open it in the UTV framework.");
+            body.Remove(key);
             if ((string?)ext["projection"] != Digest(body))
                 throw new NotSupportedException("The arrangement was changed by another editor. Its desktop snapshot is no longer current.");
             var p = Ustxp.DeserializeDesktopCopy((string?)ext["yaml"] ?? throw new InvalidDataException("Missing desktop data."));
+            var history = key == LegacyExtensionKey ? null : ext["history"]?.Deserialize<UtvHistory.Document>()
+                ?? throw new InvalidDataException("Missing UTV history.");
+            if (history != null) UtvHistory.ValidateProjection(history, body);
+            UtvHistory.Attach(p, history);
             p.FilePath = string.Empty;
             p.Saved = false;
             return p;

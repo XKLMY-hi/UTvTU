@@ -186,6 +186,11 @@ namespace OpenUtau.Core {
             }
         }
 
+        internal Format.UtvHistory.Document CaptureUtvHistory(UProject project, Format.UtvHistory history) {
+            if (Project != project || HasOpenUndoGroup) throw new InvalidOperationException("Finish the active gesture before saving UTV history.");
+            return history.Capture(project, undoQueue.Concat(redoQueue.Reverse()).ToArray(), undoQueue.Count);
+        }
+
         public UCommandGroup? ActiveUndoGroup => undoGroup;
 
         /// <summary>
@@ -307,6 +312,11 @@ namespace OpenUtau.Core {
                     savedPoint = null;
                     autosavedPoint = null;
                     Project = notification.project;
+                    if (Format.UtvHistory.For(Project) is { } history) {
+                        foreach (var group in history.Groups.Take(history.Cursor)) undoQueue.AddToBack(group);
+                        foreach (var group in history.Groups.Skip(history.Cursor).Reverse()) redoQueue.AddToBack(group);
+                        savedPoint = undoQueue.LastOrDefault();
+                    }
                     playPosTick = 0;
                     rangeStartTick = 0;
                     rangeEndTick = 0;
@@ -347,7 +357,8 @@ namespace OpenUtau.Core {
             var commandProject = Project;
             commandGroup.Commands.Add(cmd);
             lock (commandProject) {
-                cmd.Execute();
+                if (Format.UtvHistory.For(commandProject) is { } history) history.Execute(cmd);
+                else cmd.Execute();
             }
             if (!cmd.Silent) {
                 Log.Information($"ExecuteCmd {cmd}");
