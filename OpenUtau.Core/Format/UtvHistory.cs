@@ -49,7 +49,7 @@ namespace OpenUtau.Core.Format {
 
         internal Document Capture(UProject p, UCommandGroup[] groups, int cursor) {
             if (unsupported) throw new NotSupportedException("This session used an unsupported edit. Save your current work as USTXP.");
-            var bindings = p.parts.Cast<UVoicePart>().Select(part => new PartBinding(PartId(part),part.trackNo,
+            var bindings = p.parts.OfType<UVoicePart>().Select(part => new PartBinding(PartId(part),part.trackNo,
                 part.position,part.name,part.Duration,part.notes.Select(n => new NoteBinding(NoteId(n),Value.Of(n),n.duration)).ToArray())).ToArray();
             var gestures = groups.Select(group => new Gesture(group.NameKey, group.Commands.Select(cmd =>
                 steps.TryGetValue(cmd,out var step) ? step : throw new NotSupportedException("Unsupported history group. Save as USTXP.")).ToArray())).ToArray();
@@ -63,7 +63,7 @@ namespace OpenUtau.Core.Format {
             var sources = body["sources"]!.AsObject();
             var clips = body["clips"]!.AsObject().Select(c => c.Value!).ToLookup(c => (string)c["source"]!);
             var order = body["order"]!.AsArray();
-            if (doc.Parts.Length != sources.Count) throw new InvalidDataException("Incomplete UTV source identities.");
+            if (doc.Parts.Length != sources.Count(s => (string?)s.Value?["kind"] == "singing")) throw new InvalidDataException("Incomplete UTV source identities.");
             foreach (var part in doc.Parts) {
                 string id = part.Id.ToString();
                 var clip = clips[id].Single();
@@ -108,7 +108,7 @@ namespace OpenUtau.Core.Format {
                     values.Add(n.Id,n.Value);
                 }
             }
-            if (history.parts.Count != p.parts.Count) throw new InvalidDataException("Incomplete part map.");
+            if (history.parts.Count != p.parts.OfType<UVoicePart>().Count()) throw new InvalidDataException("Incomplete part map.");
             void Verify(IEnumerable<Gesture> groups, bool forward) {
                 var state = new Dictionary<Guid,Value>(values);
                 var duration = new Dictionary<Guid,int>(lengths);

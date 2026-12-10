@@ -7,10 +7,85 @@ using OpenUtau.Core.Ustx;
 using Xunit;
 
 namespace OpenUtau.Test.Format {
+    [CollectionDefinition("UtvDesktop", DisableParallelization = true)]
+    public class UtvDesktopCollection { }
+
+    [Collection("UtvDesktop")]
     public class UtvProjectTests {
+        [Fact]
+        public void ReadOnlyMigrationEmbedsWaveAndSurvivesRelocation() {
+            if (!OperatingSystem.IsWindows()) return;
+            using var dispatcher = OpenUtau.Test.TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel: true, installScheduler: false);
+            var folder = Directory.CreateTempSubdirectory("utv-audio-");
+            try {
+                var origin = Path.Combine(folder.FullName,"legacy.ustxp");
+                var fixture = Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp");
+                File.WriteAllText(origin,File.ReadAllText(fixture).Replace("0.10","0.11") + "\nfuture_field: preserved\n");
+                var original = File.ReadAllBytes(origin);
+                var target = Path.Combine(folder.FullName,"converted");
+                Assert.Throws<FileNotFoundException>(() => UtvProject.ConvertUstxp(origin,target,out _));
+                Assert.False(Directory.Exists(target));
+                var backing = Directory.CreateDirectory(Path.Combine(folder.FullName,"backing"));
+                var audio = Path.Combine(backing.FullName,"track.wav");
+                using (var writer = new NAudio.Wave.WaveFileWriter(audio,new NAudio.Wave.WaveFormat(44100,16,1)))
+                    writer.Write(new byte[88200],0,88200);
+                UtvProject.ConvertUstxp(origin,target,out var report);
+                Assert.Contains("project.future_field",report);
+                Assert.Contains("0.11",report);
+                Assert.Equal(original,File.ReadAllBytes(origin));
+                Assert.False(File.Exists(origin + ".bak"));
+                var moved = Path.Combine(folder.FullName,"relocated");
+                Directory.Move(target,moved);
+                var manifest = Path.Combine(moved,"project.utv");
+                var reopened = Formats.ReadProject(new[]{manifest})!;
+                var manager = DocManager.Inst;
+                var previous = manager.Project;
+                try {
+                    manager.ExecuteCmd(new LoadProjectNotification(reopened));
+                    var singing = reopened.parts.OfType<UVoicePart>().First();
+                    manager.StartUndoGroup();
+                    manager.ExecuteCmd(new ChangeNoteLyricCommand(singing,singing.notes.First(),"converted"));
+                    manager.EndUndoGroup();
+                    manager.ExecuteCmd(new SaveProjectNotification(""));
+                    Assert.True(manager.ChangesSaved);
+                    var saved = Formats.ReadProject(new[]{manifest})!;
+                    Assert.Contains(saved.parts.OfType<UVoicePart>().First().notes,n => n.lyric == "converted");
+                    Assert.Contains("future_field",Ustxp.SerializeForSave(saved));
+                    var stale = Formats.ReadProject(new[]{manifest})!;
+                    manager.StartUndoGroup();
+                    manager.ExecuteCmd(new ChangeNoteLyricCommand(singing,singing.notes.First(),"newer"));
+                    manager.EndUndoGroup();
+                    manager.ExecuteCmd(new SaveProjectNotification(""));
+                    manager.ExecuteCmd(new LoadProjectNotification(stale));
+                    Assert.Throws<IOException>(() => UtvProject.SaveExisting(manifest,stale));
+                    Assert.Contains(Formats.ReadProject(new[]{manifest})!.parts.OfType<UVoicePart>().First().notes,n => n.lyric == "newer");
+                    manager.StartUndoGroup();
+                    manager.ExecuteCmd(TrackMixCommands.Volume(stale.tracks[0],-6));
+                    manager.EndUndoGroup();
+                    Assert.Throws<NotSupportedException>(() => UtvProject.SaveExisting(manifest,stale));
+                    var fallback = Path.Combine(folder.FullName,"fallback.ustxp");
+                    manager.ExecuteCmd(new SaveProjectNotification(fallback));
+                    Assert.Equal(-6,Ustxp.Load(fallback).tracks[0].Volume);
+                } finally {
+                    if (previous != null) manager.ExecuteCmd(new LoadProjectNotification(previous));
+                }
+                var wave = reopened.parts.OfType<UWavePart>().Single();
+                Assert.Equal(File.ReadAllBytes(audio),File.ReadAllBytes(wave.FilePath));
+                Assert.StartsWith(Path.Combine(moved,"media"),wave.FilePath);
+                Assert.Equal(("track.wav",100,10,20),(wave.name,wave.trim,wave.fadein,wave.fadeout));
+                var old = Ustxp.ReadForMigration(File.ReadAllText(origin),origin);
+                Assert.Equal(old.tracks.Select(t => (t.Volume,t.Pan,t.Mute,t.Solo)),reopened.tracks.Select(t => (t.Volume,t.Pan,t.Mute,t.Solo)));
+                File.Move(wave.FilePath,wave.FilePath+".unavailable");
+                var missing = Formats.ReadProject(new[]{manifest})!.parts.OfType<UWavePart>().Single();
+                Assert.StartsWith("[Missing]",missing.DisplayName);
+                Assert.Equal(wave.FilePath,missing.FilePath);
+            } finally { folder.Delete(true); }
+        }
+
         [Fact]
         public void ReopenRestoresTheGestureCursorAndSameTickNoteIdentity() {
             if (!OperatingSystem.IsWindows()) return;
+            using var dispatcher = OpenUtau.Test.TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel: true, installScheduler: false);
             var folder = Directory.CreateTempSubdirectory("utv-gesture-");
             var manager = DocManager.Inst;
             var previous = manager.Project;
@@ -44,7 +119,12 @@ namespace OpenUtau.Test.Format {
                 manager.EndUndoGroup();
                 manager.Undo();
                 manager.Undo();
-                string middle = UtvProject.CreateCopy(Path.Combine(folder.FullName,"middle"),p);
+                Assert.Throws<IOException>(() => UtvProject.SaveExisting(first,p,() => throw new IOException("interrupted")));
+                var unchanged = UtvProject.OpenCopy(first);
+                Assert.DoesNotContain(unchanged.parts.OfType<UVoicePart>().Single().notes,n => n.lyric == "alpha");
+                manager.ExecuteCmd(new SaveProjectNotification(""));
+                Assert.True(manager.ChangesSaved);
+                string middle = first;
                 Formats.LoadProject(new[] {first});
                 Formats.LoadProject(new[] {middle});
                 part = manager.Project.parts.OfType<UVoicePart>().First();
@@ -88,13 +168,14 @@ namespace OpenUtau.Test.Format {
         [Fact]
         public void DesktopCopyReopensThroughTheProjectDispatcher() {
             if (!OperatingSystem.IsWindows()) return;
+            using var dispatcher = OpenUtau.Test.TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel: true, installScheduler: false);
             var folder = Directory.CreateTempSubdirectory("utv-desktop-test-");
             try {
                 var fixture = Path.Combine(AppContext.BaseDirectory, "Files", "Format", "upstream-v0.10.ustxp");
                 var source = File.ReadAllBytes(fixture);
                 var p = Formats.ReadProject(new[] { fixture })!;
                 var path = Path.Combine(folder.FullName, "Song.utv");
-                Assert.Throws<NotSupportedException>(() => UtvProject.CreateCopy(path, p));
+                Assert.Throws<FileNotFoundException>(() => UtvProject.CreateCopy(path, p));
                 p.parts.RemoveAll(part => part is UWavePart);
                 var file = UtvProject.CreateCopy(path, p);
                 var result = Formats.ReadProject(new[] { file })!;
@@ -103,8 +184,8 @@ namespace OpenUtau.Test.Format {
                 Assert.Equal(p.parts.OfType<UVoicePart>().SelectMany(part => part.notes).Select(n => (n.tone, n.position, n.duration, n.lyric)),
                     result.parts.OfType<UVoicePart>().SelectMany(part => part.notes).Select(n => (n.tone, n.position, n.duration, n.lyric)));
                 Assert.Equal(p.tracks[0].Volume, result.tracks[0].Volume);
-                Assert.Equal(string.Empty, result.FilePath);
-                Assert.False(result.Saved);
+                Assert.Equal(file, result.FilePath);
+                Assert.True(result.Saved);
                 Assert.Equal(fixture, p.FilePath);
                 Assert.Equal(source, File.ReadAllBytes(fixture));
                 var original = File.ReadAllBytes(file);

@@ -124,9 +124,11 @@ namespace OpenUtau.Core.Format {
             return Deserialize(File.ReadAllText(filePath, Encoding.UTF8), filePath, false);
         }
 
-        internal static UProject DeserializeDesktopCopy(string text) => Deserialize(text, string.Empty, true);
+        internal static UProject ReadForMigration(string text,string path) => Deserialize(text,path,false,readOnlyMigration:true);
 
-        static UProject Deserialize(string text, string filePath, bool desktopCopy) {
+        internal static UProject DeserializeDesktopCopy(string text,string path, System.Collections.Generic.HashSet<string> media) => Deserialize(text, path, true, media);
+
+        static UProject Deserialize(string text, string filePath, bool desktopCopy, System.Collections.Generic.HashSet<string>? media = null, bool readOnlyMigration = false) {
             UProject project;
             YamlMappingNode? tree = null;
             try {
@@ -147,9 +149,24 @@ namespace OpenUtau.Core.Format {
                 Log.Warning(ex, "Failed to capture unknown keys; the file will still load.");
             }
 
-            if (desktopCopy && (project.waveParts?.Count > 0 || project.ustxVersion != Ustx.kUstxVersion ||
+            if (desktopCopy && (project.ustxVersion != Ustx.kUstxVersion ||
                 project.ustxpVersion != kUstxpVersion)) {
                 throw new InvalidDataException("Unsupported desktop copy payload.");
+            }
+
+            if (desktopCopy && project.waveParts != null) {
+                foreach (var wave in project.waveParts) {
+                    var relative = wave.relativePath?.Replace('\\','/');
+                    string hash = relative?.StartsWith("media/",StringComparison.Ordinal) == true ? relative.Substring(6) : "";
+                    if (hash.Length != 64 || hash.Any(c => !Uri.IsHexDigit(c)) || media?.Contains(hash) != true)
+                        throw new InvalidDataException("Invalid embedded audio reference.");
+                    var path = Path.Combine(Path.GetDirectoryName(filePath)!,relative!);
+                    if (File.Exists(path)) {
+                        using var stream = File.OpenRead(path);
+                        if (!Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream)).Equals(hash,StringComparison.OrdinalIgnoreCase))
+                            throw new InvalidDataException("Embedded audio checksum mismatch.");
+                    }
+                }
             }
 
             // Register default expressions
@@ -157,7 +174,9 @@ namespace OpenUtau.Core.Format {
 
             project.FilePath = filePath;
             project.Saved = true;
+            var waveNames = desktopCopy ? project.waveParts?.Select(w => (w,w.name)).ToArray() : null;
             project.AfterLoad();
+            if (waveNames != null) foreach (var (wave,name) in waveNames) wave.name = name;
             project.ValidateFull();
 
             // 版本墙（W27）：比我们新 ⇒ warning + 备份 + 尽力读
@@ -167,7 +186,7 @@ namespace OpenUtau.Core.Format {
                     $"(file ustx_version={project.ustxVersion}, ours={Ustx.kUstxVersion}). " +
                     "Attempting best-effort load; unmodeled fields are preserved by unknown-key passthrough. " +
                     "Backup kept at .bak");
-                BackupOnce(filePath);
+                if (!readOnlyMigration) BackupOnce(filePath);
             }
 
             // 迁移阶梯（一张可查的表，见 UstxMigrations）

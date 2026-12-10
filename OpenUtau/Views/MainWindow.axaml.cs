@@ -474,6 +474,20 @@ namespace OpenUtau.App.Views {
             }
         }
 
+        async void OnMenuUtvConvert(object sender, RoutedEventArgs args) {
+            try {
+                var source = await FilePicker.OpenFileAboutProject(this,"menu.file.utvconvert",FilePicker.USTXP);
+                if (string.IsNullOrEmpty(source)) return;
+                var target = await FilePicker.SaveFile(this,"menu.file.utvcopy",FilePicker.UTV);
+                if (string.IsNullOrEmpty(target)) return;
+                var file = UtvProject.ConvertUstxp(source,target,out var report);
+                await MessageBox.Show(this,ThemeManager.GetString("utv.migration.result") + "\n" + report + "\n" + file,
+                    "UTV",MessageBox.MessageBoxButtons.Ok);
+            } catch (Exception ex) {
+                DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(ex));
+            }
+        }
+
         async void OnMenuUtvCopy(object sender, RoutedEventArgs args) {
             var project = DocManager.Inst.Project;
             try {

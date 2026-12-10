@@ -18,12 +18,49 @@ namespace OpenUtau.Core.Format {
         static string Id() => Guid.NewGuid().ToString();
         static string Digest(JsonObject body) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(body.ToJsonString())));
 
+        public static string ConvertUstxp(string source,string directory,out string report) {
+            source = Path.GetFullPath(source);
+            if (!string.Equals(Path.GetExtension(source),".ustxp",StringComparison.OrdinalIgnoreCase))
+                throw new InvalidDataException("Select a USTXP project.");
+            var bytes = File.ReadAllBytes(source);
+            var text = new UTF8Encoding(false,true).GetString(bytes).TrimStart((char)0xfeff);
+            var project = Ustxp.ReadForMigration(text,source);
+            var tree = UstxYaml.ParseTree(text);
+            string? VersionOf(string key) => tree.Children.TryGetValue(key,out var node) ? node.ToString() : null;
+            var fields = new List<string>();
+            void NoteFields(IUnknownYamlHolder owner,string path) {
+                if (owner.Unknown != null) fields.AddRange(owner.Unknown.Entries.Keys.Select(k => path + "." + k));
+            }
+            NoteFields(project,"project");
+            for (int i=0;i<project.tracks.Count;i++) NoteFields(project.tracks[i],$"tracks[{i}]");
+            for (int i=0;i<project.parts.Count;i++) {
+                var part=project.parts[i];
+                NoteFields(part,$"parts[{i}]");
+                if (part is UVoicePart voice) {
+                    int j=0;
+                    foreach (var note in voice.notes) NoteFields(note,$"parts[{i}].notes[{j++}]");
+                }
+            }
+            report = $"USTX {VersionOf("ustx_version")}, USTXP {VersionOf("ustxp_version") ?? "—"}";
+            if (fields.Count > 0) report += "\n" + string.Join(", ",fields);
+            return CreateCopy(directory,project,new JsonObject {
+                ["ustx_version"]=VersionOf("ustx_version"), ["ustxp_version"]=VersionOf("ustxp_version"),
+                ["desktop_extension_fields"]=JsonSerializer.SerializeToNode(fields),
+                ["format"]="ustxp", ["source_sha256"]=Convert.ToHexString(SHA256.HashData(bytes)),
+                ["original_base64"]=Convert.ToBase64String(bytes)
+            });
+        }
         public static string CreateCopy(string directory, UProject project) {
+            JsonNode? provenance = files.TryGetValue(project,out var owner) ?
+                JsonNode.Parse(owner.Body)?[ExtensionKey]?["migration"]?.DeepClone() : null;
+            return CreateCopy(directory,project,provenance);
+        }
+        static string CreateCopy(string directory, UProject project, JsonNode? provenance) {
             if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Experimental UTV requires Windows SQLite.");
             directory = Path.GetFullPath(directory);
             if (Directory.Exists(directory) || File.Exists(directory)) throw new IOException("Choose a new project directory.");
-            if (project.parts.Any(p => p is not UVoicePart))
-                throw new NotSupportedException("UTV desktop copies currently support singing parts only. Save audio projects as USTXP.");
+            if (project.parts.Any(p => p is not (UVoicePart or UWavePart)))
+                throw new NotSupportedException("This part type cannot be saved as UTV. Save the project as USTXP.");
             var session = UtvHistory.For(project);
             var history = session == null
                 ? (session = new UtvHistory()).Capture(project, Array.Empty<UCommandGroup>(), 0)
@@ -39,38 +76,61 @@ namespace OpenUtau.Core.Format {
                 var t = project.tracks[i];
                 string channel = Id();
                 tracks.Add(order[i], new { name = t.TrackName, channel });
-                channels.Add(channel, new { role = "track" });
+                channels.Add(channel, new { role = "track", volume_db = t.Volume, pan = t.Pan, mute = t.Mute, solo = t.Solo });
                 routes.Add(Id(), new { source = channel, target = root, role = "output" });
             }
-            foreach (var part in project.parts.Cast<UVoicePart>()) {
+            foreach (var part in project.parts.OfType<UVoicePart>()) {
                 string source = session?.PartId(part).ToString() ?? Id();
                 clips.Add(Id(), new { source, track = order[part.trackNo], anchor = "beat", tick = part.position });
                 sources.Add(source, new { kind = "singing", events = Array.Empty<object>(), notes = part.notes.Select(n =>
                     new { id = session?.NoteId(n).ToString() ?? Id(), tick = n.position, length = n.duration, pitch = n.tone, lyric = n.lyric }).ToArray() });
             }
+            var media = new Dictionary<string,string>();
+            var wavePaths = new Dictionary<UWavePart,string>();
+            var resources = new Dictionary<string,object>();
+            var audioSources = new Dictionary<string,string>();
+            foreach (var wave in project.parts.OfType<UWavePart>()) {
+                if (string.IsNullOrWhiteSpace(wave.FilePath)) throw new NotSupportedException("Audio has no source reference.");
+                if (!File.Exists(wave.FilePath))
+                    throw new FileNotFoundException("Relink missing audio before converting this project.",wave.FilePath);
+                using var stream = File.OpenRead(wave.FilePath);
+                using var reader = new BinaryReader(stream, Encoding.UTF8, true);
+                if (Encoding.ASCII.GetString(reader.ReadBytes(4)) != "RIFF" || stream.Length < 12)
+                    throw new NotSupportedException("Embedding currently requires RIFF/WAVE media.");
+                stream.Position = 8;
+                if (Encoding.ASCII.GetString(reader.ReadBytes(4)) != "WAVE") throw new InvalidDataException("Not WAVE audio.");
+                stream.Position = 0;
+                string hash = Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
+                media.TryAdd(hash,wave.FilePath);
+                wavePaths.Add(wave,"media/" + hash);
+                if (!audioSources.TryGetValue(hash,out var source)) {
+                    string resource = Id();
+                    source = Id();
+                    resources.Add(resource,new { mode = "embedded", sha256 = hash });
+                    sources.Add(source,new { kind = "audio", resource });
+                    audioSources.Add(hash,source);
+                }
+                clips.Add(Id(),new { source, track = order[wave.trackNo], anchor = "beat", tick = wave.position,
+                    skip_ticks = wave.skip, trim_ticks = wave.trim, fadein_ticks = wave.fadein, fadeout_ticks = wave.fadeout });
+            }
             var body = JsonSerializer.SerializeToNode(new { schema = 3, id = Id(), ppq = project.resolution,
                 tempos = project.tempos.Select(t => new double[] { t.position, t.bpm }),
                 meters = project.timeSignatures.Select(m => new[] { project.timeAxis.BarBeatToTickPos(m.barPosition, 0), m.beatPerBar, m.beatUnit }),
-                tracks, clips, sources, order, resources = new JsonObject(), automation = new JsonObject(),
+                tracks, clips, sources, order, resources, automation = new JsonObject(),
                 mixer = new { master = root, channels, routes, devices = new JsonObject() } })!.AsObject();
-            var oldBase = project.ustxVersion;
-            var oldPlus = project.ustxpVersion;
-            string yaml;
-            try {
-                project.ustxVersion = Ustx.kUstxVersion;
-                project.ustxpVersion = Ustxp.kUstxpVersion;
-                project.BeforeSave();
-                yaml = Ustxp.SerializeForSave(project);
-            } finally {
-                project.ustxVersion = oldBase;
-                project.ustxpVersion = oldPlus;
-                project.AfterSave();
-            }
-            body[ExtensionKey] = new JsonObject { ["projection"] = Digest(body), ["yaml"] = yaml, ["history"] = JsonSerializer.SerializeToNode(history) };
+            string yaml = DesktopYaml(project,wavePaths);
+            body[ExtensionKey] = new JsonObject { ["projection"] = Digest(body), ["yaml"] = yaml, ["migration"] = provenance, ["history"] = JsonSerializer.SerializeToNode(history) };
             var stage = Path.Combine(Path.GetDirectoryName(directory)!, ".utv-" + Id());
             Directory.CreateDirectory(stage);
             try {
                 Directory.CreateDirectory(Path.Combine(stage, "media"));
+                foreach (var entry in media) {
+                    var destination = Path.Combine(stage,"media",entry.Key);
+                    File.Copy(entry.Value,destination);
+                    using var copy = File.OpenRead(destination);
+                    if (!Convert.ToHexString(SHA256.HashData(copy)).Equals(entry.Key,StringComparison.OrdinalIgnoreCase))
+                        throw new IOException("Media changed while copying.");
+                }
                 using (var db = new Database(Path.Combine(stage, "project.utv"), 6)) {
                     string revision = Id();
                     db.Run($"PRAGMA application_id={Magic};");
@@ -91,27 +151,111 @@ namespace OpenUtau.Core.Format {
             return Path.Combine(directory, "project.utv");
         }
 
+        static string DesktopYaml(UProject project, Dictionary<UWavePart,string>? embedded = null) {
+            var oldPaths = project.parts.OfType<UWavePart>().ToDictionary(w => w,w => w.relativePath);
+            var oldBase = project.ustxVersion;
+            var oldPlus = project.ustxpVersion;
+            try {
+                project.ustxVersion = Ustx.kUstxVersion;
+                project.ustxpVersion = Ustxp.kUstxpVersion;
+                project.BeforeSave();
+                if (embedded != null) foreach (var entry in embedded) entry.Key.relativePath = entry.Value;
+                return Ustxp.SerializeForSave(project);
+            } finally {
+                project.ustxVersion = oldBase;
+                project.ustxpVersion = oldPlus;
+                project.AfterSave();
+                foreach (var entry in oldPaths) entry.Key.relativePath = entry.Value;
+            }
+        }
+
+        sealed class EditingFile {
+            public required string Path;
+            public required string Body;
+            public required string Revision;
+        }
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UProject, EditingFile> files = new();
+
+        internal static void SaveExisting(string path, UProject project, Action? beforeCommit = null) {
+            if (!files.TryGetValue(project, out var file) || !string.Equals(file.Path,Path.GetFullPath(path),StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Save a new UTV copy before editing this file.");
+            var session = UtvHistory.For(project)!;
+            var history = DocManager.Inst.CaptureUtvHistory(project,session);
+            var body = JsonNode.Parse(file.Body)!.AsObject();
+            var extension = body[ExtensionKey]!.AsObject();
+            body.Remove(ExtensionKey);
+            foreach (var part in history.Parts) {
+                var source = body["sources"]![part.Id.ToString()]!;
+                var bindings = part.Notes.ToDictionary(n => n.Id.ToString());
+                foreach (var note in source["notes"]!.AsArray()) {
+                    var n = bindings[(string)note!["id"]!];
+                    note["tick"] = n.Value.Tick;
+                    note["pitch"] = n.Value.Pitch;
+                    note["lyric"] = n.Value.Lyric;
+                }
+            }
+            var order = body["order"]!.AsArray();
+            if (order.Count != project.tracks.Count) throw new InvalidDataException("Track layout changed.");
+            for (int i = 0; i < order.Count; i++) {
+                var track = project.tracks[i];
+                var saved = body["tracks"]![(string)order[i]!]!;
+                var channel = body["mixer"]!["channels"]![(string)saved["channel"]!]!;
+                saved["name"] = track.TrackName;
+                channel["volume_db"] = track.Volume;
+                channel["pan"] = track.Pan;
+                channel["mute"] = track.Mute;
+                channel["solo"] = track.Solo;
+            }
+            UtvHistory.ValidateProjection(history,body);
+            extension["projection"] = Digest(body);
+            extension["yaml"] = DesktopYaml(project);
+            extension["history"] = JsonSerializer.SerializeToNode(history);
+            body[ExtensionKey] = extension;
+            string next = body.ToJsonString();
+            using var db = new Database(file.Path,2);
+            db.Run("PRAGMA trusted_schema=OFF");
+            db.Run("BEGIN IMMEDIATE");
+            if (db.Read("PRAGMA application_id") != Magic.ToString() || db.Read("PRAGMA user_version") != "3" ||
+                db.Read("SELECT count(*) FROM timeline") != "1" ||
+                db.Read("SELECT id FROM timeline JOIN head ON pos=cursor WHERE pos=0 AND id=saved") != file.Revision ||
+                db.Read("SELECT body FROM revision WHERE id=?1",file.Revision) != file.Body)
+                throw new IOException("This UTV was changed outside this session. Save to a new directory.");
+            db.Run("UPDATE revision SET body=?1 WHERE id=?2",next,file.Revision);
+            beforeCommit?.Invoke();
+            db.Run("COMMIT");
+            file.Body = next;
+        }
+
         public static UProject OpenCopy(string file) {
             if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Experimental UTV requires Windows SQLite.");
             using var db = new Database(file, 1);
             db.Run("PRAGMA trusted_schema=OFF");
+            db.Run("BEGIN");
             if (db.Read("PRAGMA application_id") != Magic.ToString() || db.Read("PRAGMA user_version") != "3")
                 throw new InvalidDataException("Unsupported UTV format or version.");
             if (db.Read("SELECT count(*) FROM timeline") != "1" || db.Read("SELECT cursor FROM head") != "0")
                 throw new NotSupportedException("This project contains framework revisions. Open it in the UTV framework.");
-            var body = JsonNode.Parse(db.Read("SELECT body FROM head JOIN timeline ON pos=cursor JOIN revision ON revision.id=timeline.id"))!.AsObject();
+            var revision = db.Read("SELECT id FROM timeline JOIN head ON pos=cursor WHERE id=saved");
+            var raw = db.Read("SELECT body FROM revision WHERE id=?1",revision);
+            var body = JsonNode.Parse(raw)!.AsObject();
             var key = body.ContainsKey(ExtensionKey) ? ExtensionKey : LegacyExtensionKey;
             var ext = body[key]?.AsObject() ?? throw new NotSupportedException("This UTV has no desktop fidelity data. Open it in the UTV framework.");
             body.Remove(key);
             if ((string?)ext["projection"] != Digest(body))
                 throw new NotSupportedException("The arrangement was changed by another editor. Its desktop snapshot is no longer current.");
-            var p = Ustxp.DeserializeDesktopCopy((string?)ext["yaml"] ?? throw new InvalidDataException("Missing desktop data."));
+            var p = Ustxp.DeserializeDesktopCopy((string?)ext["yaml"] ?? throw new InvalidDataException("Missing desktop data."),Path.GetFullPath(file),body["resources"]!.AsObject().Select(r => (string)r.Value!["sha256"]!).ToHashSet());
             var history = key == LegacyExtensionKey ? null : ext["history"]?.Deserialize<UtvHistory.Document>()
                 ?? throw new InvalidDataException("Missing UTV history.");
             if (history != null) UtvHistory.ValidateProjection(history, body);
             UtvHistory.Attach(p, history);
-            p.FilePath = string.Empty;
-            p.Saved = false;
+            if (key == ExtensionKey) {
+                p.FilePath = Path.GetFullPath(file);
+                p.Saved = true;
+                files.Add(p,new EditingFile { Path=p.FilePath, Body=raw, Revision=revision });
+            } else {
+                p.FilePath = string.Empty;
+                p.Saved = false;
+            }
             return p;
         }
 
@@ -149,7 +293,7 @@ namespace OpenUtau.Core.Format {
                 } finally {sqlite3_finalize(stmt);}
             }
             public void Run(string sql,params string[] args)=>Execute(sql,false,args);
-            public string Read(string sql)=>Execute(sql,true,Array.Empty<string>());
+            public string Read(string sql,params string[] args)=>Execute(sql,true,args);
         }
     }
 }

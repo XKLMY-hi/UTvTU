@@ -235,7 +235,9 @@
   <system:String x:Key="menu.file.openrecent">最近打开...</system:String>
   <system:String x:Key="menu.file.save">保存</system:String>
   <system:String x:Key="menu.file.utvcopy">另存实验 UTV 工程副本…</system:String>
-    <system:String x:Key="utv.copy.created">打开新目录中的 project.utv 可继续编辑。打开副本后，移动音符和改词的撤销历史可随下一个新副本保存。</system:String>
+    <system:String x:Key="menu.file.utvconvert">只读转换 USTXP 到新 UTV 工程…</system:String>
+    <system:String x:Key="utv.migration.result">已创建 project.utv 并归档原始 USTXP 字节。调声、插件状态与未知字段依赖桌面数据，框架尚不能独立编辑。</system:String>
+    <system:String x:Key="utv.copy.created">打开新目录中的 project.utv 后可原位保存。</system:String>
     <system:String x:Key="menu.file.saveas">另存为...</system:String>
   <system:String x:Key="menu.file.savetemplate">保存模板...</system:String>
   <system:String x:Key="menu.help">帮助</system:String>

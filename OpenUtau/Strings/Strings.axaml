@@ -320,7 +320,9 @@ Do you want to continue by splitting at the nearest position after current playh
   <system:String x:Key="menu.file.openrecent">Open Recent</system:String>
   <system:String x:Key="menu.file.save">Save</system:String>
   <system:String x:Key="menu.file.utvcopy">Save experimental UTV project copy…</system:String>
-    <system:String x:Key="utv.copy.created">Open project.utv in the new directory. After opening a copy, note move and lyric history can be saved in another new copy.</system:String>
+    <system:String x:Key="menu.file.utvconvert">Convert USTXP to a new UTV project…</system:String>
+    <system:String x:Key="utv.migration.result">Created project.utv. The original USTXP bytes are archived in the project. Tuning, plug-in state and unknown fields use the desktop payload; the framework does not edit them.</system:String>
+    <system:String x:Key="utv.copy.created">Open project.utv in the new directory. Save updates the opened project.</system:String>
     <system:String x:Key="menu.file.saveas">Save As...</system:String>
   <system:String x:Key="menu.file.savetemplate">Save Template...</system:String>
   <system:String x:Key="menu.help">Help</system:String>

@@ -301,7 +301,15 @@ namespace OpenUtau.Core {
                 if (cmd is SaveProjectNotification saveProjectNotif) {
                     if (undoGroup != null) EndUndoGroup();
                     string path = string.IsNullOrEmpty(saveProjectNotif.Path) ? Project.FilePath : saveProjectNotif.Path;
-                    if (Format.Ustxp.Save(path, Project)) {
+                    if (string.Equals(Path.GetExtension(path), ".utv", StringComparison.OrdinalIgnoreCase)) {
+                        try {
+                            Format.UtvProject.SaveExisting(path, Project);
+                            savedPoint = undoQueue.LastOrDefault();
+                        } catch (Exception ex) {
+                            ExecuteCmd(new ErrorMessageNotification(ex));
+                            return;
+                        }
+                    } else if (Format.Ustxp.Save(path, Project)) {
                         savedPoint = undoQueue.LastOrDefault();
                     }
                 } else if (cmd is LoadProjectNotification notification) {
