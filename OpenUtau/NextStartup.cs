@@ -80,7 +80,7 @@ internal sealed class NextStartup {
         try {
             await Initialize(index => window.SetStage(index, ThemeManager.GetString("next.loading" + index)), startup.Token);
             if (!window.IsVisible) return;
-            var arguments = Environment.GetCommandLineArgs();
+            var arguments = Environment.GetCommandLineArgs().Where(arg => arg != "--next-editor").ToArray();
             if (arguments.Length == 2 && File.Exists(arguments[1])) {
                 Enter(new[] { arguments[1] }, fromToken: true);
                 return;
@@ -162,6 +162,14 @@ internal sealed class NextStartup {
         try {
             if (paths?.FirstOrDefault(path => !File.Exists(path)) is { } missing)
                 throw new FileNotFoundException(ThemeManager.GetString("next.missing"), missing);
+            if (!legacyWelcome && Environment.GetCommandLineArgs().Contains("--next-editor")) {
+                var next = new NextEditorHost(paths, demo);
+                next.Window.Icon = window.Icon;
+                next.Window.Show();
+                desktop.MainWindow = next.Window;
+                RetireAfterFirstFrame(window, next.Window);
+                return;
+            }
             var editor = new MainWindow(skipWelcome: !legacyWelcome);
             editor.Show();
             desktop.MainWindow = editor;

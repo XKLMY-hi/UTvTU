@@ -58,9 +58,9 @@ NEXT 只维护一套语义角色。内置浅色和深色值在 `Palette.axaml`�
 | 次级控件和列表 | Soft、Row、Hover、Down |
 | 专辑封套 | Paper、Back |
 | 编辑器 | StudioBase、StudioPanel、StudioCanvas、StudioText、StudioMuted、StudioKey、StudioTool、StudioTab、StudioAction |
-| 选中和告警 | Selection、Warning |
+| 选中和告警 | Selection、OnSelection、Warning |
 
-现已支持对 25 个角色逐项覆盖。Selection 和 Warning 先登记，待新编辑器接入。沿用已有 YAML 文件和深浅继承机制，以下片段可加入现有主题，保留其他字段。角色名区分大小写。
+现已支持对 26 个角色逐项覆盖。Selection 和 OnSelection 已用于编曲片段。沿用已有 YAML 文件和深浅继承机制，以下片段可加入现有主题，保留其他字段。角色名区分大小写。
 
 ```yaml
 is_dark_mode: true

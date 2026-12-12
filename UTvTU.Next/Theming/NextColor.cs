@@ -8,6 +8,7 @@ namespace UTvTU.Next.Theming;
 
 public enum NextColor {
     Selection,
+    OnSelection,
     Warning,
     StudioBase,
     StudioPanel,

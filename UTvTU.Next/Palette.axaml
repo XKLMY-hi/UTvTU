@@ -2,6 +2,7 @@
   <ResourceDictionary.ThemeDictionaries>
     <ResourceDictionary x:Key="Light">
       <SolidColorBrush x:Key="Next.Selection" Color="#BCD2E1"/>
+      <SolidColorBrush x:Key="Next.OnSelection" Color="#17181A"/>
       <SolidColorBrush x:Key="Next.Warning" Color="#A83C3C"/>
       <SolidColorBrush x:Key="Next.StudioBase" Color="#E7E7E7"/>
       <SolidColorBrush x:Key="Next.StudioPanel" Color="#F4F4F4"/>
@@ -29,6 +30,7 @@
     </ResourceDictionary>
     <ResourceDictionary x:Key="Dark">
       <SolidColorBrush x:Key="Next.Selection" Color="#AEBFCC"/>
+      <SolidColorBrush x:Key="Next.OnSelection" Color="#17181A"/>
       <SolidColorBrush x:Key="Next.Warning" Color="#C77878"/>
       <SolidColorBrush x:Key="Next.StudioBase" Color="#242424"/>
       <SolidColorBrush x:Key="Next.StudioPanel" Color="#2D2D2D"/>
