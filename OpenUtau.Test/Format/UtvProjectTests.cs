@@ -247,7 +247,8 @@ namespace OpenUtau.Test.Format {
                 var slot = VstTestSetup.CreateSlot(uid);
                 track.VstSlots.Add(slot);
                 var effect = host.LoadEffect(track,slot)!;
-                using var history = new VstEditorHistory(effect,() => new[] { new VstExportParameter(51,0.1f) });
+                var controller = new[] { new VstExportParameter(51,0.1f), new VstExportParameter(52,0.2f) };
+                using var history = new VstEditorHistory(effect,() => controller);
                 manager.StartUndoGroup();
                 history.Callback(0,0,0);
                 history.Callback(1,51,0.4f);
@@ -261,6 +262,27 @@ namespace OpenUtau.Test.Format {
                 manager.Undo();
                 manager.Redo();
                 Assert.Equal(new[] { 0.1f,0.9f },values);
+
+                void WaitForIdleEdit() {
+                    Assert.True(System.Threading.SpinWait.SpinUntil(() => dispatcher.PendingCount > 0,5000));
+                    dispatcher.PumpAll();
+                }
+                // No edit boundaries. Only the final value is published.
+                history.Callback(1,51,0.5f);
+                history.Callback(1,51,0.6f);
+                WaitForIdleEdit();
+                Assert.Equal(0.6f,slot.ParameterValues[51]);
+                // A preset that reports only setDirty updates both controls in one step.
+                controller = new[] { new VstExportParameter(51,0.7f), new VstExportParameter(52,0.8f) };
+                history.Callback(3,0,0);
+                WaitForIdleEdit();
+                Assert.Equal(0.7f,slot.ParameterValues[51]);
+                Assert.Equal(0.8f,slot.ParameterValues[52]);
+                manager.Undo();
+                Assert.Equal(0.6f,slot.ParameterValues[51]);
+                Assert.Equal(0.2f,slot.ParameterValues[52]);
+                manager.Undo();
+                Assert.Equal(0.9f,slot.ParameterValues[51]);
                 history.Callback(0,0,0);
                 history.Callback(1,51,0.3f);
                 history.Callback(2,0,0);

@@ -142,11 +142,19 @@ public:
     tresult PLUGIN_API finishGroupEdit() override { return notify(2); }
 
     tresult PLUGIN_API queryInterface(const TUID iid, void** obj) override {
-        if (FUnknownPrivate::iidEqual(iid, Vst::IComponentHandler::iid) ||
-            FUnknownPrivate::iidEqual(iid, Vst::IComponentHandler2::iid) ||
-            FUnknownPrivate::iidEqual(iid, FUnknown::iid))
-            { *obj = this; addRef(); return kResultTrue; }
-        return kNoInterface;
+        if (!obj) return kInvalidArgument;
+        // Multiple inheritance: the extension has a different vtable address.
+        if (FUnknownPrivate::iidEqual(iid, Vst::IComponentHandler2::iid))
+            *obj = static_cast<Vst::IComponentHandler2*>(this);
+        else if (FUnknownPrivate::iidEqual(iid, Vst::IComponentHandler::iid) ||
+                 FUnknownPrivate::iidEqual(iid, FUnknown::iid))
+            *obj = static_cast<Vst::IComponentHandler*>(this);
+        else {
+            *obj = nullptr;
+            return kNoInterface;
+        }
+        addRef();
+        return kResultOk;
     }
     uint32 PLUGIN_API addRef() override { return 1000; }
     uint32 PLUGIN_API release() override { return 1000; }
