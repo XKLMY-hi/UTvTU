@@ -189,7 +189,17 @@
                       <c:DawIcon Data="{StaticResource icon-save}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/>
                     </Button>
                     <Button x:Name="ShellRenderButton" Classes="topBtn shellPrimary" Click="OnMenuRender" AutomationProperties.Name="{DynamicResource menu.file.render}" ToolTip.Tip="{DynamicResource menu.file.render}">
-                      <c:DawIcon Data="{StaticResource icon-download}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/>
+                      <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
+                        <!-- Waveform approximated from the supplied PNG. Rounded stroke endpoints are retained. -->
+                        <Viewbox Width="16" Height="15">
+                          <Canvas Width="46" Height="42">
+                            <Path Data="M2 17v6 M10.4 9v19 M18.6 2v36.5 M26.8 13v11 M35 6v24 M43.2 17v6"
+                                  Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="4" StrokeLineCap="Round"/>
+                          </Canvas>
+                        </Viewbox>
+                        <TextBlock Text="{DynamicResource prefs.rendering}" VerticalAlignment="Center" FontSize="13" FontWeight="Bold"
+                                   Foreground="{Binding $parent[Button].Foreground}" MaxWidth="86" TextTrimming="CharacterEllipsis"/>
+                      </StackPanel>
                     </Button>
                   </StackPanel>
                 </Border>

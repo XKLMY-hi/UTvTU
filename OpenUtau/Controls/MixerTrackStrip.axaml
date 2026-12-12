@@ -18,16 +18,12 @@
       <Setter Property="HorizontalAlignment" Value="Stretch"/>
       <Setter Property="HorizontalContentAlignment" Value="Center"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
-      <Setter Property="Background" Value="{DynamicResource md3.surface-container-highest}"/>
-      <Setter Property="Foreground" Value="{DynamicResource md3.on-surface-variant}"/>
+      <Setter Property="Background" Value="{DynamicResource Next.Soft}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.Ink}"/>
     </Style>
-    <Style Selector="Button.mixerBtn.muteOn">
-      <Setter Property="Background" Value="{DynamicResource md3.error}"/>
-      <Setter Property="Foreground" Value="{DynamicResource md3.on-error}"/>
-    </Style>
-    <Style Selector="Button.mixerBtn.soloOn">
-      <Setter Property="Background" Value="{DynamicResource md3.primary}"/>
-      <Setter Property="Foreground" Value="{DynamicResource md3.on-primary}"/>
+    <Style Selector="Button.mixerBtn.muteOn,Button.mixerBtn.soloOn">
+      <Setter Property="Background" Value="{DynamicResource Next.Primary}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.OnPrimary}"/>
     </Style>
     <Style Selector="TextBlock#TrackNameLabel">
       <Setter Property="Foreground" Value="{DynamicResource md3.on-surface}"/>

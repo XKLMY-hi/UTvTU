@@ -1,16 +1,26 @@
 <Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <Style Selector="Border.shellTools">
-    <Setter Property="Background" Value="{DynamicResource md3.surface-container-high}"/>
-    <Setter Property="CornerRadius" Value="12"/>
+  <Style Selector="Border.shellTools,Border.viewSwitch">
+    <Setter Property="Background" Value="Transparent"/>
     <Setter Property="Padding" Value="3"/>
+  </Style>
+  <Style Selector="Button.topBtn,Button.viewTab,Button.libTab">
+    <Setter Property="Background" Value="{DynamicResource Next.Soft}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Next.Ink}"/>
+    <Setter Property="FontWeight" Value="Bold"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="CornerRadius" Value="9"/>
   </Style>
   <Style Selector="Button.topBtn">
     <Setter Property="Width" Value="32"/><Setter Property="Height" Value="32"/><Setter Property="MinHeight" Value="32"/>
-    <Setter Property="CornerRadius" Value="9"/>
   </Style>
   <Style Selector="Button.topBtn.shellPrimary">
-    <Setter Property="Background" Value="{DynamicResource md3.secondary-container}"/>
-    <Setter Property="Foreground" Value="{DynamicResource md3.on-secondary-container}"/>
+    <Setter Property="Width" Value="NaN"/>
+    <Setter Property="MinWidth" Value="82"/>
+    <Setter Property="Padding" Value="12,0"/>
+  </Style>
+  <Style Selector="Button.topBtn.shellPrimary,Button.viewTab.selected,Button.libTab.selected">
+    <Setter Property="Background" Value="{DynamicResource Next.Primary}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Next.OnPrimary}"/>
   </Style>
   <Style Selector="Button.libTab">
     <Setter Property="Height" Value="32"/><Setter Property="MinHeight" Value="32"/>

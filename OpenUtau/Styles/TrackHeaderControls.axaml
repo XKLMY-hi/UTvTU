@@ -21,7 +21,16 @@
         <Setter Property="Foreground" Value="{DynamicResource md3.on-secondary-container}"/>
       </Style>
     </ControlTheme>
-    <ControlTheme x:Key="TrackHeaderToggleTheme" TargetType="ToggleButton" BasedOn="{StaticResource DawMixToggleTheme}"/>
+    <ControlTheme x:Key="TrackHeaderToggleTheme" TargetType="ToggleButton" BasedOn="{StaticResource DawMixToggleTheme}">
+      <Setter Property="CornerRadius" Value="6"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Background" Value="{DynamicResource Next.Soft}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.Ink}"/>
+      <Style Selector="^:checked">
+        <Setter Property="Background" Value="{DynamicResource Next.Primary}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Next.OnPrimary}"/>
+      </Style>
+    </ControlTheme>
 
     <ControlTheme x:Key="TrackHeaderFaderTheme" TargetType="Slider">
       <Setter Property="Focusable" Value="True"/>

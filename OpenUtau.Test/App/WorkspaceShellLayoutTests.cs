@@ -55,6 +55,9 @@ namespace OpenUtau.Test.App {
                 Window.Styles.Add(new StyleInclude(new Uri("avares://OpenUtau/")) {
                     Source = new Uri("avares://OpenUtau/Styles/WorkspaceShell.axaml"),
                 });
+                Window.Styles.Add(new StyleInclude(new Uri("avares://OpenUtau/")) {
+                    Source = new Uri("avares://OpenUtau/Styles/FrontendShell.axaml"),
+                });
                 Window.Show();
                 Dispatcher.UIThread.RunJobs();
                 Window.UpdateLayout();
@@ -212,13 +215,21 @@ namespace OpenUtau.Test.App {
                     Assert.True(bounds.Top >= rowBounds.Top - 0.5 && bounds.Bottom <= rowBounds.Bottom + 0.5,
                         $"{button.Name}/{string.Join(' ', button.Classes)} overflows its row: {bounds} / {rowBounds}");
                     Assert.True(button.Focusable);
-                    Assert.Equal(button.Classes.Contains("viewTab") ? 30 : 36, bounds.Height, 3);
+                    int expected = button.Classes.Contains("viewTab") ? 30 : button.Classes.Contains("topBtn") ? 32 : 36;
+                    Assert.Equal(expected, bounds.Height, 3);
+                    if (button.Name == "ShellRenderButton") {
+                        Assert.True(bounds.Width >= 82);
+                        Assert.Equal(new CornerRadius(9), button.CornerRadius);
+                        Assert.Equal(default(Thickness), button.BorderThickness);
+                        var fill = Assert.IsAssignableFrom<ISolidColorBrush>(button.Background);
+                        Assert.Equal(theme == ThemeVariant.Dark ? 221 : 37, fill.Color.R);
+                    }
                 }
             }
         }
 
         [AvaloniaFact]
-        public void ResizingHeader_KeepsGroupIdentity_AndUsesOriginalShapes() {
+        public void ResizingHeader_KeepsGroupIdentity_AndUsesNextButtons() {
             using var f = new Fixture(1800, 900, ThemeVariant.Dark);
             var header = f.NamedControls["WorkspaceHeader"];
             var transport = f.NamedControls["TransportGroup"];
@@ -241,9 +252,9 @@ namespace OpenUtau.Test.App {
             var tab = (Button)f.NamedControls["ViewTabWorkspace"];
             tab.Classes.Add("selected");
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal(new CornerRadius(999), tab.CornerRadius);
-            Assert.Equal(f.Window.FindResource("md3.secondary-container"), tab.Background);
-            Assert.Equal(f.Window.FindResource("md3.on-secondary-container"), tab.Foreground);
+            Assert.Equal(new CornerRadius(9), tab.CornerRadius);
+            Assert.Equal(221, Assert.IsAssignableFrom<ISolidColorBrush>(tab.Background).Color.R);
+            Assert.Equal(17, Assert.IsAssignableFrom<ISolidColorBrush>(tab.Foreground).Color.R);
             var text = tab.GetVisualDescendants().OfType<TextBlock>().Single();
             Assert.Equal(11, text.FontSize);
             Assert.Equal(tab.Foreground, text.Foreground);
@@ -285,7 +296,8 @@ namespace OpenUtau.Test.App {
             double next = 0;
             foreach (var button in buttons) {
                 Assert.Equal((width - 16) / 4, button.Bounds.Width, 2);
-                Assert.Equal(28, button.Bounds.Height, 3);
+                Assert.Equal(32, button.Bounds.Height, 3);
+                Assert.Equal(new CornerRadius(10), button.CornerRadius);
                 Assert.True(button.Bounds.Left >= next - 0.5);
                 Assert.True(button.Bounds.Right <= tabs.Bounds.Width + 0.5);
                 next = button.Bounds.Right;
