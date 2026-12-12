@@ -160,14 +160,26 @@ public class NextLaunchTests {
             Assert.True(Red(window.Surface.Background) < 60);
             Assert.True(Red(window.Symbol.Fill) > 180);
             var primary = Assert.IsType<Button>(window.Browser.Primary.Children[0]);
-            Assert.Equal(new Thickness(1), primary.BorderThickness);
-            Assert.NotNull(primary.BorderBrush);
+            Assert.Equal(default(Thickness), primary.BorderThickness);
+            Assert.Equal(new CornerRadius(13), primary.CornerRadius);
+            Assert.Equal(new CornerRadius(10), window.Browser.SearchBox.CornerRadius);
+            Assert.Equal(default(Thickness), window.Browser.SearchBox.BorderThickness);
             var panel = primary.GetVisualDescendants().OfType<Border>().First(b => b.Name == "Panel");
             Assert.Equal(0, panel.BoxShadow.Count);
-            Assert.True(Red(panel.Background) < 80);
+            Assert.Equal(221, Red(panel.Background));
+            var text = primary.GetVisualDescendants().OfType<TextBlock>().Single();
+            Assert.Equal(17, Red(text.Foreground));
+            var point = primary.TranslatePoint(new Point(20, 20), window)!.Value;
+            window.MouseMove(point);
+            Assert.Equal(238, Red(panel.Background));
+            window.MouseDown(point, MouseButton.Left);
+            Assert.Equal(197, Red(panel.Background));
+            window.MouseUp(point, MouseButton.Left);
+            window.MouseMove(new Point(0, 0));
             window.RequestedThemeVariant = ThemeVariant.Light;
             Dispatcher.UIThread.RunJobs();
-            Assert.True(Red(panel.Background) > 220);
+            Assert.Equal(37, Red(panel.Background));
+            Assert.Equal(250, Red(text.Foreground));
             Assert.True(Red(window.Browser.StartTitle.Foreground) < 60);
         } finally {
             window.Close();
@@ -254,6 +266,9 @@ public class NextLaunchTests {
             Settle();
             var row = Assert.Single(window.Browser.Rows.Children);
             Assert.Equal(65, row.Bounds.Height);
+            var tile = Assert.IsType<Border>(row);
+            Assert.Equal(new CornerRadius(15), tile.CornerRadius);
+            Assert.Equal(default(Thickness), tile.BorderThickness);
             Click(row.GetVisualDescendants().OfType<Button>().Single(b => double.IsNaN(b.Width)));
             Assert.Equal("F:/Song4.utv", action);
         } finally { window.Close(); }

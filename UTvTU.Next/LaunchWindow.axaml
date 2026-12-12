@@ -6,34 +6,9 @@
         FontFamily="avares://OpenUtau/Assets/Fonts/#HarmonyOS Sans SC">
   <Window.Resources>
     <ResourceDictionary>
-      <ResourceDictionary.ThemeDictionaries>
-        <ResourceDictionary x:Key="Light">
-          <SolidColorBrush x:Key="Next.Surface" Color="#DFE0E1"/>
-          <SolidColorBrush x:Key="Next.Ink" Color="#17181A"/>
-          <SolidColorBrush x:Key="Next.Muted" Color="#53565B"/>
-          <SolidColorBrush x:Key="Next.Line" Color="#30000000"/>
-          <SolidColorBrush x:Key="Next.Edge" Color="#33000000"/>
-          <SolidColorBrush x:Key="Next.Row" Color="#ECEDEE"/>
-          <SolidColorBrush x:Key="Next.Hover" Color="#FAFAFB"/>
-          <SolidColorBrush x:Key="Next.Down" Color="#CFD1D4"/>
-          <SolidColorBrush x:Key="Next.Face" Color="#F1F2F3"/>
-          <SolidColorBrush x:Key="Next.Paper" Color="#F1F0EC"/>
-          <SolidColorBrush x:Key="Next.Back" Color="#D7D7D4"/>
-        </ResourceDictionary>
-        <ResourceDictionary x:Key="Dark">
-          <SolidColorBrush x:Key="Next.Surface" Color="#1C1D20"/>
-          <SolidColorBrush x:Key="Next.Ink" Color="#F2F2F3"/>
-          <SolidColorBrush x:Key="Next.Muted" Color="#B2B5BC"/>
-          <SolidColorBrush x:Key="Next.Line" Color="#25FFFFFF"/>
-          <SolidColorBrush x:Key="Next.Edge" Color="#2FFFFFFF"/>
-          <SolidColorBrush x:Key="Next.Row" Color="#27282C"/>
-          <SolidColorBrush x:Key="Next.Hover" Color="#3A3B41"/>
-          <SolidColorBrush x:Key="Next.Down" Color="#242529"/>
-          <SolidColorBrush x:Key="Next.Face" Color="#303136"/>
-          <SolidColorBrush x:Key="Next.Paper" Color="#35363A"/>
-          <SolidColorBrush x:Key="Next.Back" Color="#2B2C30"/>
-        </ResourceDictionary>
-      </ResourceDictionary.ThemeDictionaries>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://UTvTU.Next/Palette.axaml"/>
+      </ResourceDictionary.MergedDictionaries>
       <SolidColorBrush x:Key="Next.Vinyl" Color="#232323"/>
       <ControlTheme x:Key="ActionTheme" TargetType="Button">
         <Setter Property="Template">
@@ -50,6 +25,12 @@
         </Style>
         <Style Selector="^:pressed /template/ Border#Panel">
           <Setter Property="Background" Value="{DynamicResource Next.Down}"/>
+        </Style>
+        <Style Selector="^.primary:pointerover /template/ Border#Panel">
+          <Setter Property="Background" Value="{DynamicResource Next.PrimaryHover}"/>
+        </Style>
+        <Style Selector="^.primary:pressed /template/ Border#Panel">
+          <Setter Property="Background" Value="{DynamicResource Next.PrimaryDown}"/>
         </Style>
         <Style Selector="^:focus-visible /template/ Border#Panel">
           <Setter Property="BoxShadow" Value="0 0 0 2 #FFFFFF, 0 0 0 3 #171717"/>

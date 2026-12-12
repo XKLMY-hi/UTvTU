@@ -8,7 +8,7 @@
     <Grid Name="Primary" Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="14"/>
     <Grid Name="RecentHeader" Grid.Row="2" ColumnDefinitions="*,Auto,Auto" Height="36" Margin="0,8,0,0">
       <TextBox Name="SearchBox" IsVisible="False" Margin="0,0,8,0" MinHeight="0" Height="36" FontSize="13"
-               Foreground="{DynamicResource Next.Ink}" Background="{DynamicResource Next.Row}" CaretBrush="{DynamicResource Next.Ink}" BorderThickness="1" BorderBrush="{DynamicResource Next.Edge}" CornerRadius="4"
+               Foreground="{DynamicResource Next.Ink}" Background="{DynamicResource Next.Row}" CaretBrush="{DynamicResource Next.Ink}" BorderThickness="0" CornerRadius="10"
                TextChanged="OnSearch"/>
       <TextBlock Name="RecentTitle" Grid.Column="1" Foreground="{DynamicResource Next.Ink}" FontSize="17" FontWeight="Bold" VerticalAlignment="Center"/>
     </Grid>

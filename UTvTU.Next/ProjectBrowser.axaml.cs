@@ -25,10 +25,10 @@ public partial class ProjectBrowser : UserControl {
         StartTitle.Text = t("welcome.start");
         SearchBox.PlaceholderText = t("welcome.search.placeholder");
         void Add(string title, string icon, int size, Action action) {
-            var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            panel.Children.Add(Glyph(icon, size, size));
-            panel.Children.Add(Label(title, 14, FontWeight.SemiBold));
-            var button = ActionButton(theme, title, panel, double.NaN, 50, action);
+            var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+            panel.Children.Add(Glyph(icon, size, size, "Next.OnPrimary"));
+            panel.Children.Add(Label(title, 17, FontWeight.Bold, "Next.OnPrimary"));
+            var button = ActionButton(theme, title, panel, double.NaN, 50, action, radius: 13, primary: true);
             Grid.SetColumn(button, Primary.Children.Count);
             Primary.Children.Add(button);
         }
@@ -43,7 +43,7 @@ public partial class ProjectBrowser : UserControl {
         bool empty = page.Projects.Count == 0;
         RecentTitle.Text = t(empty ? "next.demo" : "welcome.recent");
         SearchButton = ActionButton(theme, t("welcome.search.placeholder"), Glyph(Artwork.Search, 17, 17, "Next.Muted"),
-            36, 36, () => { if (SearchBox.IsVisible) HideSearch(); else ShowSearch(); }, plain: true);
+            36, 36, () => { if (SearchBox.IsVisible) HideSearch(); else ShowSearch(); });
         Grid.SetColumn(SearchButton, 2);
         RecentHeader.Children.Add(SearchButton);
         SearchButton.IsVisible = Scroller.IsVisible = !empty;
@@ -52,7 +52,7 @@ public partial class ProjectBrowser : UserControl {
             var entry = new StackPanel { Spacing = 5 };
             entry.Children.Add(Label("UTvTU.utv", 15, FontWeight.Bold));
             entry.Children.Add(Label(t("next.demoHint"), 12, ink: "Next.Muted"));
-            DemoSlot.Content = ActionButton(theme, "UTvTU.utv", entry, double.NaN, 78, page.Demo);
+            DemoSlot.Content = ActionButton(theme, "UTvTU.utv", entry, double.NaN, 78, page.Demo, radius: 15);
             return;
         }
         // Reserve only the available space below the fixed actions.
@@ -73,8 +73,8 @@ public partial class ProjectBrowser : UserControl {
             var date = Label(item.Date, 11, ink: "Next.Muted");
             Grid.SetColumn(date, 1);
             label.Children.Add(date);
-            var row = new Grid { Height = 63, ColumnDefinitions = new ColumnDefinitions("*,40") };
-            var open = ActionButton(theme, item.Name, label, double.NaN, 63, () => p.Load(item.Path), plain: true);
+            var row = new Grid { Height = 65, ColumnDefinitions = new ColumnDefinitions("*,48") };
+            var open = ActionButton(theme, item.Name, label, double.NaN, 65, () => p.Load(item.Path), radius: 15, plain: true);
             open.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             ToolTip.SetTip(open, item.Path);
             row.Children.Add(open);
@@ -83,13 +83,12 @@ public partial class ProjectBrowser : UserControl {
             copy.Click += async (_, _) => { if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(item.Path); };
             menu.Items.Add(copy);
             var more = ActionButton(theme, p.Text("welcome.quicklinks"), Glyph(Artwork.Ellipsis, 18, 18, "Next.Muted"),
-                36, 36, () => menu.Open(row), plain: true);
+                36, 36, () => menu.Open(row));
             Grid.SetColumn(more, 1);
             row.Children.Add(more);
             Rows.Children.Add(new Border {
                 [!Border.BackgroundProperty] = new DynamicResourceExtension("Next.Row"),
-                [!Border.BorderBrushProperty] = new DynamicResourceExtension("Next.Line"),
-                BorderThickness = new(1), CornerRadius = new(5), Child = row
+                CornerRadius = new(15), Child = row
             });
         }
         if (Rows.Children.Count == 0) Rows.Children.Add(Label(p.Text("welcome.search.noresult"), 13));

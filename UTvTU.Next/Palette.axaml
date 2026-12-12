@@ -1,0 +1,36 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="Next.Surface" Color="#DFE0E1"/>
+      <SolidColorBrush x:Key="Next.Ink" Color="#17181A"/>
+      <SolidColorBrush x:Key="Next.Muted" Color="#53565B"/>
+      <SolidColorBrush x:Key="Next.Line" Color="#30000000"/>
+      <SolidColorBrush x:Key="Next.Primary" Color="#252525"/>
+      <SolidColorBrush x:Key="Next.OnPrimary" Color="#FAFAFA"/>
+      <SolidColorBrush x:Key="Next.PrimaryHover" Color="#383838"/>
+      <SolidColorBrush x:Key="Next.PrimaryDown" Color="#101010"/>
+      <SolidColorBrush x:Key="Next.Soft" Color="#F6F6F6"/>
+      <SolidColorBrush x:Key="Next.Row" Color="#ECEDEE"/>
+      <SolidColorBrush x:Key="Next.Hover" Color="#FAFAFB"/>
+      <SolidColorBrush x:Key="Next.Down" Color="#CFD1D4"/>
+      <SolidColorBrush x:Key="Next.Paper" Color="#F1F0EC"/>
+      <SolidColorBrush x:Key="Next.Back" Color="#D7D7D4"/>
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="Next.Surface" Color="#1C1D20"/>
+      <SolidColorBrush x:Key="Next.Ink" Color="#F2F2F3"/>
+      <SolidColorBrush x:Key="Next.Muted" Color="#B2B5BC"/>
+      <SolidColorBrush x:Key="Next.Line" Color="#25FFFFFF"/>
+      <SolidColorBrush x:Key="Next.Primary" Color="#DDDDDD"/>
+      <SolidColorBrush x:Key="Next.OnPrimary" Color="#111111"/>
+      <SolidColorBrush x:Key="Next.PrimaryHover" Color="#EEEEEE"/>
+      <SolidColorBrush x:Key="Next.PrimaryDown" Color="#C5C5C5"/>
+      <SolidColorBrush x:Key="Next.Soft" Color="#37383C"/>
+      <SolidColorBrush x:Key="Next.Row" Color="#27282C"/>
+      <SolidColorBrush x:Key="Next.Hover" Color="#3A3B41"/>
+      <SolidColorBrush x:Key="Next.Down" Color="#242529"/>
+      <SolidColorBrush x:Key="Next.Paper" Color="#35363A"/>
+      <SolidColorBrush x:Key="Next.Back" Color="#2B2C30"/>
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>
