@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using OpenUtau.Core;
 using OpenUtau.Core.Format;
@@ -28,6 +29,53 @@ namespace OpenUtau.Test.App {
         UProject Project() => new UProject {
             name = "Recovery", FilePath = Path.Combine(directory, "song.ustxp"), Saved = false,
         };
+
+        [Fact]
+        public void CompletedDragsPersistAsSingleTransitionsAndRollbackNeverReachesBackup() {
+            if (!OperatingSystem.IsWindows()) return;
+            var manager = DocManager.Inst;
+            var source = Formats.ReadProject(new[] { Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp") })!;
+            source.parts.RemoveAll(p => p is UWavePart);
+            var path = UtvProject.CreateCopy(Path.Combine(directory,"song"),source);
+            Formats.LoadProject(new[] { path });
+            var backup = Path.Combine(Path.GetDirectoryName(path)!,Path.GetFileNameWithoutExtension(path)+"-autosave.ustxp");
+            var part = manager.Project.parts.OfType<UVoicePart>().First();
+            var note = part.notes.First();
+            int tick = note.position;
+            var track = manager.Project.tracks[0];
+            double volume = track.Volume;
+            manager.StartUndoGroup();
+            manager.ExecuteCmd(TrackMixCommands.Volume(track,-15));
+            manager.AutoSave();
+            Assert.False(File.Exists(backup));
+            manager.RollBackUndoGroup();
+            manager.EndUndoGroup();
+            Assert.Equal(volume,track.Volume);
+            manager.StartUndoGroup("move");
+            for (int i = 0; i < 20; i++) manager.ExecuteCmd(new MoveNoteCommand(part,note,1,0));
+            manager.EndUndoGroup();
+            manager.StartUndoGroup("mix");
+            for (int i = 1; i <= 10; i++) manager.ExecuteCmd(TrackMixCommands.Volume(track,-i));
+            manager.EndUndoGroup();
+            manager.AutoSave();
+            Assert.True(File.Exists(backup));
+            manager.Undo();
+            Assert.Equal(volume,track.Volume);
+            UtvProject.SaveExisting(path,manager.Project);
+            Formats.LoadProject(new[] { path });
+            var history = UtvHistory.For(manager.Project)!;
+            Assert.Equal(1,history.Cursor);
+            Assert.Equal(new[] { "move","mix" },history.Groups.Select(g => g.NameKey));
+            Assert.All(history.Groups,g => Assert.Single(g.Commands));
+            var reopened = manager.Project.parts.OfType<UVoicePart>().First().notes.First();
+            Assert.Equal(tick+20,reopened.position);
+            manager.Undo();
+            Assert.Equal(tick,reopened.position);
+            manager.Redo();
+            manager.Redo();
+            Assert.Equal(tick+20,reopened.position);
+            Assert.Equal(-10,manager.Project.tracks[0].Volume);
+        }
 
         [Fact]
         public void RecoverySave_PublishesCompleteFileWithoutChangingDocumentIdentity() {

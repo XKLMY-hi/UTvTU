@@ -22,6 +22,7 @@ namespace OpenUtau.Core.Format {
         readonly Dictionary<UVoicePart, Guid> parts = new();
         readonly Dictionary<UNote, Guid> notes = new();
         readonly ConditionalWeakTable<UCommand, Step> steps = new();
+        readonly ConditionalWeakTable<UCommandGroup, Gesture> completed = new();
         internal UCommandGroup[] Groups = Array.Empty<UCommandGroup>();
         internal int Cursor;
         bool unsupported;
@@ -52,7 +53,7 @@ namespace OpenUtau.Core.Format {
         }
 
         internal void RetireAppliedGroup(UCommandGroup group) {
-            if (group.Commands.Any(cmd => !steps.TryGetValue(cmd,out _))) unsupported = true;
+            if (!completed.TryGetValue(group,out _)) unsupported = true;
         }
 
         internal Document Capture(UProject p, UCommandGroup[] groups, int cursor) {
@@ -64,8 +65,8 @@ namespace OpenUtau.Core.Format {
                     part.notes.Select(n => new NoteBinding(NoteId(n),Value.Of(n),n.duration,
                         simultaneous.Contains(n.position) ? TwinImage(p,part,n) : null)).ToArray());
             }).ToArray();
-            var gestures = groups.Select(group => new Gesture(group.NameKey, group.Commands.Select(cmd =>
-                steps.TryGetValue(cmd,out var step) ? step : throw new NotSupportedException("Unsupported history group. Save as USTXP.")).ToArray())).ToArray();
+            var gestures = groups.Select(group => completed.TryGetValue(group,out var gesture)
+                ? gesture : throw new NotSupportedException("Unsupported history group. Save as USTXP.")).ToArray();
             var recorded = gestures.SelectMany(g => g.Steps).ToArray();
             int version = 1;
             if (recorded.Any(step => step.Voice != null)) version = 8;
@@ -257,9 +258,9 @@ namespace OpenUtau.Core.Format {
                 var group = new UCommandGroup(g.Name,true);
                 foreach (var step in g.Steps) {
                     var cmd = history.RestoreVoiceMembership(p,step) ?? history.RestoreArrangement(p,step) ?? new Replay(byPart[step.Part],step.Notes.Select(n => byNote[n.Id]),step);
-                    history.steps.Add(cmd,step);
                     group.Commands.Add(cmd);
                 }
+                history.completed.Add(group,g);
                 return group;
             }).ToArray();
             history.Cursor = doc.Cursor;

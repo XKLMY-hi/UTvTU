@@ -1,0 +1,56 @@
+using System.Collections.Generic;
+
+namespace OpenUtau.Core.Format {
+    internal sealed partial class UtvHistory {
+        // Freeze the portable gesture before the live undo queue merges commands.
+        // Unsupported groups stay undoable but cannot be saved until discarded.
+        internal void CompleteGesture(UCommandGroup group) {
+            var result = new List<Step>();
+            UCommand? previous = null;
+            foreach (var cmd in group.Commands) {
+                if (!steps.TryGetValue(cmd, out var next)) return;
+                if (previous != null && previous.GetType() == cmd.GetType() &&
+                        CombineDrag(cmd, result[^1], next) is { } combined) {
+                    result[^1] = combined;
+                } else {
+                    result.Add(next);
+                }
+                previous = cmd;
+            }
+            completed.Add(group, new Gesture(group.NameKey, result.ToArray()));
+            foreach (var cmd in group.Commands) steps.Remove(cmd);
+            if (result.Count == 1 && result[0].Mix != null) group.Merge();
+        }
+
+        static Step? CombineDrag(UCommand cmd, Step first, Step next) {
+            // Keep discontinuities visible to the history validator.
+            if (cmd is MoveNoteCommand or ResizeNoteCommand &&
+                    first.Part == next.Part && first.AfterLength == next.BeforeLength &&
+                    first.Notes.Length == next.Notes.Length) {
+                var changes = new Change[first.Notes.Length];
+                for (int i = 0; i < changes.Length; i++) {
+                    var a = first.Notes[i];
+                    var b = next.Notes[i];
+                    if (a.Id != b.Id || a.After != b.Before || a.AfterTicks != b.BeforeTicks) return null;
+                    changes[i] = a with { After = b.After, AfterTicks = b.AfterTicks };
+                }
+                return first with { AfterLength = next.AfterLength, Notes = changes };
+            }
+            if (first.Wave is { } wave && next.Wave is { } end &&
+                    wave.Clip == end.Clip && wave.After == end.Before) {
+                return first with { Wave = wave with { After = end.After } };
+            }
+            if (first.Property is TrackMixProperty.Volume or TrackMixProperty.Pan &&
+                    first.Property == next.Property && first.Mix is { } start && next.Mix is { } finish &&
+                    start.Length == finish.Length) {
+                var mix = new MixEdit[start.Length];
+                for (int i = 0; i < mix.Length; i++) {
+                    if (start[i].Track != finish[i].Track || start[i].After != finish[i].Before) return null;
+                    mix[i] = start[i] with { After = finish[i].After };
+                }
+                return first with { Mix = mix };
+            }
+            return null;
+        }
+    }
+}

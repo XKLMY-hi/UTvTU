@@ -238,6 +238,8 @@ namespace OpenUtau.Core {
             if (Project == null) {
                 return;
             }
+            // A live drag can still roll back. Back up only completed UTV gestures.
+            if (HasOpenUndoGroup && Format.UtvHistory.For(Project) != null) return;
             if (undoQueue.LastOrDefault() == autosavedPoint && (undoGroup == null || undoGroup.Commands.Count == 0)) {
                 Log.Information("Autosave skipped.");
                 return;
@@ -392,6 +394,7 @@ namespace OpenUtau.Core {
                 return;
             }
             if (undoGroup.Commands.Count > 0) {
+                if (Format.UtvHistory.For(Project) is { } history) history.CompleteGesture(undoGroup);
                 undoQueue.AddToBack(undoGroup);
                 redoQueue.Clear();
             }
@@ -403,7 +406,6 @@ namespace OpenUtau.Core {
             if (undoGroup.DeferValidate && affectsSynthesis) {
                 Project.ValidateFull();
             }
-            // UTV replay steps are keyed by the original command instances.
             if (Format.UtvHistory.For(Project) == null)
                 undoGroup.Merge();
             undoGroup = null;
