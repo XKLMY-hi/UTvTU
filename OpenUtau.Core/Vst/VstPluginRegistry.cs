@@ -22,6 +22,11 @@ namespace OpenUtau.Core.Vst {
     ///   actual bus layout and event support must be queried from the host.
     /// </summary>
     public partial class VstPluginRegistry {
+        // The singleton loads cached categories through ClassifyRole during construction.
+        static readonly HashSet<string> instrumentTags = new(StringComparer.OrdinalIgnoreCase) {
+            "Instrument", "Synth", "Sampler", "Drum Machine", "Arpeggiator", "Generator", "Tone Generator",
+        };
+
         public static VstPluginRegistry Inst { get; } = new();
 
         private volatile Dictionary<string, VstPluginEntry> _entries = new();
@@ -443,10 +448,6 @@ namespace OpenUtau.Core.Vst {
             } else Add(categories);
             return result;
         }
-
-        static readonly HashSet<string> instrumentTags = new(StringComparer.OrdinalIgnoreCase) {
-            "Instrument", "Synth", "Sampler", "Drum Machine", "Arpeggiator", "Generator", "Tone Generator",
-        };
 
         internal static VstPluginRole ClassifyRole(IReadOnlyList<string> subs) {
             bool effect = false;
