@@ -105,6 +105,50 @@ namespace OpenUtau.Test.Format {
         }
 
         [Fact]
+        public void FirstUtvCopyNeverSilentlyDropsUnsupportedHistory() {
+            using var dispatcher = OpenUtau.Test.TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel:true,installScheduler:false);
+            var manager = DocManager.Inst;
+            var previous = manager.Project;
+            var folder = Directory.CreateTempSubdirectory("utv-copy-range-");
+            try {
+                var p = OpenUtau.Core.Format.Ustx.Create();
+                manager.ExecuteCmd(new LoadProjectNotification(p));
+                void Edit(UCommand cmd) {
+                    manager.StartUndoGroup();
+                    manager.ExecuteCmd(cmd);
+                    manager.EndUndoGroup();
+                }
+                var track = p.tracks[0];
+                Edit(TrackMixCommands.Volume(track,-1));
+                Edit(new BpmCommand(p,135));
+                Edit(TrackMixCommands.Volume(track,-2));
+                Edit(TrackMixCommands.Volume(track,-3));
+                Edit(new BpmCommand(p,145));
+                manager.Undo();
+                manager.Undo();
+                Assert.Equal((1,1,3),manager.GetUtvCopyCounts());
+                var destination = Path.Combine(folder.FullName,"first");
+                Assert.Throws<NotSupportedException>(() => UtvProject.CreateCopy(destination,p));
+                Assert.False(Directory.Exists(destination));
+                string path = UtvProject.CreateCopy(destination,p,allowPartialHistory:true);
+                Assert.Equal((1,1,3),manager.GetUtvCopyCounts());
+                Formats.LoadProject(new[]{path});
+                Assert.Equal((1,1,0),manager.GetUtvCopyCounts());
+                Assert.Equal(135,manager.Project.tempos[0].bpm);
+                manager.Undo();
+                Assert.Equal(-1,manager.Project.tracks[0].Volume);
+                Assert.False(manager.GetUndoState(out _));
+                manager.Redo();
+                manager.Redo();
+                Assert.Equal(-3,manager.Project.tracks[0].Volume);
+                Assert.False(manager.GetRedoState(out _));
+            } finally {
+                manager.ExecuteCmd(new LoadProjectNotification(previous));
+                folder.Delete(true);
+            }
+        }
+
+        [Fact]
         public void CombinedOpenIsUntitledAndInvalidImportLeavesProjectAlone() {
             using var dispatcher = OpenUtau.Test.TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel:true,installScheduler:false);
             var manager = DocManager.Inst;

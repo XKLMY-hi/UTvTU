@@ -1612,4 +1612,6 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="exps.type.maskedcurve">Masked Curve</system:String>
     <system:String x:Key="autosave.backup">Editing an automatic backup. Save As to resume autosaving.</system:String>
     <system:String x:Key="dialogs.drop.projects">Open as a new project? Choose No to append tracks to the current project. Multiple projects use the first project's tempo when opened together.</system:String>
+    <system:String x:Key="utv.copy.partial">Some edits cannot be replayed. This copy will keep the current project and {1} undo / {2} redo steps. {0} history steps will be omitted. Continue?</system:String>
+    <system:String x:Key="utv.copy.history">Saved {0} undo and {1} redo steps.</system:String>
 </ResourceDictionary>

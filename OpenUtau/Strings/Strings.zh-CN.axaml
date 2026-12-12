@@ -1740,4 +1740,6 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="exps.type.maskedcurve">遮罩曲线</system:String>
     <system:String x:Key="autosave.backup">正在编辑自动备份，请另存为新工程以恢复自动保存。</system:String>
     <system:String x:Key="dialogs.drop.projects">是否作为新工程打开？选择“否”将轨道追加到当前工程。多个工程一起打开时使用第一个工程的速度与拍号。</system:String>
+    <system:String x:Key="utv.copy.partial">部分操作暂不支持重放。副本会保留当前工程内容、{1} 步撤销和 {2} 步重做，有 {0} 步历史无法保留。是否继续？</system:String>
+    <system:String x:Key="utv.copy.history">已写入 {0} 步撤销、{1} 步重做。</system:String>
 </ResourceDictionary>

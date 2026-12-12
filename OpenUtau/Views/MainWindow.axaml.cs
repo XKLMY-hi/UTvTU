@@ -505,8 +505,17 @@ namespace OpenUtau.App.Views {
             try {
                 var path = await FilePicker.SaveFile(this, "menu.file.utvcopy", FilePicker.UTV);
                 if (string.IsNullOrEmpty(path) || !ReferenceEquals(project, DocManager.Inst.Project)) return;
-                string file = UtvProject.CreateCopy(path, project);
-                await MessageBox.Show(this, ThemeManager.GetString("utv.copy.created") + "\n" + file,
+                var manager = DocManager.Inst;
+                var counts = manager.GetUtvCopyCounts();
+                bool partial = counts.Omitted > 0 && !string.Equals(Path.GetExtension(project.FilePath), ".utv", StringComparison.OrdinalIgnoreCase);
+                if (partial) {
+                    string warning = string.Format(ThemeManager.GetString("utv.copy.partial"), counts.Omitted, counts.Undo, counts.Redo);
+                    if (await MessageBox.Show(this, warning, "UTV", MessageBox.MessageBoxButtons.YesNo) != MessageBox.MessageBoxResult.Yes ||
+                            manager.Project != project || manager.GetUtvCopyCounts() != counts) return;
+                }
+                string file = UtvProject.CreateCopy(path, project, partial);
+                string summary = string.Format(ThemeManager.GetString("utv.copy.history"), counts.Undo, counts.Redo);
+                await MessageBox.Show(this, ThemeManager.GetString("utv.copy.created") + "\n" + summary + "\n" + file,
                     "UTV", MessageBox.MessageBoxButtons.Ok);
             } catch (Exception ex) {
                 DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(ex));

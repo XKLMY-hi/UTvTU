@@ -50,12 +50,14 @@ namespace OpenUtau.Core.Format {
                 ["original_base64"]=Convert.ToBase64String(bytes)
             });
         }
-        public static string CreateCopy(string directory, UProject project) {
+        public static string CreateCopy(string directory, UProject project) => CreateCopy(directory,project,false);
+
+        public static string CreateCopy(string directory, UProject project, bool allowPartialHistory) {
             JsonNode? provenance = files.TryGetValue(project,out var owner) ?
                 JsonNode.Parse(owner.Body)?[ExtensionKey]?["migration"]?.DeepClone() : null;
-            return CreateCopy(directory,project,provenance);
+            return CreateCopy(directory,project,provenance,allowPartialHistory);
         }
-        static string CreateCopy(string directory, UProject project, JsonNode? provenance) {
+        static string CreateCopy(string directory, UProject project, JsonNode? provenance, bool allowPartialHistory = false) {
             if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Experimental UTV requires Windows SQLite.");
             directory = Path.GetFullPath(directory);
             if (Directory.Exists(directory) || File.Exists(directory)) throw new IOException("Choose a new project directory.");
@@ -65,7 +67,7 @@ namespace OpenUtau.Core.Format {
             var session = ReferenceEquals(project, manager.Project) ? manager.CopyHistory : UtvHistory.For(project);
             var history = session == null
                 ? (session = new UtvHistory()).Capture(project, Array.Empty<UCommandGroup>(), 0)
-                : manager.CaptureUtvHistory(project, session);
+                : manager.CaptureUtvHistory(project, session, allowPartialHistory);
             string root = Id();
             var tracks = new Dictionary<string, object>();
             var clips = new Dictionary<string, object>();

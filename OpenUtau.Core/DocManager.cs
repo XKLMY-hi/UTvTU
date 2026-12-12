@@ -191,8 +191,22 @@ namespace OpenUtau.Core {
         // recorder is scoped to this load and never enables UTV recovery or changes USTXP.
         internal Format.UtvHistory CopyHistory { get; private set; } = new();
 
-        internal Format.UtvHistory.Document CaptureUtvHistory(UProject project, Format.UtvHistory history) {
+        // A first copy can start at a later baseline, but must never replay across
+        // a missing gesture. Editing an existing UTV always requires the full history.
+        public (int Undo, int Redo, int Omitted) GetUtvCopyCounts() {
+            int undo = undoQueue.Reverse().TakeWhile(CopyHistory.CanPersist).Count();
+            int redo = redoQueue.Reverse().TakeWhile(CopyHistory.CanPersist).Count();
+            int omitted = undoQueue.Count + redoQueue.Count - undo - redo;
+            return (undo, redo, omitted);
+        }
+
+        internal Format.UtvHistory.Document CaptureUtvHistory(UProject project, Format.UtvHistory history, bool allowPartial = false) {
             if (Project != project || HasOpenUndoGroup) throw new InvalidOperationException("Finish the active gesture before saving UTV history.");
+            if (allowPartial && Format.UtvHistory.For(project) == null) {
+                var (undo,redo,_) = GetUtvCopyCounts();
+                return history.Capture(project,undoQueue.Skip(undoQueue.Count - undo)
+                    .Concat(redoQueue.Reverse().Take(redo)).ToArray(),undo);
+            }
             return history.Capture(project, undoQueue.Concat(redoQueue.Reverse()).ToArray(), undoQueue.Count);
         }
 

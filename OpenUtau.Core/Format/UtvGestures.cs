@@ -2,6 +2,8 @@ using System.Collections.Generic;
 
 namespace OpenUtau.Core.Format {
     internal sealed partial class UtvHistory {
+        internal bool CanPersist(UCommandGroup group) => completed.TryGetValue(group, out _);
+
         // Freeze the portable gesture before the live undo queue merges commands.
         // Unsupported groups stay undoable but cannot be saved until discarded.
         internal void CompleteGesture(UCommandGroup group) {
