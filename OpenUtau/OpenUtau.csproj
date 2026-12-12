@@ -102,6 +102,9 @@
   <ItemGroup Condition="'$(Configuration)'=='DEBUG'">
     <None Include="..\runtimes\**" CopyToOutputDirectory="PreserveNewest" LinkBase="runtimes\" />
   </ItemGroup>
+  <ItemGroup Condition="'$(OS)' == 'Windows_NT' and '$(Configuration)' == 'Release' and '$(RuntimeIdentifier)' == ''">
+    <None Include="../runtimes/win-x64/native/vst_bridge.dll" CopyToOutputDirectory="PreserveNewest" Link="runtimes/win-x64/native/vst_bridge.dll" />
+  </ItemGroup>
   <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64'">
     <None Include="..\runtimes\win-x64\native\**" CopyToOutputDirectory="PreserveNewest" LinkBase="." />
   </ItemGroup>

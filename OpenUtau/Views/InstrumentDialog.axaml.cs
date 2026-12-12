@@ -79,13 +79,19 @@ namespace OpenUtau.App.Views {
             try {
                 var result = await InstrumentRender.RunAsync(clip,project.timeAxis,previous?.position ?? 0,
                     Path.Combine(PathManager.Inst.DataPath,"InstrumentAudio"),cancel.Token);
-                if (IsClosed || cancel.IsCancellationRequested) return;
+                void Discard() {
+                    File.Delete(result.Wave);
+                    string folder = Path.GetDirectoryName(result.Wave)!;
+                    if (!Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder);
+                }
+                if (IsClosed || cancel.IsCancellationRequested) { Discard(); return; }
                 if (manager.Project != project || manager.Revision != revision || manager.HasOpenUndoGroup ||
                         previous != null && !project.parts.Contains(previous)) {
+                    Discard();
                     Status.Text = ThemeManager.GetString("instrument.changed");
                     return;
                 }
-                if (result.Stats.Peak == 0) { Status.Text = ThemeManager.GetString("instrument.silent"); return; }
+                if (result.Stats.Peak == 0) { Discard(); Status.Text = ThemeManager.GetString("instrument.silent"); return; }
                 clip.StateBase64 = result.Stats.State;
                 Publish(project,previous,clip,result.Wave);
                 Close();
