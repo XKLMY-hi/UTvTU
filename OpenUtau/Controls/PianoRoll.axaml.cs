@@ -545,9 +545,7 @@ namespace OpenUtau.App.Controls {
         }
 
         async void OnMenuSingers(object sender, RoutedEventArgs args) {
-            if (RootWindow is UTvTU.Next.Editor.EditorWindow next) {
-                next.OpenSingers?.Invoke();
-            } else if (MainWindow != null) {
+            if (MainWindow != null) {
                 await MainWindow.OpenSingersWindowAsync();
             }
             RootWindow.Activate();
@@ -579,9 +577,7 @@ namespace OpenUtau.App.Controls {
 
         void OnHidePianoRoll(object sender, RoutedEventArgs args) {
             // S5：卷帘是工作区的一个视图，「隐藏卷帘」= 回工作台视图（不再是折叠停靠行）
-            if (RootWindow is UTvTU.Next.Editor.EditorWindow editor) {
-                editor.Navigate?.Invoke(UTvTU.Next.Editor.EditorPage.Arrangement, null);
-            } else if (RootWindow.DataContext is MainWindowViewModel mwvm) {
+            if (RootWindow.DataContext is MainWindowViewModel mwvm) {
                 mwvm.ViewSwitcher.SwitchToWorkspace();
             }
         }
@@ -1579,9 +1575,7 @@ namespace OpenUtau.App.Controls {
                         if (Preferences.Default.OtoEditor == 1 && !string.IsNullOrEmpty(Preferences.Default.VLabelerPath)) {
                             Integrations.VLabelerClient.Inst.GotoOto(singer, hitAliasInfo.phoneme.oto);
                         } else {
-                            if (RootWindow is UTvTU.Next.Editor.EditorWindow next) {
-                                next.OpenSingers?.Invoke();
-                            } else if (MainWindow != null) {
+                            if (MainWindow != null) {
                                 await MainWindow.OpenSingersWindowAsync();
                             }
                             RootWindow.Activate();
@@ -1927,7 +1921,7 @@ namespace OpenUtau.App.Controls {
                     break;
                 case Key.F4:
                     if (isAlt) {
-                        if (RootWindow is PianoRollDetachedWindow or UTvTU.Next.Editor.EditorWindow) {
+                        if (RootWindow is PianoRollDetachedWindow) {
                             // S5：关分离窗口 = 控件收回视图区（由窗口 OnClosed → ReturnToHost 完成）
                             RootWindow.Close();
                         }
@@ -2278,8 +2272,7 @@ namespace OpenUtau.App.Controls {
                         return true;
                     }
                     if (isCtrl) {
-                        if (RootWindow is UTvTU.Next.Editor.EditorWindow editor) editor.Request(UTvTU.Next.Editor.FileAction.Save);
-                        else _ = MainWindow?.Save();
+                        _ = MainWindow?.Save();
                         return true;
                     }
                     // solo

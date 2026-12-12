@@ -40,7 +40,7 @@ namespace OpenUtau.Test.App {
 
         const double StripWidth = 120;
         const double StripPadding = 10;
-        const double StripRadius = 6; // NEXT 混音通道
+        const double StripRadius = 16;
         const double StripGap = 8;
         const double AccentHeight = 3;         // 44
         const double NameFontSize = 12;
@@ -128,8 +128,6 @@ namespace OpenUtau.Test.App {
             Assert.Equal(StripWidth, MixerMetrics.StripWidth);
             Assert.Equal(StripPadding, MixerMetrics.StripPadding);
             Assert.Equal(StripRadius, MixerMetrics.StripCornerRadius);
-            Assert.Equal(2, MixerMetrics.MeterCornerRadius);
-            Assert.Equal(4, MixerMetrics.FaderHandleCornerRadius);
             Assert.Equal(StripGap, MixerMetrics.StripGap);
             Assert.Equal(AccentHeight, MixerMetrics.AccentHeight);
             Assert.Equal(NameFontSize, MixerMetrics.NameFontSize);
@@ -232,18 +230,18 @@ namespace OpenUtau.Test.App {
                 Assert.Equal(MeterWidth, strip.MeterBar.Width);
                 Assert.Equal(strip.FaderBox.Bounds.Height, strip.MeterBar.Bounds.Height);
                 Assert.Equal(MeterLeft, Canvas.GetLeft(strip.MeterBar));
-                Assert.Equal(new CornerRadius(2), strip.MeterBar.CornerRadius);
+                Assert.Equal(new CornerRadius(999), strip.MeterBar.CornerRadius);
                 Assert.Equal(VerticalAlignment.Bottom, strip.MeterFill.VerticalAlignment);
                 Assert.Equal(MeterWidth, strip.MeterFill.Width);
-                Assert.Equal(new CornerRadius(2), strip.MeterFill.CornerRadius);
+                Assert.Equal(new CornerRadius(999), strip.MeterFill.CornerRadius);
                 Assert.Equal(TrackWidth, strip.FaderTrack.Width);
                 Assert.Equal(strip.FaderBox.Bounds.Height, strip.FaderTrack.Bounds.Height);
                 Assert.Equal(TrackLeft, Canvas.GetLeft(strip.FaderTrack));
-                Assert.Equal(new CornerRadius(2), strip.FaderTrack.CornerRadius);
+                Assert.Equal(new CornerRadius(999), strip.FaderTrack.CornerRadius);
                 Assert.Equal(HandleWidth, strip.FaderHandle.Width);
                 Assert.Equal(HandleHeight, strip.FaderHandle.Height);
                 Assert.Equal(HandleLeft, Canvas.GetLeft(strip.FaderHandle));
-                Assert.Equal(new CornerRadius(4), strip.FaderHandle.CornerRadius);
+                Assert.Equal(new CornerRadius(6), strip.FaderHandle.CornerRadius);
 
                 // 86-94：9 条刻度，宽 8/5 交替，left 52，top 0…498
                 var ticks = Ticks(strip.FaderBox);
@@ -381,7 +379,7 @@ namespace OpenUtau.Test.App {
                 Assert.Equal(HandleWidth, master.FaderHandle.Width);
                 Assert.Equal(BusHandleHeight, master.FaderHandle.Height);
                 Assert.Equal(BusHandleLeft, Canvas.GetLeft(master.FaderHandle));
-                Assert.Equal(new CornerRadius(4), master.FaderHandle.CornerRadius);
+                Assert.Equal(new CornerRadius(6), master.FaderHandle.CornerRadius);
                 var ticks = Ticks(master.FaderBox);
                 Assert.Equal(9, ticks.Length);
                 for (int i = 0; i < ticks.Length; i++) {

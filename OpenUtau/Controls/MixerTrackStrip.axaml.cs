@@ -7,7 +7,6 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Markup.Xaml.MarkupExtensions;
 using OpenUtau.App.ViewModels;
 using OpenUtau.Core;
 using OpenUtau.Core.Ustx;
@@ -78,7 +77,6 @@ namespace OpenUtau.App.Controls {
                 isSelected = value;
                 StripCard.Classes.Set("selected", value);
                 VolumeField.Classes.Set("selected", value);
-                BindReadout(value);
             }
         }
 
@@ -108,14 +106,8 @@ namespace OpenUtau.App.Controls {
             }
         }
 
-        void BindReadout(bool selected) {
-            VolumeField.Readout[!TextBlock.ForegroundProperty] = new DynamicResourceExtension(
-                selected ? "Next.ChannelAccent" : "Next.StudioText");
-        }
-
         public MixerTrackStrip() {
             InitializeComponent();
-            BindReadout(false);
             FaderBox.Handle = FaderHandle;
             FaderBox.SizeChanged += (_, _) => MixerFaderVisual.Arrange(FaderBox);
             FaderBox.GestureStarted += (_, _) => _vm?.Edits.BeginGesture();

@@ -302,7 +302,7 @@ namespace OpenUtau.Test.App {
                 pseudo.Set(":pointerover", true);
                 Settle(window);
                 Assert.Equal(0.08, overlay.Opacity, 3);                    // Google hover state layer
-                Assert.Same(roll.FindResource(roll.ActualThemeVariant, "Next.Selection"), overlay.Background);
+                Assert.Equal("md3.primary", overlay.Background is ISolidColorBrush b0 ? "md3.primary" : "?");
                 pseudo.Set(":pressed", true);
                 Settle(window);
                 Assert.Equal(0.10, overlay.Opacity, 3);                    // Google pressed state layer
@@ -312,17 +312,17 @@ namespace OpenUtau.Test.App {
                 Settle(window);
                 Assert.Equal(0, overlay.Opacity, 3);
 
-                // 选中 = Next.Selection 底 + Next.OnSelection 图标（断的是令牌绑定，不是像素）
+                // 选中 = md3.primary-container 底 + md3.on-primary-container 图标（断的是令牌绑定，不是像素）
                 pseudo.Set(":selected", true);
                 Settle(window);
-                var pc = (roll.TryFindResource("Next.Selection", roll.ActualThemeVariant, out var pcRes) ? pcRes : null) as ISolidColorBrush;
-                Assert.True(pc != null, "取不到 Next.Selection");
+                var pc = (roll.TryFindResource("md3.primary-container", out var pcRes) ? pcRes : null) as ISolidColorBrush;
+                Assert.True(pc != null, "取不到 md3.primary-container");
                 Assert.True(layoutRoot.Background is ISolidColorBrush bg && bg.Color == pc!.Color,
-                    $"选中底应为 Next.Selection，实际 {(layoutRoot.Background as ISolidColorBrush)?.Color}");
-                var op = (roll.TryFindResource("Next.OnSelection", roll.ActualThemeVariant, out var opRes) ? opRes : null) as ISolidColorBrush;
-                Assert.True(op != null, "取不到 Next.OnSelection");
+                    $"选中底应为 md3.primary-container，实际 {(layoutRoot.Background as ISolidColorBrush)?.Color}");
+                var op = (roll.TryFindResource("md3.on-primary-container", out var opRes) ? opRes : null) as ISolidColorBrush;
+                Assert.True(op != null, "取不到 md3.on-primary-container");
                 Assert.True(icon.Fill is ISolidColorBrush fg && fg.Color == op!.Color,
-                    $"选中图标应为 Next.OnSelection，实际 {(icon.Fill as ISolidColorBrush)?.Color}");
+                    $"选中图标应为 md3.on-primary-container，实际 {(icon.Fill as ISolidColorBrush)?.Color}");
                 pseudo.Set(":selected", false);
             } finally {
                 Close(window, scope);

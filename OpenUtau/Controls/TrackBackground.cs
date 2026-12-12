@@ -1,4 +1,3 @@
-using UTvTU.Next.Theming;
 using System;
 using System.Reactive.Linq;
 using Avalonia;
@@ -100,16 +99,12 @@ namespace OpenUtau.App.Controls {
                 RenderArrangement(context);
                 return;
             }
-            var lane = IsPianoRoll ? this.Brush(NextColor.PianoLane) : Background;
-            var alternate = IsPianoRoll ? this.Brush(NextColor.PianoAccidental) : Foreground;
-            var divider = IsPianoRoll ? new Pen(this.Brush(NextColor.PianoDivider)) : null;
             int track = (int)TrackOffset;
             double top = TrackHeight * (track - TrackOffset);
             while (top < Bounds.Height) {
-                bool isAltTrack = IsAltTrack(track) ^ (!IsPianoRoll && ThemeManager.IsDarkMode);
-                context.DrawRectangle(isAltTrack ? alternate : lane, null,
+                bool isAltTrack = IsAltTrack(track) ^ ThemeManager.IsDarkMode;
+                context.DrawRectangle(isAltTrack ? Foreground : Background, null,
                     new Rect(0, (int)top, Bounds.Width, TrackHeight));
-                if (divider != null) context.DrawLine(divider, new Point(0, (int)top + .5), new Point(Bounds.Width, (int)top + .5));
                 track++;
                 top += TrackHeight;
             }
@@ -134,7 +129,14 @@ namespace OpenUtau.App.Controls {
         }
 
         // Piano materials stay light/dark in both themes; accent is reserved for a held key.
-
+        static readonly IBrush darkWhite = new SolidColorBrush(Color.Parse("#CDC8D1"));
+        static readonly IBrush lightWhite = new SolidColorBrush(Color.Parse("#F5F1F7"));
+        static readonly IBrush darkBlack = new SolidColorBrush(Color.Parse("#27242D"));
+        static readonly IBrush lightBlack = new SolidColorBrush(Color.Parse("#343039"));
+        static readonly IBrush whiteInk = new SolidColorBrush(Color.Parse("#48414F"));
+        static readonly IBrush blackInk = new SolidColorBrush(Color.Parse("#E9E2ED"));
+        static readonly IPen darkKeyEdge = new Pen(new SolidColorBrush(Color.Parse("#948B9E")), 0.75);
+        static readonly IPen lightKeyEdge = new Pen(new SolidColorBrush(Color.Parse("#B7AEBF")), 0.75);
         int? pressedTone;
         internal int? PressedTone {
             get => pressedTone;
@@ -146,12 +148,9 @@ namespace OpenUtau.App.Controls {
 
         void RenderKeyboard(DrawingContext context) {
             if (Bounds.Width <= 0 || TrackHeight <= 0) return;
-            var white = this.Brush(NextColor.PianoWhite);
-            var black = this.Brush(NextColor.PianoBlack);
-            var whiteInk = this.Brush(NextColor.PianoWhiteInk);
-            var blackInk = this.Brush(NextColor.PianoBlackInk);
-            var pressed = this.Brush(NextColor.NoteSelected);
-            var edge = new Pen(this.Brush(NextColor.GridBar), .75);
+            var white = ThemeManager.IsDarkMode ? darkWhite : lightWhite;
+            var black = ThemeManager.IsDarkMode ? darkBlack : lightBlack;
+            var edge = ThemeManager.IsDarkMode ? darkKeyEdge : lightKeyEdge;
             int highest = Math.Clamp((int)Math.Ceiling(ViewConstants.MaxTone - TrackOffset + 2), 0, ViewConstants.MaxTone - 1);
             int lowest = Math.Clamp((int)Math.Floor(ViewConstants.MaxTone - TrackOffset - Bounds.Height / TrackHeight - 3), 0, ViewConstants.MaxTone - 1);
             using (context.PushClip(new Rect(Bounds.Size))) {
@@ -160,13 +159,13 @@ namespace OpenUtau.App.Controls {
                 for (int tone = highest; tone >= lowest; tone--) {
                     if (MusicMath.IsBlackKey(tone)) continue;
                     var rect = KeyboardKeyBounds(tone);
-                    context.DrawRectangle(pressedTone == tone ? pressed : white, edge, rect);
+                    context.DrawRectangle(pressedTone == tone ? ThemeManager.AccentBrush2 : white, edge, rect);
                     DrawKeyLabel(context, tone, whiteInk);
                 }
                 for (int tone = highest; tone >= lowest; tone--) {
                     if (!MusicMath.IsBlackKey(tone)) continue;
                     var rect = KeyboardKeyBounds(tone);
-                    context.DrawRectangle(pressedTone == tone ? pressed : black, null, rect, 3, 3);
+                    context.DrawRectangle(pressedTone == tone ? ThemeManager.AccentBrush2 : black, null, rect, 3, 3);
                     DrawKeyLabel(context, tone, blackInk);
                 }
                 context.DrawLine(edge, new Point(Bounds.Width - .5, 0), new Point(Bounds.Width - .5, Bounds.Height));

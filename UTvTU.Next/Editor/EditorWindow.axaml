@@ -3,7 +3,7 @@
         Width="1280" Height="820" MinWidth="940" MinHeight="550" WindowStartupLocation="CenterScreen"
         Background="{DynamicResource Next.StudioBase}" Foreground="{DynamicResource Next.StudioText}"
         FontFamily="avares://OpenUtau/Assets/Fonts/#HarmonyOS Sans SC">
-  <Grid RowDefinitions="64,54,46,*,34" Margin="12,0">
+  <Grid RowDefinitions="64,54,*,34" Margin="12,0">
     <Grid ColumnDefinitions="Auto,*,Auto">
       <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center" Name="Files">
         <TextBlock Text="UTvTU" FontWeight="Bold" FontSize="22" Margin="8,0,18,0" VerticalAlignment="Center"
@@ -21,13 +21,7 @@
         <StackPanel Grid.Column="2" Name="Zoom" Orientation="Horizontal" VerticalAlignment="Center" Spacing="5"/>
       </Grid>
     </Border>
-    <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto">
-      <StackPanel Grid.Column="2" Name="Tools" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6"/>
-      <StackPanel Name="Tabs" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6"/>
-      <StackPanel Grid.Column="1" Name="PartActions" Margin="12,0" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6"/>
-    </Grid>
-    <Border Grid.Row="3" Name="Workspace" Background="{DynamicResource Next.StudioCanvas}" IsVisible="False"/>
-    <Grid Name="ArrangementView" Grid.Row="3" ColumnDefinitions="226,*" RowDefinitions="38,*">
+    <Grid Grid.Row="2" ColumnDefinitions="226,*" RowDefinitions="38,*" Margin="0,10,0,0">
       <TextBlock Name="Count" VerticalAlignment="Center" Margin="12,0" FontWeight="SemiBold"
                  Foreground="{DynamicResource Next.StudioText}"/>
       <ScrollViewer Grid.Column="1" Name="Ruler" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"/>
@@ -37,11 +31,11 @@
       <ScrollViewer Grid.Column="1" Grid.Row="1" Name="Timeline" Background="{DynamicResource Next.StudioCanvas}"
                     HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
         <Panel Name="Lanes" HorizontalAlignment="Left" VerticalAlignment="Top" Background="Transparent">
-          <Border Name="Head" Width="2" HorizontalAlignment="Left" Background="{DynamicResource Next.Playhead}" IsHitTestVisible="False"/>
+          <Border Name="Head" Width="2" HorizontalAlignment="Left" Background="{DynamicResource Next.StudioText}" IsHitTestVisible="False"/>
         </Panel>
       </ScrollViewer>
     </Grid>
-    <TextBlock Grid.Row="4" Name="Status" VerticalAlignment="Center" FontSize="11" Margin="8,0"
+    <TextBlock Grid.Row="3" Name="Status" VerticalAlignment="Center" FontSize="11" Margin="8,0"
                Foreground="{DynamicResource Next.StudioMuted}"/>
   </Grid>
 </Window>

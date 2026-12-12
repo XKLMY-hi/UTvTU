@@ -26,7 +26,7 @@ namespace OpenUtau.App.Controls {
         // ── 通道条（Mixer.txt:43-96）──
         public const double StripWidth = 120;
         public const double StripPadding = 10;
-        public const double StripCornerRadius = 6;
+        public const double StripCornerRadius = 16;
         public const double StripGap = 8;
         public const double AccentHeight = 3;           // 44
         public const double NameFontSize = 12;
@@ -50,13 +50,13 @@ namespace OpenUtau.App.Controls {
         public const double FaderHeight = 500;          // 81
         public const double MeterWidth = 8;             // 82
         public const double MeterLeft = 4;              // 82
-        public const double MeterCornerRadius = 2;    // 82
+        public const double MeterCornerRadius = 999;    // 82
         public const double FaderTrackWidth = 4;        // 84
         public const double FaderTrackLeft = 34;        // 84
         public const double FaderHandleWidth = 28;
         public const double FaderHandleHeight = 20;
         public const double FaderHandleLeft = 22;
-        public const double FaderHandleCornerRadius = 4;
+        public const double FaderHandleCornerRadius = 6;
         public const double TickLeft = 52;              // 86-94
 
         public static readonly double[] TickWidths = { 8, 8, 8, 8, 8, 8, 8, 4, 4 };
