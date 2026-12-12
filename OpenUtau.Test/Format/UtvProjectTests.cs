@@ -13,6 +13,52 @@ namespace OpenUtau.Test.Format {
     [Collection("UtvDesktop")]
     public class UtvProjectTests {
         [Fact]
+        public void MissingRackPluginSurvivesReplacementBypassRemovalAndReopen() {
+            using var dispatcher = OpenUtau.Test.TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel:true,installScheduler:false);
+            var manager = DocManager.Inst;
+            var previous = manager.Project;
+            var folder = Directory.CreateTempSubdirectory("utv-rack-");
+            try {
+                var source = Formats.ReadProject(new[] { Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp") })!;
+                source.parts.Clear();
+                source.tracks[0].VstSlots.Clear();
+                string path = UtvProject.CreateCopy(Path.Combine(folder.FullName,"project"),source);
+                Formats.LoadProject(new[]{path});
+                var track = manager.Project.tracks[0];
+                void Edit(UCommand command) { manager.StartUndoGroup(); manager.ExecuteCmd(command); manager.EndUndoGroup(); }
+                Edit(TrackRackCommands.AssignVst(track,0,"missing:first"));
+                var original = track.VstSlots[0].InstanceId;
+                track.VstSlots[0].StateData = new byte[] { 1,2,3 };
+                Edit(TrackRackCommands.AssignVst(track,0,"missing:second"));
+                var id = TrackEffectRack.Read(track).Single(e => e.Kind == TrackEffectKind.Vst).Id;
+                Edit(TrackRackCommands.Power(track,id,false));
+                Edit(TrackRackCommands.Remove(track,id));
+                UtvProject.SaveExisting(path,manager.Project);
+                Formats.LoadProject(new[]{path});
+                var slot = manager.Project.tracks[0].VstSlots[0];
+                Assert.False(slot.IsLoaded);
+                manager.Undo();
+                Assert.True(slot.Bypassed);
+                Assert.Equal("missing:second",slot.PluginUid);
+                manager.Undo();
+                Assert.False(slot.Bypassed);
+                manager.Undo();
+                Assert.Equal(original,slot.InstanceId);
+                Assert.Equal("AQID",slot.StateDataBase64);
+                manager.Undo();
+                Assert.False(slot.IsLoaded);
+                UtvProject.SaveExisting(path,manager.Project);
+                Formats.LoadProject(new[]{path});
+                slot = manager.Project.tracks[0].VstSlots[0];
+                manager.Redo();
+                Assert.Equal("AQID",slot.StateDataBase64);
+            } finally {
+                manager.ExecuteCmd(new LoadProjectNotification(previous));
+                folder.Delete(true);
+            }
+        }
+
+        [Fact]
         public void InstrumentFreezeKeepsStateAndPolyphonyAfterReplacementAndUndo() {
             using var dispatcher = OpenUtau.Test.TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel:true,installScheduler:false);
             var manager = DocManager.Inst;

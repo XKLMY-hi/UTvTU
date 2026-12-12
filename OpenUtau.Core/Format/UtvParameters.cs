@@ -8,7 +8,33 @@ using OpenUtau.Core.Ustx;
 
 namespace OpenUtau.Core.Format {
     internal sealed partial class UtvHistory {
-        internal sealed record ParameterEdit(ParameterTarget Target, string Before, string After);
+        internal sealed record ParameterEdit(ParameterTarget Target, string Before, string After, SlotEdit? Slot = null);
+        internal sealed record SlotIdentity(Guid Id, string Uid, bool Bypassed) {
+            internal static SlotIdentity? Read(UTrack track, int index) =>
+                track.VstSlots.ElementAtOrDefault(index) is { IsLoaded:true } s
+                    ? new(s.InstanceId,s.PluginUid,s.Bypassed) : null;
+        }
+        internal sealed record SlotEdit(int Index, SlotIdentity? Before, SlotIdentity? After, TrackMixCommand.InactiveState? State) {
+            internal Action<bool> Replay(UTrack track) {
+                return forward => {
+                    var next = forward ? After : Before;
+                    var slot = track.VstSlots[Index];
+                    if (Before?.Id != After?.Id) {
+                        Vst.VstPluginManager.Inst.UnloadEffect(track,Index);
+                        (slot.StateData,State!.Data) = (State.Data,slot.IsLoaded ? slot.StateData : null);
+                        if (next == null) {
+                            slot.Clear();
+                            return;
+                        }
+                        slot.InstanceId = next.Id;
+                        slot.PluginUid = next.Uid;
+                    }
+                    slot.Bypassed = next!.Bypassed;
+                    if (!slot.Bypassed && Vst.VstPluginManager.Inst.GetEffect(track,Index) == null)
+                        TrackMixCommands.LoadAndNotify(track,slot);
+                };
+            }
+        }
         internal enum ParameterKind { Curve, Masked, Pitch, Effects }
         sealed record Points(int[] X, int[] Y);
         sealed record Effects(UMixFx? Mix, List<UTrackEffect>? Rack);
@@ -68,13 +94,16 @@ namespace OpenUtau.Core.Format {
         }
 
         bool ExecuteParameters(UCommand cmd) {
-            if (cmd is TrackMixCommand { StoresBuiltInEffects:true, Tracks.Count:1 } mix) {
+            if (cmd is TrackMixCommand { Tracks.Count:1 } mix && (mix.StoresBuiltInEffects || mix.RackSlot != null)) {
                 var track = mix.Tracks[0];
                 var target = new ParameterTarget(ParameterKind.Effects,TrackId(track),"");
                 string old = ParameterTarget.ReadTrack(track);
+                var previous = mix.RackSlot is int at ? SlotIdentity.Read(track,at) : null;
                 cmd.Execute();
                 steps.Add(cmd,new Step(Guid.Empty,0,0,Array.Empty<Change>(),Parameters:
-                    new[] { new ParameterEdit(target,old,ParameterTarget.ReadTrack(track)) }));
+                    new[] { new ParameterEdit(target,old,ParameterTarget.ReadTrack(track),
+                        mix.RackSlot is int index ? new SlotEdit(index,previous,SlotIdentity.Read(track,index),
+                            mix.UnloadedState) : null) }));
                 return true;
             }
             if (cmd is not ExpCommand expression) return false;
@@ -121,13 +150,15 @@ namespace OpenUtau.Core.Format {
             if (target.IsEffect) {
                 var track = tracks.Single(t => t.Value == target.Owner).Key;
                 var edit = edits.Single();
-                void Apply(string value) {
+                var replay = edit.Slot?.Replay(track);
+                void Apply(string value, bool forward) {
+                    replay?.Invoke(forward);
                     var fx = JsonSerializer.Deserialize<Effects>(value)!;
                     track.MixFx = fx.Mix!;
                     track.EffectRack = fx.Rack;
                 }
                 return new TrackMixCommand(new[] { track },TrackMixProperty.Effects,
-                    () => Apply(edit.After),() => Apply(edit.Before),"Edit track effects");
+                    () => Apply(edit.After,true),() => Apply(edit.Before,false),"Edit track effects");
             }
             var part = parts[target.Owner];
             if (target.Kind == ParameterKind.Curve) {

@@ -11,6 +11,11 @@ namespace OpenUtau.Core {
         public readonly IReadOnlyList<UTrack> Tracks;
         public readonly TrackMixProperty Property;
         internal bool StoresBuiltInEffects { get; init; }
+        internal int? RackSlot { get; init; }
+        internal sealed class InactiveState {
+            public byte[]? Data { get; set; }
+        }
+        internal InactiveState? UnloadedState { get; init; }
         readonly Action apply;
         readonly Action revert;
         readonly string description;
@@ -29,7 +34,7 @@ namespace OpenUtau.Core {
         public override void Unexecute() => revert();
         public override bool CanMerge(IList<UCommand> commands) =>
             Property is TrackMixProperty.Volume or TrackMixProperty.Pan or TrackMixProperty.Effects &&
-            commands.All(c => c is TrackMixCommand mix && mix.Property == Property &&
+            RackSlot == null && commands.All(c => c is TrackMixCommand mix && mix.RackSlot == null && mix.Property == Property &&
                 mix.Tracks.SequenceEqual(Tracks));
         public override UCommand Merge(IList<UCommand> commands) =>
             new TrackMixCommand(Tracks, Property, apply, ((TrackMixCommand)commands[0]).revert, description);

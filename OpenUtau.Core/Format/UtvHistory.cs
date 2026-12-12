@@ -69,7 +69,8 @@ namespace OpenUtau.Core.Format {
                 ? gesture : throw new NotSupportedException("Unsupported history group. Save as USTXP.")).ToArray();
             var recorded = gestures.SelectMany(g => g.Steps).ToArray();
             int version = 1;
-            if (recorded.Any(step => step.Parameters != null)) version = 9;
+            if (recorded.Any(step => step.Parameters?.Any(e => e.Slot != null) == true)) version = 10;
+            else if (recorded.Any(step => step.Parameters != null)) version = 9;
             else if (recorded.Any(step => step.Voice != null)) version = 8;
             else if (bindings.Any(part => part.Notes.Any(n => n.Image != null)) || recorded.Any(step => step.Insert.HasValue || step.Notes.Any(n => n.BeforeTicks.HasValue))) version = 7;
             else if (recorded.Any(step => step.Track?.Voices != null)) version = 6;
@@ -119,7 +120,7 @@ namespace OpenUtau.Core.Format {
             }
         }
         static UtvHistory Bind(UProject p, Document doc, UtvHistory ids) {
-            if (doc.Version is not (1 or 2 or 3 or 4 or 5 or 6 or 7 or 8 or 9) || doc.Cursor < 0 || doc.Cursor > doc.Groups.Length)
+            if (doc.Version is not (1 or 2 or 3 or 4 or 5 or 6 or 7 or 8 or 9 or 10) || doc.Cursor < 0 || doc.Cursor > doc.Groups.Length)
                 throw new InvalidDataException("Unsupported UTV history version or cursor.");
             var history = new UtvHistory { voiceClips = ids.voiceClips, waveIds = ids.waveIds, trackIds = ids.trackIds, unsupported = ids.unsupported };
             var byPart = new Dictionary<Guid,UVoicePart>();
@@ -176,6 +177,7 @@ namespace OpenUtau.Core.Format {
             void Verify(IEnumerable<Gesture> groups, bool forward) {
                 var presentAtStep = presentNotes.ToHashSet();
                 var parameters = new Dictionary<ParameterTarget,string>();
+                var slots = new Dictionary<(Guid,int),SlotIdentity?>();
                 var ticks = byNote.ToDictionary(pair => pair.Key,pair => pair.Value.duration);
                 var state = new Dictionary<Guid,Value>(values);
                 var duration = new Dictionary<Guid,int>(lengths);
@@ -197,6 +199,22 @@ namespace OpenUtau.Core.Format {
                                         !activeVoices.ContainsKey(target.Owner) || target.Note is Guid id &&
                                         (!presentAtStep.Contains(id) || owners[id] != target.Owner))
                                     throw new InvalidDataException("Inactive UTV parameter target.");
+                                if (edit.Slot is { } slot) {
+                                    if (doc.Version < 10 || !target.IsEffect || slot.Index < 0 ||
+                                            slot.Before == null && slot.After == null ||
+                                            (slot.Before?.Id != slot.After?.Id) != (slot.State != null) ||
+                                            slot.Before is { } oldSlot && (oldSlot.Id == Guid.Empty || string.IsNullOrEmpty(oldSlot.Uid)) ||
+                                            slot.After is { } newSlot && (newSlot.Id == Guid.Empty || string.IsNullOrEmpty(newSlot.Uid)) ||
+                                            slot.Before?.Id == slot.After?.Id && slot.Before?.Uid != slot.After?.Uid)
+                                        throw new InvalidDataException("Invalid UTV slot edit.");
+                                    var owner = ids.trackIds.Single(t => t.Value == target.Owner).Key;
+                                    var key = (target.Owner,slot.Index);
+                                    if (slot.Index >= owner.VstSlots.Count ||
+                                            (slots.TryGetValue(key,out var last) ? last : SlotIdentity.Read(owner,slot.Index))
+                                            != (forward ? slot.Before : slot.After))
+                                        throw new InvalidDataException("UTV slot history differs from the project.");
+                                    slots[key] = forward ? slot.After : slot.Before;
+                                }
                                 var current = parameters.TryGetValue(target,out var prior) ? prior :
                                     target.Read(byPart,byNote,ids.trackIds);
                                 if (current != (forward ? edit.Before : edit.After))

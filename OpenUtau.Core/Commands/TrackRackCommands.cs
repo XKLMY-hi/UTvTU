@@ -37,7 +37,7 @@ namespace OpenUtau.Core {
                         TrackMixCommands.LoadAndNotify(track, slot);
                 }
                 return new TrackMixCommand(new[] { track }, TrackMixProperty.Effects,
-                    () => Apply(!enabled), () => Apply(old), "Power VST MixFx rack");
+                    () => Apply(!enabled), () => Apply(old), "Power VST MixFx rack") { RackSlot = entry.VstSlot };
             }
             var fx = entry.Settings?.Clone() ?? new UMixFx();
             fx.Enabled = enabled;
@@ -63,17 +63,18 @@ namespace OpenUtau.Core {
             var slot = track.VstSlots[entry.VstSlot];
             string uid = slot.PluginUid;
             bool bypass = slot.Bypassed;
-            byte[]? state = null;
+            var state = new TrackMixCommand.InactiveState();
             return new TrackMixCommand(new[] { track }, TrackMixProperty.Effects, () => {
                 VstPluginManager.Inst.UnloadEffect(track, entry.VstSlot);
-                state = slot.StateData?.ToArray();
+                state.Data = slot.StateData;
+                slot.StateData = null;
                 slot.Clear();
                 track.EffectRack = next;
             }, () => {
-                slot.PluginUid = uid; slot.StateData = state?.ToArray(); slot.Bypassed = bypass;
+                slot.PluginUid = uid; slot.StateData = state.Data; state.Data = null; slot.Bypassed = bypass;
                 track.EffectRack = old;
                 TrackMixCommands.LoadAndNotify(track, slot);
-            }, "Remove MixFx rack VST");
+            }, "Remove MixFx rack VST") { RackSlot = entry.VstSlot, UnloadedState = state };
         }
 
         public static UCommand AssignVst(UTrack track, int index, string uid) {
@@ -83,25 +84,25 @@ namespace OpenUtau.Core {
             string oldUid = slot.PluginUid;
             Guid oldId = slot.InstanceId, newId = Guid.NewGuid();
             bool oldBypass = slot.Bypassed;
-            byte[]? oldState = slot.StateData?.ToArray(), newState = null;
+            var state = new TrackMixCommand.InactiveState();
             System.Collections.Generic.List<UTrackEffect>? next = null;
             return new TrackMixCommand(new[] { track }, TrackMixProperty.Effects, () => {
                 if (track.VstSlots.Count == index) track.VstSlots.Add(slot);
                 VstPluginManager.Inst.UnloadEffect(track, index);
-                oldState = slot.StateData?.ToArray();
+                (slot.StateData,state.Data) = (state.Data,slot.IsLoaded ? slot.StateData : null);
                 slot.InstanceId = newId;
-                slot.PluginUid = uid; slot.StateData = newState?.ToArray(); slot.Bypassed = false;
+                slot.PluginUid = uid; slot.Bypassed = false;
                 next ??= TrackEffectRack.Read(track).Select(e => e.Clone()).ToList();
                 track.EffectRack = next;
                 TrackMixCommands.LoadAndNotify(track, slot);
             }, () => {
                 VstPluginManager.Inst.UnloadEffect(track, index);
-                newState = slot.StateData?.ToArray();
+                (slot.StateData,state.Data) = (state.Data,slot.StateData);
                 slot.InstanceId = oldId;
-                slot.PluginUid = oldUid; slot.StateData = oldState?.ToArray(); slot.Bypassed = oldBypass;
+                slot.PluginUid = oldUid; slot.Bypassed = oldBypass;
                 track.EffectRack = old;
                 if (slot.IsLoaded) TrackMixCommands.LoadAndNotify(track, slot);
-            }, "Set VST MixFx rack");
+            }, "Set VST MixFx rack") { RackSlot = index, UnloadedState = state };
         }
     }
 }

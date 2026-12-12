@@ -113,7 +113,7 @@ namespace OpenUtau.Core.Format {
         internal sealed record RecoveryEdit(string? Name, Step[] Steps, int Retired = 0);
         internal Gesture? Delta(UCommandGroup group) =>
             completed.TryGetValue(group,out var gesture) && gesture.Steps.All(s =>
-                s.Track == null && s.Membership == null && s.Voice == null && s.Insert == null)
+                s.Parameters?.Any(e => e.Slot != null) != true && s.Track == null && s.Membership == null && s.Voice == null && s.Insert == null)
                 ? gesture : null;
 
         internal void Recover(UProject p,string payload) {

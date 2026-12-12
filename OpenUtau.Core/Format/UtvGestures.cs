@@ -28,6 +28,7 @@ namespace OpenUtau.Core.Format {
                     startValues.Length == endValues.Length) {
                 var edits = new ParameterEdit[startValues.Length];
                 for (int i = 0; i < edits.Length; i++) {
+                    if (startValues[i].Slot != null || endValues[i].Slot != null) return null;
                     if (startValues[i].Target != endValues[i].Target || startValues[i].After != endValues[i].Before) return null;
                     edits[i] = startValues[i] with { After = endValues[i].After };
                 }
