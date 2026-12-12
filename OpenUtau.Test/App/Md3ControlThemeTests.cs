@@ -37,6 +37,7 @@ namespace OpenUtau.Test.App {
         private static Color Role(Md3Role role) => ColorPool.Current.Color(role);
 
         private static WindowEx Host(Control content, bool? isDark = null) {
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             // 与应用当前变体对齐（否则颜色池是深色、而样式引用的是浅色资源，断言必然对不上）；
             // 传 isDark 时按指定变体建，供「两个变体各断言一次」的确定性用例使用（T8-B）。
             ColorPool.Initialize(ColorPool.DefaultSeed, Md3SchemeVariant.TonalSpot, isDark ?? ThemeManager.IsDarkMode);

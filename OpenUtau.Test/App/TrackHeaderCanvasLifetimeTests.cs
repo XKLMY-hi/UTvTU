@@ -125,13 +125,18 @@ namespace OpenUtau.Test.App {
         }
 
         [AvaloniaFact]
-        public void UnmountedCanvas_IsNotRetainedByGlobalBusOrFormerItems() {
+        public async System.Threading.Tasks.Task UnmountedCanvas_IsNotRetainedByGlobalBusOrFormerItems() {
             var items = new ObservableCollection<UTrack> { new UTrack() };
             var weak = MountAndRelease(items);
-            Dispatcher.UIThread.RunJobs();
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            GC.Collect();
+            // Retire the last render batch before testing for long-lived subscriptions.
+            for (int i = 0; i < 10 && weak.IsAlive; i++) {
+                await System.Threading.Tasks.Task.Delay(50);
+                Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                Dispatcher.UIThread.RunJobs();
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+            }
             Assert.False(weak.IsAlive);
             // Keep the source alive across collection; its event must not retain the canvas.
             items.Add(new UTrack());
