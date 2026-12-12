@@ -13,6 +13,30 @@ namespace OpenUtau.Test.Format {
     [Collection("UtvDesktop")]
     public class UtvProjectTests {
         [Fact]
+        public void CombinedOpenIsUntitledAndInvalidImportLeavesProjectAlone() {
+            using var dispatcher = OpenUtau.Test.TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel:true,installScheduler:false);
+            var manager = DocManager.Inst;
+            var previous = manager.Project;
+            try {
+                var file = Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp");
+                var source = Formats.ReadProject(new[]{file})!;
+                Formats.OpenCombined(new[]{file,file});
+                var combined = manager.Project;
+                Assert.Equal(2*source.tracks.Count,combined.tracks.Count);
+                Assert.Equal(2*source.parts.Count,combined.parts.Count);
+                Assert.Empty(combined.FilePath);
+                Assert.False(manager.ChangesSaved);
+                Assert.Equal(source.parts.OfType<UWavePart>().First().FilePath,combined.parts.OfType<UWavePart>().First().FilePath);
+                source.parts[0].trackNo = -1;
+                Assert.Throws<InvalidDataException>(() => Formats.ImportTracks(combined,new[]{source},false));
+                Assert.Equal(2*source.tracks.Count,combined.tracks.Count);
+                Assert.False(manager.HasOpenUndoGroup);
+            } finally {
+                manager.ExecuteCmd(new LoadProjectNotification(previous));
+            }
+        }
+
+        [Fact]
         public void MultiProjectImportIsOneReversibleStepAcrossReopen() {
             using var dispatcher = OpenUtau.Test.TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel:true,installScheduler:false);
             var manager = DocManager.Inst;

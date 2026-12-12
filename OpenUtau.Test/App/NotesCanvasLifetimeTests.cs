@@ -188,12 +188,17 @@ namespace OpenUtau.Test.App {
         }
 
         [AvaloniaFact]
-        public void UnmountedCanvas_IsNotRetainedByAnyGlobalMessageOrAnimationTimer() {
+        public async System.Threading.Tasks.Task UnmountedCanvas_IsNotRetainedByAnyGlobalMessageOrAnimationTimer() {
             var weak = MountAndRelease();
-            Dispatcher.UIThread.RunJobs();
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
-            GC.Collect();
+            // Let pending compositor and timer callbacks release their current frame.
+            // A live subscription would keep the canvas rooted across every collection.
+            for (int i = 0; i < 4 && weak.IsAlive; i++) {
+                await System.Threading.Tasks.Task.Delay(40);
+                Dispatcher.UIThread.RunJobs();
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+            }
             Assert.False(weak.IsAlive);
         }
 
