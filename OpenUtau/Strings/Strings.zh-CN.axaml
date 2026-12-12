@@ -744,6 +744,19 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="welcome.open.description">打开本地项目</system:String>
   <system:String x:Key="welcome.recent">最近</system:String>
   <system:String x:Key="welcome.start">开始</system:String>
+  <system:String x:Key="next.loading0">正在启动……</system:String>
+  <system:String x:Key="next.loading1">正在启动…… 加载歌手</system:String>
+  <system:String x:Key="next.loading2">正在启动…… 创建界面</system:String>
+  <system:String x:Key="next.open">打开工程…</system:String>
+  <system:String x:Key="next.hints">Ctrl + N  新建工程     /     Ctrl + O  打开工程</system:String>
+  <system:String x:Key="next.restore">恢复上次工程</system:String>
+  <system:String x:Key="next.min">最小化</system:String>
+  <system:String x:Key="next.max">最大化 / 还原</system:String>
+  <system:String x:Key="next.close">关闭</system:String>
+  <system:String x:Key="next.copy">复制工程路径</system:String>
+  <system:String x:Key="next.today">今天</system:String>
+  <system:String x:Key="next.yesterday">昨天</system:String>
+  <system:String x:Key="next.missing">找不到工程文件。</system:String>
   <system:String x:Key="welcome.template">模板</system:String>
 
   <!-- Sidebar (phase E) -->

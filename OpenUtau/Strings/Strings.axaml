@@ -956,6 +956,19 @@ General
   <system:String x:Key="welcome.open.description">Open a local project</system:String>
   <system:String x:Key="welcome.recent">Recent</system:String>
   <system:String x:Key="welcome.start">Start</system:String>
+  <system:String x:Key="next.loading0">Starting…</system:String>
+  <system:String x:Key="next.loading1">Loading singers…</system:String>
+  <system:String x:Key="next.loading2">Preparing workspace…</system:String>
+  <system:String x:Key="next.open">Open project…</system:String>
+  <system:String x:Key="next.hints">Ctrl + N  New project     /     Ctrl + O  Open project</system:String>
+  <system:String x:Key="next.restore">Recover project</system:String>
+  <system:String x:Key="next.min">Minimize</system:String>
+  <system:String x:Key="next.max">Maximize / Restore</system:String>
+  <system:String x:Key="next.close">Close</system:String>
+  <system:String x:Key="next.copy">Copy file path</system:String>
+  <system:String x:Key="next.today">Today</system:String>
+  <system:String x:Key="next.yesterday">Yesterday</system:String>
+  <system:String x:Key="next.missing">Project file not found.</system:String>
   <system:String x:Key="welcome.template">Template</system:String>
 
   <!-- Sidebar (phase E) -->

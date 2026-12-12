@@ -95,7 +95,9 @@ namespace OpenUtau.App.Views {
         private SingerItem? sidebarDragSinger;
         private SampleItem? sidebarDragSample;
 
-        public MainWindow() {
+        public MainWindow() : this(false) { }
+
+        internal MainWindow(bool skipWelcome) {
             Log.Information("Creating main window.");
             InitializeComponent();
             InitializeToolHosting();
@@ -187,7 +189,9 @@ namespace OpenUtau.App.Views {
 
             // 欢迎视图：命令行带工程文件则直接打开，否则以欢迎页作为初始视图
             var cmdArgs = Environment.GetCommandLineArgs();
-            if (cmdArgs.Length == 2 && File.Exists(cmdArgs[1])) {
+            if (skipWelcome) {
+                SetChromeForView(viewModel.ViewSwitcher.Chrome);
+            } else if (cmdArgs.Length == 2 && File.Exists(cmdArgs[1])) {
                 string path = cmdArgs[1];
                 Opened += (_, _) => viewModel.OpenProject(new[] { path });
             } else {

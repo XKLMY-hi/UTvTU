@@ -1,0 +1,62 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:next="using:UTvTU.Next" x:Class="UTvTU.Next.LaunchWindow"
+        Title="UTvTU NEXT" Width="444" Height="175" CanResize="False"
+        WindowDecorations="None" WindowStartupLocation="CenterScreen"
+        Background="Transparent" TransparencyLevelHint="Transparent" Foreground="Black"
+        FontFamily="avares://OpenUtau/Assets/Fonts/#HarmonyOS Sans SC">
+  <Window.Resources>
+    <ControlTheme x:Key="ActionTheme" TargetType="Button">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="Panel" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Stretch"
+                              VerticalAlignment="Center" HorizontalContentAlignment="Center"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:pointerover /template/ Border#Panel">
+        <Setter Property="Background" Value="#F4F4F4"/>
+      </Style>
+      <Style Selector="^:pressed /template/ Border#Panel">
+        <Setter Property="Background" Value="#C6C6C6"/>
+      </Style>
+      <Style Selector="^:focus-visible /template/ Border#Panel">
+        <Setter Property="BoxShadow" Value="0 0 0 2 #353535"/>
+      </Style>
+    </ControlTheme>
+  </Window.Resources>
+  <Border Name="Surface" Background="#EDEDED" CornerRadius="25" ClipToBounds="True">
+    <Grid>
+      <Viewbox Stretch="Uniform">
+        <Canvas Name="Stage" Width="444" Height="175" ClipToBounds="True">
+          <Canvas Name="Loading" Width="444" Height="175">
+            <TextBlock Name="Status" Canvas.Left="29" Canvas.Top="131" FontSize="8" FontWeight="Light" Foreground="Black"/>
+            <Border Name="Progress" Canvas.Left="29" Canvas.Top="149" Width="36" Height="3" CornerRadius="3" Background="Black"/>
+            <Path Name="Symbol" Canvas.Left="328" Canvas.Top="57" Width="66" Height="90" Stretch="None" Fill="Black"/>
+          </Canvas>
+          <Canvas Name="Mark" IsHitTestVisible="False"/>
+          <Canvas Name="Actions" Canvas.Left="735" Canvas.Top="120" Width="376" Height="554" IsVisible="False">
+            <TextBlock Name="StartTitle" Canvas.Right="14" Canvas.Top="16" Foreground="Black" FontSize="17" FontWeight="ExtraBold"/>
+            <TextBlock Name="RecentTitle" Canvas.Right="14" Canvas.Top="115" Foreground="Black" FontSize="17" FontWeight="ExtraBold"/>
+            <ScrollViewer Name="Scroller" Canvas.Left="8" Canvas.Top="143" Padding="4" Width="358" Height="357"
+                          HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+              <StackPanel Name="Rows" Spacing="6"/>
+            </ScrollViewer>
+            <TextBox Name="SearchBox" Canvas.Left="12" Canvas.Top="502" Width="296" Height="36" IsVisible="False"
+                     Margin="0" FontSize="13" Foreground="Black" Background="#E7E7E7" CaretBrush="Black"
+                     BorderThickness="0" CornerRadius="10" TextChanged="OnSearch"/>
+          </Canvas>
+          <Grid Name="Footer" Canvas.Left="25" Canvas.Top="711" Width="1136" Height="32" IsVisible="False" ColumnDefinitions="*,Auto,*">
+            <TextBlock Text="Powered by OpenUTAU" Foreground="#444444" FontSize="11" VerticalAlignment="Center"/>
+            <TextBlock Name="Hints" Grid.Column="1" FontSize="11" Foreground="#444444" VerticalAlignment="Center"/>
+            <StackPanel Name="VersionArea" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right"/>
+          </Grid>
+        </Canvas>
+      </Viewbox>
+      <Grid Name="TitleBar" Height="62" VerticalAlignment="Top" Background="Transparent" IsVisible="False"
+            PointerPressed="TitlePressed">
+        <StackPanel Name="Caption" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,17,0"/>
+      </Grid>
+    </Grid>
+  </Border>
+</Window>

@@ -82,6 +82,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\OpenUtau.Core\OpenUtau.Core.csproj" />
+    <ProjectReference Include="..\UTvTU.Next\UTvTU.Next.csproj" />
     <ProjectReference Include="..\OpenUtau.Plugin.Builtin\OpenUtau.Plugin.Builtin.csproj" />
   </ItemGroup>
   <Target Name="CopyVstProbe" AfterTargets="Build" Condition="'$(OS)' == 'Windows_NT'">

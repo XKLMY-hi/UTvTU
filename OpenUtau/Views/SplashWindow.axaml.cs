@@ -29,17 +29,8 @@ namespace OpenUtau.App.Views {
         }
 
         private void Start() {
-            var mainThread = Thread.CurrentThread;
             var mainScheduler = TaskScheduler.FromCurrentSynchronizationContext();
-            Task.Run(() => {
-                Log.Information("Initializing OpenUtau.");
-                ToolsManager.Inst.Initialize();
-                SingerManager.Inst.Initialize();
-                DocManager.Inst.Initialize(mainThread, mainScheduler, asyncPhraseBuilds: true);
-                DocManager.Inst.PostOnUIThread = action => Avalonia.Threading.Dispatcher.UIThread.Post(action);
-                Log.Information("Initialized OpenUtau.");
-                InitAudio();
-            }).ContinueWith(t => {
+            NextStartup.Initialize().ContinueWith(t => {
                 if (t.IsFaulted) {
                     Log.Error(t.Exception?.Flatten(), "Failed to Start.");
                     MessageBox.ShowError(this, t.Exception, "Failed to Start OpenUtau").ContinueWith(t1 => { Close(); });
@@ -56,22 +47,5 @@ namespace OpenUtau.App.Views {
             }, CancellationToken.None, TaskContinuationOptions.None, mainScheduler);
         }
 
-        private static void InitAudio() {
-            Log.Information("Initializing audio.");
-            if (!OS.IsWindows() || Core.Util.Preferences.Default.PreferPortAudio) {
-                try {
-                    PlaybackManager.Inst.AudioOutput = new Audio.MiniAudioOutput();
-                } catch (Exception e1) {
-                    Log.Error(e1, "Failed to init MiniAudio");
-                }
-            } else {
-                try {
-                    PlaybackManager.Inst.AudioOutput = new NAudioOutput();
-                } catch (Exception e2) {
-                    Log.Error(e2, "Failed to init NAudio");
-                }
-            }
-            Log.Information("Initialized audio.");
-        }
     }
 }
