@@ -962,6 +962,13 @@ General
   <system:String x:Key="next.loading3">Preparing workspace…</system:String>
   <system:String x:Key="next.demo">Demo project</system:String>
   <system:String x:Key="next.demoHint">Open a melody and try editing notes</system:String>
+  <system:String x:Key="next.select">Select or move clips</system:String>
+  <system:String x:Key="next.draw">Draw a vocal clip</system:String>
+  <system:String x:Key="next.split">Split a vocal clip at the grid</system:String>
+  <system:String x:Key="next.snap">Snap</system:String>
+  <system:String x:Key="next.resetZoom">Reset horizontal zoom</system:String>
+  <system:String x:Key="next.searchSinger">Search singers</system:String>
+  <system:String x:Key="next.searchSample">Search samples</system:String>
   <system:String x:Key="next.stop">Stop</system:String>
   <system:String x:Key="next.render">Render</system:String>
   <system:String x:Key="next.open">Open project…</system:String>

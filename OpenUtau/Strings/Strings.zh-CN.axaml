@@ -750,6 +750,13 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="next.loading3">正在启动…… 创建界面</system:String>
   <system:String x:Key="next.demo">演示工程</system:String>
   <system:String x:Key="next.demoHint">打开示例旋律，试试编辑音符</system:String>
+  <system:String x:Key="next.select">选择或移动片段</system:String>
+  <system:String x:Key="next.draw">绘制歌声片段</system:String>
+  <system:String x:Key="next.split">按网格剪切歌声片段</system:String>
+  <system:String x:Key="next.snap">吸附</system:String>
+  <system:String x:Key="next.resetZoom">重置时间轴缩放</system:String>
+  <system:String x:Key="next.searchSinger">搜索歌手</system:String>
+  <system:String x:Key="next.searchSample">搜索采样</system:String>
   <system:String x:Key="next.stop">停止</system:String>
   <system:String x:Key="next.render">渲染</system:String>
   <system:String x:Key="next.open">打开工程…</system:String>

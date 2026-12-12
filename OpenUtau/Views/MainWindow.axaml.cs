@@ -1962,7 +1962,30 @@ namespace OpenUtau.App.Views {
             DocManager.Inst.ExecuteCmd(new SetRangeSelectionNotification(left, right));
         }
 
-        public void PartsCanvasPointerPressed(object sender, PointerPressedEventArgs args) {
+        void OnArrangementTool(object? sender, RoutedEventArgs args) {
+            FinishPartEdit();
+            ArrangeSelect.Classes.Set("selected", sender == ArrangeSelect);
+            ArrangeDraw.Classes.Set("selected", sender == ArrangeDraw);
+            ArrangeSplit.Classes.Set("selected", sender == ArrangeSplit);
+        }
+
+        void OnArrangementSnap(object? sender, RoutedEventArgs args) {
+            if (sender is MenuItem { Tag: string tag } && int.TryParse(tag, out int div)) {
+                viewModel.TracksViewModel.SetArrangementSnap(div);
+            }
+        }
+
+        void OnArrangementZoom(object? sender, RoutedEventArgs args) {
+            var tracks = viewModel.TracksViewModel;
+            double factor = (sender as Button)?.Tag switch {
+                "in" => 1.25,
+                "out" => .8,
+                _ => ViewConstants.TickWidthDefault / tracks.TickWidth,
+            };
+            tracks.OnXZoomed(new Point(.5, 0), (factor - 1) / 2);
+        }
+
+        public async void PartsCanvasPointerPressed(object sender, PointerPressedEventArgs args) {
             var control = (Control)sender;
             var point = args.GetCurrentPoint(control);
             var hitControl = control.InputHitTest(point.Position);
@@ -1971,6 +1994,17 @@ namespace OpenUtau.App.Views {
             }
             if (point.Properties.IsLeftButtonPressed) {
                 if (args.KeyModifiers == cmdKey) {
+                    partEditState = new PartSelectionEditState(control, viewModel, SelectionBox);
+                    Cursor = ViewConstants.cursorCross;
+                } else if (ArrangeSplit.Classes.Contains("selected")) {
+                    args.Handled = true;
+                    if (hitControl is PartControl { part: UVoicePart voice }) {
+                        viewModel.TracksViewModel.PointToLineTick(point.Position, out int tick, out _);
+                        await SplitPart(voice, tick);
+                    }
+                    return;
+                } else if (hitControl == control && ArrangeSelect.Classes.Contains("selected")) {
+                    viewModel.TracksViewModel.DeselectParts();
                     partEditState = new PartSelectionEditState(control, viewModel, SelectionBox);
                     Cursor = ViewConstants.cursorCross;
                 } else if (hitControl == control) {
@@ -2112,6 +2146,7 @@ namespace OpenUtau.App.Views {
         }
 
         public async void PartsCanvasDoubleTapped(object sender, TappedEventArgs args) {
+            if (ArrangeSplit.Classes.Contains("selected")) return;
             if (sender is Canvas canvas && canvas.InputHitTest(args.GetPosition(canvas)) is
                 PartControl { part: UVoicePart part }) {
                 int tick = viewModel.TracksViewModel.PointToTick(args.GetPosition(canvas));
@@ -2620,8 +2655,8 @@ namespace OpenUtau.App.Views {
             DocManager.Inst.ExecuteCmd(new AddPartCommand(DocManager.Inst.Project, mergedPart));
             DocManager.Inst.EndUndoGroup();
         }
-        async Task SplitPart(UPart part) {
-            int tick = DocManager.Inst.playPosTick;
+        async Task SplitPart(UPart part, int? splitAt = null) {
+            int tick = splitAt ?? DocManager.Inst.playPosTick;
             if (part.position >= tick || part.End <= tick) return;
             if (part is not UVoicePart vp) return;
             var notesInTheWay = vp.notes.Where(n => (n.position < tick - vp.position) && (n.End > tick - vp.position));
@@ -2631,13 +2666,14 @@ namespace OpenUtau.App.Views {
                     ThemeManager.GetString("dialogs.splitpart.intheway"),
                     ThemeManager.GetString("dialogs.splitpart.caption"),
                     MessageBox.MessageBoxButtons.YesNo);
-                if (res == MessageBox.MessageBoxResult.No) { return; }
+                if (res != MessageBox.MessageBoxResult.Yes || !DocManager.Inst.Project.parts.Contains(vp)) return;
                 do {
                     tick = vp.position + notesInTheWay.Max(n => n.End);
                     notesInTheWay = vp.notes.Where(n => (n.position < tick - vp.position) && (n.End > tick - vp.position));
                 } while (notesInTheWay.Any());
             }
 
+            if (tick >= vp.End) return;
             static SortedSet<UNote> GetNotes(IEnumerable<UNote> notes, int relTick, bool after) => after
                 ? [.. notes.Where(n => n.position >= relTick).Select(n => { var m = n.Clone(); m.position -= relTick; return m; })]
                 : [.. notes.Where(n => n.position < relTick).Select(n => n.Clone())];

@@ -239,11 +239,58 @@
               <RowDefinition Height="Auto"/>
               <RowDefinition Height="0"/>
             </Grid.RowDefinitions>
-            <Grid Grid.Row="0" x:Name="MainLayout" ColumnDefinitions="Auto,Auto,*,Auto,Auto">
+            <Grid Grid.Row="0" x:Name="MainLayout" ColumnDefinitions="Auto,Auto,*,Auto,Auto" RowDefinitions="Auto,*">
+                <Border Grid.ColumnSpan="3" Background="{DynamicResource Next.StudioCanvas}" CornerRadius="12,12,0,0"
+                        IsVisible="{Binding ViewSwitcher.ShowWorkspace}" Height="44" Padding="12,0">
+                  <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <Button x:Name="ArrangeSelect" Classes="topBtn arrangeTool selected" Click="OnArrangementTool"
+                              ToolTip.Tip="{DynamicResource next.select}" AutomationProperties.Name="{DynamicResource next.select}">
+                        <Path Width="16" Height="16" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-select}" Fill="{Binding $parent[Button].Foreground}"/>
+                      </Button>
+                      <Button x:Name="ArrangeDraw" Classes="topBtn arrangeTool" Click="OnArrangementTool"
+                              ToolTip.Tip="{DynamicResource next.draw}" AutomationProperties.Name="{DynamicResource next.draw}">
+                        <Path Width="16" Height="16" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-draw}" Fill="{Binding $parent[Button].Foreground}"/>
+                      </Button>
+                      <Button x:Name="ArrangeSplit" Classes="topBtn arrangeTool" Click="OnArrangementTool"
+                              ToolTip.Tip="{DynamicResource next.split}" AutomationProperties.Name="{DynamicResource next.split}">
+                        <Path Width="16" Height="16" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-split}" Fill="{Binding $parent[Button].Foreground}"/>
+                      </Button>
+                      <Button Classes="arrangeSnap" AutomationProperties.Name="{DynamicResource pianoroll.snapdiv}">
+                        <Button.Flyout>
+                          <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                            <MenuItem Header="{DynamicResource pianoroll.toggle.snap.auto}" Tag="0" Click="OnArrangementSnap"/>
+                            <MenuItem Header="1/1" Tag="1" Click="OnArrangementSnap"/>
+                            <MenuItem Header="1/2" Tag="2" Click="OnArrangementSnap"/>
+                            <MenuItem Header="1/4" Tag="4" Click="OnArrangementSnap"/>
+                            <MenuItem Header="1/8" Tag="8" Click="OnArrangementSnap"/>
+                            <MenuItem Header="1/16" Tag="16" Click="OnArrangementSnap"/>
+                            <MenuItem Header="1/32" Tag="32" Click="OnArrangementSnap"/>
+                          </MenuFlyout>
+                        </Button.Flyout>
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                          <TextBlock Text="{DynamicResource next.snap}" VerticalAlignment="Center" MaxWidth="72" TextTrimming="CharacterEllipsis"/>
+                          <TextBlock Text="{Binding TracksViewModel.SnapDiv, StringFormat=1/{0}}" VerticalAlignment="Center"/>
+                          <Path Width="13" Height="13" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-snap}" Fill="{Binding $parent[Button].Foreground}"/>
+                        </StackPanel>
+                      </Button>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+                      <Button Classes="arrangeZoom" Tag="out" Click="OnArrangementZoom" AutomationProperties.Name="{DynamicResource singers.otoview.zoomout}">
+                        <Path Width="15" Height="15" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-zoom-out}" Fill="{Binding $parent[Button].Foreground}"/>
+                      </Button>
+                      <Button Classes="arrangeZoom" Tag="reset" Click="OnArrangementZoom" Content="{Binding TracksViewModel.ZoomLabel}"
+                              ToolTip.Tip="{DynamicResource next.resetZoom}" AutomationProperties.Name="{DynamicResource next.resetZoom}"/>
+                      <Button Classes="arrangeZoom" Tag="in" Click="OnArrangementZoom" AutomationProperties.Name="{DynamicResource singers.otoview.zoomin}">
+                        <Path Width="15" Height="15" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-zoom-in}" Fill="{Binding $parent[Button].Foreground}"/>
+                      </Button>
+                    </StackPanel>
+                  </Grid>
+                </Border>
               <!-- ── 左：轨道头（仅工作台视图；面板本体带宽度绑定 + 折叠可见性） ── -->
-              <Border Grid.Column="0" IsVisible="{Binding ViewSwitcher.ShowWorkspace}">
+              <Border Grid.Row="1" Grid.Column="0" IsVisible="{Binding ViewSwitcher.ShowWorkspace}">
                 <!-- 面板容器：宽与显隐都取自分隔条（夹紧后的有效宽 / 放不下自动折叠），不直接绑 VM 的意图值 -->
-                <Border x:Name="TracksPanelHost" Width="{Binding #TracksPanelSplitter.PanelWidth}" IsVisible="{Binding #TracksPanelSplitter.PanelShown}" Background="{DynamicResource md3.surface-container-low}" BorderBrush="{DynamicResource md3.outline-variant}" BorderThickness="0,0,1,0">
+                <Border x:Name="TracksPanelHost" Width="{Binding #TracksPanelSplitter.PanelWidth}" IsVisible="{Binding #TracksPanelSplitter.PanelShown}" Background="{DynamicResource Next.StudioPanel}" CornerRadius="0,0,0,12" ClipToBounds="True">
                   <Grid RowDefinitions="34,16,*">
                     <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" Margin="12,0">
                       <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -262,7 +309,7 @@
                 </Border>
               </Border>
               <!-- ── 左分隔条（面板在其**左侧** ⇒ Invert=false：向右拖 = 轨头变宽；双击复位 248） ── -->
-              <c:PanelSplitter Grid.Column="1" x:Name="TracksPanelSplitter" IsVisible="{Binding TracksPanelVisible}" PanelColumn="0" Invert="False" Target="{Binding TracksPanel.Width, Mode=TwoWay}" Min="{Binding TracksPanel.MinWidth}" Max="{Binding TracksPanel.MaxWidth}" DefaultWidth="{Binding TracksPanel.DefaultWidth}" CenterMin="320" DragCompleted="OnPanelSplitterDragCompleted" ToolTip.Tip="{DynamicResource panel.drag.hint}"/>
+              <c:PanelSplitter Grid.Row="1" Grid.Column="1" x:Name="TracksPanelSplitter" IsVisible="{Binding TracksPanelVisible}" PanelColumn="0" Invert="False" Target="{Binding TracksPanel.Width, Mode=TwoWay}" Min="{Binding TracksPanel.MinWidth}" Max="{Binding TracksPanel.MaxWidth}" DefaultWidth="{Binding TracksPanel.DefaultWidth}" CenterMin="320" DragCompleted="OnPanelSplitterDragCompleted" ToolTip.Tip="{DynamicResource panel.drag.hint}"/>
               <!-- ── 折叠处「快捷展开」边缘标签（W34 / 设计稿 §8）：**overlay** ——
              铺在中央列之上（Panel 无背景 ⇒ 自身不吃点击，只有标签可命中），
              标签 14×48 圆角 8，悬停/聚焦展开到 92×48 显示面板名；
@@ -273,7 +320,7 @@
              标签既看不见、也命中不到 —— W44 验收 FAIL 的根因）。 ── -->
               <!-- 实际声明位置在本文件靠后（MainLayout 末尾），见那里的同名注释 -->
               <!-- ── 中：编排区（工作台视图：标尺 34 / 横向滚动 16 / 轨道区）── -->
-              <Grid Grid.Column="2" ColumnDefinitions="*,8" Background="{DynamicResource Next.StudioCanvas}" IsVisible="{Binding ViewSwitcher.ShowWorkspace}">
+              <Grid Grid.Row="1" Grid.Column="2" ColumnDefinitions="*,8" Background="{DynamicResource Next.StudioCanvas}" IsVisible="{Binding ViewSwitcher.ShowWorkspace}">
                 <Grid Grid.Row="0" Grid.Column="0" x:Name="ArrangementArea">
                   <!-- 标尺 34 / 横向滚动 16 / 轨道区（与外壳契约 MainWindowShellTests 同形） -->
                   <Grid.RowDefinitions>
@@ -329,16 +376,16 @@
                 <ScrollBar Name="VScrollBar" Grid.Column="1" Classes="music" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="0,50,0,0" Orientation="Vertical" AllowAutoHide="False" DataContext="{Binding TracksViewModel}" Maximum="{Binding VScrollBarMax, Mode=OneWay}" Value="{Binding TrackOffset}" ViewportSize="{Binding ViewportTracks}" LargeChange="{Binding ViewportTracks}" SmallChange="{Binding SmallChangeY}" PointerWheelChanged="VScrollPointerWheelChanged"/>
               </Grid>
               <!-- ── 右分隔条（面板在其**右侧** ⇒ Invert=true：向右拖 = 素材库变窄；双击复位 272） ── -->
-              <c:PanelSplitter Grid.Column="3" x:Name="LibraryPanelSplitter" IsVisible="{Binding LibraryPanelVisible}" PanelColumn="4" Invert="True" Target="{Binding LibraryPanel.Width, Mode=TwoWay}" Min="{Binding LibraryPanel.MinWidth}" Max="{Binding LibraryPanel.MaxWidth}" DefaultWidth="{Binding LibraryPanel.DefaultWidth}" CenterMin="320" DragCompleted="OnPanelSplitterDragCompleted" ToolTip.Tip="{DynamicResource panel.drag.hint}"/>
+              <c:PanelSplitter Grid.RowSpan="2" Grid.Column="3" x:Name="LibraryPanelSplitter" IsVisible="{Binding LibraryPanelVisible}" PanelColumn="4" Invert="True" Target="{Binding LibraryPanel.Width, Mode=TwoWay}" Min="{Binding LibraryPanel.MinWidth}" Max="{Binding LibraryPanel.MaxWidth}" DefaultWidth="{Binding LibraryPanel.DefaultWidth}" CenterMin="320" DragCompleted="OnPanelSplitterDragCompleted" ToolTip.Tip="{DynamicResource panel.drag.hint}"/>
               <!-- ── 右：素材库 272（表头 44 / 页签 40 / 内容；工作台与混音台可见 —— 混音台里要能拖插件进链面板）── -->
-              <Border Grid.Column="4" IsVisible="{Binding ViewSwitcher.ShowLibrary}">
+              <Border Grid.RowSpan="2" Grid.Column="4" IsVisible="{Binding ViewSwitcher.ShowLibrary}">
                 <Border x:Name="LibraryPanelHost" Width="{Binding #LibraryPanelSplitter.PanelWidth}" IsVisible="{Binding #LibraryPanelSplitter.PanelShown}" Background="Transparent" BorderBrush="{DynamicResource md3.outline-variant}" BorderThickness="0">
                   <Border Name="LibrarySurface" Margin="6,0,0,0" CornerRadius="12" BorderThickness="0" Background="{DynamicResource Next.StudioPanel}" ClipToBounds="True">
                     <Grid RowDefinitions="48,44,*">
                       <!-- 表头 -->
-                      <Border Grid.Row="0" BorderBrush="{DynamicResource md3.outline-variant}" BorderThickness="0,0,0,1">
+                      <Border Grid.Row="0" BorderThickness="0">
                         <Grid ColumnDefinitions="*,Auto,Auto" Margin="12,0">
-                          <TextBlock Text="{DynamicResource sidebar.library}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource md3.on-surface}"/>
+                          <TextBlock Text="{DynamicResource sidebar.library}" FontSize="14" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource md3.on-surface}"/>
                           <Button Grid.Column="1" Classes="panelToggle" Width="24" Height="24" MinHeight="24" VerticalAlignment="Center" AutomationProperties.Name="{DynamicResource sidebar.refresh}" ToolTip.Tip="{DynamicResource sidebar.refresh}">
                             <Button.Flyout>
                               <MenuFlyout Placement="BottomEdgeAlignedRight">
@@ -348,10 +395,10 @@
                                 <MenuItem Header="{DynamicResource menu.tools.packages}" Click="OnMenuPackageManager"/>
                               </MenuFlyout>
                             </Button.Flyout>
-                            <c:DawIcon Data="{StaticResource icon-list}" Width="14" Height="14" Fill="{Binding $parent[Button].Foreground}"/>
+                            <Path Width="15" Height="15" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-library-menu}" Fill="{Binding $parent[Button].Foreground}"/>
                           </Button>
                           <Button Grid.Column="2" Classes="panelToggle" Click="OnCollapseLibraryPanel" AutomationProperties.Name="{DynamicResource panel.collapse.library}" ToolTip.Tip="{DynamicResource panel.collapse.library}">
-                            <c:DawIcon Data="{StaticResource icon-chevron-right}" Width="12" Height="12" Fill="{Binding $parent[Button].Foreground}"/>
+                            <Path Width="15" Height="15" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-library-close}" Fill="{Binding $parent[Button].Foreground}"/>
                           </Button>
                         </Grid>
                       </Border>
@@ -367,12 +414,12 @@
                         <!-- 音源（歌手） -->
                         <Grid x:Name="SingersPanel" RowDefinitions="Auto,*">
                           <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,2">
-                            <TextBlock Classes="sideHeading" Text="{DynamicResource sidebar.singers}"/>
+                            <TextBox Classes="studioSearch" Text="{Binding SingerQuery, Mode=TwoWay}" PlaceholderText="{DynamicResource next.searchSinger}" AutomationProperties.Name="{DynamicResource next.searchSinger}"/>
                             <Button Grid.Column="1" Classes="iconBtn" Width="24" Height="24" MinHeight="24" Click="OnRefreshSingers" AutomationProperties.Name="{DynamicResource sidebar.refresh}" ToolTip.Tip="{DynamicResource sidebar.refresh}">
                               <c:DawIcon Data="{StaticResource icon-refresh-cw}" Width="12" Height="12" Fill="{Binding $parent[Button].Foreground}"/>
                             </Button>
                           </Grid>
-                          <ListBox Grid.Row="1" ItemsSource="{Binding Singers}" Background="Transparent" BorderThickness="0" IsVisible="{Binding HasSingers}">
+                          <ListBox Grid.Row="1" ItemsSource="{Binding VisibleSingers}" Background="Transparent" BorderThickness="0" IsVisible="{Binding HasSingers}">
                             <ListBox.Styles>
                               <Style Selector="ListBoxItem">
                                 <Setter Property="Padding" Value="0"/>
@@ -398,7 +445,8 @@
                               </DataTemplate>
                             </ListBox.ItemTemplate>
                           </ListBox>
-                          <Grid Grid.Row="1" IsVisible="{Binding !HasSingers}">
+                          <TextBlock Grid.Row="1" IsVisible="{Binding NoSingerMatches}" Margin="4,14" Text="{DynamicResource welcome.search.noresult}" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioMuted}"/>
+                        <Grid Grid.Row="1" IsVisible="{Binding !HasSingers}">
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                               <Border Classes="sideCard libraryEmpty">
                                 <StackPanel Spacing="10">
@@ -417,12 +465,12 @@
                         <!-- 音频（伴奏库） -->
                         <Grid x:Name="SamplesPanel" IsVisible="False" RowDefinitions="Auto,*">
                           <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,2">
-                            <TextBlock Classes="sideHeading" Text="{DynamicResource sidebar.samples}"/>
+                            <TextBox Classes="studioSearch" Text="{Binding SampleQuery, Mode=TwoWay}" PlaceholderText="{DynamicResource next.searchSample}" AutomationProperties.Name="{DynamicResource next.searchSample}"/>
                             <Button Grid.Column="1" Classes="iconBtn" Width="24" Height="24" MinHeight="24" Click="OnRefreshSamples" AutomationProperties.Name="{DynamicResource sidebar.refresh}" ToolTip.Tip="{DynamicResource sidebar.refresh}">
                               <c:DawIcon Data="{StaticResource icon-refresh-cw}" Width="12" Height="12" Fill="{Binding $parent[Button].Foreground}"/>
                             </Button>
                           </Grid>
-                          <ListBox Grid.Row="1" ItemsSource="{Binding Samples}" Background="Transparent" BorderThickness="0" IsVisible="{Binding HasSamples}">
+                          <ListBox Grid.Row="1" ItemsSource="{Binding VisibleSamples}" Background="Transparent" BorderThickness="0" IsVisible="{Binding HasSamples}">
                             <ListBox.ItemTemplate>
                               <DataTemplate x:DataType="vm:SampleItem">
                                 <Border Classes="sideItem small" DoubleTapped="OnSampleDoubleTap" PointerPressed="OnSidebarPointerPressed" PointerMoved="OnSidebarPointerMoved">
@@ -445,7 +493,8 @@
                               </DataTemplate>
                             </ListBox.ItemTemplate>
                           </ListBox>
-                          <Grid Grid.Row="1" IsVisible="{Binding !HasSamples}">
+                          <TextBlock Grid.Row="1" IsVisible="{Binding NoSampleMatches}" Margin="4,14" Text="{DynamicResource welcome.search.noresult}" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioMuted}"/>
+                        <Grid Grid.Row="1" IsVisible="{Binding !HasSamples}">
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                               <Border Classes="sideCard libraryEmpty">
                                 <StackPanel Spacing="10">
@@ -483,7 +532,7 @@
                           <!-- 搜索框 36 胶囊 + 重新扫描 -->
                           <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,2,0,6">
                             <Panel Grid.Column="0" Height="36">
-                              <TextBox x:Name="PluginSearchBox" Height="36" CornerRadius="{DynamicResource Md3ShapeFull}" Padding="30,0,10,0" FontSize="{DynamicResource Md3TypeLabelSmall}" VerticalContentAlignment="Center" Text="{Binding SearchText, Mode=TwoWay}" PlaceholderText="{DynamicResource sidebar.effects.search}"/>
+                              <TextBox x:Name="PluginSearchBox" Classes="studioSearch" Padding="30,0,10,0" FontSize="{DynamicResource Md3TypeLabelSmall}" VerticalContentAlignment="Center" Text="{Binding SearchText, Mode=TwoWay}" PlaceholderText="{DynamicResource sidebar.effects.search}"/>
                               <c:DawIcon Data="{StaticResource icon-search}" Width="13" Height="13" Fill="{DynamicResource md3.on-surface-variant}" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="11,0,0,0"/>
                             </Panel>
                             <Button Grid.Column="1" Classes="iconBtn" Width="36" Height="36" MinHeight="36" Margin="6,0,0,0" Click="OnRescanVstFromLibrary" AutomationProperties.Name="{DynamicResource prefs.vst.rescan}" ToolTip.Tip="{DynamicResource prefs.vst.rescan}">
@@ -572,12 +621,12 @@
               </Border>
               <!-- ── 视图 2/3：钢琴卷帘（铺满工作区行；进入仍是双击片段 A5，返回走顶栏胶囊「工作台」）──
              宿主 Border 只负责「不透明底 + 可见性」；内层 ContentControl 走一次淡入（不参与布局）。 -->
-              <Border Grid.Column="0" Grid.ColumnSpan="5" ZIndex="10" Background="{DynamicResource md3.surface}" IsVisible="{Binding ViewSwitcher.ShowPianoRoll}">
+              <Border Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="5" ZIndex="10" Background="{DynamicResource md3.surface}" IsVisible="{Binding ViewSwitcher.ShowPianoRoll}">
                 <ContentControl x:Name="PianoRollContainer" Classes="md3-fade"/>
               </Border>
               <!-- ── 视图 3/3：混音台（不再停靠在编排区下方；Ctrl+M / 胶囊进入）──
              overlay 只铺前 4 列：最后 1 列留给素材库列，让「素材库 → 效果器 → 拖入链面板」可达（B3/B6）。 -->
-              <Border Grid.Column="0" Grid.ColumnSpan="4" ZIndex="10" Background="{DynamicResource md3.surface}" IsVisible="{Binding ViewSwitcher.ShowMixer}">
+              <Border Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="4" ZIndex="10" Background="{DynamicResource md3.surface}" IsVisible="{Binding ViewSwitcher.ShowMixer}">
                 <ContentControl x:Name="MixerContainer" Classes="md3-fade"/>
               </Border>
               <!-- ── 折叠处「快捷展开」边缘标签（W34 / 设计稿 §8）：**overlay**。
@@ -586,7 +635,7 @@
              既看不见、`InputHitTest` 也命不中（W44 验收 FAIL 的根因）。这里再加 `ZIndex` 双保险。
              标签 14×48 圆角 8，悬停/聚焦展开 92×48 显名；左列标签贴左、右列贴右（与面板头 chevron 镜像）。
              无背景 Panel ⇒ 自身不吃点击，只有标签可命中；不参与面板列测量 ⇒ 零布局占用。 ── -->
-              <Panel Grid.Column="2" ZIndex="10" IsHitTestVisible="True">
+              <Panel Grid.Row="1" Grid.Column="2" ZIndex="10" IsHitTestVisible="True">
                 <c:PanelRevealTab x:Name="TracksRevealTab" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8" IsVisible="{Binding ShowTracksRevealTab}" AnchorRight="False" GlyphData="{StaticResource icon-list}" PanelLabel="{DynamicResource panel.toggle.tracks}" Hint="{DynamicResource panel.expand.tracks}" HintSuffix="{DynamicResource panel.expand.hint}" ExpandRequested="OnRevealTracksPanel"/>
                 <c:PanelRevealTab x:Name="LibraryRevealTab" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8" IsVisible="{Binding ShowLibraryRevealTab}" AnchorRight="True" GlyphData="{StaticResource icon-folder-open}" PanelLabel="{DynamicResource panel.toggle.library}" Hint="{DynamicResource panel.expand.library}" HintSuffix="{DynamicResource panel.expand.hint}" ExpandRequested="OnRevealLibraryPanel"/>
               </Panel>

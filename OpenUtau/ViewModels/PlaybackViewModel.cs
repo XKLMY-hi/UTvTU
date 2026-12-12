@@ -64,6 +64,7 @@ namespace OpenUtau.App.ViewModels {
             }
         }
         public void Stop() {
+            if (PlaybackManager.Inst.IsRecording) return;
             PlaybackManager.Inst.StopPlayback();
             this.RaisePropertyChanged(nameof(IsPlaying));
             this.RaisePropertyChanged(nameof(ShowPlayPosHighlight));
@@ -71,7 +72,11 @@ namespace OpenUtau.App.ViewModels {
 
         public void ToggleLoop() {
             // Playback uses the selected timeline range as its loop.
+            if (PlaybackManager.Inst.IsRecording || PlaybackManager.Inst.StartingToPlay) return;
+            bool resume = IsPlaying;
+            if (resume) Stop();
             DocManager.Inst.ExecuteCmd(new SetRangeSelectionNotification(0, HasRangeSelection ? 0 : Project.EndTick));
+            if (resume) PlayOrPause();
         }
 
         public void Pause() {
@@ -127,6 +132,7 @@ namespace OpenUtau.App.ViewModels {
                 MessageBus.Current.SendMessage(new TimeAxisChangedEvent());
                 if (cmd is LoadProjectNotification) {
                     DocManager.Inst.ExecuteCmd(new SetPlayPosTickNotification(0));
+                    this.RaisePropertyChanged(nameof(HasRangeSelection));
                     this.RaisePropertyChanged(nameof(ShowPlayPosHighlight));
                     this.RaisePropertyChanged(nameof(IsPlaying));
                 }
