@@ -434,6 +434,7 @@ errors.txt
             public bool VstScanPathsSeeded = false;
             // OpenUTAU Plus: cached VST registry (avoids re-scan on restart)
             public List<VstCachedEntry> VstCachedPlugins = new();
+            public Dictionary<string, string> VstScanStamps = new();
             // OpenUTAU Plus: backing track (BGM) library scan paths
             public List<string> SampleSearchPaths = new();
 
