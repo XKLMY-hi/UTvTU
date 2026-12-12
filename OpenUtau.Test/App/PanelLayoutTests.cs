@@ -665,7 +665,9 @@ namespace OpenUtau.Test.App {
                 Assert.Equal(splitter.PanelHeight, canvases[0].Bounds.Height, 1);
                 Assert.True(canvases[0].IsVisible);
                 var notesCanvas = roll.GetVisualDescendants().OfType<NotesCanvas>().First();
-                double centerBefore = notesCanvas.Bounds.Height;
+                var toolbar = roll.FindControl<Border>("EditorToolbar")!;
+                // Hiding the expression toggle may also unwrap a row of toolbar buttons.
+                double centerBefore = notesCanvas.Bounds.Height + toolbar.Bounds.Height;
 
                 // 折叠：不显示 + 高 0（不留夹缝）
                 roll.ExpPanel.ToggleCollapse();
@@ -676,7 +678,7 @@ namespace OpenUtau.Test.App {
                 // 不留夹缝：让出的高全给中央画布（面板 150 + 分隔条 7）。
                 // **不能**断言 `splitter.Bounds.Height == 0`：隐藏元素的 Bounds 会保留上次排布值
                 // （W16 配方专门记过这个坑），要看邻居怎么占位。
-                Assert.Equal(centerBefore + 150 + 7, notesCanvas.Bounds.Height, 1);
+                Assert.Equal(centerBefore + 150 + 7, notesCanvas.Bounds.Height + toolbar.Bounds.Height, 1);
 
                 // 再展开：回到默认高（意图值未被折叠改写）
                 roll.ExpPanel.ToggleCollapse();

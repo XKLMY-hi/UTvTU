@@ -192,13 +192,15 @@ namespace OpenUtau.App.Controls {
             pointGeometry = new EllipseGeometry(new Rect(-2.5, -2.5, 5, 5));
 
             highlightTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1000.0 / 30.0) };
-            highlightTimer.Tick += (_, _) => {
-                if (subscriptions != null) UpdatePlaybackHighlight(false);
-            };
             hoverTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1000.0 / 60.0) };
-            hoverTimer.Tick += (_, _) => {
-                if (subscriptions != null) UpdateHoverGlow();
-            };
+        }
+
+        void OnHighlightTick(object? sender, EventArgs args) {
+            if (subscriptions != null) UpdatePlaybackHighlight(false);
+        }
+
+        void OnHoverTick(object? sender, EventArgs args) {
+            if (subscriptions != null) UpdateHoverGlow();
         }
 
         protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs attachment) {
@@ -206,6 +208,8 @@ namespace OpenUtau.App.Controls {
             if (subscriptions != null) return;
             var lifetime = new CompositeDisposable();
             subscriptions = lifetime;
+            highlightTimer.Tick += OnHighlightTick;
+            hoverTimer.Tick += OnHoverTick;
             try {
                 MessageBus.Current.Listen<NotesRefreshEvent>()
                     .Subscribe(_ => RunForAttachment(lifetime, InvalidateVisual)).DisposeWith(lifetime);
@@ -250,6 +254,8 @@ namespace OpenUtau.App.Controls {
         private void StopListening() {
             var lifetime = subscriptions;
             subscriptions = null;
+            highlightTimer.Tick -= OnHighlightTick;
+            hoverTimer.Tick -= OnHoverTick;
             lifetime?.Dispose();
             ResetAnimation();
         }
@@ -280,10 +286,9 @@ namespace OpenUtau.App.Controls {
             if (Part == null || !showGhostNotes) {
                 return;
             }
+            // The piano roll scrolls over the whole track, so any part on another track can come into view.
             otherPartsInView = DocManager.Inst.Project.parts
-                .Where(other => other.trackNo != Part.trackNo &&
-                    other.position < Part.End &&
-                    Part.position < other.End)
+                .Where(other => other.trackNo != Part.trackNo)
                 .ToList();
         }
 
@@ -476,14 +481,18 @@ namespace OpenUtau.App.Controls {
                 UpdatePlaybackHighlight(seek);
 
                 if (showGhostNotes) {
-                    foreach (UPart otherPart in otherPartsInView) {
-                        if (otherPart is UVoicePart otherVoicePart) {
-                            var xOffset = otherVoicePart.position - Part.position;
-                            var brush = ThemeManager.NeutralAccentBrushSemi;
-                            if (otherVoicePart.trackNo >= 0) {
-                                var track = DocManager.Inst.Project.tracks[otherVoicePart.trackNo];
-                                brush = ThemeManager.GetTrackColor(track.TrackColor).AccentColorLightSemi;
-                            }
+                foreach (UPart otherPart in otherPartsInView) {
+                    if (otherPart is UVoicePart otherVoicePart) {
+                        var xOffset = otherVoicePart.position - Part.position;
+                        // Skip whole parts out of view rather than each of their notes.
+                        if (xOffset + otherVoicePart.Duration <= leftTick || rightTick <= xOffset) {
+                            continue;
+                        }
+                        var brush = ThemeManager.NeutralAccentBrushSemi;
+                        if (otherVoicePart.trackNo >= 0) {
+                            var track = DocManager.Inst.Project.tracks[otherVoicePart.trackNo];
+                            brush = ThemeManager.GetTrackColor(track.TrackColor).AccentColorLightSemi;
+                        }
 
                             foreach (var note in otherVoicePart.notes) {
                                 if (note.LeftBound + xOffset >= rightTick || note.RightBound + xOffset <= leftTick) {
@@ -495,11 +504,13 @@ namespace OpenUtau.App.Controls {
                     }
                 }
 
+                RenderOutsideOpenPart(viewModel, context);
+                RenderOtherPartsOnTrack(viewModel, context, leftTick, rightTick);
                 foreach (var note in Part.notes) {
                     if (note.LeftBound >= rightTick || note.RightBound <= leftTick) {
                         continue;
                     }
-                    RenderNoteBody(note, viewModel, context);
+                    RenderNoteBody(note, Part, viewModel, context);
                 }
                 if (ShowFinalPitch && !hidePitch) {
                     RenderFinalPitch(leftTick, rightTick, viewModel, context);
@@ -644,7 +655,48 @@ namespace OpenUtau.App.Controls {
         private static float MoveTowards(float value, float target, float delta) =>
             Math.Abs(target - value) <= delta ? target : value + Math.Sign(target - value) * delta;
 
-        private void RenderNoteBody(UNote note, NotesViewModel viewModel, DrawingContext context) {
+        // Shades where the open part isn't, darker on a dark theme to show as much.
+        static readonly IBrush OutsideOpenPartLight = new SolidColorBrush(Avalonia.Media.Colors.Black, 0.12);
+        static readonly IBrush OutsideOpenPartDark = new SolidColorBrush(Avalonia.Media.Colors.Black, 0.35);
+        // How solid the notes of the other parts on the track are.
+        public const double OtherPartOpacity = 0.6;
+
+        /// <summary>Shades the piano roll before and after the open part, where its notes can't go.</summary>
+        private void RenderOutsideOpenPart(NotesViewModel viewModel, DrawingContext context) {
+            double start = viewModel.TickToneToPoint(0, 0).X;
+            double end = viewModel.TickToneToPoint(Part!.Duration, 0).X;
+            var brush = ThemeManager.IsDarkMode ? OutsideOpenPartDark : OutsideOpenPartLight;
+            if (start > 0) {
+                context.FillRectangle(brush, new Rect(0, 0, start, Bounds.Height));
+            }
+            if (end < Bounds.Width) {
+                context.FillRectangle(brush, new Rect(end, 0, Bounds.Width - end, Bounds.Height));
+            }
+        }
+
+        /// <summary>
+        /// Draws the notes of the other voice parts on the open part's track, as notes of the open part
+        /// look but see-through, under the open part's notes.
+        /// </summary>
+        private void RenderOtherPartsOnTrack(NotesViewModel viewModel, DrawingContext context, double leftTick, double rightTick) {
+            using var opacity = context.PushOpacity(OtherPartOpacity);
+            foreach (var other in viewModel.OtherPartsOnTrack) {
+                // Ticks of the other part, relative to the open part as the view's ticks are.
+                int offset = other.position - Part!.position;
+                if (other.position + other.Duration <= Part.position + leftTick || Part.position + rightTick <= other.position) {
+                    continue;
+                }
+                using var moved = context.PushTransform(Matrix.CreateTranslation(offset * TickWidth, 0));
+                foreach (var note in other.notes) {
+                    if (note.LeftBound + offset >= rightTick || note.RightBound + offset <= leftTick) {
+                        continue;
+                    }
+                    RenderNoteBody(note, other, viewModel, context);
+                }
+            }
+        }
+
+        private void RenderNoteBody(UNote note, UVoicePart part, NotesViewModel viewModel, DrawingContext context) {
             // 几何走单一来源（W38 抽取）：音符体内缩口径见 NotesGeometry.NoteBodyRect
             Rect bodyRect = NotesGeometry.NoteBodyRect(
                 viewModel.TickToneToPoint(note.position, note.AdjustedTone),

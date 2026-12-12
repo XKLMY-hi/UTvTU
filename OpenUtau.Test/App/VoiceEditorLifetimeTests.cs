@@ -40,6 +40,31 @@ namespace OpenUtau.Test.App {
         }
 
         [AvaloniaFact]
+        public void RollScrollsBeforeOpenPartAndHitsOnlyTheSameTrack() {
+            using var vm = new NotesViewModel();
+            var project = Doc.Project;
+            var first = new UVoicePart { trackNo = 0, position = 0, Duration = 960 };
+            var active = new UVoicePart { trackNo = 0, position = 1920, Duration = 960 };
+            var last = new UVoicePart { trackNo = 0, position = 3840, Duration = 960 };
+            var other = new UVoicePart { trackNo = 1, position = 0, Duration = 9600 };
+            project.parts.AddRange(new[] { first, active, last, other });
+            var note = UNote.Create();
+            note.position = 120;
+            note.duration = 240;
+            note.tone = 60;
+            first.notes.Add(note);
+            vm.OnNext(new LoadPartNotification(active, project, 1920), false);
+            Assert.Equal(-1920, vm.HScrollBarMin);
+            Assert.Equal(4800, vm.TickCount);
+            Assert.Equal(new[] { first, last }, vm.OtherPartsOnTrack);
+            vm.TickOffset = vm.ClampTickOffset(-3000);
+            Assert.Equal(-1920, vm.TickOffset);
+            Assert.Same(first, vm.HitTest.HitTestOtherPartNote(vm.TickToneToPoint(-1680, 60), false));
+            Assert.Null(vm.HitTest.HitTestOtherPartNote(vm.TickToneToPoint(-480, 60), false));
+            Assert.Same(active, vm.Part);
+        }
+
+        [AvaloniaFact]
         public void DisposedNotes_IgnoreGlobalRefreshSelectionAndPreferenceChanges() {
             var vm = new NotesViewModel();
             vm.Unsubscribe();
