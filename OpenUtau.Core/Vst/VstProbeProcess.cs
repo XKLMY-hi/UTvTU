@@ -87,7 +87,8 @@ namespace OpenUtau.Core.Vst {
                 if (root.TryGetProperty("error", out _)) return null;
 
                 string name = root.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
-                bool isEffect = root.TryGetProperty("isEffect", out var ie) && ie.GetBoolean();
+                if (!root.TryGetProperty("isEffect", out var ie)) return null;
+                bool isEffect = ie.GetBoolean();
 
                 string dllName = Path.GetFileNameWithoutExtension(dllPath);
                 string uid = VstPluginRegistry.BuildVst2Uid(dllName);

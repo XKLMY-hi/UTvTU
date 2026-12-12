@@ -497,6 +497,8 @@ errors.txt
         /// Cached VST registry entry — persisted in Preferences to avoid re-scanning on restart.
         /// </summary>
         public class VstCachedEntry {
+            // Null for old caches and for DLLs whose probe could not read the VST2 flags.
+            public bool? IsSynth { get; set; }
             public string Uid { get; set; } = string.Empty;
             public string Name { get; set; } = string.Empty;
             public string Vendor { get; set; } = string.Empty;

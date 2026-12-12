@@ -19,7 +19,7 @@ namespace OpenUtau.Core.Vst {
     /// Category filtering:
     ///   SubCategories from moduleinfo.json classify VST3 as Fx or Instrument.
     ///   Instrument VSTs (synth/sampler/etc.) are NOT offered in the effect rack —
-    ///   they have no audio input and would crash the processing chain.
+    ///   actual bus layout and event support must be queried from the host.
     /// </summary>
     public class VstPluginRegistry {
         public static VstPluginRegistry Inst { get; } = new();
@@ -55,6 +55,9 @@ namespace OpenUtau.Core.Vst {
         /// <summary>Only effect-type plugins (safe to load in the effect chain).</summary>
         public IReadOnlyList<VstPluginEntry> Effects =>
             _entries.Values.Where(e => e.IsEffect).OrderBy(e => e.Name).ToList();
+
+        public IReadOnlyList<VstPluginEntry> Instruments =>
+            _entries.Values.Where(e => e.Role == VstPluginRole.Instrument).OrderBy(e => e.Name).ToList();
 
         public int Count => _entries.Count;
         public int EffectCount => Effects.Count;
@@ -217,20 +220,13 @@ namespace OpenUtau.Core.Vst {
                 string? cn = cls.TryGetProperty("Name", out var cn1) ? cn1.GetString() : null;
                 if (cat != "Audio Module Class" || string.IsNullOrEmpty(cid)) continue;
 
-                var subs = new List<string>();
-                if (cls.TryGetProperty("Sub Categories", out var sc)) {
-                    foreach (var s in sc.EnumerateArray()) {
-                        string? sub = s.GetString();
-                        if (!string.IsNullOrEmpty(sub)) subs.Add(sub);
-                    }
-                }
-
+                var subs = ReadCategories(cls, "Sub Categories");
                 string uid = $"vst3:{NormalizeCid(cid)}";
                 return new VstPluginEntry {
                     Uid = uid, Name = cn ?? name, Vendor = vendor, Path = bundleDir,
                     Type = VstPluginType.VST3,
                     SubCategories = subs,
-                    IsEffect = ClassifyEffect(subs, VstPluginType.VST3),
+                    Role = ClassifyRole(subs),
                 };
             }
             return null;
@@ -356,20 +352,13 @@ namespace OpenUtau.Core.Vst {
                     if (!string.IsNullOrEmpty(cn)) pluginName = cn;
                     if (!string.IsNullOrEmpty(vn)) pluginVendor = vn;
 
-                    var subs = new List<string>();
-                    if (cls.TryGetProperty("subs", out var sc)) {
-                        foreach (var s in sc.EnumerateArray()) {
-                            string? sub = s.GetString();
-                            if (!string.IsNullOrEmpty(sub)) subs.Add(sub);
-                        }
-                    }
-
+                    var subs = ReadCategories(cls, "subs");
                     string uid = $"vst3:{NormalizeCid(cid)}";
                     _entries[uid] = new VstPluginEntry {
                         Uid = uid, Name = pluginName, Vendor = pluginVendor,
                         Path = entryPath, Type = VstPluginType.VST3,
                         SubCategories = subs,
-                        IsEffect = ClassifyEffect(subs, VstPluginType.VST3),
+                        Role = ClassifyRole(subs),
                     };
                     added = true;
                 }
@@ -419,7 +408,7 @@ namespace OpenUtau.Core.Vst {
                     Uid = uid, Name = dllName, Vendor = "", Path = dllPath,
                     Type = VstPluginType.VST2,
                     SubCategories = new List<string>(),
-                    IsEffect = true, // conservative fallback
+                    Role = VstPluginRole.Unknown,
                 };
                 return true;
             } catch (Exception ex) {
@@ -438,52 +427,67 @@ namespace OpenUtau.Core.Vst {
             return $"vst2:{hash:x16}";
         }
 
-        /// <summary>
-        /// Classify whether this is an audio effect (safe for the processing chain)
-        /// or an instrument (has no audio input — would crash or produce silence).
-        /// </summary>
-        public static bool ClassifyEffect(IReadOnlyList<string> subs, VstPluginType type) {
-            // VST2: assume effect (safe default)
-            if (type == VstPluginType.VST2) return true;
-
-            // Instrument keywords — these plugins have NO audio input
-            var instruments = new HashSet<string>(StringComparer.OrdinalIgnoreCase) {
-                "Instrument", "Synth", "Sampler", "Drum Machine", "Arpeggiator",
-                "Generator", "Tone Generator",
-            };
-
-            foreach (var sub in subs) {
-                if (instruments.Contains(sub)) return false;
+        static List<string> ReadCategories(JsonElement cls, string key) {
+            var result = new List<string>();
+            if (!cls.TryGetProperty(key, out var categories)) return result;
+            void Add(JsonElement value) {
+                if (value.ValueKind == JsonValueKind.String)
+                    result.AddRange(value.GetString()!.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries));
             }
-
-            // If no subcategories at all, assume effect (safe default)
-            return true;
+            if (categories.ValueKind == JsonValueKind.Array) {
+                foreach (var value in categories.EnumerateArray()) Add(value);
+            } else Add(categories);
+            return result;
         }
 
-        // ── Preferences ─────────────────────────────────────────
+        static readonly HashSet<string> instrumentTags = new(StringComparer.OrdinalIgnoreCase) {
+            "Instrument", "Synth", "Sampler", "Drum Machine", "Arpeggiator", "Generator", "Tone Generator",
+        };
+
+        internal static VstPluginRole ClassifyRole(IReadOnlyList<string> subs) {
+            bool effect = false;
+            foreach (var raw in subs) {
+                foreach (var tag in raw.Split('|', StringSplitOptions.TrimEntries)) {
+                    if (instrumentTags.Contains(tag)) return VstPluginRole.Instrument;
+                    if (tag.Equals("Fx", StringComparison.OrdinalIgnoreCase)) effect = true;
+                }
+            }
+            return effect ? VstPluginRole.Effect : VstPluginRole.Unknown;
+        }
+
+        // Older callers allow uncategorized plugins in the rack.
+        public static bool ClassifyEffect(IReadOnlyList<string> subs, VstPluginType type) =>
+            ClassifyRole(subs) != VstPluginRole.Instrument;
+
+        internal static VstPluginEntry FromCache(Preferences.VstCachedEntry cached) {
+            var subs = cached.Subs ?? new List<string>();
+            var type = (VstPluginType)cached.Type;
+            return new VstPluginEntry {
+                Uid = cached.Uid, Name = cached.Name, Vendor = cached.Vendor,
+                Path = cached.Path, Type = type, SubCategories = subs.ToList(),
+                Role = type == VstPluginType.VST2 && cached.IsSynth is bool synth
+                    ? (synth ? VstPluginRole.Instrument : VstPluginRole.Effect)
+                    : ClassifyRole(subs),
+            };
+        }
+
+        internal static Preferences.VstCachedEntry ToCache(VstPluginEntry entry) => new() {
+            Uid = entry.Uid, Name = entry.Name, Vendor = entry.Vendor,
+            Path = entry.Path, Type = (int)entry.Type, Subs = entry.SubCategories.ToList(),
+            IsSynth = entry.Type == VstPluginType.VST2 && entry.Role != VstPluginRole.Unknown
+                ? entry.Role == VstPluginRole.Instrument : null,
+        };
 
         private void LoadFromPreferences() {
-            // Restore from cache if available
             if (Preferences.Default.VstCachedPlugins?.Count > 0) {
-                foreach (var c in Preferences.Default.VstCachedPlugins) {
-                    _entries[c.Uid] = new VstPluginEntry {
-                        Uid = c.Uid, Name = c.Name, Vendor = c.Vendor,
-                        Path = c.Path, Type = (VstPluginType)c.Type,
-                        SubCategories = c.Subs ?? new List<string>(),
-                        IsEffect = ClassifyEffect(c.Subs ?? new List<string>(), (VstPluginType)c.Type),
-                    };
-                }
+                foreach (var cached in Preferences.Default.VstCachedPlugins)
+                    _entries[cached.Uid] = FromCache(cached);
                 _scanned = true;
             }
         }
 
         private void SaveToPreferences() {
-            Preferences.Default.VstCachedPlugins = _entries.Values.Select(e =>
-                new Preferences.VstCachedEntry {
-                    Uid = e.Uid, Name = e.Name, Vendor = e.Vendor,
-                    Path = e.Path, Type = (int)e.Type,
-                    Subs = e.SubCategories.ToList(),
-                }).ToList();
+            Preferences.Default.VstCachedPlugins = _entries.Values.Select(ToCache).ToList();
             Preferences.Save();
         }
 
@@ -507,7 +511,11 @@ namespace OpenUtau.Core.Vst {
         public string Path { get; set; } = "";
         public VstPluginType Type { get; set; }
         public List<string> SubCategories { get; set; } = new();
-        public bool IsEffect { get; set; } = true;
+        public VstPluginRole Role { get; set; }
+        public bool IsEffect {
+            get => Role != VstPluginRole.Instrument;
+            set => Role = value ? VstPluginRole.Effect : VstPluginRole.Instrument;
+        }
 
         public string CategoryDisplay =>
             SubCategories.Count > 0 ? string.Join(", ", SubCategories) : Type.ToString();
@@ -517,5 +525,6 @@ namespace OpenUtau.Core.Vst {
                      : $"[{Type} Instrument] {Name}{(Vendor.Length > 0 ? $" — {Vendor}" : "")}";
     }
 
+    public enum VstPluginRole { Unknown, Effect, Instrument }
     public enum VstPluginType { Unknown = 0, VST2 = 2, VST3 = 3 }
 }
