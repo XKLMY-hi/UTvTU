@@ -24,6 +24,18 @@
         <Setter Property="BoxShadow" Value="0 0 0 2 #353535"/>
       </Style>
     </ControlTheme>
+    <ControlTheme x:Key="AlbumTheme" TargetType="Button">
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Name="Sleeve" Background="#CCCCCC" CornerRadius="25" BoxShadow="8 4 4 #40000000">
+            <ContentPresenter Content="{TemplateBinding Content}"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+      <Style Selector="^:focus-visible /template/ Border#Sleeve">
+        <Setter Property="BoxShadow" Value="0 0 0 3 #242424"/>
+      </Style>
+    </ControlTheme>
   </Window.Resources>
   <Border Name="Surface" Background="#EDEDED" CornerRadius="25" ClipToBounds="True">
     <Grid>
@@ -34,7 +46,7 @@
             <Border Name="Progress" Canvas.Left="29" Canvas.Top="149" Width="36" Height="3" CornerRadius="3" Background="Black"/>
             <Path Name="Symbol" Canvas.Left="328" Canvas.Top="57" Width="66" Height="90" Stretch="None" Fill="Black"/>
           </Canvas>
-          <Canvas Name="Mark" IsHitTestVisible="False"/>
+          <Canvas Name="Albums" Width="720" Height="750"/>
           <Canvas Name="Actions" Canvas.Left="735" Canvas.Top="120" Width="376" Height="554" IsVisible="False">
             <TextBlock Name="StartTitle" Canvas.Right="14" Canvas.Top="16" Foreground="Black" FontSize="17" FontWeight="ExtraBold"/>
             <TextBlock Name="RecentTitle" Canvas.Right="14" Canvas.Top="115" Foreground="Black" FontSize="17" FontWeight="ExtraBold"/>

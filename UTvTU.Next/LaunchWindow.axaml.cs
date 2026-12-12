@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 using Avalonia;
 using Avalonia.Automation;
@@ -16,37 +15,29 @@ namespace UTvTU.Next;
 
 public record RecentProject(string Name, string Path, string Date);
 public record StartPage(IReadOnlyList<RecentProject> Projects, string Version, string? Recovery,
-    Func<string, string> Text, Action New, Action Open, Action<string> Load, Action More, Action<string[]> Drop);
+    Func<string, string> Text, Action New, Action Open, Action<string> Load, Action More, Action<string[]> Drop, Action Demo);
 
 public partial class LaunchWindow : Window {
-    readonly Shape logo, next, credit;
-    readonly Border logoLayer = new() { Width = 330, Height = 120 };
-    readonly Border dot = new() { Width = 4, Height = 4, Background = Brushes.Black, CornerRadius = new(2) };
-    readonly TranslateTransform slide = new();
-    readonly BlurEffect blur = new(), smallBlur = new(), creditBlur = new(), listBlur = new();
-    readonly DropShadowEffect shadow = new() { OffsetX = 2, OffsetY = 4, BlurRadius = 2.5, Opacity = .25 };
     StartPage? page;
-    bool finished;
-    int generation;
+    bool closed;
+    internal bool Dealing { get; private set; }
 
     public LaunchWindow() {
         InitializeComponent();
-        logo = Glyph(Artwork.Wordmark, 330, 120);
-        next = Glyph(Artwork.Next, 28, 12);
-        credit = Glyph(Artwork.Credit, 82, 12);
-        logo.Effect = blur;
-        next.Effect = smallBlur;
-        credit.Effect = creditBlur;
-        logoLayer.Child = logo;
-        Mark.Children.Add(logoLayer);
-        Mark.Children.Add(next);
-        Mark.Children.Add(credit);
-        Mark.Children.Add(dot);
-        Actions.RenderTransform = slide;
-        Actions.Effect = listBlur;
-        SetMark(0, 0);
+        var logo = Glyph(Artwork.Wordmark, 330, 120);
+        var next = Glyph(Artwork.Next, 28, 12);
+        var credit = Glyph(Artwork.Credit, 82, 12);
+        var dot = new Border { Width = 4, Height = 4, Background = Brushes.Black, CornerRadius = new(2) };
+        Loading.Children.Add(logo);
+        Loading.Children.Add(next);
+        Loading.Children.Add(credit);
+        Loading.Children.Add(dot);
+        Place(logo, 26, 71, .52);
+        Place(next, 198, 112);
+        Place(credit, 29, 22);
+        Place(dot, 110, 24);
         SetStage(0, "UTvTU NEXT");
-        Closed += (_, _) => ++generation;
+        Closed += (_, _) => closed = true;
     }
 
     static Shape Glyph(string data, double width, double height, string color = "#000000") => new() {
@@ -64,19 +55,7 @@ public partial class LaunchWindow : Window {
     static void Place(Control item, double x, double y, double scale = 1) {
         Canvas.SetLeft(item, x);
         Canvas.SetTop(item, y);
-        if (item.RenderTransform is not ScaleTransform transform) {
-            item.RenderTransformOrigin = RelativePoint.TopLeft;
-            item.RenderTransform = transform = new ScaleTransform();
-        }
-        transform.ScaleX = transform.ScaleY = scale;
-    }
-
-    // Coordinates are local to each exported panel, excluding the transparent artboard margins.
-    void SetMark(double expand, double move) {
-        Place(logoLayer, 26 + 413 * expand - 311 * move, 71 + 246 * expand, .52 + .48 * expand + .5 * move);
-        Place(next, 198 + 560 * expand - 156 * move, 112 + 292 * expand + 40 * move, 1 + 1.5 * move);
-        Place(credit, 29 + 416 * expand - 307 * move, 22 + 295 * expand, 1 + .5 * move);
-        Place(dot, 110 + 416 * expand - 269 * move, 24 + 295 * expand + move, 1 + .5 * move);
+        if (scale != 1) item.RenderTransform = new ScaleTransform(scale, scale);
     }
 
     public void Present(StartPage model, bool reduceMotion) {
@@ -87,62 +66,23 @@ public partial class LaunchWindow : Window {
         double scale = area is { } screen
             ? Math.Min(1, Math.Min(screen.Width / (1200 * RenderScaling), screen.Height / (750 * RenderScaling))) : 1;
         var center = Position + PixelPoint.FromPoint(new Point(222, 87.5), RenderScaling);
-        var clock = Stopwatch.StartNew();
-        int ticket = ++generation;
-        void Animate(TimeSpan _) {
-            if (ticket != generation || finished) return;
-            double ms = reduceMotion ? 1200 : clock.Elapsed.TotalMilliseconds;
-            double expand = Smooth(ms / 320);
-            if (Loading.IsVisible) {
-                Stage.Width = 444 + 756 * expand;
-                Stage.Height = 175 + 575 * expand;
-                double ratio = 1 + (scale - 1) * expand;
-                Width = Stage.Width * ratio;
-                Height = Stage.Height * ratio;
-                Position = new PixelPoint(center.X - (int)Math.Round(Width * RenderScaling / 2),
-                    center.Y - (int)Math.Round(Height * RenderScaling / 2));
-                Loading.Opacity = 1 - Smooth(ms / 135);
-                byte gray = (byte)Math.Round(237 - 20 * expand);
-                Surface.Background = new SolidColorBrush(Color.FromRgb(gray, gray, gray));
-                if (expand >= 1) {
-                    Loading.IsVisible = false;
-                    TitleBar.IsVisible = true;
-                    Actions.IsVisible = Footer.IsVisible = true;
-                }
-            }
-            double travel = (ms - 440) / 760;
-            var frame = FocusFrame.At(travel);
-            SetMark(expand, frame.Move);
-            blur.Radius = 4 * frame.Focus / (1 + .5 * frame.Move);
-            smallBlur.Radius = 3 * frame.Focus / (1 + 1.5 * frame.Move);
-            creditBlur.Radius = frame.Focus / (1 + .5 * frame.Move);
-            if (frame.Focus > 0) {
-                shadow.Opacity = .25 * frame.Focus;
-                logoLayer.Effect = shadow;
-            }
-            slide.X = 465 * (1 - frame.Move);
-            Actions.Opacity = Smooth(travel * 2);
-            listBlur.Radius = 5 * (1 - frame.Focus);
-            Footer.Opacity = Smooth((travel - .55) / .45);
-            if (ms < 1200) RequestAnimationFrame(Animate);
-            else {
-                finished = true;
-                Actions.Effect = null;
-                Actions.Opacity = Footer.Opacity = 1;
-                DragDrop.SetAllowDrop(this, true);
-                AddHandler(DragDrop.DropEvent, OnDrop);
-            }
-        }
-        Animate(default);
+        Loading.IsVisible = false;
+        Surface.Background = Brush.Parse("#D9D9D9");
+        Stage.Width = 1200;
+        Stage.Height = 750;
+        Width = 1200 * scale;
+        Height = 750 * scale;
+        Position = new PixelPoint(center.X - (int)Math.Round(Width * RenderScaling / 2),
+            center.Y - (int)Math.Round(Height * RenderScaling / 2));
+        TitleBar.IsVisible = Actions.IsVisible = Footer.IsVisible = true;
+        DragDrop.SetAllowDrop(this, true);
+        AddHandler(DragDrop.DropEvent, OnDrop);
+        Deal(model, reduceMotion, Random.Shared.Next(3));
     }
 
     static double Smooth(double t) {
         t = Math.Clamp(t, 0, 1);
         return t * t * (3 - 2 * t);
-    }
-
-    internal record struct FocusFrame(double Move, double Focus) {
-        public static FocusFrame At(double t) => new(Smooth(t), Smooth((t - .29) / .71));
     }
 
     void TitlePressed(object? sender, PointerPressedEventArgs e) {

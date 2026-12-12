@@ -58,8 +58,8 @@ internal sealed class NextStartup {
                 return;
             }
             var prefs = Preferences.Default;
-            var recent = await Task.Run(() => prefs.RecentFiles.Select(path => new ViewModels.RecentFileInfo(path))
-                .OrderByDescending(item => item.LastWriteTime).ToArray());
+            var recent = await Task.Run(() => AvailableProjects(prefs.RecentFiles)
+                .Select(path => new ViewModels.RecentFileInfo(path)).ToArray());
             if (!window.IsVisible) return;
             string DisplayDate(DateTime date) {
                 int days = (DateTime.Today - date.Date).Days;
@@ -72,7 +72,8 @@ internal sealed class NextStartup {
                 DisplayDate(i.LastWriteTime))).ToArray(), PlusInfo.VersionString,
                 File.Exists(prefs.RecoveryPath) ? prefs.RecoveryPath : null,
                 ThemeManager.GetString, () => Enter(), Pick, path => Enter(new[] { path }),
-                () => Enter(legacyWelcome: true), paths => Enter(paths, drop: true)), prefs.ReduceMotion);
+                () => Enter(legacyWelcome: true), paths => Enter(paths, drop: true),
+                () => Enter(demo: true)), prefs.ReduceMotion);
         } catch (Exception error) {
             Log.Error(error, "NEXT startup failed");
             if (window.IsVisible) {
@@ -80,6 +81,26 @@ internal sealed class NextStartup {
                 window.Close();
             }
         }
+    }
+
+    // Preferences stores most recently opened first, independently of file modification time.
+    internal static string[] AvailableProjects(System.Collections.Generic.IEnumerable<string> recent) =>
+        recent.Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+
+    // Create a fresh, unsaved copy per click. No synthetic paths enter the recent list.
+    internal static Core.Ustx.UProject CreateDemo() {
+        var project = Core.Format.Ustx.Create();
+        project.name = "UTvTU";
+        project.tracks[0].TrackName = "UTvTU";
+        var part = new Core.Ustx.UVoicePart { name = "NEXT", trackNo = 0, Duration = 7680 };
+        int[] melody = { 60, 64, 67, 69, 67, 64, 62, 64, 65, 69, 72, 71, 67, 64, 62, 60 };
+        for (int i = 0; i < melody.Length; i++) {
+            var note = project.CreateNote(melody[i], i * 480, i % 4 == 3 ? 480 : 420);
+            note.lyric = "la";
+            part.notes.Add(note);
+        }
+        project.parts.Add(part);
+        return project;
     }
 
     async void Pick() {
@@ -98,7 +119,7 @@ internal sealed class NextStartup {
         if (paths is { Length: > 0 }) Enter(paths);
     }
 
-    async void Enter(string[]? paths = null, bool legacyWelcome = false, bool drop = false) {
+    async void Enter(string[]? paths = null, bool legacyWelcome = false, bool drop = false, bool demo = false) {
         if (busy || !window.IsVisible) return;
         busy = true;
         try {
@@ -109,7 +130,12 @@ internal sealed class NextStartup {
             desktop.MainWindow = editor;
             LoadingWindow.InitializeLoadingWindow();
             window.Close();
-            if (paths != null) {
+            if (demo) {
+                var project = CreateDemo();
+                project.ValidateFull();
+                DocManager.Inst.ExecuteCmd(new LoadProjectNotification(project));
+                DocManager.Inst.Recovered = false;
+            } else if (paths != null) {
                 if (drop) await editor.OpenDroppedFiles(paths, fromWelcome: true);
                 else editor.OpenProjectFiles(paths);
             }
