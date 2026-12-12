@@ -165,6 +165,7 @@ namespace OpenUtau.Test.App {
                 window.Height = 900;
                 window.Content = new StackPanel { Children = { (Control)content!, strip } };
                 Settle(window);
+                header = window.GetVisualDescendants().OfType<TrackHeader>().Single();
                 var mute = strip.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "MuteBtn");
                 foreach (var button in new[] { header.MuteButton, mute }) {
                     var label = button.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "PART_Label");
@@ -194,8 +195,9 @@ namespace OpenUtau.Test.App {
                 Settle(window);
                 var tools = roll.GetVisualDescendants().OfType<ToggleButton>().Where(b => b.Classes.Contains("dawTool")).ToArray();
                 Assert.Equal(12, tools.Length);
+                Assert.Equal(11, tools.Count(b => b.Bounds.Size == new Size(28, 28)));
+                Assert.Single(tools, b => b.Bounds.Size == new Size(20, 20));
                 foreach (var button in tools) {
-                    Assert.Equal(new Size(20, 20), button.Bounds.Size);
                     foreach (var icon in button.GetVisualDescendants().OfType<DawIcon>()) {
                         Contained(icon);
                         Center(icon, button, icon.RenderedInkBounds.Center);
@@ -209,7 +211,13 @@ namespace OpenUtau.Test.App {
                 }
                 foreach (var button in roll.GetVisualDescendants().OfType<Button>().Where(b => b.Content is string)) {
                     var label = button.GetVisualDescendants().OfType<TextBlock>().FirstOrDefault(t => t.Name == "PART_Label");
-                    if (label != null) Center(label, button);
+                    if (label == null) continue;
+                    if (button.HorizontalContentAlignment == Avalonia.Layout.HorizontalAlignment.Left) {
+                        Assert.Equal(button.Padding.Left, label.Bounds.X, 1);
+                        Assert.Equal(button.Bounds.Height / 2, label.Bounds.Center.Y, 1);
+                    } else {
+                        Center(label, button);
+                    }
                 }
             } finally { window.Close(); vm.Dispose(); }
         }
