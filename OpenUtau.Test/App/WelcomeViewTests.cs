@@ -325,17 +325,13 @@ namespace OpenUtau.Test.App {
         // ══════════════════════ 动效 / 旧样式规避（原有契约，保留） ══════════════════════
 
         [AvaloniaFact]
-        public void WelcomeView_UsesDeclarativeTransitions() {
-            // 动效重做（2026-09-25）：不再用自定义 Motion 附加属性（会闪烁/错位），
-            // 视图自身不写动画，改由宿主切 Classes + Styles/Md3Transitions.axaml 的 Transitions 插值。
+        public void Workspace_SwitchesWithoutMdTransitions() {
             string xaml = ReadXaml("WelcomeView.axaml");
             Assert.DoesNotContain("motion:Motion.", xaml);
             Assert.DoesNotContain("Motion.Hover", xaml);
             string mainXaml = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Views", "MainWindow.axaml"));
-            Assert.Contains("x:Name=\"WelcomeHost\" Classes=\"md3-fade\"", mainXaml);
-            string transitions = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Styles", "Md3Transitions.axaml"));
-            Assert.Contains(".md3-fade", transitions);
-            Assert.Contains("<DoubleTransition Property=\"Opacity\"", transitions);
+            Assert.DoesNotContain("md3-fade", mainXaml);
+            Assert.DoesNotContain("md3-pop", mainXaml);
         }
 
         [AvaloniaFact]

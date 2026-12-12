@@ -19,6 +19,27 @@ namespace OpenUtau.Test.App;
 
 [Collection("Theme")]
 public class NextPaletteTests {
+    [AvaloniaFact]
+    public void EditorAliasesFollowNextColorsOnlyInsideWorkspace() {
+        var editor = new Grid();
+        var window = new Window { Content = editor, RequestedThemeVariant = ThemeVariant.Dark };
+        try {
+            OpenUtau.Theming.WorkspaceTheme.Attach(window, editor);
+            window.Show();
+            foreach (var variant in new[] { ThemeVariant.Dark, ThemeVariant.Light }) {
+                window.RequestedThemeVariant = variant;
+                window.UpdateLayout();
+                Assert.Equal(window.Brush(NextColor.StudioPanel), editor.Resources["md3.surface-container"]);
+                Assert.Equal(window.Brush(NextColor.Selection), editor.Resources["md3.primary-container"]);
+                Assert.True((bool)editor.Resources["Md3ReducedMotion"]);
+                Assert.Equal(TimeSpan.Zero, editor.Resources["Md3MotionEffectsDefault"]);
+                Assert.False(window.Resources.ContainsKey("md3.primary-container"));
+            }
+        } finally {
+            window.Close();
+        }
+    }
+
     [Fact]
     public void NextDoesNotDependOnLegacyUiOrDocumentSingletons() {
         var references = typeof(LaunchWindow).Assembly.GetReferencedAssemblies().Select(r => r.Name);

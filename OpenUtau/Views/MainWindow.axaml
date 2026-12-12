@@ -381,13 +381,13 @@
               <c:PanelSplitter Grid.RowSpan="2" Grid.Column="3" x:Name="LibraryPanelSplitter" IsVisible="{Binding LibraryPanelVisible}" PanelColumn="4" Invert="True" Target="{Binding LibraryPanel.Width, Mode=TwoWay}" Min="{Binding LibraryPanel.MinWidth}" Max="{Binding LibraryPanel.MaxWidth}" DefaultWidth="{Binding LibraryPanel.DefaultWidth}" CenterMin="320" DragCompleted="OnPanelSplitterDragCompleted" ToolTip.Tip="{DynamicResource panel.drag.hint}"/>
               <!-- ── 右：素材库 272（表头 44 / 页签 40 / 内容；工作台与混音台可见 —— 混音台里要能拖插件进链面板）── -->
               <Border Grid.RowSpan="2" Grid.Column="4" IsVisible="{Binding ViewSwitcher.ShowLibrary}">
-                <Border x:Name="LibraryPanelHost" Width="{Binding #LibraryPanelSplitter.PanelWidth}" IsVisible="{Binding #LibraryPanelSplitter.PanelShown}" Background="Transparent" BorderBrush="{DynamicResource md3.outline-variant}" BorderThickness="0">
+                <Border x:Name="LibraryPanelHost" Width="{Binding #LibraryPanelSplitter.PanelWidth}" IsVisible="{Binding #LibraryPanelSplitter.PanelShown}" Background="Transparent" BorderBrush="{DynamicResource Next.Line}" BorderThickness="0">
                   <Border Name="LibrarySurface" Margin="6,0,0,0" CornerRadius="12" BorderThickness="0" Background="{DynamicResource Next.StudioPanel}" ClipToBounds="True">
-                    <Grid RowDefinitions="48,44,*">
+                    <Grid RowDefinitions="44,40,*">
                       <!-- 表头 -->
                       <Border Grid.Row="0" BorderThickness="0">
                         <Grid ColumnDefinitions="*,Auto,Auto" Margin="12,0">
-                          <TextBlock Text="{DynamicResource sidebar.library}" FontSize="14" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource md3.on-surface}"/>
+                          <TextBlock Text="{DynamicResource sidebar.library}" FontSize="14" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Next.StudioText}"/>
                           <Button Grid.Column="1" Classes="panelToggle" Width="24" Height="24" MinHeight="24" VerticalAlignment="Center" AutomationProperties.Name="{DynamicResource sidebar.refresh}" ToolTip.Tip="{DynamicResource sidebar.refresh}">
                             <Button.Flyout>
                               <MenuFlyout Placement="BottomEdgeAlignedRight">
@@ -405,7 +405,7 @@
                         </Grid>
                       </Border>
                       <!-- 页签：音源 / 音频 / MIDI / 效果器 -->
-                      <Grid x:Name="LibraryTabs" Grid.Row="1" ColumnDefinitions="*,*,*,*" Margin="8,0,8,8" VerticalAlignment="Center" ColumnSpacing="2">
+                      <Grid x:Name="LibraryTabs" UseLayoutRounding="False" Grid.Row="1" ColumnDefinitions="*,*,*,*" Margin="12,0,12,10" VerticalAlignment="Center" ColumnSpacing="2">
                         <Button Grid.Column="0" x:Name="SingersTab" Classes="libTab selected" Click="OnShowSingers" Content="{DynamicResource sidebar.singers}"/>
                         <Button Grid.Column="1" x:Name="SamplesTab" Classes="libTab" Click="OnShowSamples" Content="{DynamicResource sidebar.samples}"/>
                         <Button Grid.Column="2" x:Name="MidiTab" Classes="libTab" Click="OnShowMidi" Content="{DynamicResource sidebar.midi}"/>
@@ -415,7 +415,7 @@
                       <Grid Grid.Row="2" Margin="12,0,12,0">
                         <!-- 音源（歌手） -->
                         <Grid x:Name="SingersPanel" RowDefinitions="Auto,*">
-                          <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,2">
+                          <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
                             <TextBox Classes="studioSearch" Text="{Binding SingerQuery, Mode=TwoWay}" PlaceholderText="{DynamicResource next.searchSinger}" AutomationProperties.Name="{DynamicResource next.searchSinger}"/>
                             <Button Grid.Column="1" Classes="iconBtn" Width="24" Height="24" MinHeight="24" Click="OnRefreshSingers" AutomationProperties.Name="{DynamicResource sidebar.refresh}" ToolTip.Tip="{DynamicResource sidebar.refresh}">
                               <c:DawIcon Data="{StaticResource icon-refresh-cw}" Width="12" Height="12" Fill="{Binding $parent[Button].Foreground}"/>
@@ -425,23 +425,28 @@
                             <ListBox.Styles>
                               <Style Selector="ListBoxItem">
                                 <Setter Property="Padding" Value="0"/>
-                                <Setter Property="MinHeight" Value="56"/>
+                                <Setter Property="MinHeight" Value="43"/>
                               </Style>
                             </ListBox.Styles>
                             <ListBox.ItemTemplate>
                               <DataTemplate x:DataType="vm:SingerItem">
                                 <Border Classes="sideItem singer" DoubleTapped="OnSingerDoubleTap" PointerPressed="OnSidebarPointerPressed" PointerMoved="OnSidebarPointerMoved">
-                                  <Grid RowDefinitions="*,Auto" Background="Transparent">
-                                    <Grid Grid.Row="0" ColumnDefinitions="34,8,*" Background="Transparent">
-                                      <Border Grid.Column="0" Width="34" Height="34" CornerRadius="{DynamicResource Md3ShapeSmall}" ClipToBounds="True" Background="{DynamicResource md3.surface-container-high}" VerticalAlignment="Center">
-                                        <Panel>
-                                          <Image Source="{Binding Avatar}" Width="34" Height="34" Stretch="UniformToFill"/>
-                                          <TextBlock Text="{Binding AvatarFallback}" FontSize="{DynamicResource Md3TypeBodyLarge}" FontWeight="SemiBold" Foreground="{DynamicResource md3.on-surface-variant}" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding ShowAvatarFallback}"/>
-                                        </Panel>
-                                      </Border>
-                                      <TextBlock Grid.Column="2" FontSize="{DynamicResource Md3TypeBodySmall}" VerticalAlignment="Center" Foreground="{DynamicResource md3.on-surface}" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
-                                    </Grid>
-                                    <TextBlock Grid.Row="1" FontSize="{DynamicResource Md3TypeLabelTiny}" Margin="42,0,0,0" Foreground="{DynamicResource md3.on-surface-variant}" Text="{Binding SingerTypeText}"/>
+                                  <Grid ColumnDefinitions="28,*" ColumnSpacing="8">
+                                    <Border Width="28" Height="30" CornerRadius="6" ClipToBounds="True"
+                                            Background="{DynamicResource Next.StudioTab}" VerticalAlignment="Center">
+                                      <Panel>
+                                        <Image Source="{Binding Avatar}" Stretch="UniformToFill"/>
+                                        <TextBlock Text="{Binding AvatarFallback}" FontSize="14" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource Next.StudioText}" HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center" IsVisible="{Binding ShowAvatarFallback}"/>
+                                      </Panel>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                      <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Next.StudioText}"
+                                                 Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                      <TextBlock FontSize="10" Foreground="{DynamicResource Next.StudioMuted}"
+                                                 Text="{Binding SingerTypeText}" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
                                   </Grid>
                                 </Border>
                               </DataTemplate>
@@ -453,11 +458,11 @@
                               <Border Classes="sideCard libraryEmpty">
                                 <StackPanel Spacing="10">
                                   <Grid Width="44" Height="44" HorizontalAlignment="Left">
-                                    <c:MaterialShape Kind="Arch" Width="44" Height="44" Fill="{DynamicResource md3.secondary-container}" HorizontalAlignment="Stretch" IsHitTestVisible="False"/>
-                                    <c:DawIcon Data="{StaticResource icon-mic}" Width="20" Height="20" Fill="{DynamicResource md3.on-surface-variant}" HorizontalAlignment="Center" Margin="0" VerticalAlignment="Center"/>
+                                    <Border CornerRadius="8" Width="44" Height="44" Background="{DynamicResource Next.StudioKey}" HorizontalAlignment="Stretch" IsHitTestVisible="False"/>
+                                    <c:DawIcon Data="{StaticResource icon-mic}" Width="20" Height="20" Fill="{DynamicResource Next.StudioMuted}" HorizontalAlignment="Center" Margin="0" VerticalAlignment="Center"/>
                                   </Grid>
-                                  <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource md3.on-surface}" Text="{DynamicResource sidebar.singers.empty}" FontWeight="SemiBold"/>
-                                  <TextBlock Text="{DynamicResource frontend.library.hint}" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource md3.on-surface-variant}"/>
+                                  <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioText}" Text="{DynamicResource sidebar.singers.empty}" FontWeight="SemiBold"/>
+                                  <TextBlock Text="{DynamicResource frontend.library.hint}" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource Next.StudioMuted}"/>
                                   <Button Classes="libraryAction" Content="{DynamicResource frontend.library.resources}" Click="OnOpenResources" HorizontalAlignment="Stretch"/>
                                 </StackPanel>
                               </Border>
@@ -466,7 +471,7 @@
                         </Grid>
                         <!-- 音频（伴奏库） -->
                         <Grid x:Name="SamplesPanel" IsVisible="False" RowDefinitions="Auto,*">
-                          <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,2">
+                          <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
                             <TextBox Classes="studioSearch" Text="{Binding SampleQuery, Mode=TwoWay}" PlaceholderText="{DynamicResource next.searchSample}" AutomationProperties.Name="{DynamicResource next.searchSample}"/>
                             <Button Grid.Column="1" Classes="iconBtn" Width="24" Height="24" MinHeight="24" Click="OnRefreshSamples" AutomationProperties.Name="{DynamicResource sidebar.refresh}" ToolTip.Tip="{DynamicResource sidebar.refresh}">
                               <c:DawIcon Data="{StaticResource icon-refresh-cw}" Width="12" Height="12" Fill="{Binding $parent[Button].Foreground}"/>
@@ -477,12 +482,12 @@
                               <DataTemplate x:DataType="vm:SampleItem">
                                 <Border Classes="sideItem small" DoubleTapped="OnSampleDoubleTap" PointerPressed="OnSidebarPointerPressed" PointerMoved="OnSidebarPointerMoved">
                                   <Grid ColumnDefinitions="26,8,*,Auto,4,Auto" Background="Transparent">
-                                    <Border Grid.Column="0" Width="26" Height="26" CornerRadius="{DynamicResource Md3DawCornerRadius}" Background="{DynamicResource md3.surface-container-high}" HorizontalAlignment="Left">
-                                      <c:DawIcon Data="{StaticResource icon-music}" Width="13" Height="13" Fill="{DynamicResource md3.on-surface-variant}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <Border Grid.Column="0" Width="26" Height="26" CornerRadius="5" Background="{DynamicResource Next.StudioTab}" HorizontalAlignment="Left">
+                                      <c:DawIcon Data="{StaticResource icon-music}" Width="13" Height="13" Fill="{DynamicResource Next.StudioMuted}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Border>
-                                    <TextBlock Grid.Column="2" FontSize="{DynamicResource Md3TypeBodySmall}" VerticalAlignment="Center" Foreground="{DynamicResource md3.on-surface}" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
-                                    <Border Grid.Column="3" Background="{DynamicResource md3.secondary-container}" CornerRadius="{DynamicResource Md3ShapeExtraSmall}" Padding="4,1" VerticalAlignment="Center">
-                                      <TextBlock FontSize="{DynamicResource Md3DawTypeReadout}" FontWeight="SemiBold" Foreground="{DynamicResource md3.on-secondary-container}" Text="{Binding Format}"/>
+                                    <TextBlock Grid.Column="2" FontSize="{DynamicResource Md3TypeBodySmall}" VerticalAlignment="Center" Foreground="{DynamicResource Next.StudioText}" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                    <Border Grid.Column="3" Background="{DynamicResource Next.StudioKey}" CornerRadius="{DynamicResource Md3ShapeExtraSmall}" Padding="4,1" VerticalAlignment="Center">
+                                      <TextBlock FontSize="{DynamicResource Md3DawTypeReadout}" FontWeight="SemiBold" Foreground="{DynamicResource Next.StudioText}" Text="{Binding Format}"/>
                                     </Border>
                                     <Button Grid.Column="5" Classes="iconBtn" Width="26" Height="26" MinHeight="26" Margin="4,0,0,0" IsVisible="{Binding CanPreview}" Click="OnSamplePlay" AutomationProperties.Name="{DynamicResource sidebar.play}" ToolTip.Tip="{DynamicResource sidebar.play}">
                                       <Panel>
@@ -501,11 +506,11 @@
                               <Border Classes="sideCard libraryEmpty">
                                 <StackPanel Spacing="10">
                                   <Grid Width="44" Height="44" HorizontalAlignment="Left">
-                                    <c:MaterialShape Kind="Arch" Width="44" Height="44" Fill="{DynamicResource md3.secondary-container}" HorizontalAlignment="Stretch" IsHitTestVisible="False"/>
-                                    <c:DawIcon Data="{StaticResource icon-music}" Width="20" Height="20" Fill="{DynamicResource md3.on-surface-variant}" HorizontalAlignment="Center" Margin="0" VerticalAlignment="Center"/>
+                                    <Border CornerRadius="8" Width="44" Height="44" Background="{DynamicResource Next.StudioKey}" HorizontalAlignment="Stretch" IsHitTestVisible="False"/>
+                                    <c:DawIcon Data="{StaticResource icon-music}" Width="20" Height="20" Fill="{DynamicResource Next.StudioMuted}" HorizontalAlignment="Center" Margin="0" VerticalAlignment="Center"/>
                                   </Grid>
-                                  <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource md3.on-surface}" Text="{DynamicResource sidebar.samples.empty}" FontWeight="SemiBold"/>
-                                  <TextBlock Text="{DynamicResource frontend.library.hint}" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource md3.on-surface-variant}"/>
+                                  <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioText}" Text="{DynamicResource sidebar.samples.empty}" FontWeight="SemiBold"/>
+                                  <TextBlock Text="{DynamicResource frontend.library.hint}" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource Next.StudioMuted}"/>
                                   <Button Classes="libraryAction" Content="{DynamicResource menu.file.importaudio}" Click="OnMenuImportAudio" HorizontalAlignment="Stretch"/>
                                 </StackPanel>
                               </Border>
@@ -518,11 +523,11 @@
                             <Border Classes="sideCard libraryEmpty">
                               <StackPanel Spacing="10">
                                 <Grid Width="44" Height="44" HorizontalAlignment="Left">
-                                  <c:MaterialShape Kind="Arch" Width="44" Height="44" Fill="{DynamicResource md3.secondary-container}" HorizontalAlignment="Stretch" IsHitTestVisible="False"/>
-                                  <c:DawIcon Data="{StaticResource icon-music}" Width="20" Height="20" Fill="{DynamicResource md3.on-surface-variant}" HorizontalAlignment="Center" Margin="0" VerticalAlignment="Center"/>
+                                  <Border CornerRadius="8" Width="44" Height="44" Background="{DynamicResource Next.StudioKey}" HorizontalAlignment="Stretch" IsHitTestVisible="False"/>
+                                  <c:DawIcon Data="{StaticResource icon-music}" Width="20" Height="20" Fill="{DynamicResource Next.StudioMuted}" HorizontalAlignment="Center" Margin="0" VerticalAlignment="Center"/>
                                 </Grid>
-                                <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource md3.on-surface}" Text="{DynamicResource sidebar.library.empty}" FontWeight="SemiBold"/>
-                                <TextBlock Text="{DynamicResource frontend.library.hint}" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource md3.on-surface-variant}"/>
+                                <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioText}" Text="{DynamicResource sidebar.library.empty}" FontWeight="SemiBold"/>
+                                <TextBlock Text="{DynamicResource frontend.library.hint}" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource Next.StudioMuted}"/>
                                 <Button Classes="libraryAction" Content="{DynamicResource menu.file.importtracks}" Click="OnMenuImportTracks" HorizontalAlignment="Stretch"/>
                               </StackPanel>
                             </Border>
@@ -535,7 +540,7 @@
                           <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,2,0,6">
                             <Panel Grid.Column="0" Height="36">
                               <TextBox x:Name="PluginSearchBox" Classes="studioSearch" Padding="30,0,10,0" FontSize="{DynamicResource Md3TypeLabelSmall}" VerticalContentAlignment="Center" Text="{Binding SearchText, Mode=TwoWay}" PlaceholderText="{DynamicResource sidebar.effects.search}"/>
-                              <c:DawIcon Data="{StaticResource icon-search}" Width="13" Height="13" Fill="{DynamicResource md3.on-surface-variant}" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="11,0,0,0"/>
+                              <c:DawIcon Data="{StaticResource icon-search}" Width="13" Height="13" Fill="{DynamicResource Next.StudioMuted}" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="11,0,0,0"/>
                             </Panel>
                             <Button Grid.Column="1" Classes="iconBtn" Width="36" Height="36" MinHeight="36" Margin="6,0,0,0" Click="OnRescanVstFromLibrary" AutomationProperties.Name="{DynamicResource prefs.vst.rescan}" ToolTip.Tip="{DynamicResource prefs.vst.rescan}">
                               <c:DawIcon Data="{StaticResource icon-refresh-cw}" Width="13" Height="13" Fill="{Binding $parent[Button].Foreground}"/>
@@ -555,14 +560,14 @@
                           <!-- 插件扫描路径（折叠面板；与偏好设置同一份数据） -->
                           <Border Grid.Row="2" x:Name="VstPathManager" Classes="sideCard libraryEmpty" IsVisible="False" Margin="0,0,0,6">
                             <StackPanel Spacing="{DynamicResource Md3Spacing2}">
-                              <TextBlock Classes="sideHeading" Margin="0" Text="{DynamicResource sidebar.effects.paths}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource md3.on-surface}"/>
+                              <TextBlock Classes="sideHeading" Margin="0" Text="{DynamicResource sidebar.effects.paths}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Next.StudioText}"/>
                               <ListBox x:Name="VstPathsList" Height="72" Background="Transparent" BorderThickness="0" ItemsSource="{Binding ScanPaths}"/>
                               <Grid ColumnDefinitions="*,Auto,Auto">
                                 <TextBox Grid.Column="0" x:Name="LibraryNewVstPath" Height="28" FontSize="{DynamicResource Md3TypeLabelSmall}" VerticalContentAlignment="Center" Text="{Binding NewPath, Mode=TwoWay}" PlaceholderText="{DynamicResource sidebar.effects.paths.watermark}"/>
                                 <Button Grid.Column="1" Height="28" MinHeight="28" Padding="10,0" FontSize="{DynamicResource Md3TypeLabelSmall}" Margin="6,0,0,0" Content="{DynamicResource prefs.vst.add}" Click="OnAddVstPathFromLibrary"/>
                                 <Button Grid.Column="2" Height="28" MinHeight="28" Padding="10,0" FontSize="{DynamicResource Md3TypeLabelSmall}" Margin="6,0,0,0" Content="{DynamicResource prefs.vst.remove}" Click="OnRemoveVstPathFromLibrary"/>
                               </Grid>
-                              <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource md3.on-surface}" Text="{DynamicResource sidebar.effects.paths.hint}" FontWeight="SemiBold"/>
+                              <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioText}" Text="{DynamicResource sidebar.effects.paths.hint}" FontWeight="SemiBold"/>
                             </StackPanel>
                           </Border>
                           <!-- 插件列表 + 空态 / 未找到 -->
@@ -580,11 +585,11 @@
                                   <Border Classes="sideItem" Height="46" ToolTip.Tip="{Binding Path}" PointerPressed="OnPluginPointerPressed" PointerMoved="OnPluginPointerMoved">
                                     <Grid ColumnDefinitions="*,Auto">
                                       <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Name}" FontSize="{DynamicResource Md3TypeBodySmall}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource md3.on-surface}"/>
-                                        <TextBlock Text="{Binding Vendor}" FontSize="{DynamicResource Md3TypeLabelTiny}" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasVendor}" Foreground="{DynamicResource md3.on-surface-variant}"/>
+                                        <TextBlock Text="{Binding Name}" FontSize="{DynamicResource Md3TypeBodySmall}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Next.StudioText}"/>
+                                        <TextBlock Text="{Binding Vendor}" FontSize="{DynamicResource Md3TypeLabelTiny}" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasVendor}" Foreground="{DynamicResource Next.StudioMuted}"/>
                                       </StackPanel>
-                                      <Border Grid.Column="1" CornerRadius="{DynamicResource Md3DawCornerRadius}" Padding="6,2" Margin="6,0,0,0" VerticalAlignment="Center" Background="{DynamicResource md3.surface-container-high}">
-                                        <TextBlock Text="{Binding Badge}" FontSize="{DynamicResource Md3DawTypeReadout}" FontWeight="SemiBold" Foreground="{DynamicResource md3.on-surface-variant}"/>
+                                      <Border Grid.Column="1" CornerRadius="5" Padding="6,2" Margin="6,0,0,0" VerticalAlignment="Center" Background="{DynamicResource Next.StudioTab}">
+                                        <TextBlock Text="{Binding Badge}" FontSize="{DynamicResource Md3DawTypeReadout}" FontWeight="SemiBold" Foreground="{DynamicResource Next.StudioMuted}"/>
                                       </Border>
                                     </Grid>
                                   </Border>
@@ -596,8 +601,8 @@
                               <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                 <Border Classes="sideCard libraryEmpty">
                                   <StackPanel Spacing="{DynamicResource Md3Spacing2}">
-                                    <c:DawIcon Data="{StaticResource icon-sliders}" Width="14" Height="14" Fill="{DynamicResource md3.on-surface-variant}" HorizontalAlignment="Left" Margin="0,0,0,2"/>
-                                    <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource md3.on-surface}" Text="{DynamicResource sidebar.effects.empty}" FontWeight="SemiBold"/>
+                                    <c:DawIcon Data="{StaticResource icon-sliders}" Width="14" Height="14" Fill="{DynamicResource Next.StudioMuted}" HorizontalAlignment="Left" Margin="0,0,0,8"/>
+                                    <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioText}" Text="{DynamicResource sidebar.effects.empty}" FontWeight="SemiBold"/>
                                     <Button Height="28" MinHeight="28" FontSize="{DynamicResource Md3TypeLabelSmall}" Padding="10,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="{DynamicResource sidebar.effects.addstandard}" Click="OnAddStandardVstPathsFromLibrary"/>
                                   </StackPanel>
                                 </Border>
@@ -608,8 +613,8 @@
                               <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                 <Border Classes="sideCard libraryEmpty">
                                   <StackPanel>
-                                    <c:DawIcon Data="{StaticResource icon-search}" Width="14" Height="14" Fill="{DynamicResource md3.on-surface-variant}" HorizontalAlignment="Left" Margin="0,0,0,6"/>
-                                    <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource md3.on-surface}" Text="{DynamicResource sidebar.effects.nomatch}" FontWeight="SemiBold"/>
+                                    <c:DawIcon Data="{StaticResource icon-search}" Width="14" Height="14" Fill="{DynamicResource Next.StudioMuted}" HorizontalAlignment="Left" Margin="0,0,0,6"/>
+                                    <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioText}" Text="{DynamicResource sidebar.effects.nomatch}" FontWeight="SemiBold"/>
                                   </StackPanel>
                                 </Border>
                               </ScrollViewer>
@@ -622,14 +627,14 @@
                 </Border>
               </Border>
               <!-- ── 视图 2/3：钢琴卷帘（铺满工作区行；进入仍是双击片段 A5，返回走顶栏胶囊「工作台」）──
-             宿主 Border 只负责「不透明底 + 可见性」；内层 ContentControl 走一次淡入（不参与布局）。 -->
+             宿主 Border 只负责「不透明底 + 可见性」。 -->
               <Border Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="5" ZIndex="10" Background="{DynamicResource md3.surface}" IsVisible="{Binding ViewSwitcher.ShowPianoRoll}">
-                <ContentControl x:Name="PianoRollContainer" Classes="md3-fade"/>
+                <ContentControl x:Name="PianoRollContainer"/>
               </Border>
               <!-- ── 视图 3/3：混音台（不再停靠在编排区下方；Ctrl+M / 胶囊进入）──
              overlay 只铺前 4 列：最后 1 列留给素材库列，让「素材库 → 效果器 → 拖入链面板」可达（B3/B6）。 -->
               <Border Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="4" ZIndex="10" Background="{DynamicResource md3.surface}" IsVisible="{Binding ViewSwitcher.ShowMixer}">
-                <ContentControl x:Name="MixerContainer" Classes="md3-fade"/>
+                <ContentControl x:Name="MixerContainer"/>
               </Border>
               <!-- ── 折叠处「快捷展开」边缘标签（W34 / 设计稿 §8）：**overlay**。
              ⚠ **必须声明在 MainLayout 的最后**：z 序 = 声明顺序，而中央区/混音台覆盖层都是不透明的
@@ -681,17 +686,17 @@
         <!-- ══════════ 欢迎视图（初始视图，内嵌于主窗口）══════════
          打开 / 新建工程后隐藏；模态覆盖层（ZIndex 1000）仍位于其之上 -->
         <!-- 欢迎视图：内嵌工作区行（与偏好视图同一层，靠 ZIndex 分先后） -->
-        <views:WelcomeView x:Name="WelcomeHost" Classes="md3-fade" IsVisible="False" ZIndex="900"/>
+        <views:WelcomeView x:Name="WelcomeHost" IsVisible="False" ZIndex="900"/>
         <!-- 偏好设置：窗口级最上层（欢迎页之上；模态对话框层 1000 仍压在其上）。自带 56px 顶栏，故覆盖共享顶栏也没问题 -->
-        <views:PreferencesView x:Name="PreferencesHost" Classes="md3-fade" IsVisible="False" ZIndex="990"/>
+        <views:PreferencesView x:Name="PreferencesHost" IsVisible="False" ZIndex="990"/>
         <!-- 偏好设置（全屏视图；模态覆盖层仍在其上） -->
         <ContentControl Name="ToolWorkspaceHost" IsVisible="False" ZIndex="995" Focusable="True"/>
       </Grid>
       <views:WorkspaceDialogHost Name="ToolDialogHost" ZIndex="1200"/>
       <!-- Overlay layer: in-window modal dialog host -->
       <Grid Name="OverlayLayer" IsVisible="False" ZIndex="1000" Background="Transparent">
-        <Border Name="OverlayBackdrop" Classes="md3-fade" Background="{DynamicResource Md3DialogScrim}" PointerPressed="OnOverlayBackdropPressed"/>
-        <Border Name="OverlayCard" Classes="md3-pop" HorizontalAlignment="Center" VerticalAlignment="Center" MinWidth="340" ClipToBounds="True" Background="{DynamicResource md3.surface-container-high}" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="0" CornerRadius="{DynamicResource Md3ShapeExtraLarge}" BoxShadow="{DynamicResource Md3ElevationLevel3}">
+        <Border Name="OverlayBackdrop" Background="{DynamicResource Md3DialogScrim}" PointerPressed="OnOverlayBackdropPressed"/>
+        <Border Name="OverlayCard" HorizontalAlignment="Center" VerticalAlignment="Center" MinWidth="340" ClipToBounds="True" Background="{DynamicResource md3.surface-container-high}" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="0" CornerRadius="{DynamicResource Md3ShapeExtraLarge}" BoxShadow="{DynamicResource Md3ElevationLevel3}">
           <Grid RowDefinitions="Auto,*">
             <!-- Optional dialog header (e.g. Preferences) -->
             <Border Name="OverlayHeader" Grid.Row="0" IsVisible="False" Padding="16,10" CornerRadius="11.5,11.5,0,0">

@@ -282,11 +282,10 @@ namespace OpenUtau.Test.App {
             Assert.Contains("x:Name=\"EffectsTab\"", xaml);
             Assert.Contains("{DynamicResource sidebar.effects}", xaml);
 
-            // 浏览器：搜索框 36 胶囊 + 列表 + 空态/未找到 + 路径管理 + 拖拽源
+            // 浏览器：统一搜索框 + 列表 + 空态/未找到 + 路径管理 + 拖拽源
             var search = System.Xml.Linq.XDocument.Parse(xaml).Descendants().Single(e =>
                 e.Name.LocalName == "TextBox" && e.Attribute("{http://schemas.microsoft.com/winfx/2006/xaml}Name")?.Value == "PluginSearchBox");
-            Assert.Equal("36", search.Attribute("Height")?.Value);
-            Assert.Equal("{DynamicResource Md3ShapeFull}", search.Attribute("CornerRadius")?.Value);
+            Assert.Equal("studioSearch", search.Attribute("Classes")?.Value);
             Assert.Equal("{DynamicResource sidebar.effects.search}", search.Attribute("PlaceholderText")?.Value);
             Assert.Contains("ItemsSource=\"{Binding Plugins}\"", xaml);
             Assert.Contains("DataContext=\"{Binding PluginBrowser}\"", xaml);
@@ -295,7 +294,7 @@ namespace OpenUtau.Test.App {
             Assert.Contains("x:Name=\"VstPathManager\"", xaml);
             Assert.Contains("ItemsSource=\"{Binding ScanPaths}\"", xaml);
             Assert.Contains("x:DataType=\"vm:VstPluginItem\"", xaml);
-            Assert.Contains("Height=\"46\"", xaml);                          // 列表项 46 高（圆角 8 来自 sideItem）
+            Assert.Contains("Height=\"46\"", xaml);                          // 列表项 46 高（圆角 6 来自 sideItem）
             Assert.Contains("Classes=\"sideItem\"", xaml);
             Assert.Contains("PointerPressed=\"OnPluginPointerPressed\"", xaml);
             Assert.Contains("PointerMoved=\"OnPluginPointerMoved\"", xaml);

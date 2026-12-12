@@ -66,7 +66,6 @@ public partial class MainWindow : IWorkspaceToolHost {
         FinishPartEdit();
         pianoRoll?.CancelActiveInput();
         ++pianoRollOpenGeneration;
-        ++preferencesGeneration;
         PreferencesHost.IsVisible = false;
         PreferencesHost.ReleaseSession();
         EnsureToolPages();

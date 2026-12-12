@@ -61,7 +61,6 @@ namespace OpenUtau.App.Views {
         private Task<PianoRoll>? pianoRollCreationTask;
         private bool shellDisposed;
         private int pianoRollOpenGeneration;
-        private int preferencesGeneration;
         private MixerControl? mixerControl;
         private MixerWindow? mixerWindow;
 
@@ -100,6 +99,7 @@ namespace OpenUtau.App.Views {
         internal MainWindow(bool skipWelcome) {
             Log.Information("Creating main window.");
             InitializeComponent();
+            OpenUtau.Theming.WorkspaceTheme.Attach(this, MainGrid);
             InitializeToolHosting();
             Log.Information("Initialized main window component.");
             Closed += OnShellClosed;
@@ -181,7 +181,7 @@ namespace OpenUtau.App.Views {
 
             DocManager.Inst.AddSubscriber(this);
 
-            // 视图切换（S5）：三个视图同格叠放，切换只翻可见性 + 走一次淡入（不参与布局 ⇒ 无抖动）
+            // 视图切换（S5）：三个视图同格叠放，切换只翻可见性（不参与布局 ⇒ 无抖动）
             viewModel.ViewSwitcher.PropertyChanged += (_, args) => {
                 if (args.PropertyName == nameof(ViewSwitcherState.CurrentView)) {
                     OnCurrentViewChanged(viewModel.ViewSwitcher.CurrentView);
@@ -219,12 +219,6 @@ namespace OpenUtau.App.Views {
         /// <summary>是否处于欢迎视图。</summary>
         public bool IsWelcomeVisible => WelcomeHost.IsVisible;
 
-        /// <summary>声明式过渡时长（与 Styles/Md3Transitions.axaml 的 0.2s 对齐；减少动效时为 0）。</summary>
-        private static int TransitionMs => Core.Util.Preferences.Default.ReduceMotion ? 0 : 200;
-
-        /// <summary>切换过渡状态类（.md3-fade / .md3-pop 的 shown 态由样式层插值，不手写动画）。</summary>
-        private static void SetShown(Control control, bool shown) => control.Classes.Set("shown", shown);
-
         private void ShowWelcome() {
             FinishPartEdit();
             pianoRoll?.CancelActiveInput();
@@ -234,16 +228,13 @@ namespace OpenUtau.App.Views {
             viewModel.InitProject();          // 恢复状态（HasRecovery/RecoveryString）
             WelcomeHost.IsVisible = true;
             SetChromeForView(ViewSwitcherPolicy.ChromeFor(AppSurface.Welcome));
-            SetShown(WelcomeHost, true);
         }
 
-        /// <summary>欢迎视图退场后隐藏，并让编辑器入场（页面级过渡）。</summary>
-        private async void HideWelcome() {
+        /// <summary>隐藏欢迎视图并返回编辑器。</summary>
+        private void HideWelcome() {
             if (!WelcomeHost.IsVisible) {
                 return;
             }
-            SetShown(WelcomeHost, false);
-            await Task.Delay(TransitionMs);
             WelcomeHost.IsVisible = false;
             // 进编辑器 = 回工作台视图（A6 启动流程不变；欢迎页期间可能已被快捷键切过视图）
             viewModel.ViewSwitcher.SwitchToWorkspace();
@@ -901,7 +892,7 @@ namespace OpenUtau.App.Views {
 
         // ── S5 视图切换（工作台 / 钢琴卷帘 / 混音台）────────────────────────
         // 语义：工作台 = 工作区三列；卷帘 / 混音台 = 铺满整行的视图宿主（设计稿里两者都是整屏）。
-        // 切换 = 翻 IsVisible + 一次淡入 + 换顶栏 chrome；列宽与行高都不动 ⇒ 无布局抖动。
+        // 切换 = 翻 IsVisible + 换顶栏 chrome；列宽与行高都不动 ⇒ 无布局抖动。
 
         /// <summary>切到某个工作视图（卷帘 / 混音台的宿主控件由调用方保证已就绪）。</summary>
         private void SwitchToView(AppSurface view) {
@@ -912,11 +903,8 @@ namespace OpenUtau.App.Views {
             viewModel.ViewSwitcher.SwitchTo(view);   // 改变 → OnCurrentViewChanged
         }
 
-        /// <summary>视图变化后的副作用：淡入态、宿主控件就位、焦点、顶栏 chrome。</summary>
+        /// <summary>视图变化后的副作用：宿主控件就位、焦点、顶栏 chrome。</summary>
         private void OnCurrentViewChanged(AppSurface view) {
-            // 进入的视图淡入；离开的视图复位（下次再进来才有一次淡入）。工作台是三列，不做淡入。
-            SetShown(PianoRollContainer, view == AppSurface.PianoRoll);
-            SetShown(MixerContainer, view == AppSurface.Mixer);
             switch (view) {
                 case AppSurface.PianoRoll:
                     HostInView(PianoRollContainer, pianoRoll, pianoRollWindow != null);
@@ -1026,9 +1014,7 @@ namespace OpenUtau.App.Views {
             FinishPartEdit();
             pianoRoll?.CancelActiveInput();
             ++pianoRollOpenGeneration;
-            ++preferencesGeneration;
             if (PreferencesHost.IsVisible && PreferencesHost.DataContext is PreferencesViewModel active && !active.IsDisposed) {
-                SetShown(PreferencesHost, true);
                 SetChromeForView(ViewSwitcherPolicy.ChromeFor(AppSurface.Preferences));
                 return;
             }
@@ -1049,18 +1035,13 @@ namespace OpenUtau.App.Views {
             PreferencesHost.IsVisible = true;
             // 顶栏屏名切成「偏好设置」，并亮出「完成」按钮（顶栏在偏好视图之上，不被遮）
             SetChromeForView(ViewSwitcherPolicy.ChromeFor(AppSurface.Preferences));
-            SetShown(PreferencesHost, true);
         }
 
         /// <summary>退出偏好设置（淡出后隐藏）。</summary>
-        public async void HidePreferences() {
+        public void HidePreferences() {
             if (!PreferencesHost.IsVisible) {
                 return;
             }
-            SetShown(PreferencesHost, false);
-            int generation = ++preferencesGeneration;
-            await Task.Delay(TransitionMs);
-            if (generation != preferencesGeneration || shellDisposed) return;
             PreferencesHost.IsVisible = false;
             PreferencesHost.ReleaseSession();
             bool backToWelcome = WelcomeHost.IsVisible;
@@ -2885,7 +2866,6 @@ namespace OpenUtau.App.Views {
             if (shellDisposed) return;
             shellDisposed = true;
             FinishPartEdit();
-            ++preferencesGeneration;
             ++pianoRollOpenGeneration;
             timer.Stop();
             autosaveTimer.Stop();
@@ -2917,11 +2897,7 @@ namespace OpenUtau.App.Views {
             }
             UpdateOverlayCardSize();
             OverlayLayer.IsVisible = true;
-            overlayGeneration++;
-            // 覆盖层：主内容模糊 + 卡片弹出（.md3-pop）+ 遮罩淡入（.md3-fade）
             ToolDialogHost.SetExternalModalVisible(true);
-            SetShown(OverlayCard, true);
-            SetShown(OverlayBackdrop, true);
         }
 
         internal void CloseOverlay() {
@@ -2933,29 +2909,13 @@ namespace OpenUtau.App.Views {
             }
             overlayTcs?.TrySetResult(MessageBox.MessageBoxResult.Cancel);
             overlayTcs = null;
-            // 卡片退场后再真正隐藏（代际号防止退场途中又开了新覆盖层被误关）
-            int generation = ++overlayGeneration;
-            // 过渡由样式层（Transitions）插值：先切 shown=false，等过渡走完再真正隐藏
-            SetShown(OverlayCard, false);
-            SetShown(OverlayBackdrop, false);
-            if (TransitionMs == 0) {
-                HideOverlayNow();
-                return;
-            }
-            DispatcherTimer.RunOnce(() => {
-                if (generation == overlayGeneration) {
-                    HideOverlayNow();
-                }
-            }, TimeSpan.FromMilliseconds(TransitionMs), DispatcherPriority.Background);
+            HideOverlayNow();
         }
 
         private void HideOverlayNow() {
             OverlayLayer.IsVisible = false;
             ToolDialogHost.SetExternalModalVisible(false);
             OverlayContent.Content = null;
-            // 复位过渡状态：下次打开时重新播放弹入（元素此刻不可见，复位不会造成闪烁）
-            SetShown(OverlayCard, false);
-            SetShown(OverlayBackdrop, false);
         }
 
         private void OnOverlayCloseClicked(object? sender, RoutedEventArgs e) {
@@ -2963,7 +2923,6 @@ namespace OpenUtau.App.Views {
         }
 
         private double overlaySizeFraction;
-        private int overlayGeneration;
 
         private void OnWindowSizeChanged(object? sender, SizeChangedEventArgs e) {
             if (OverlayLayer.IsVisible) {

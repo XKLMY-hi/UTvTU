@@ -61,32 +61,47 @@
     <Setter Property="FontWeight" Value="Bold"/>
   </Style>
   <Style Selector="Button.libTab">
+    <Setter Property="Theme" Value="{StaticResource DawButtonTheme}"/>
     <Setter Property="Height" Value="30"/><Setter Property="MinHeight" Value="30"/>
-    <Setter Property="CornerRadius" Value="6"/><Setter Property="FontSize" Value="11"/>
+    <Setter Property="Padding" Value="2,0"/><Setter Property="Margin" Value="0"/>
+    <Setter Property="CornerRadius" Value="7"/><Setter Property="FontSize" Value="11"/>
   </Style>
   <Style Selector="Button.libTab TextBlock"><Setter Property="FontSize" Value="11"/></Style>
-  <Style Selector="Border.sideItem">
-    <Setter Property="Background" Value="{DynamicResource md3.surface-container-low}"/>
-    <Setter Property="CornerRadius" Value="10"/><Setter Property="Margin" Value="0,3"/>
-    <Setter Property="Padding" Value="10,4"/>
+  <Style Selector="Border#LibrarySurface ListBoxItem">
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="Margin" Value="0,2"/>
+    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+    <Setter Property="Template">
+      <ControlTemplate>
+        <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                          HorizontalContentAlignment="Stretch" Background="Transparent"/>
+      </ControlTemplate>
+    </Setter>
   </Style>
-  <Style Selector="Border.sideItem.singer"><Setter Property="Height" Value="64"/></Style>
-  <Style Selector="Border.sideItem.small"><Setter Property="Height" Value="44"/></Style>
-  <Style Selector="Border.sideItem:pointerover"><Setter Property="Background" Value="{DynamicResource md3.surface-container-highest}"/></Style>
+  <Style Selector="Border.sideItem">
+    <Setter Property="Background" Value="{DynamicResource Next.StudioPanel}"/>
+    <Setter Property="CornerRadius" Value="6"/>
+    <Setter Property="Padding" Value="7,5"/>
+  </Style>
+  <Style Selector="Border.sideItem.singer, Border.sideItem.small"><Setter Property="Height" Value="43"/></Style>
+  <Style Selector="Border.sideItem:pointerover"><Setter Property="Background" Value="{DynamicResource Next.StudioTool}"/></Style>
+  <Style Selector="ListBoxItem:selected Border.sideItem, ListBoxItem:focus-visible Border.sideItem">
+    <Setter Property="Background" Value="{DynamicResource Next.LibrarySelected}"/>
+  </Style>
   <Style Selector="TextBlock.sideHeading"><Setter Property="FontSize" Value="12"/><Setter Property="Margin" Value="2,6,0,8"/></Style>
   <Style Selector="Border.libraryEmpty">
     <Setter Property="VerticalAlignment" Value="Top"/>
-    <Setter Property="Padding" Value="14"/><Setter Property="CornerRadius" Value="14"/>
-    <Setter Property="Background" Value="{DynamicResource md3.surface-container-low}"/>
+    <Setter Property="Padding" Value="14"/><Setter Property="CornerRadius" Value="7"/>
+    <Setter Property="Background" Value="{DynamicResource Next.StudioCanvas}"/>
   </Style>
   <Style Selector="Button.libraryAction">
     <Setter Property="Theme" Value="{StaticResource DawTextButtonTheme}"/>
     <Setter Property="Height" Value="32"/><Setter Property="MinHeight" Value="32"/>
     <Setter Property="Margin" Value="0"/><Setter Property="Padding" Value="10,0"/><Setter Property="CornerRadius" Value="10"/>
-    <Setter Property="FontSize" Value="11"/><Setter Property="Background" Value="{DynamicResource md3.secondary-container}"/>
-    <Setter Property="Foreground" Value="{DynamicResource md3.on-secondary-container}"/>
+    <Setter Property="FontSize" Value="11"/><Setter Property="Background" Value="{DynamicResource Next.StudioTab}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
   </Style>
-  <Style Selector="Button.libraryAction:focus-visible"><Setter Property="BorderThickness" Value="1"/><Setter Property="BorderBrush" Value="{DynamicResource md3.primary}"/></Style>
+  <Style Selector="Button.libraryAction:focus-visible"><Setter Property="BorderThickness" Value="1"/><Setter Property="BorderBrush" Value="{DynamicResource Next.Selection}"/></Style>
   <Style Selector="Button.arrangeTool.selected">
     <Setter Property="Background" Value="{DynamicResource Next.StudioAction}"/>
     <Setter Property="Foreground" Value="{DynamicResource Next.OnPrimary}"/>

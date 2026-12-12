@@ -1,6 +1,7 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <ResourceDictionary.ThemeDictionaries>
     <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="Next.LibrarySelected" Color="#DCE6EB"/>
       <SolidColorBrush x:Key="Next.Channel" Color="#F4F4F4"/>
       <SolidColorBrush x:Key="Next.ChannelSelected" Color="#E3E8EB"/>
       <SolidColorBrush x:Key="Next.ChannelAccent" Color="#345B72"/>
@@ -40,6 +41,7 @@
       <SolidColorBrush x:Key="Next.Back" Color="#D7D7D4"/>
     </ResourceDictionary>
     <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="Next.LibrarySelected" Color="#434A4E"/>
       <SolidColorBrush x:Key="Next.Channel" Color="#3B3B3B"/>
       <SolidColorBrush x:Key="Next.ChannelSelected" Color="#494949"/>
       <SolidColorBrush x:Key="Next.ChannelAccent" Color="#AEBFCC"/>

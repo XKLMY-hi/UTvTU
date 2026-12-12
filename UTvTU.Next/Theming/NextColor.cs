@@ -13,6 +13,7 @@ public enum NextColor {
     TrackHeader,
     TrackSelected,
     TrackButton,
+    LibrarySelected,
     Channel,
     ChannelSelected,
     ChannelAccent,

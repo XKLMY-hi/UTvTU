@@ -177,6 +177,7 @@ namespace OpenUtau.Test.App {
                     case "FontWeight" when c is TextBlock t: t.FontWeight = Enum.Parse<FontWeight>(value); break;
                     case "RowDefinitions" when c is Grid g: g.RowDefinitions = new RowDefinitions(value); break;
                     case "StretchDirection" when c is Viewbox box: box.StretchDirection = Enum.Parse<StretchDirection>(value); break;
+                    case "UseLayoutRounding": c.UseLayoutRounding = bool.Parse(value); break;
                     case "ColumnSpacing" when c is Grid grid: grid.ColumnSpacing = Number(); break;
                     case "ColumnDefinitions" when c is Grid g: g.ColumnDefinitions = new ColumnDefinitions(value); break;
                     case "Grid.Row": Grid.SetRow(c, (int)Number()); break;
@@ -292,14 +293,36 @@ namespace OpenUtau.Test.App {
             Assert.Equal("Border", pianoXml.Parent.Name.LocalName);
         }
 
+        [AvaloniaFact]
+        public void LibrarySearchAndSelectedSingerUseStudioMetrics() {
+            using var f = new Fixture(800, 600, ThemeVariant.Dark);
+            var search = new TextBox { Classes = { "studioSearch" } };
+            var row = new Border { Classes = { "sideItem", "singer" } };
+            var list = new ListBox { Items = { new ListBoxItem { Content = row } }, SelectedIndex = 0 };
+            var library = new Border {
+                Name = "LibrarySurface", Width = 226,
+                Child = new StackPanel { Children = { search, list } }
+            };
+            Grid.SetRow(library, 1);
+            f.Shell.Children.Add(library);
+            Dispatcher.UIThread.RunJobs();
+            f.Window.UpdateLayout();
+            Assert.Equal(32, search.Bounds.Height);
+            Assert.Equal(new CornerRadius(7), search.CornerRadius);
+            Assert.Equal(43, row.Bounds.Height);
+            Assert.Equal(new CornerRadius(6), row.CornerRadius);
+            Assert.Equal(f.Window.FindResource(ThemeVariant.Dark, "Next.LibrarySelected"), row.Background);
+        }
+
         [AvaloniaTheory]
         [InlineData(180)]
+        [InlineData(199)]
         [InlineData(220)]
         [InlineData(272)]
         public void ActualLibraryTabs_ShareAvailablePanelWidth(double width) {
             using var f = new Fixture(800, 600, ThemeVariant.Dark);
             var tabs = (Grid)f.Build(Named(Source(), "LibraryTabs"));
-            var host = new Border { Width = width, Height = 36, Child = tabs };
+            var host = new Border { Width = width, Height = 40, Child = tabs };
             f.Shell.Children.Add(host);
             Grid.SetRow(host, 1);
             f.Window.UpdateLayout();
@@ -312,9 +335,9 @@ namespace OpenUtau.Test.App {
                 double share = (tabs.Bounds.Width - tabs.ColumnSpacing * (buttons.Length - 1)) / buttons.Length;
                 Assert.InRange(button.Bounds.Width, Math.Floor(share), Math.Ceiling(share));
                 Assert.Equal(30, button.Bounds.Height, 3);
-                Assert.Equal(new CornerRadius(6), button.CornerRadius);
+                Assert.Equal(new CornerRadius(7), button.CornerRadius);
                 Assert.True(button.Bounds.Left >= next - 0.5);
-                Assert.True(button.Bounds.Right <= tabs.Bounds.Width + 0.5);
+                Assert.True(button.Bounds.Right <= tabs.Bounds.Width + 0.5, $"tabs {tabs.Bounds}, buttons {string.Join(",", buttons.Select(b => b.Bounds))}");
                 next = button.Bounds.Right;
             }
         }
