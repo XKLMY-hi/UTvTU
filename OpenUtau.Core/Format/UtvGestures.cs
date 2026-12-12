@@ -9,7 +9,8 @@ namespace OpenUtau.Core.Format {
             UCommand? previous = null;
             foreach (var cmd in group.Commands) {
                 if (!steps.TryGetValue(cmd, out var next)) return;
-                if (previous != null && previous.GetType() == cmd.GetType() &&
+                if (previous != null && (previous.GetType() == cmd.GetType() ||
+                        previous is ResizeNoteCommand or VibratoLengthCommand && cmd is ResizeNoteCommand or VibratoLengthCommand) &&
                         CombineDrag(cmd, result[^1], next) is { } combined) {
                     result[^1] = combined;
                 } else {
@@ -34,15 +35,18 @@ namespace OpenUtau.Core.Format {
                 }
                 return first with { Parameters = edits };
             }
-            if (cmd is MoveNoteCommand or ResizeNoteCommand &&
+            if (first.Move is { } move && next.Move is { } destination &&
+                    move.Part == destination.Part && move.After == destination.Before)
+                return first with { Move = move with { After = destination.After } };
+            if (cmd is MoveNoteCommand or ResizeNoteCommand or VibratoLengthCommand &&
                     first.Part == next.Part && first.AfterLength == next.BeforeLength &&
                     first.Notes.Length == next.Notes.Length) {
                 var changes = new Change[first.Notes.Length];
                 for (int i = 0; i < changes.Length; i++) {
                     var a = first.Notes[i];
                     var b = next.Notes[i];
-                    if (a.Id != b.Id || a.After != b.Before || a.AfterTicks != b.BeforeTicks) return null;
-                    changes[i] = a with { After = b.After, AfterTicks = b.AfterTicks };
+                    if (a.Id != b.Id || a.After != b.Before || a.AfterTicks != b.BeforeTicks || a.AfterVibrato != b.BeforeVibrato) return null;
+                    changes[i] = a with { After = b.After, AfterTicks = b.AfterTicks, AfterVibrato = b.AfterVibrato };
                 }
                 return first with { AfterLength = next.AfterLength, Notes = changes };
             }

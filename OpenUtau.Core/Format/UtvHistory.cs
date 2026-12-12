@@ -13,8 +13,8 @@ namespace OpenUtau.Core.Format {
         }
         internal sealed record NoteBinding(Guid Id, Value Value, int Length, string? Image = null);
         internal sealed record PartBinding(Guid Id, int Track, int Tick, string Name, int Length, NoteBinding[] Notes);
-        internal sealed record Change(Guid Id, Value Before, Value After, int? BeforeTicks = null, int? AfterTicks = null);
-        internal sealed record Step(Guid Part, int BeforeLength, int AfterLength, Change[] Notes, WaveEdit? Wave = null, MixEdit[]? Mix = null, TrackMixProperty? Property = null, Membership? Membership = null, TrackEdit? Track = null, bool? Insert = null, VoiceMembership? Voice = null, ParameterEdit[]? Parameters = null, ImportEdit? Import = null);
+        internal sealed record Change(Guid Id, Value Before, Value After, int? BeforeTicks = null, int? AfterTicks = null, float? BeforeVibrato = null, float? AfterVibrato = null);
+        internal sealed record Step(Guid Part, int BeforeLength, int AfterLength, Change[] Notes, WaveEdit? Wave = null, MixEdit[]? Mix = null, TrackMixProperty? Property = null, Membership? Membership = null, TrackEdit? Track = null, bool? Insert = null, VoiceMembership? Voice = null, ParameterEdit[]? Parameters = null, ImportEdit? Import = null, VoiceMove? Move = null);
         internal sealed record Gesture(string? Name, Step[] Steps);
         internal sealed record Document(int Version, PartBinding[] Parts, Gesture[] Groups, int Cursor, SavedVoice[]? Inactive = null, DetachedNote[]? Detached = null);
 
@@ -45,19 +45,22 @@ namespace OpenUtau.Core.Format {
                 return;
             }
             if (ExecuteParameters(cmd) || ExecuteVoiceMembership(cmd) || ExecuteArrangement(cmd)) return;
-            if (cmd is not (MoveNoteCommand or ChangeNoteLyricCommand or AddNoteCommand or RemoveNoteCommand or ResizeNoteCommand)) {
+            if (cmd is not (MoveNoteCommand or ChangeNoteLyricCommand or AddNoteCommand or RemoveNoteCommand or ResizeNoteCommand or VibratoLengthCommand)) {
                 cmd.Execute();
                 return;
             }
             var edit = (NoteCommand)cmd;
             var before = edit.Notes.Select(Value.Of).ToArray();
             var ticks = edit.Notes.Select(n => n.duration).ToArray();
+            bool resize = cmd is ResizeNoteCommand or VibratoLengthCommand;
+            var vibrato = resize ? edit.Notes.Select(n => n.vibrato.length).ToArray() : null;
             bool? insert = cmd is AddNoteCommand ? true : cmd is RemoveNoteCommand ? false : null;
             int length = edit.Part.Duration;
             cmd.Execute();
             var changes = edit.Notes.Select((n,i) => new Change(NoteId(n),before[i],Value.Of(n),
-                insert.HasValue || cmd is ResizeNoteCommand ? ticks[i] : null,
-                insert.HasValue || cmd is ResizeNoteCommand ? n.duration : null)).ToArray();
+                insert.HasValue || resize ? ticks[i] : null,
+                insert.HasValue || resize ? n.duration : null,
+                vibrato?[i],resize ? n.vibrato.length : null)).ToArray();
             steps.Add(cmd,new Step(PartId(edit.Part),length,edit.Part.Duration,changes,Insert:insert));
         }
 
@@ -78,7 +81,8 @@ namespace OpenUtau.Core.Format {
                 ? gesture : throw new NotSupportedException("Unsupported history group. Save as USTXP.")).ToArray();
             var recorded = gestures.SelectMany(g => g.Steps).ToArray();
             int version = 1;
-            if (recorded.Any(step => step.Import != null)) version = 11;
+            if (recorded.Any(step => step.Move != null || step.Notes.Any(n => n.BeforeVibrato.HasValue))) version = 12;
+            else if (recorded.Any(step => step.Import != null)) version = 11;
             else if (recorded.Any(step => step.Parameters?.Any(e => e.Slot != null) == true)) version = 10;
             else if (recorded.Any(step => step.Parameters != null)) version = 9;
             else if (recorded.Any(step => step.Voice != null)) version = 8;
@@ -130,7 +134,7 @@ namespace OpenUtau.Core.Format {
             }
         }
         static UtvHistory Bind(UProject p, Document doc, UtvHistory ids) {
-            if (doc.Version is not (1 or 2 or 3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11) || doc.Cursor < 0 || doc.Cursor > doc.Groups.Length)
+            if (doc.Version is not (1 or 2 or 3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11 or 12) || doc.Cursor < 0 || doc.Cursor > doc.Groups.Length)
                 throw new InvalidDataException("Unsupported UTV history version or cursor.");
             var history = new UtvHistory { voiceClips = ids.voiceClips, waveIds = ids.waveIds, trackIds = ids.trackIds, unsupported = ids.unsupported };
             var byPart = new Dictionary<Guid,UVoicePart>();
@@ -191,6 +195,8 @@ namespace OpenUtau.Core.Format {
                 var parameters = new Dictionary<ParameterTarget,string>();
                 var slots = new Dictionary<(Guid,int),SlotIdentity?>();
                 var ticks = byNote.ToDictionary(pair => pair.Key,pair => pair.Value.duration);
+                var vibrato = byNote.ToDictionary(pair => pair.Key,pair => pair.Value.vibrato.length);
+                var positions = byPart.ToDictionary(pair => pair.Key,pair => pair.Value.position);
                 var state = new Dictionary<Guid,Value>(values);
                 var duration = new Dictionary<Guid,int>(lengths);
                 var waveState = ids.waveIds.ToDictionary(k => k.Value,k => WaveValue.Of(k.Key));
@@ -201,6 +207,20 @@ namespace OpenUtau.Core.Format {
                 foreach (var group in groups) {
                     if (group.Steps.Length == 0) throw new InvalidDataException("Empty history gesture.");
                     foreach (var s in forward ? group.Steps.AsEnumerable() : group.Steps.Reverse()) {
+                        if (s.Move is { } move) {
+                            var from = forward ? move.Before : move.After;
+                            var to = forward ? move.After : move.Before;
+                            if (doc.Version < 12 || s.Import != null || s.Parameters != null || s.Notes.Length != 0 ||
+                                    s.Insert != null || s.Voice != null || s.Wave != null || s.Mix != null ||
+                                    s.Track != null || s.Membership != null ||
+                                    (uint)from.Track >= (uint)order.Count || (uint)to.Track >= (uint)order.Count ||
+                                    !activeVoices.TryGetValue(move.Part,out var owner) || owner != order[from.Track] ||
+                                    positions[move.Part] != from.Tick)
+                                throw new InvalidDataException("Invalid singing clip move.");
+                            activeVoices[move.Part] = order[to.Track];
+                            positions[move.Part] = to.Tick;
+                            continue;
+                        }
                         if (s.Import is { } import) {
                             if (doc.Version < 11 || s.Parameters != null || s.Notes.Length != 0 || s.Insert != null ||
                                     s.Voice != null || s.Wave != null || s.Mix != null || s.Track != null || s.Membership != null)
@@ -306,6 +326,13 @@ namespace OpenUtau.Core.Format {
                                     throw new InvalidDataException("Invalid note duration transition.");
                                 ticks[n.Id] = next.Value;
                             }
+                            if (n.BeforeVibrato.HasValue || n.AfterVibrato.HasValue) {
+                                var target = forward ? n.AfterVibrato : n.BeforeVibrato;
+                                if (doc.Version < 12 || vibrato[n.Id] != (forward ? n.BeforeVibrato : n.AfterVibrato) ||
+                                        target is not (>= 0 and <= 100))
+                                    throw new InvalidDataException("Invalid vibrato length transition.");
+                                vibrato[n.Id] = target.Value;
+                            }
                             state[n.Id] = forward ? n.After : n.Before;
                         }
                     }
@@ -340,6 +367,8 @@ namespace OpenUtau.Core.Format {
                         n.lyric=value.Lyric;
                         var ticks = forward ? step.Notes[i].AfterTicks : step.Notes[i].BeforeTicks;
                         if (ticks.HasValue) n.duration = ticks.Value;
+                        var vibrato = forward ? step.Notes[i].AfterVibrato : step.Notes[i].BeforeVibrato;
+                        if (vibrato.HasValue) n.vibrato.length = vibrato.Value;
                         if (step.Insert == null || step.Insert == forward) Part.notes.Add(n);
                     }
                     Part.Duration=forward ? step.AfterLength : step.BeforeLength;

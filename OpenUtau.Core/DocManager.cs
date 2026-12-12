@@ -187,6 +187,10 @@ namespace OpenUtau.Core {
             }
         }
 
+        // Start recording before the user picks a file format. A plain project's
+        // recorder is scoped to this load and never enables UTV recovery or changes USTXP.
+        internal Format.UtvHistory CopyHistory { get; private set; } = new();
+
         internal Format.UtvHistory.Document CaptureUtvHistory(UProject project, Format.UtvHistory history) {
             if (Project != project || HasOpenUndoGroup) throw new InvalidOperationException("Finish the active gesture before saving UTV history.");
             return history.Capture(project, undoQueue.Concat(redoQueue.Reverse()).ToArray(), undoQueue.Count);
@@ -332,6 +336,7 @@ namespace OpenUtau.Core {
                     savedPoint = null;
                     autosavedPoint = null;
                     Project = notification.project;
+                    CopyHistory = Format.UtvHistory.For(Project) ?? new Format.UtvHistory();
                     if (Format.UtvHistory.For(Project) is { } history) {
                         foreach (var group in history.Groups.Take(history.Cursor)) undoQueue.AddToBack(group);
                         foreach (var group in history.Groups.Skip(history.Cursor).Reverse()) redoQueue.AddToBack(group);
@@ -377,8 +382,7 @@ namespace OpenUtau.Core {
             var commandProject = Project;
             commandGroup.Commands.Add(cmd);
             lock (commandProject) {
-                if (Format.UtvHistory.For(commandProject) is { } history) history.Execute(cmd);
-                else cmd.Execute();
+                CopyHistory.Execute(cmd);
             }
             if (!cmd.Silent) {
                 Log.Information($"ExecuteCmd {cmd}");
@@ -404,7 +408,7 @@ namespace OpenUtau.Core {
                 return;
             }
             if (undoGroup.Commands.Count > 0) {
-                if (Format.UtvHistory.For(Project) is { } history) history.CompleteGesture(undoGroup);
+                CopyHistory.CompleteGesture(undoGroup);
                 undoQueue.AddToBack(undoGroup);
                 redoQueue.Clear();
             }

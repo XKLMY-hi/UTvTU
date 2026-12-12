@@ -12,6 +12,88 @@ namespace OpenUtau.Test.Format {
 
     [Collection("UtvDesktop")]
     public class UtvProjectTests {
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void FirstUtvCopyPreservesEditingBeforeTheCopyAndTheRedoCursor(bool fromUstxp) {
+            using var dispatcher = OpenUtau.Test.TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel:true,installScheduler:false);
+            var manager = DocManager.Inst;
+            var previous = manager.Project;
+            var folder = Directory.CreateTempSubdirectory("utv-first-copy-");
+            try {
+                var blank = OpenUtau.Core.Format.Ustx.Create();
+                blank.tracks.Add(new UTrack(blank) { TrackNo = 1 });
+                if (fromUstxp) {
+                    string original = Path.Combine(folder.FullName,"original.ustxp");
+                    File.WriteAllText(original,Ustxp.SerializeForSave(blank));
+                    Formats.LoadProject(new[]{original});
+                } else manager.ExecuteCmd(new LoadProjectNotification(blank));
+                var p = manager.Project;
+                var part = new UVoicePart { trackNo=0, position=0, Duration=7680 };
+                void Gesture(string key, params UCommand[] commands) {
+                    manager.StartUndoGroup(key);
+                    foreach (var cmd in commands) manager.ExecuteCmd(cmd);
+                    manager.EndUndoGroup();
+                }
+                Gesture("command.part.add",new AddPartCommand(p,part));
+                manager.StartUndoGroup("command.part.move");
+                for (int i=1;i<=32;i++) manager.ExecuteCmd(new MovePartCommand(p,part,15*i,0));
+                manager.EndUndoGroup();
+                var note = p.CreateNote(60,120,120);
+                manager.StartUndoGroup("command.note.add");
+                manager.ExecuteCmd(new AddNoteCommand(part,note));
+                for (int i=1;i<=24;i++) {
+                    manager.ExecuteCmd(new ResizeNoteCommand(part,note,15));
+                    manager.ExecuteCmd(new VibratoLengthCommand(part,note,i<20 ? 0 : 65));
+                }
+                manager.EndUndoGroup();
+                Gesture("command.part.move",new MovePartCommand(p,part,960,1));
+                Gesture("command.track.volume",TrackMixCommands.Volume(p.tracks[0],-8));
+                Gesture("command.track.volume",TrackMixCommands.Volume(p.tracks[0],-3));
+                manager.Undo();
+                string manifest = UtvProject.CreateCopy(Path.Combine(folder.FullName,"first"),p);
+                Assert.Same(p,manager.Project);
+                Formats.LoadProject(new[]{manifest});
+                Assert.True(manager.GetUndoState(out var undo));
+                Assert.Equal("command.track.volume",undo);
+                Assert.True(manager.GetRedoState(out _));
+                var reopened = manager.Project;
+                var voice = Assert.Single(reopened.parts.OfType<UVoicePart>());
+                Assert.Equal((960,1),(voice.position,voice.trackNo));
+                Assert.Equal(-8,reopened.tracks[0].Volume);
+                manager.Redo();
+                Assert.Equal(-3,reopened.tracks[0].Volume);
+                manager.Undo();
+                manager.Undo();
+                manager.Undo();
+                Assert.Equal((480,0),(voice.position,voice.trackNo));
+                manager.ExecuteCmd(new SaveProjectNotification(""));
+                Formats.LoadProject(new[]{manifest});
+                voice = Assert.Single(manager.Project.parts.OfType<UVoicePart>());
+                Assert.Equal((480,0),(voice.position,voice.trackNo));
+                manager.Undo();
+                Assert.Empty(voice.notes);
+                manager.Undo();
+                Assert.Equal(0,voice.position);
+                manager.Undo();
+                Assert.Empty(manager.Project.parts);
+                Assert.False(manager.GetUndoState(out _));
+                manager.ExecuteCmd(new SaveProjectNotification(""));
+                Formats.LoadProject(new[]{manifest});
+                Assert.Empty(manager.Project.parts);
+                for (int i=0;i<6;i++) manager.Redo();
+                voice = Assert.Single(manager.Project.parts.OfType<UVoicePart>());
+                Assert.Equal((960,1),(voice.position,voice.trackNo));
+                var restored = Assert.Single(voice.notes);
+                Assert.Equal(480,restored.duration);
+                Assert.Equal(65,restored.vibrato.length);
+                Assert.Equal(-3,manager.Project.tracks[0].Volume);
+            } finally {
+                manager.ExecuteCmd(new LoadProjectNotification(previous));
+                folder.Delete(true);
+            }
+        }
+
         [Fact]
         public void CombinedOpenIsUntitledAndInvalidImportLeavesProjectAlone() {
             using var dispatcher = OpenUtau.Test.TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel:true,installScheduler:false);

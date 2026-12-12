@@ -33,11 +33,13 @@ namespace OpenUtau.Core {
         public readonly int oldPos;
         public readonly int newTrackNo;
         public readonly int oldTrackNo;
-        public MovePartCommand(UProject project, UPart part, int position, int trackNo) : base(project, part) {
+        public MovePartCommand(UProject project, UPart part, int position, int trackNo)
+            : this(project, part, position, trackNo, part.position, part.trackNo) { }
+        internal MovePartCommand(UProject project, UPart part, int position, int trackNo, int fromTick, int fromTrack) : base(project, part) {
             newPos = position;
             newTrackNo = trackNo;
-            oldPos = part.position;
-            oldTrackNo = part.trackNo;
+            oldPos = fromTick;
+            oldTrackNo = fromTrack;
         }
         public override string ToString() => "Move parts";
         public override void Execute() {

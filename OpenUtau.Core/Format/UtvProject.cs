@@ -61,10 +61,11 @@ namespace OpenUtau.Core.Format {
             if (Directory.Exists(directory) || File.Exists(directory)) throw new IOException("Choose a new project directory.");
             if (project.parts.Any(p => p is not (UVoicePart or UWavePart)))
                 throw new NotSupportedException("This part type cannot be saved as UTV. Save the project as USTXP.");
-            var session = UtvHistory.For(project);
+            var manager = DocManager.Inst;
+            var session = ReferenceEquals(project, manager.Project) ? manager.CopyHistory : UtvHistory.For(project);
             var history = session == null
                 ? (session = new UtvHistory()).Capture(project, Array.Empty<UCommandGroup>(), 0)
-                : DocManager.Inst.CaptureUtvHistory(project, session);
+                : manager.CaptureUtvHistory(project, session);
             string root = Id();
             var tracks = new Dictionary<string, object>();
             var clips = new Dictionary<string, object>();
@@ -329,6 +330,11 @@ namespace OpenUtau.Core.Format {
                         notes=part.Notes.Select(n => new {id=n.Id,tick=n.Value.Tick,length=n.Length,pitch=n.Value.Pitch,lyric=n.Value.Lyric}) }));
                     clips.Add(session.VoiceClipId(part.Id).ToString(),JsonSerializer.SerializeToNode(new { source=id,track=activeTracks[part.Track],anchor="beat",tick=part.Tick }));
                 }
+            }
+            foreach (var part in history.Parts) {
+                var clip = clips[session.VoiceClipId(part.Id).ToString()]!.AsObject();
+                clip["tick"] = part.Tick;
+                clip["track"] = activeTracks[part.Track];
             }
             foreach (var stale in retained.Select(k => k.Key).Except(hidden).ToArray()) retained.Remove(stale);
             if (retained.Count > 0 && retained.Parent == null) extension.Add("inactive_voices",retained);
