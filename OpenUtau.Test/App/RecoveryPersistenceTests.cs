@@ -296,6 +296,18 @@ namespace OpenUtau.Test.App {
         }
 
         [Fact]
+        public void BackupDoesNotCreateAnotherAutosave() {
+            var project = Project();
+            project.FilePath = Path.Combine(directory, "song-AUTOSAVE.ustxp");
+            DocManager.Inst.ExecuteCmd(new LoadProjectNotification(project));
+            DocManager.Inst.MarkProjectModified();
+            bool warned = false;
+            DocManager.Inst.AutoSave(() => warned = true);
+            Assert.True(warned);
+            Assert.Empty(Directory.GetFiles(directory, "*-autosave.ustxp"));
+        }
+
+        [Fact]
         public void FailedRecoveryLocator_IsReportedAndRemainsEligibleForRetry() {
             var project = Project();
             DocManager.Inst.ExecuteCmd(new LoadProjectNotification(project));

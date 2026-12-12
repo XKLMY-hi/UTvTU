@@ -154,7 +154,8 @@ namespace OpenUtau.App.Views {
             autosaveTimer = new DispatcherTimer(
                 TimeSpan.FromSeconds(30),
                 DispatcherPriority.Normal,
-                (sender, args) => DocManager.Inst.AutoSave());
+                (sender, args) => DocManager.Inst.AutoSave(() => DocManager.Inst.ExecuteCmd(
+                    new ProgressBarNotification(0, ThemeManager.GetString("autosave.backup")))));
             autosaveTimer.Start();
 
             PartRenameCommand = ReactiveCommand.Create<UPart>(part => RenamePart(part));

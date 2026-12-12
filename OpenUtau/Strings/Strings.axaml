@@ -1610,4 +1610,5 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="tracks.expressiongraph.default">Renderer default</system:String>
   <system:String x:Key="tracks.expressiongraph.none">none</system:String>
   <system:String x:Key="exps.type.maskedcurve">Masked Curve</system:String>
+    <system:String x:Key="autosave.backup">Editing an automatic backup. Save As to resume autosaving.</system:String>
 </ResourceDictionary>

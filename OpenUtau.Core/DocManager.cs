@@ -236,7 +236,7 @@ namespace OpenUtau.Core {
             }
         }
 
-        public void AutoSave() {
+        public void AutoSave(Action? onBackupFile = null) {
             if (Project == null) {
                 return;
             }
@@ -259,6 +259,11 @@ namespace OpenUtau.Core {
                     ? "Untitled"
                     : Path.GetFileNameWithoutExtension(Project.FilePath);
 
+                if (filename.EndsWith("-autosave", StringComparison.OrdinalIgnoreCase) &&
+                        Path.GetExtension(Project.FilePath).Equals(".ustxp", StringComparison.OrdinalIgnoreCase)) {
+                    onBackupFile?.Invoke();
+                    return;
+                }
                 string backup = Path.Join(dir, filename + "-autosave.ustxp");
                 Log.Information($"Autosave {backup}.");
                 if (Format.Ustxp.TryAutoSave(backup, Project)) {

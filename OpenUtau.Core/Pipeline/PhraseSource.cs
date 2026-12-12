@@ -509,7 +509,7 @@ namespace OpenUtau.Core.Pipeline {
                 var phraseGroups = new List<(int Start, int End)>();
                 int groupStart = 0;
                 foreach (var note in Notes.Where(n => !n.OverlapError)) {
-                    if (note.Extends == -1 && sinePhonemes.Count > groupStart) {
+                    if (!(note.Extends != -1 && IsSlur(note.Lyric)) && sinePhonemes.Count > groupStart) {
                         phraseGroups.Add((groupStart, sinePhonemes.Count));
                         groupStart = sinePhonemes.Count;
                     }
@@ -582,6 +582,10 @@ namespace OpenUtau.Core.Pipeline {
                 DocManager.Inst.Revision,
                 generation, project, track, part, phonemes,
                 groups.Select(g => (g.Item1, g.Item2)).ToArray());
+        }
+
+        static bool IsSlur(string? lyric) {
+            return lyric != null && (lyric.StartsWith("+~") || lyric.StartsWith("+*"));
         }
 
         // The musical notes of a phrase, including extension notes but not pitch-context neighbors.
