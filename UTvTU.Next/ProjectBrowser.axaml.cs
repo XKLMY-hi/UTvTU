@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Avalonia;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Layout;
@@ -27,7 +28,7 @@ public partial class ProjectBrowser : UserControl {
             var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             panel.Children.Add(Glyph(icon, size, size));
             panel.Children.Add(Label(title, 14, FontWeight.SemiBold));
-            var button = ActionButton(theme, title, panel, double.NaN, 50, action, 12);
+            var button = ActionButton(theme, title, panel, double.NaN, 50, action);
             Grid.SetColumn(button, Primary.Children.Count);
             Primary.Children.Add(button);
         }
@@ -41,7 +42,7 @@ public partial class ProjectBrowser : UserControl {
         }
         bool empty = page.Projects.Count == 0;
         RecentTitle.Text = t(empty ? "next.demo" : "welcome.recent");
-        SearchButton = ActionButton(theme, t("welcome.search.placeholder"), Glyph(Artwork.Search, 17, 17, "#555555"),
+        SearchButton = ActionButton(theme, t("welcome.search.placeholder"), Glyph(Artwork.Search, 17, 17, "Next.Muted"),
             36, 36, () => { if (SearchBox.IsVisible) HideSearch(); else ShowSearch(); }, plain: true);
         Grid.SetColumn(SearchButton, 2);
         RecentHeader.Children.Add(SearchButton);
@@ -50,7 +51,7 @@ public partial class ProjectBrowser : UserControl {
         if (empty) {
             var entry = new StackPanel { Spacing = 5 };
             entry.Children.Add(Label("UTvTU.utv", 15, FontWeight.Bold));
-            entry.Children.Add(Label(t("next.demoHint"), 12));
+            entry.Children.Add(Label(t("next.demoHint"), 12, ink: "Next.Muted"));
             DemoSlot.Content = ActionButton(theme, "UTvTU.utv", entry, double.NaN, 78, page.Demo);
             return;
         }
@@ -66,14 +67,14 @@ public partial class ProjectBrowser : UserControl {
         foreach (var item in p.Projects.Where(i => i.Path.Contains(query, StringComparison.OrdinalIgnoreCase))) {
             var details = new StackPanel { Spacing = 4 };
             details.Children.Add(Label(item.Name, 14, FontWeight.Bold));
-            details.Children.Add(Label(item.Path, 11));
+            details.Children.Add(Label(item.Path, 11, ink: "Next.Muted"));
             var label = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8, Margin = new Thickness(12,0,0,0) };
             label.Children.Add(details);
-            var date = Label(item.Date, 11);
+            var date = Label(item.Date, 11, ink: "Next.Muted");
             Grid.SetColumn(date, 1);
             label.Children.Add(date);
-            var row = new Grid { Height = 65, ColumnDefinitions = new ColumnDefinitions("*,40") };
-            var open = ActionButton(theme, item.Name, label, double.NaN, 65, () => p.Load(item.Path), plain: true);
+            var row = new Grid { Height = 63, ColumnDefinitions = new ColumnDefinitions("*,40") };
+            var open = ActionButton(theme, item.Name, label, double.NaN, 63, () => p.Load(item.Path), plain: true);
             open.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             ToolTip.SetTip(open, item.Path);
             row.Children.Add(open);
@@ -81,11 +82,15 @@ public partial class ProjectBrowser : UserControl {
             var copy = new MenuItem { Header = p.Text("next.copy") };
             copy.Click += async (_, _) => { if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(item.Path); };
             menu.Items.Add(copy);
-            var more = ActionButton(theme, p.Text("welcome.quicklinks"), Glyph(Artwork.Ellipsis, 18, 18, "#555555"),
+            var more = ActionButton(theme, p.Text("welcome.quicklinks"), Glyph(Artwork.Ellipsis, 18, 18, "Next.Muted"),
                 36, 36, () => menu.Open(row), plain: true);
             Grid.SetColumn(more, 1);
             row.Children.Add(more);
-            Rows.Children.Add(new Border { Background = Brush.Parse("#E7E7E7"), CornerRadius = new(10), Child = row });
+            Rows.Children.Add(new Border {
+                [!Border.BackgroundProperty] = new DynamicResourceExtension("Next.Row"),
+                [!Border.BorderBrushProperty] = new DynamicResourceExtension("Next.Line"),
+                BorderThickness = new(1), CornerRadius = new(5), Child = row
+            });
         }
         if (Rows.Children.Count == 0) Rows.Children.Add(Label(p.Text("welcome.search.noresult"), 13));
         Scroller.Offset = default;

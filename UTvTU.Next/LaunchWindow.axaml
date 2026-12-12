@@ -2,47 +2,103 @@
         xmlns:next="using:UTvTU.Next" x:Class="UTvTU.Next.LaunchWindow"
         Title="UTvTU NEXT" Width="444" Height="175" CanResize="False"
         WindowDecorations="None" WindowStartupLocation="CenterScreen"
-        Background="Transparent" TransparencyLevelHint="Transparent" Foreground="Black"
+        Background="Transparent" TransparencyLevelHint="Transparent" Foreground="{DynamicResource Next.Ink}"
         FontFamily="avares://OpenUtau/Assets/Fonts/#HarmonyOS Sans SC">
   <Window.Resources>
-    <ControlTheme x:Key="ActionTheme" TargetType="Button">
-      <Setter Property="Template">
-        <ControlTemplate>
-          <Border Name="Panel" Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
-            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Stretch"
-                              VerticalAlignment="Center" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"/>
-          </Border>
-        </ControlTemplate>
-      </Setter>
-      <Style Selector="^:pointerover /template/ Border#Panel">
-        <Setter Property="Background" Value="#F4F4F4"/>
-      </Style>
-      <Style Selector="^:pressed /template/ Border#Panel">
-        <Setter Property="Background" Value="#C6C6C6"/>
-      </Style>
-      <Style Selector="^:focus-visible /template/ Border#Panel">
-        <Setter Property="BoxShadow" Value="0 0 0 2 #353535"/>
-      </Style>
-    </ControlTheme>
-    <ControlTheme x:Key="AlbumTheme" TargetType="Button">
-      <Setter Property="Template">
-        <ControlTemplate>
-          <Border Name="Sleeve" Background="Transparent" CornerRadius="22">
-            <ContentPresenter Content="{TemplateBinding Content}"/>
-          </Border>
-        </ControlTemplate>
-      </Setter>
-      <Style Selector="^:focus-visible /template/ Border#Sleeve">
-        <Setter Property="BoxShadow" Value="0 0 0 3 #242424"/>
-      </Style>
-    </ControlTheme>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="Next.Surface" Color="#DFE0E1"/>
+          <SolidColorBrush x:Key="Next.Ink" Color="#17181A"/>
+          <SolidColorBrush x:Key="Next.Muted" Color="#53565B"/>
+          <SolidColorBrush x:Key="Next.Line" Color="#30000000"/>
+          <SolidColorBrush x:Key="Next.Edge" Color="#50000000"/>
+          <SolidColorBrush x:Key="Next.Row" Color="#ECEDEE"/>
+          <SolidColorBrush x:Key="Next.Hover" Color="#FAFAFB"/>
+          <SolidColorBrush x:Key="Next.Down" Color="#CFD1D4"/>
+          <LinearGradientBrush x:Key="Next.Face" StartPoint="0%,0%" EndPoint="0%,100%">
+            <GradientStop Color="#FAFAFB" Offset="0"/>
+            <GradientStop Color="#E8E9EB" Offset="1"/>
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="Next.Paper" StartPoint="0%,0%" EndPoint="85%,100%">
+            <GradientStop Color="#FFFEFA" Offset="0"/>
+            <GradientStop Color="#E3E2DD" Offset="1"/>
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="Next.Back" StartPoint="0%,0%" EndPoint="85%,100%">
+            <GradientStop Color="#E4E3DF" Offset="0"/>
+            <GradientStop Color="#C9C9C6" Offset="1"/>
+          </LinearGradientBrush>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="Next.Surface" Color="#1C1D20"/>
+          <SolidColorBrush x:Key="Next.Ink" Color="#F2F2F3"/>
+          <SolidColorBrush x:Key="Next.Muted" Color="#B2B5BC"/>
+          <SolidColorBrush x:Key="Next.Line" Color="#25FFFFFF"/>
+          <SolidColorBrush x:Key="Next.Edge" Color="#48FFFFFF"/>
+          <SolidColorBrush x:Key="Next.Row" Color="#27282C"/>
+          <SolidColorBrush x:Key="Next.Hover" Color="#42444A"/>
+          <SolidColorBrush x:Key="Next.Down" Color="#242529"/>
+          <LinearGradientBrush x:Key="Next.Face" StartPoint="0%,0%" EndPoint="0%,100%">
+            <GradientStop Color="#3D3F45" Offset="0"/>
+            <GradientStop Color="#323339" Offset="1"/>
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="Next.Paper" StartPoint="0%,0%" EndPoint="85%,100%">
+            <GradientStop Color="#44464C" Offset="0"/>
+            <GradientStop Color="#28292F" Offset="1"/>
+          </LinearGradientBrush>
+          <LinearGradientBrush x:Key="Next.Back" StartPoint="0%,0%" EndPoint="85%,100%">
+            <GradientStop Color="#383A40" Offset="0"/>
+            <GradientStop Color="#222328" Offset="1"/>
+          </LinearGradientBrush>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+      <SolidColorBrush x:Key="Next.Vinyl" Color="#232323"/>
+      <ControlTheme x:Key="ActionTheme" TargetType="Button">
+        <Setter Property="Template">
+          <ControlTemplate>
+            <Border Name="Panel" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
+                    Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+              <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Stretch"
+                                VerticalAlignment="Center" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+            </Border>
+          </ControlTemplate>
+        </Setter>
+        <Style Selector="^.raised /template/ Border#Panel">
+          <Setter Property="BoxShadow" Value="inset 0 1 0 #32FFFFFF, 0 1 2 #24000000"/>
+        </Style>
+        <Style Selector="^:pointerover /template/ Border#Panel">
+          <Setter Property="Background" Value="{DynamicResource Next.Hover}"/>
+        </Style>
+        <Style Selector="^:pressed /template/ Border#Panel">
+          <Setter Property="Background" Value="{DynamicResource Next.Down}"/>
+        </Style>
+        <Style Selector="^.raised:pressed /template/ Border#Panel">
+          <Setter Property="BoxShadow" Value="inset 0 2 3 #29000000"/>
+        </Style>
+        <Style Selector="^:focus-visible /template/ Border#Panel">
+          <Setter Property="BoxShadow" Value="0 0 0 2 #FFFFFF, 0 0 0 3 #171717"/>
+        </Style>
+      </ControlTheme>
+      <ControlTheme x:Key="AlbumTheme" TargetType="Button">
+        <Setter Property="Template">
+          <ControlTemplate>
+            <Border Name="Sleeve" Background="Transparent">
+              <ContentPresenter Content="{TemplateBinding Content}"/>
+            </Border>
+          </ControlTemplate>
+        </Setter>
+        <Style Selector="^:focus-visible /template/ Border#Sleeve">
+          <Setter Property="BoxShadow" Value="0 0 0 2 #FFFFFF, 0 0 0 3 #171717"/>
+        </Style>
+      </ControlTheme>
+    </ResourceDictionary>
   </Window.Resources>
-  <Border Name="Surface" Background="#EDEDED" CornerRadius="25" ClipToBounds="True">
+  <Border Name="Surface" Background="{DynamicResource Next.Surface}" CornerRadius="8" ClipToBounds="True">
     <Grid>
       <Canvas Name="Loading" Width="444" Height="175">
-        <TextBlock Name="Status" Canvas.Left="29" Canvas.Top="131" FontSize="8" FontWeight="Light" Foreground="Black"/>
-        <Border Name="Progress" Canvas.Left="29" Canvas.Top="149" Width="36" Height="3" CornerRadius="3" Background="Black"/>
-        <Path Name="Symbol" Canvas.Left="328" Canvas.Top="57" Width="66" Height="90" Stretch="None" Fill="Black"/>
+        <TextBlock Name="Status" Canvas.Left="29" Canvas.Top="131" FontSize="8" FontWeight="Light" Foreground="{DynamicResource Next.Ink}"/>
+        <Border Name="Progress" Canvas.Left="29" Canvas.Top="149" Width="36" Height="3" CornerRadius="3" Background="{DynamicResource Next.Ink}"/>
+        <Path Name="Symbol" Canvas.Left="328" Canvas.Top="57" Width="66" Height="90" Stretch="None" Fill="{DynamicResource Next.Ink}"/>
       </Canvas>
       <Grid Name="Welcome" IsVisible="False" RowDefinitions="56,*,44">
       <Grid Name="TitleBar" Height="56" VerticalAlignment="Top" Background="Transparent"
@@ -55,8 +111,8 @@
                                VerticalAlignment="Center"/>
         </Grid>
         <Grid Name="Footer" Grid.Row="2" Margin="24,0" ColumnDefinitions="*,Auto,*">
-          <TextBlock Text="Powered by OpenUTAU" Foreground="#444444" FontSize="11" VerticalAlignment="Center"/>
-          <TextBlock Name="Hints" Grid.Column="1" FontSize="11" Foreground="#444444" VerticalAlignment="Center"/>
+          <TextBlock Text="Powered by OpenUTAU" Foreground="{DynamicResource Next.Muted}" FontSize="11" VerticalAlignment="Center"/>
+          <TextBlock Name="Hints" Grid.Column="1" FontSize="11" Foreground="{DynamicResource Next.Muted}" VerticalAlignment="Center"/>
           <StackPanel Name="VersionArea" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right"/>
         </Grid>
       </Grid>

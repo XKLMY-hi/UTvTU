@@ -3,6 +3,8 @@ using System.Linq;
 using System.IO;
 using Avalonia;
 using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Headless;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -141,6 +143,36 @@ public class NextLaunchTests {
     }
 
     [AvaloniaFact]
+    public void LaunchPaletteTracksThemeAcrossLoadingAndWelcome() {
+        var window = new LaunchWindow { RequestedThemeVariant = ThemeVariant.Light };
+        try {
+            window.Show();
+            static byte Red(IBrush brush) => Assert.IsAssignableFrom<ISolidColorBrush>(brush).Color.R;
+            Assert.True(Red(window.Surface.Background) > 180);
+            Assert.True(Red(window.Symbol.Fill) < 60);
+            window.RequestedThemeVariant = ThemeVariant.Dark;
+            window.Present(new StartPage(Array.Empty<RecentProject>(), "NEXT", null, k => k,
+                () => { }, () => { }, _ => { }, () => { }, _ => { }, () => { }), true);
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.True(Red(window.Surface.Background) < 60);
+            Assert.True(Red(window.Symbol.Fill) > 180);
+            var primary = Assert.IsType<Button>(window.Browser.Primary.Children[0]);
+            Assert.Equal(new Thickness(1), primary.BorderThickness);
+            Assert.NotNull(primary.BorderBrush);
+            var panel = primary.GetVisualDescendants().OfType<Border>().First(b => b.Name == "Panel");
+            Assert.True(panel.BoxShadow.Count > 0);
+            var dark = Assert.IsAssignableFrom<ILinearGradientBrush>(panel.Background);
+            window.RequestedThemeVariant = ThemeVariant.Light;
+            Dispatcher.UIThread.RunJobs();
+            Assert.NotSame(dark, panel.Background);
+            Assert.True(Red(window.Browser.StartTitle.Foreground) < 60);
+        } finally {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public void NoRecentsShowsOneActionableDemoAndInertBacks() {
         var window = new LaunchWindow();
         try {
@@ -153,6 +185,7 @@ public class NextLaunchTests {
             var top = Assert.Single(window.Albums.Children.Where(c => c.IsHitTestVisible));
             Assert.Equal(window.Albums.Children.Max(c => c.ZIndex), top.ZIndex);
             var button = top.GetVisualDescendants().OfType<Button>().Single();
+            Assert.Equal(new CornerRadius(0), button.CornerRadius);
             Assert.Equal(300, button.Bounds.Width);
             Assert.Equal(300, button.Bounds.Height);
             var card = Assert.IsType<AlbumSleeve>(top);

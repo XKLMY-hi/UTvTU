@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
 using Avalonia.Input;
@@ -24,7 +25,7 @@ public partial class LaunchWindow : Window {
         var logo = Glyph(Artwork.Wordmark, 330, 120);
         var next = Glyph(Artwork.Next, 28, 12);
         var credit = Glyph(Artwork.Credit, 82, 12);
-        var dot = new Border { Width = 4, Height = 4, Background = Brushes.Black, CornerRadius = new(2) };
+        var dot = new Border { Width = 4, Height = 4, [!Border.BackgroundProperty] = new DynamicResourceExtension("Next.Ink"), CornerRadius = new(2) };
         Loading.Children.Add(logo);
         Loading.Children.Add(next);
         Loading.Children.Add(credit);
@@ -63,7 +64,6 @@ public partial class LaunchWindow : Window {
         var center = source.Position + PixelPoint.FromPoint(new Point(222, 87.5), scaling);
         WindowStartupLocation = WindowStartupLocation.Manual;
         Loading.IsVisible = false;
-        Surface.Background = Brush.Parse("#D9D9D9");
         CanResize = true;
         MinWidth = Math.Min(480, 1200 * scale);
         MinHeight = Math.Min(540, 750 * scale);
@@ -135,7 +135,7 @@ public partial class LaunchWindow : Window {
 
     void UpdateFrame() {
         Edges.IsVisible = Welcome.IsVisible && WindowState == WindowState.Normal;
-        Surface.CornerRadius = new CornerRadius(WindowState == WindowState.Maximized ? 0 : 25);
+        Surface.CornerRadius = new CornerRadius(WindowState == WindowState.Maximized ? 0 : 8);
     }
 
     void TitlePressed(object? sender, PointerPressedEventArgs e) {
@@ -158,7 +158,7 @@ public partial class LaunchWindow : Window {
         ToolTip.SetTip(version, t("next.classic"));
         VersionArea.Children.Add(version);
         void CaptionButton(string name, string icon, int size, Action action) =>
-            Caption.Children.Add(ActionButton(theme, name, Glyph(icon, size, size, "#111111"), 38, 38, action, plain: true));
+            Caption.Children.Add(ActionButton(theme, name, Glyph(icon, size, size), 38, 38, action, plain: true));
         CaptionButton(t("next.min"), Artwork.Minus, 17, () => WindowState = WindowState.Minimized);
         CaptionButton(t("next.max"), Artwork.Square, 14, ToggleSize);
         CaptionButton(t("next.close"), Artwork.X, 18, Close);

@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using Avalonia;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -110,14 +111,13 @@ internal sealed class AlbumSleeve : Grid {
         RenderTransformOrigin = RelativePoint.Center;
         RenderTransform = pose;
         var jacket = new Border {
-            CornerRadius = new(22), Background = Brush.Parse("#CCCCCC"),
-            Padding = new(13, 13, 13, 0),
-            BoxShadow = BoxShadows.Parse("4 6 12 #34000000, 0 1 2 #18000000")
+            [!Border.BackgroundProperty] = new DynamicResourceExtension(open == null ? "Next.Back" : "Next.Paper"),
+            [!Border.BorderBrushProperty] = new DynamicResourceExtension("Next.Line"),
+            BorderThickness = new(1),
+            BoxShadow = BoxShadows.Parse("2 6 13 #31000000, 0 1 2 #40000000")
         };
         if (open == null) {
             IsHitTestVisible = false;
-            jacket.Child = new Border { CornerRadius = new(13), Background = Brush.Parse("#E8E8E8"),
-                Margin = new Thickness(0, 0, 0, 36) };
             Children.Add(jacket);
             return;
         }
@@ -130,18 +130,48 @@ internal sealed class AlbumSleeve : Grid {
             if (e.GetCurrentPoint(disc).Properties.IsLeftButtonPressed) open();
         };
         Children.Add(disc);
-        var face = new Grid { RowDefinitions = new RowDefinitions("*,36") };
-        var letter = Label(initial, 144);
+        var face = new Grid();
+        var letter = Label(initial, 150, FontWeight.SemiBold);
         letter.HorizontalAlignment = HorizontalAlignment.Center;
-        face.Children.Add(new Border { Background = Brushes.White, CornerRadius = new(13), Child = letter });
-        var caption = Label(file, 16, FontWeight.Medium);
-        caption.Margin = new Thickness(5, 0);
-        Grid.SetRow(caption, 1);
-        face.Children.Add(caption);
+        letter.Margin = new Thickness(12, 0, 12, 18);
+        face.Children.Add(letter);
+        var imprint = Label("UTvTU   /   NEXT", 10, FontWeight.SemiBold, "Next.Muted");
+        imprint.VerticalAlignment = VerticalAlignment.Top;
+        imprint.Margin = new Thickness(18, 15);
+        face.Children.Add(imprint);
+        var band = new Grid {
+            ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12, Height = 40
+        };
+        band.Children.Add(Label(title, 15, FontWeight.Medium));
+        var format = Label(Path.GetExtension(file).TrimStart('.').ToUpperInvariant(), 11, FontWeight.Bold, "Next.Muted");
+        Grid.SetColumn(format, 1);
+        band.Children.Add(format);
+        face.Children.Add(new Border {
+            [!Border.BorderBrushProperty] = new DynamicResourceExtension("Next.Line"),
+            BorderThickness = new(0, 1, 0, 0), Margin = new Thickness(18, 0, 18, 4),
+            VerticalAlignment = VerticalAlignment.Bottom, Child = band
+        });
+        var sheen = new LinearGradientBrush {
+            StartPoint = RelativePoint.TopLeft, EndPoint = new RelativePoint(1, .55, RelativeUnit.Relative),
+            GradientStops = {
+                new GradientStop(Color.Parse("#00FFFFFF"), 0),
+                new GradientStop(Color.Parse("#25FFFFFF"), .31),
+                new GradientStop(Color.Parse("#08FFFFFF"), .33),
+                new GradientStop(Color.Parse("#00FFFFFF"), .61)
+            }
+        };
+        face.Children.Add(new Border { Background = sheen });
         jacket.Child = face;
         Children.Add(jacket);
-        var button = ActionButton(theme, file, new Panel(), 300, 300, open, plain: true);
+        var button = ActionButton(theme, file, new Panel(), 300, 300, open, radius: 0, plain: true);
         Children.Add(button);
+        if (!reduced) {
+            PointerMoved += (_, e) => {
+                double shift = Math.Clamp(e.GetPosition(this).X / 300, 0, 1) * .36;
+                sheen.StartPoint = new RelativePoint(shift, 0, RelativeUnit.Relative);
+                sheen.EndPoint = new RelativePoint(1 + shift, .55, RelativeUnit.Relative);
+            };
+        }
         PointerEntered += (_, _) => Reveal(true);
         PointerExited += (_, _) => Reveal(false);
     }
@@ -172,7 +202,7 @@ internal sealed class AlbumSleeve : Grid {
 
     static Border Vinyl(string initial) {
         var art = new Grid { Width = 280, Height = 280 };
-        art.Children.Add(Glyph(Artwork.Vinyl, 280, 280, "#232323"));
+        art.Children.Add(Glyph(Artwork.Vinyl, 280, 280, "Next.Vinyl"));
         foreach (int diameter in new[] { 234, 246, 258, 270, 134 }) {
             art.Children.Add(new Border {
                 Width = diameter, Height = diameter, CornerRadius = new(140),
@@ -180,7 +210,7 @@ internal sealed class AlbumSleeve : Grid {
                 BorderThickness = new Thickness(diameter == 134 ? 1 : .7)
             });
         }
-        var letter = Label(initial, 66);
+        var letter = Label(initial, 66, ink: "Next.Vinyl");
         letter.HorizontalAlignment = HorizontalAlignment.Center;
         art.Children.Add(new Border { Width = 124, Height = 124, CornerRadius = new(62),
             BorderThickness = new(8), BorderBrush = Brush.Parse("#CCCCCC"), Background = Brushes.White, Child = letter });
