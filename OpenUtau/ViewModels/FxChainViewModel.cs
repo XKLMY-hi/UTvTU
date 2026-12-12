@@ -474,6 +474,7 @@ namespace OpenUtau.App.ViewModels {
                 row.IsMuted = !row.IsPowered;
                 row.CanReorder = entries.Count > 1;
                 if (builtIn != null) {
+                    row.Name = ThemeManager.GetString(builtIn.NameKey);
                     row.Detail = builtIn.GetPreset(entry.Settings ?? new UMixFx());
                 } else {
                     var slot = track!.VstSlots[entry.VstSlot];

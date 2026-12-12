@@ -15,7 +15,7 @@ using ReactiveUI;
 namespace OpenUtau.App.Controls;
 
 /// <summary>
-/// 混音台主体：通道条行（横向滚动）与固定主输出条；效果编辑经入口进入共享底栏。
+/// 混音台主体：通道条行（横向滚动）与固定主输出条；右侧使用所选轨道的效果链，窄窗口用共享底栏。
 ///
 /// 生命周期（本轮修）：电平定时器**随挂载与可见性启停**——旧实现构造即启动、只有
 /// <see cref="Shutdown"/> 才停，而 Shutdown 仅由分离窗关闭触发 ⇒ 视图隐藏后仍 30fps 轮询。
@@ -130,7 +130,7 @@ public partial class MixerControl : UserControl
     private void UpdateRackLayout() {
         RackHost.IsVisible = Bounds.Width >= 600 && !ChainPanel.IsCollapsed;
         RackHost.Width = Math.Clamp(Bounds.Width * .32, 360, 384);
-        ChainToggleBtn.Content = ThemeManager.GetString(RackHost.IsVisible ? "rack.signal" : "rack.open");
+        ChainToggleBtn.Content = ThemeManager.GetString(RackHost.IsVisible ? "panel.collapse.fxchain" : "rack.open");
     }
 
     private void OnSlotClicked(int index) {

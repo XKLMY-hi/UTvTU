@@ -174,6 +174,7 @@ namespace OpenUtau.Test.App {
                 var rack = Assert.Single(mixer.GetVisualDescendants().OfType<FxChainPanel>());
                 Assert.Same(Track, rack.Track);
                 Assert.Equal(3, rack.ViewModel.Rows.Count);
+                Assert.All(rack.ViewModel.Rows, row => Assert.False(string.IsNullOrWhiteSpace(row.Name)));
                 Assert.Single(Cards(rack));
                 var strip = Assert.Single(mixer.GetVisualDescendants().OfType<MixerTrackStrip>());
                 Assert.Equal("EQ", ((TextBlock)strip.EffectsButton.Content!).Text);

@@ -214,8 +214,13 @@ namespace OpenUtau.App.Controls {
         }
 
         public void OnNext(UCommand cmd, bool isUndo) {
-            if (subscribed && cmd is TrackMixChangedNotification mix && track != null &&
-                mix.Tracks.Contains(track)) {
+            if (!subscribed || track == null) return;
+            if (cmd is VstSlotChangedNotification slot && slot.TrackNo == track.TrackNo) {
+                var target = track;
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => {
+                    if (subscribed && ReferenceEquals(target, track)) LoadTrackData();
+                });
+            } else if (cmd is TrackMixChangedNotification mix && mix.Tracks.Contains(track)) {
                 LoadTrackData();
             }
         }
