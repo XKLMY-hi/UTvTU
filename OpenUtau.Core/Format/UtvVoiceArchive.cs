@@ -13,11 +13,22 @@ namespace OpenUtau.Core.Format {
         Dictionary<Guid,Guid> voiceClips = new();
         internal Guid VoiceClipId(Guid part) => Identity(voiceClips,part);
 
-        SavedVoice[]? ArchiveVoices(UProject project, Step[] steps) {
+        // Resolve the owner at the saved cursor. A voice can have been created
+        // on one track and later removed from a different one.
+        static Dictionary<Guid,Guid> VoiceOwners(Gesture[] gestures, int cursor) {
+            var owners = new Dictionary<Guid,Guid>();
+            foreach (var step in gestures.Take(cursor).Reverse().SelectMany(g => g.Steps.Reverse())
+                     .Concat(gestures.Skip(cursor).SelectMany(g => g.Steps))) {
+                if (step.Voice is { } voice) owners.TryAdd(voice.Part,voice.Owner);
+                if (step.Track is { Voices: { } voices } track)
+                    foreach (var part in voices) owners.TryAdd(part,track.Id);
+            }
+            return owners;
+        }
+
+        SavedVoice[]? ArchiveVoices(UProject project, Gesture[] gestures, int cursor) {
             var records = new List<SavedVoice>();
-            var references = steps.Where(s => s.Track?.Voices != null)
-                .SelectMany(s => s.Track!.Voices!.Select(id => (Part:id, Owner:s.Track.Id)))
-                .Concat(steps.Where(s => s.Voice != null).Select(s => (Part:s.Voice!.Part,Owner:s.Voice.Owner))).Distinct();
+            var references = VoiceOwners(gestures,cursor).Select(pair => (Part:pair.Key,Owner:pair.Value));
             foreach (var reference in references) {
                 var part = parts.Single(pair => pair.Value == reference.Part).Key;
                 if (project.parts.Contains(part)) continue;

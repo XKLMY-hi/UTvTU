@@ -92,7 +92,7 @@ namespace OpenUtau.Core.Format {
             else if (recorded.Any(step => step.Track != null)) version = 4;
             else if (recorded.Any(step => step.Membership != null)) version = 3;
             else if (recorded.Any(step => step.Wave != null || step.Mix != null)) version = 2;
-            var doc = new Document(version,bindings,gestures,cursor,ArchiveVoices(p,recorded),ArchiveNotes(recorded));
+            var doc = new Document(version,bindings,gestures,cursor,ArchiveVoices(p,gestures,cursor),ArchiveNotes(recorded));
             Bind(p,doc,this); // Check identity and both replay directions before publishing a new copy.
             return doc;
         }
@@ -145,10 +145,7 @@ namespace OpenUtau.Core.Format {
             var projectParts = p.parts.OfType<UVoicePart>().ToLookup(x => (x.trackNo,x.position,x.name));
             var archived = new Dictionary<Guid,UVoicePart>();
             if (doc.Inactive != null && doc.Version < 6) throw new InvalidDataException("Unexpected archived voice.");
-            var recordedOwners = doc.Groups.SelectMany(group => group.Steps)
-                .Where(step => step.Track?.Voices != null)
-                .SelectMany(step => step.Track!.Voices!.Select(id => (id,step.Track.Id)))
-                .Concat(doc.Groups.SelectMany(g => g.Steps).Where(s => s.Voice != null).Select(s => (id:s.Voice!.Part,Id:s.Voice.Owner))).Distinct().ToDictionary(pair => pair.id,pair => pair.Id);
+            var recordedOwners = VoiceOwners(doc.Groups,doc.Cursor);
             foreach (var entry in doc.Inactive ?? Array.Empty<SavedVoice>()) {
                 if (!recordedOwners.TryGetValue(entry.Binding.Id,out var owner) || owner != entry.Owner)
                     throw new InvalidDataException("Archived voice has no matching track deletion.");

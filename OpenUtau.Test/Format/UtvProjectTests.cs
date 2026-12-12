@@ -88,6 +88,16 @@ namespace OpenUtau.Test.Format {
                 Assert.Equal(480,restored.duration);
                 Assert.Equal(65,restored.vibrato.length);
                 Assert.Equal(-3,manager.Project.tracks[0].Volume);
+                Gesture("command.part.delete",new RemovePartCommand(manager.Project,voice));
+                UtvProject.SaveExisting(manifest,manager.Project);
+                Formats.LoadProject(new[]{manifest});
+                Assert.Empty(manager.Project.parts);
+                manager.Undo();
+                Assert.Equal(1,Assert.Single(manager.Project.parts).trackNo);
+                manager.Undo();
+                manager.Undo();
+                manager.Undo();
+                Assert.Equal(0,Assert.Single(manager.Project.parts).trackNo);
             } finally {
                 manager.ExecuteCmd(new LoadProjectNotification(previous));
                 folder.Delete(true);
