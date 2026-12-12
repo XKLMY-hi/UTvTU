@@ -181,6 +181,13 @@ public class NextEditorTests : IDisposable {
         var window = host.Window;
         window.Show();
         try {
+            var pending = window.PickSinger!(0);
+            Dispatcher.UIThread.RunJobs();
+            var picker = Assert.IsType<NextToolWindow>(Assert.Single(window.OwnedWindows));
+            Assert.IsType<OpenUtau.App.Controls.SingerPicker>(picker.Content);
+            picker.Close();
+            await pending;
+            Assert.True(doc.ChangesSaved);
             foreach (var name in new[] { "render", "singers", "preferences" }) {
                 host.OpenTool(name);
                 Dispatcher.UIThread.RunJobs();

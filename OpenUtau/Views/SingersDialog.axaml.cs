@@ -58,7 +58,7 @@ namespace OpenUtau.App.Views {
 
         void OnInstallSinger(object? sender, RoutedEventArgs e) {
             if (WindowHost is MainWindow main) main.InstallSinger();
-            else if (WindowHost is NextToolWindow) _ = MainWindow.InstallSingerAsync(WindowHost);
+            else if (WindowHost is NextToolWindow) _ = SingerInstallation.InstallAsync(WindowHost);
         }
 
         protected override void OnClosed(EventArgs e) {

@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Reactive.Linq;
 using OpenUtau.App.Controls;
 using OpenUtau.App.Editing;
 using OpenUtau.App.ViewModels;
@@ -31,7 +32,7 @@ internal sealed class NextEditorHost : ICmdSubscriber {
     public NextEditorHost(string[]? paths, bool demo) {
         previousRecovery = doc.EnableUtvRecovery;
         session.Load(paths, demo);
-        Window = new EditorWindow(session, Handle, GetString);
+        Window = new EditorWindow(session, Handle, GetString) { PickSinger = PickSinger };
         Window.OpenSingers = () => OpenTool("singers");
         Window.AddTool("menu.tools.singers", Window.OpenSingers);
         Window.AddTool("prefs.caption", () => OpenTool("preferences"));
@@ -54,6 +55,35 @@ internal sealed class NextEditorHost : ICmdSubscriber {
             UtvProject.CloseRecovery(doc.Project);
             doc.EnableUtvRecovery = previousRecovery;
         };
+    }
+
+    async Task PickSinger(int index) {
+        var project = doc.Project;
+        if (index < 0 || index >= project.tracks.Count) return;
+        var track = project.tracks[index];
+        try {
+            using var model = new SingerPickerViewModel(track.Singer);
+            var picker = new SingerPicker { DataContext = model };
+            var dialog = new NextToolWindow(Window) {
+                Title = GetString("command.track.singer"), Width = 430, Height = 540,
+                MinWidth = 340, MinHeight = 360, Content = picker
+            };
+            USinger? chosen = null;
+            bool apply = false, manage = false;
+            picker.Chosen += singer => { chosen = singer; apply = true; dialog.Close(); };
+            picker.ClearRequested += () => { apply = true; dialog.Close(); };
+            picker.CloseRequested += dialog.Close;
+            picker.ManageRequested += () => { manage = true; dialog.Close(); };
+            dialog.Opened += (_, _) => { model.Open(); picker.FocusSearch(); };
+            await dialog.ShowDialog(Window);
+            if (manage) Window.OpenSingers?.Invoke();
+            if (!apply || !ReferenceEquals(project, doc.Project) || !project.tracks.Contains(track)) return;
+            // Keep the singer, phonemizer and renderer changes in the same undo group.
+            using var header = new TrackHeaderViewModel(track);
+            using var command = header.SelectSingerCommand.Execute(chosen!).Subscribe();
+        } catch (Exception error) {
+            if (Window.IsVisible) await Report(error);
+        }
     }
 
     internal async void OpenTool(string tool) {

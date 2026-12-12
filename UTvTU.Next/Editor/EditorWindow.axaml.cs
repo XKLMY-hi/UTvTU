@@ -29,6 +29,7 @@ public partial class EditorWindow : Window {
     public Action<int, int>? CreatePart { get; set; }
     public Action? FinishInput { get; set; }
     public Action? OpenSingers { get; set; }
+    public Func<int, Task>? PickSinger { get; init; }
 
     public void AddTool(string key, Action open, bool primary = false) {
         var title = text(key);
@@ -184,6 +185,15 @@ public partial class EditorWindow : Window {
         } finally { busy = false; }
     }
 
+    async void ChooseSinger(int track) {
+        if (busy || PickSinger == null) return;
+        busy = true;
+        try {
+            await PickSinger(track);
+            if (IsVisible) Refresh();
+        } finally { busy = false; }
+    }
+
     void Change(Edit edit, int track = -1) {
         if (busy) return;
         FinishInput?.Invoke();
@@ -205,7 +215,11 @@ public partial class EditorWindow : Window {
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,34,34"), Margin = new Thickness(12,0,6,0) };
             var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 3 };
             info.Children.Add(Label($"{index + 1:00}   {track.Name}", 14, FontWeight.SemiBold));
-            if (track.Singer.Length > 0) info.Children.Add(Label(track.Singer, 11, ink: "Next.Muted"));
+            var singer = string.IsNullOrEmpty(track.Singer) ? text("next.searchSinger") : track.Singer;
+            var picker = ActionButton(text("command.track.singer"), Label(singer + "  ▾", 12, ink: "Next.StudioMuted"),
+                double.NaN, 26, () => ChooseSinger(index), 6, ButtonKind.Plain);
+            picker.HorizontalContentAlignment = HorizontalAlignment.Left;
+            info.Children.Add(picker);
             row.Children.Add(info);
             void Switch(int column, string key, string symbol, bool active, Edit edit) {
                 var b = ActionButton(text(key), Label(symbol, 12, FontWeight.Bold, active ? "Next.OnPrimary" : "Next.Ink"),

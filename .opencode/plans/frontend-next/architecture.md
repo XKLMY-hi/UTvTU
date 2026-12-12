@@ -6,9 +6,15 @@
 
 开发构建中双击 `NEXT-Preview.cmd`，或启动 `OpenUtau.exe --next-editor [工程路径]`。预览沿用独立的 NEXT 启动页，新建、打开、最近工程和演示工程进入 `EditorWindow`。指定工程路径时跳过欢迎页。常规启动暂时保留旧编辑器，`--classic` 和欢迎页经典入口仍走旧版。两条路线共用单实例规则，切换前需退出同一路径下的应用。
 
-预览会真实保存工程。当前支持 Ctrl+N/O/S、Ctrl+Shift+S、Ctrl+Z/Y、空格播放暂停、点击标尺定位、停止、横向缩放、添加轨道、静音与独奏。片段目前只读。钢琴卷帘、混音台、插件管理、导出和设置仍由旧路线提供。未保存确认、覆盖确认和部分历史告警由 NEXT 自己的模态窗口处理。
+预览会真实保存工程。当前支持 Ctrl+N/O/S、Ctrl+Shift+S、Ctrl+Z/Y、空格播放暂停、点击标尺定位、停止、横向缩放、添加轨道、静音与独奏。双击空白音轨创建歌声片段，双击已有歌声片段进入钢琴卷帘。轨道头可选歌手，Ctrl+M 打开混音台。歌手管理、偏好设置和渲染使用独立的 NEXT 工具窗口。编曲片段拖动、分割、多选和独立分离页尚未迁入这条路线。未保存确认、覆盖确认和部分历史告警由 NEXT 自己的模态窗口处理。
 
 `NextEditorHost` 负责文件选择、保存决策、恢复记录、自动保存和窗口生命周期。`NextProjectSession` 将文档命令、播放和时间轴转换为 `IProjectSession` 接口。编曲视图仅持有轨道与片段快照，播放位置单独刷新。
+
+### 复用编辑内核的边界
+
+钢琴卷帘和混音台按 2026-12-13 的决定保留现有编辑控件与交互。宿主按需创建它们，负责装入片段、焦点、切换时结束手势、换工程和退出时释放订阅。NEXT 程序集通过页面插槽接收控件，不依赖旧主窗口。旧入口共用同一套钢琴卷帘及混音台皮肤。歌手、参数与音频引擎使用原有命令实现，UI 颜色不写入工程。
+
+钢琴卷帘和混音台直接使用 NEXT 资源。PianoPaint 按画布与当前主题缓存笔刷，主题切换时失效。仍使用 MD3 资源名的辅助对话框在 NextToolWindow 窗口范围映射到 NEXT 角色，保持全局资源不变。该映射只覆盖常用资源，插件自己的窗口和部分旧模板保留原有外观。
 
 独立编辑器落地前对源码按目录统计，排除 bin、obj。后两列为包含对应代码的文件数，同一文件只计一次。
 
@@ -63,8 +69,11 @@ NEXT 只维护一套语义角色。内置浅色和深色值在 `Palette.axaml`�
 | 专辑封套 | Paper、Back |
 | 编辑器 | StudioBase、StudioPanel、StudioCanvas、StudioText、StudioMuted、StudioKey、StudioTool、StudioTab、StudioAction |
 | 选中和告警 | Selection、OnSelection、Warning |
+| 钢琴键与网格 | PianoWhite、PianoBlack、PianoWhiteInk、PianoBlackInk、PianoLane、PianoAccidental、PianoDivider、GridBeat、GridBar |
+| 歌声编辑 | Note、NoteSelected、NoteInk、Pitch、FinalPitch、Parameter、ParameterPoint |
+| 混音与播放 | Channel、ChannelSelected、MeterWell、MeterLevel、Fader、FaderSlot、FaderGrip、Playhead、SelectionFill |
 
-现已支持对 26 个角色逐项覆盖。Selection 和 OnSelection 已用于编曲片段。沿用已有 YAML 文件和深浅继承机制，以下片段可加入现有主题，保留其他字段。角色名区分大小写。
+现已支持对 51 个角色逐项覆盖。Selection 和 OnSelection 用于编曲片段。沿用已有 YAML 文件和深浅继承机制，以下片段可加入现有主题，保留其他字段。角色名区分大小写。
 
 ```yaml
 is_dark_mode: true
@@ -76,6 +85,9 @@ next_colors_v1:
   PrimaryDown: '#9AADB9'
   Selection: '#AEBFCC'
   Warning: '#C77878'
+  Note: '#AEBFCC'
+  NoteInk: '#1D252A'
+  MeterLevel: '#9FAF9E'
 ```
 
 缺省角色继承内置变体。非法颜色和未知角色分别记录并跳过。只允许已登记的颜色键，不能用主题文件注入模板或替换任意应用资源。旧编辑器保存时保留 NEXT 字段。旧 YAML 的 33 个键继续作用于旧界面，目前尚无旧键到 NEXT 的自动转换。当前自定义变体按名称缓存，修改同名文件后需重启。新编辑器应用时须替换缓存并通知全部窗口。
@@ -91,7 +103,7 @@ next_colors_v1:
 ## 迁移顺序和切换条件
 
 1. 共享控件与主题基础。当前已抽出按钮、图标、文字工厂，统一启动页取色和 YAML 覆盖。剩余通用控件和编辑器画布随下列阶段交付。
-2. 独立编辑器外壳。先提取会话与播放服务，在新窗口打通新建、打开、保存、未保存确认、播放、撤销与重做。用测试断言新路线未创建旧 MainWindow、未嵌入旧工作区。开发期间保留可用入口。
+2. 独立编辑器外壳。预览路线已打通新建、打开、保存、未保存确认、播放、撤销与重做。用测试断言新路线未创建旧 MainWindow、未嵌入旧工作区。开发期间保留可用入口。
 3. 编曲和钢琴卷帘。先验证轨道、片段、音符的一次完整编辑和跨会话撤销，再迁移歌词、音素、参数、吸附、选择、快捷键和分离窗口。
 4. 混音、插件与渲染。覆盖效果器、乐器、旁路、冻结、原生窗口生命周期、离线导出和取消，核对已有 VST 操作的历史行为。
 5. 设置及完整主题编辑器、歌手与工具窗口。逐项对照 P0/P1 清单验证文件关联、恢复、拖放、国际化与异常路径。主流程通过后将 NEXT 设为默认，兼容入口显式保留，移除主路线的旧视图依赖。
