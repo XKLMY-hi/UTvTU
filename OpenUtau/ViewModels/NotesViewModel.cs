@@ -826,7 +826,7 @@ namespace OpenUtau.App.ViewModels {
             var fromNote = Selection.LastOrDefault();
             int DEFAULT_TONE = 12 * 5; // C4
             int tone = fromNote?.tone ?? DEFAULT_TONE;
-            int tick = fromNote?.RightBound ?? (int)TickOffset;
+            int tick = fromNote?.RightBound ?? Math.Max(0, (int)TickOffset);
             int dur = fromNote?.duration ?? snapUnit;
             DocManager.Inst.StartUndoGroup("command.note.add");
             UNote note = DocManager.Inst.Project.CreateNote(tone, tick, dur);
@@ -953,7 +953,7 @@ namespace OpenUtau.App.ViewModels {
                 MessageBus.Current.SendMessage(new NotesSelectionEvent(Selection));
 
                 var note = notes.First();
-                if (left < TickOffset || TickOffset + ViewportTicks < note.position + note.duration + Part.position) {
+                if (note.position < TickOffset || TickOffset + ViewportTicks < note.End) {
                     TickOffset = ClampTickOffset(note.position + note.duration * 0.5 - ViewportTicks * 0.5);
                 }
             }
@@ -994,7 +994,7 @@ namespace OpenUtau.App.ViewModels {
                 MessageBus.Current.SendMessage(new NotesSelectionEvent(Selection));
 
                 var note = notes.First();
-                if (left < TickOffset || TickOffset + ViewportTicks < note.position + note.duration + Part.position) {
+                if (note.position < TickOffset || TickOffset + ViewportTicks < note.End) {
                     TickOffset = ClampTickOffset(note.position + note.duration * 0.5 - ViewportTicks * 0.5);
                 }
             }

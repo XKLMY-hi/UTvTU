@@ -62,6 +62,9 @@ namespace OpenUtau.Test.App {
             Assert.Same(first, vm.HitTest.HitTestOtherPartNote(vm.TickToneToPoint(-1680, 60), false));
             Assert.Null(vm.HitTest.HitTestOtherPartNote(vm.TickToneToPoint(-480, 60), false));
             Assert.Same(active, vm.Part);
+            vm.InsertNote();
+            Assert.Equal(0, Assert.Single(active.notes).position);
+            Assert.Single(first.notes);
         }
 
         [AvaloniaFact]

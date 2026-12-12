@@ -481,18 +481,18 @@ namespace OpenUtau.App.Controls {
                 UpdatePlaybackHighlight(seek);
 
                 if (showGhostNotes) {
-                foreach (UPart otherPart in otherPartsInView) {
-                    if (otherPart is UVoicePart otherVoicePart) {
-                        var xOffset = otherVoicePart.position - Part.position;
-                        // Skip whole parts out of view rather than each of their notes.
-                        if (xOffset + otherVoicePart.Duration <= leftTick || rightTick <= xOffset) {
-                            continue;
-                        }
-                        var brush = ThemeManager.NeutralAccentBrushSemi;
-                        if (otherVoicePart.trackNo >= 0) {
-                            var track = DocManager.Inst.Project.tracks[otherVoicePart.trackNo];
-                            brush = ThemeManager.GetTrackColor(track.TrackColor).AccentColorLightSemi;
-                        }
+                    foreach (UPart otherPart in otherPartsInView) {
+                        if (otherPart is UVoicePart otherVoicePart) {
+                            var xOffset = otherVoicePart.position - Part.position;
+                            // Skip whole parts out of view rather than each of their notes.
+                            if (xOffset + otherVoicePart.Duration <= leftTick || rightTick <= xOffset) {
+                                continue;
+                            }
+                            var brush = ThemeManager.NeutralAccentBrushSemi;
+                            if ((uint)otherVoicePart.trackNo < (uint)DocManager.Inst.Project.tracks.Count) {
+                                var track = DocManager.Inst.Project.tracks[otherVoicePart.trackNo];
+                                brush = ThemeManager.GetTrackColor(track.TrackColor).AccentColorLightSemi;
+                            }
 
                             foreach (var note in otherVoicePart.notes) {
                                 if (note.LeftBound + xOffset >= rightTick || note.RightBound + xOffset <= leftTick) {
@@ -510,7 +510,7 @@ namespace OpenUtau.App.Controls {
                     if (note.LeftBound >= rightTick || note.RightBound <= leftTick) {
                         continue;
                     }
-                    RenderNoteBody(note, Part, viewModel, context);
+                    RenderNoteBody(note, viewModel, context);
                 }
                 if (ShowFinalPitch && !hidePitch) {
                     RenderFinalPitch(leftTick, rightTick, viewModel, context);
@@ -691,12 +691,12 @@ namespace OpenUtau.App.Controls {
                     if (note.LeftBound + offset >= rightTick || note.RightBound + offset <= leftTick) {
                         continue;
                     }
-                    RenderNoteBody(note, other, viewModel, context);
+                    RenderNoteBody(note, viewModel, context);
                 }
             }
         }
 
-        private void RenderNoteBody(UNote note, UVoicePart part, NotesViewModel viewModel, DrawingContext context) {
+        private void RenderNoteBody(UNote note, NotesViewModel viewModel, DrawingContext context) {
             // 几何走单一来源（W38 抽取）：音符体内缩口径见 NotesGeometry.NoteBodyRect
             Rect bodyRect = NotesGeometry.NoteBodyRect(
                 viewModel.TickToneToPoint(note.position, note.AdjustedTone),
