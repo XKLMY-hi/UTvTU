@@ -2,14 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Styling;
-using Shape = Avalonia.Controls.Shapes.Path;
+using static UTvTU.Next.LaunchControls;
 
 namespace UTvTU.Next;
 
@@ -19,8 +17,7 @@ public record StartPage(IReadOnlyList<RecentProject> Projects, string Version, s
 
 public partial class LaunchWindow : Window {
     StartPage? page;
-    bool closed;
-    internal bool Dealing { get; private set; }
+    bool? narrow;
 
     public LaunchWindow() {
         InitializeComponent();
@@ -37,13 +34,8 @@ public partial class LaunchWindow : Window {
         Place(credit, 29, 22);
         Place(dot, 110, 24);
         SetStage(0, "UTvTU NEXT");
-        Closed += (_, _) => closed = true;
+        CreateResizeHandles();
     }
-
-    static Shape Glyph(string data, double width, double height, string color = "#000000") => new() {
-        Data = Geometry.Parse(data), Fill = Brush.Parse(color), Stretch = Stretch.None,
-        Width = width, Height = height, RenderTransformOrigin = RelativePoint.TopLeft
-    };
 
     public void SetStage(int index, string message) {
         if (page != null) return;
@@ -68,21 +60,76 @@ public partial class LaunchWindow : Window {
         var center = Position + PixelPoint.FromPoint(new Point(222, 87.5), RenderScaling);
         Loading.IsVisible = false;
         Surface.Background = Brush.Parse("#D9D9D9");
-        Stage.Width = 1200;
-        Stage.Height = 750;
+        CanResize = true;
+        MinWidth = Math.Min(480, 1200 * scale);
+        MinHeight = Math.Min(540, 750 * scale);
         Width = 1200 * scale;
         Height = 750 * scale;
         Position = new PixelPoint(center.X - (int)Math.Round(Width * RenderScaling / 2),
             center.Y - (int)Math.Round(Height * RenderScaling / 2));
-        TitleBar.IsVisible = Actions.IsVisible = Footer.IsVisible = true;
+        Welcome.IsVisible = true;
+        UpdateFrame();
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DropEvent, OnDrop);
-        Deal(model, reduceMotion, Random.Shared.Next(3));
+        Albums.ShowProjects(model, (ControlTheme)Resources["AlbumTheme"]!, reduceMotion);
     }
 
-    static double Smooth(double t) {
-        t = Math.Clamp(t, 0, 1);
-        return t * t * (3 - 2 * t);
+    void BodyChanged(object? sender, SizeChangedEventArgs e) {
+        bool column = e.NewSize.Width < 744;
+        Hints.IsVisible = e.NewSize.Width >= 720;
+        if (narrow == column) return;
+        narrow = column;
+        Body.ColumnDefinitions = new ColumnDefinitions(column ? "*" : "3*,2*");
+        Body.RowDefinitions = new RowDefinitions(column ? "2*,3*" : "*");
+        Grid.SetColumn(Browser, column ? 0 : 1);
+        Grid.SetRow(Browser, column ? 1 : 0);
+        Browser.Margin = column ? new Thickness(0, 4) : new Thickness(16, 8);
+    }
+
+    void CreateResizeHandles() {
+        var edges = new (WindowEdge Edge, StandardCursorType Cursor)[] {
+            (WindowEdge.NorthWest, StandardCursorType.TopLeftCorner),
+            (WindowEdge.North, StandardCursorType.TopSide),
+            (WindowEdge.NorthEast, StandardCursorType.TopRightCorner),
+            (WindowEdge.West, StandardCursorType.LeftSide),
+            (WindowEdge.East, StandardCursorType.RightSide),
+            (WindowEdge.SouthWest, StandardCursorType.BottomLeftCorner),
+            (WindowEdge.South, StandardCursorType.BottomSide),
+            (WindowEdge.SouthEast, StandardCursorType.BottomRightCorner)
+        };
+        for (int i = 0; i < edges.Length; i++) {
+            int cell = i < 4 ? i : i + 1;
+            var (edge, cursor) = edges[i];
+            var handle = new Border { Background = Brushes.Transparent, Cursor = new Cursor(cursor) };
+            if (cell % 2 == 0) {
+                // Keep the diagonal grip inside the rounded corner.
+                Grid.SetColumnSpan(handle, 3);
+                Grid.SetRowSpan(handle, 3);
+                handle.Width = handle.Height = 23;
+                handle.HorizontalAlignment = cell % 3 == 0 ? Avalonia.Layout.HorizontalAlignment.Left : Avalonia.Layout.HorizontalAlignment.Right;
+                handle.VerticalAlignment = cell < 3 ? Avalonia.Layout.VerticalAlignment.Top : Avalonia.Layout.VerticalAlignment.Bottom;
+                handle.ZIndex = 1;
+            } else {
+                Grid.SetColumn(handle, cell % 3);
+                Grid.SetRow(handle, cell / 3);
+            }
+            handle.PointerPressed += (_, e) => {
+                if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+                e.Handled = true;
+                BeginResizeDrag(edge, e);
+            };
+            Edges.Children.Add(handle);
+        }
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change) {
+        base.OnPropertyChanged(change);
+        if (change.Property == WindowStateProperty && Edges != null) UpdateFrame();
+    }
+
+    void UpdateFrame() {
+        Edges.IsVisible = Welcome.IsVisible && WindowState == WindowState.Normal;
+        Surface.CornerRadius = new CornerRadius(WindowState == WindowState.Maximized ? 0 : 25);
     }
 
     void TitlePressed(object? sender, PointerPressedEventArgs e) {
@@ -93,104 +140,23 @@ public partial class LaunchWindow : Window {
 
     void ToggleSize() {
         WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
-        Surface.CornerRadius = new CornerRadius(WindowState == WindowState.Maximized ? 0 : 25);
     }
-
-    Button ActionButton(string label, Control content, double w, double h, Action click, int radius = 10, bool plain = false) {
-        var button = new Button {
-            Theme = (ControlTheme)Resources["ActionTheme"]!, Content = content,
-            Width = w, Height = h, Margin = default, Padding = default, MinWidth = 0, MinHeight = 0,
-            Background = plain ? Brushes.Transparent : Brush.Parse("#E7E7E7"), Foreground = Brushes.Black,
-            BorderThickness = default, CornerRadius = new CornerRadius(radius)
-        };
-        AutomationProperties.SetName(button, label);
-        button.Click += (_, _) => click();
-        return button;
-    }
-
-    static TextBlock Label(string text, double size, FontWeight weight = FontWeight.Normal) =>
-        new() { Text = text, FontSize = size, FontWeight = weight, Foreground = Brushes.Black,
-            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
 
     void BuildActions(StartPage p) {
         var t = p.Text;
-        StartTitle.Text = t("welcome.start");
-        RecentTitle.Text = t("welcome.recent");
+        var theme = (ControlTheme)Resources["ActionTheme"]!;
+        Browser.Bind(p, theme);
         Hints.Text = t("next.hints");
-        SearchBox.PlaceholderText = t("welcome.search.placeholder");
-        void Add(Control c, double x, double y) {
-            Actions.Children.Add(c);
-            Canvas.SetLeft(c, x);
-            Canvas.SetTop(c, y);
-        }
-        void Primary(string label, string icon, int size, int x, Action action) {
-            var panel = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 12 };
-            panel.Children.Add(Glyph(icon, size, size));
-            panel.Children.Add(Label(label, size == 20 ? 15 : 14, size == 20 ? FontWeight.Bold : FontWeight.SemiBold));
-            Add(ActionButton(label, panel, 165, 50, action, 12), x, 49);
-        }
-        Primary(t("menu.file.new"), Artwork.FilePlus, 20, 12, p.New);
-        Primary(t("next.open"), Artwork.FolderOpen, 19, 197, p.Open);
-        if (p.Recovery is { } path) {
-            string label = t("next.restore");
-            var restore = ActionButton(label, Label(label, 13, FontWeight.Bold), 208, 32, () => p.Load(path));
-            ToolTip.SetTip(restore, path);
-            Add(restore, 12, 6);
-        }
-        Add(ActionButton(t("welcome.search.placeholder"), Glyph(Artwork.Search, 17, 17, "#555555"),
-            36, 36, ToggleSearch, plain: true), 335, 498);
-        var version = ActionButton(t("next.classic"), Label(p.Version, 11, FontWeight.SemiBold),
+        var version = ActionButton(theme, t("next.classic"), Label(p.Version, 11, FontWeight.SemiBold),
             190, 30, p.More, plain: true);
         ToolTip.SetTip(version, t("next.classic"));
         VersionArea.Children.Add(version);
         void CaptionButton(string name, string icon, int size, Action action) =>
-            Caption.Children.Add(ActionButton(name, Glyph(icon, size, size, "#111111"), 38, 38, action, plain: true));
+            Caption.Children.Add(ActionButton(theme, name, Glyph(icon, size, size, "#111111"), 38, 38, action, plain: true));
         CaptionButton(t("next.min"), Artwork.Minus, 17, () => WindowState = WindowState.Minimized);
         CaptionButton(t("next.max"), Artwork.Square, 14, ToggleSize);
         CaptionButton(t("next.close"), Artwork.X, 18, Close);
-        Populate();
     }
-
-    void Populate() {
-        if (page is not { } p) return;
-        string query = SearchBox.Text?.Trim() ?? "";
-        Rows.Children.Clear();
-        foreach (var item in p.Projects.Where(i => i.Path.Contains(query, StringComparison.OrdinalIgnoreCase))) {
-            var details = new StackPanel { Spacing = 4, Width = 190 };
-            details.Children.Add(Label(item.Name, 14, FontWeight.Bold));
-            details.Children.Add(Label(item.Path, 11));
-            var label = new Grid { Width = 282, ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-            label.Children.Add(details);
-            details.HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left;
-            var date = Label(item.Date, 11);
-            Grid.SetColumn(date, 1);
-            label.Children.Add(date);
-            var row = new Grid { Height = 65, ColumnDefinitions = new ColumnDefinitions("*,40") };
-            var open = ActionButton(item.Name, label, 310, 65, () => p.Load(item.Path), plain: true);
-            ToolTip.SetTip(open, item.Path);
-            row.Children.Add(open);
-            var menu = new ContextMenu();
-            var copy = new MenuItem { Header = p.Text("next.copy") };
-            copy.Click += async (_, _) => { if (Clipboard != null) await Clipboard.SetTextAsync(item.Path); };
-            menu.Items.Add(copy);
-            var more = ActionButton(p.Text("welcome.quicklinks"), Glyph(Artwork.Ellipsis, 18, 18, "#555555"),
-                36, 36, () => menu.Open(row), plain: true);
-            Grid.SetColumn(more, 1);
-            row.Children.Add(more);
-            Rows.Children.Add(new Border { Background = Brush.Parse("#E7E7E7"), CornerRadius = new(10), Child = row });
-        }
-        if (Rows.Children.Count == 0)
-            Rows.Children.Add(Label(p.Text(query.Length == 0 ? "welcome.empty.folder" : "welcome.search.noresult"), 13));
-        Scroller.Offset = default;
-    }
-
-    void ToggleSearch() {
-        SearchBox.IsVisible = !SearchBox.IsVisible;
-        if (SearchBox.IsVisible) SearchBox.Focus();
-        else SearchBox.Text = "";
-    }
-
-    void OnSearch(object? sender, TextChangedEventArgs e) => Populate();
 
     protected override void OnKeyDown(KeyEventArgs e) {
         base.OnKeyDown(e);
@@ -198,9 +164,8 @@ public partial class LaunchWindow : Window {
         if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.N) page.New();
         else if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.O) page.Open();
         else if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.F) {
-            if (!SearchBox.IsVisible) ToggleSearch();
-            SearchBox.Focus();
-        } else if (e.Key == Key.Escape && SearchBox.IsVisible) ToggleSearch();
+            Browser.ShowSearch();
+        } else if (e.Key == Key.Escape && Browser.SearchBox.IsVisible) Browser.HideSearch();
         else return;
         e.Handled = true;
     }

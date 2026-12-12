@@ -747,6 +747,8 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="next.loading0">正在启动……</system:String>
   <system:String x:Key="next.loading1">正在启动…… 加载歌手</system:String>
   <system:String x:Key="next.loading2">正在启动…… 创建界面</system:String>
+  <system:String x:Key="next.demo">演示工程</system:String>
+  <system:String x:Key="next.demoHint">打开示例旋律，试试编辑音符</system:String>
   <system:String x:Key="next.open">打开工程…</system:String>
   <system:String x:Key="next.hints">Ctrl + N  新建工程     /     Ctrl + O  打开工程</system:String>
   <system:String x:Key="next.restore">恢复上次工程</system:String>

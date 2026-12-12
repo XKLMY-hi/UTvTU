@@ -2,126 +2,170 @@ using System;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
+using static UTvTU.Next.LaunchControls;
 
 namespace UTvTU.Next;
 
-public partial class LaunchWindow {
+public sealed class AlbumDeck : Panel {
+    internal enum Spread { Stack, Fan, Orbit }
     internal readonly record struct Pose(double X, double Y, double Angle);
+    readonly Stopwatch deal = new();
+    Spread spread;
+    bool reduced;
+    internal bool Dealing { get; private set; }
 
-    // HTML frames rotate about the top left of a 328 x 338 box. Front first.
-    internal static Pose[] LayoutFor(int layout) => layout switch {
-        0 => new Pose[] { // WmqQP
-            new(249.443, 182.375, 3), new(262.192, 172, 7), new(328.477, 139, 24)
-        },
-        1 => new Pose[] { // d6vpXi, frame offset (82,187) - (46,38)
-            new(112, 210.973, -7), new(173, 189, 0), new(260.564, 172.783, 6),
-            new(304.875, 178, 9), new(365.77, 189, 14)
-        },
-        _ => new Pose[] { // Mm2DI
-            new(214, 206, 0), new(408.692, 32.101, 20), new(504.426, 250.508, 44),
-            new(17.333, 515.269, -53), new(392.264, 58.582, 81)
+    // X and Y are offsets in sleeve widths from the centre of the deck.
+    internal static Pose Target(Spread mode, int index, int count) {
+        double depth = (double)index / (count - 1);
+        if (mode == Spread.Fan) {
+            double angle = (depth - .5) * .44;
+            return new(1.65 * Math.Sin(angle), 1.65 * (1 - Math.Cos(angle)), angle);
         }
-    };
-
-    internal static string Initial(string file) {
-        var title = Path.GetFileNameWithoutExtension(file).Trim();
-        return title.Length == 0 ? "♪" : StringInfo.GetNextTextElement(title).ToUpperInvariant();
+        if (mode == Spread.Orbit) {
+            if (index == 0) return default;
+            double angle = (index - 1) * Math.Tau / (count - 1) - Math.PI / 4;
+            return new(.52 * Math.Cos(angle), .52 * Math.Sin(angle), .32 * Math.Cos(angle));
+        }
+        return new((depth - .5) * .34, (.5 - depth) * .14, (depth - .35) * .39);
     }
 
-    void Deal(StartPage model, bool reduceMotion, int layout) {
-        var targets = LayoutFor(layout);
-        var cards = new Canvas[targets.Length];
-        Dealing = !reduceMotion;
-        for (int i = targets.Length - 1; i >= 0; --i) {
-            var project = model.Projects.ElementAtOrDefault(i);
-            bool demo = i == model.Projects.Count;
-            string name = project?.Name ?? (demo ? "UTvTU.utv" : "");
-            Action? open = project != null ? () => model.Load(project.Path) : demo ? model.Demo : null;
-            var card = Sleeve(name, open, reduceMotion);
-            card.ZIndex = targets.Length - i;
-            cards[i] = card;
+    internal void ShowProjects(StartPage page, ControlTheme theme, bool reduceMotion) {
+        reduced = reduceMotion;
+        // A single demo gets a small stack of plain backing sleeves.
+        spread = page.Projects.Count == 0 ? Spread.Stack : (Spread)Random.Shared.Next(3);
+        int count = Math.Clamp(page.Projects.Count, 3, 5);
+        for (int i = 0; i < count; ++i) {
+            var project = i < page.Projects.Count ? page.Projects[i] : null;
+            bool demo = i == 0 && project == null;
+            Action? open = project != null ? () => page.Load(project.Path) : demo ? page.Demo : null;
+            var card = new AlbumSleeve(project?.Name ?? (demo ? "UTvTU.utv" : ""), open, theme, reduceMotion);
+            card.ZIndex = count - i;
+            Children.Add(card);
         }
-        // Tab order follows the visible stack, regardless of drawing order.
-        foreach (var card in cards) Albums.Children.Add(card);
-        var clock = Stopwatch.StartNew();
-        void Frame(TimeSpan _) {
-            if (closed) return;
-            double elapsed = reduceMotion ? 800 : clock.Elapsed.TotalMilliseconds;
-            for (int i = 0; i < cards.Length; i++) {
-                double delay = (cards.Length - 1 - i) * 80;
-                double t = Smooth((elapsed - delay) / 480);
-                Pose p = targets[i];
-                var card = cards[i];
-                // Rotate around the sleeve centre during travel, converging to the exported pose.
-                double radians = p.Angle * Math.PI / 180;
-                var offset = new Vector(166 * Math.Cos(radians) - 168 * Math.Sin(radians),
-                    166 * Math.Sin(radians) + 168 * Math.Cos(radians));
-                Place(card, 214 + (p.X + offset.X - 380) * t, 206 + (p.Y + offset.Y - 374) * t);
-                ((RotateTransform)card.RenderTransform!).Angle = p.Angle * t;
-            }
-            if (elapsed < 800) RequestAnimationFrame(Frame);
-            else {
-                Dealing = false;
-                foreach (var card in cards) {
-                    if (card.IsPointerOver) Reveal(card, true, reduceMotion);
-                }
-            }
-        }
-        Frame(default);
+        Dealing = !reduced;
+        deal.Restart();
+        if (Dealing) TopLevel.GetTopLevel(this)?.RequestAnimationFrame(Animate);
     }
 
-    Canvas Sleeve(string file, Action? open, bool reduceMotion) {
-        var card = new Canvas {
-            Width = 328, Height = 338, RenderTransformOrigin = new RelativePoint(166, 168, RelativeUnit.Absolute),
-            RenderTransform = new RotateTransform(), IsHitTestVisible = open != null
+    void Animate(TimeSpan _) {
+        if (!this.IsAttachedToVisualTree()) return;
+        Dealing = deal.ElapsedMilliseconds < 800;
+        PositionCards(Bounds.Size);
+        if (Dealing) TopLevel.GetTopLevel(this)?.RequestAnimationFrame(Animate);
+        else foreach (AlbumSleeve sleeve in Children) sleeve.Ready();
+    }
+
+    protected override Size MeasureOverride(Size availableSize) {
+        foreach (var card in Children) card.Measure(new Size(300, 300));
+        return default;
+    }
+
+    protected override Size ArrangeOverride(Size finalSize) {
+        foreach (var card in Children)
+            card.Arrange(new Rect(finalSize.Width / 2 - 150, finalSize.Height / 2 - 150, 300, 300));
+        PositionCards(finalSize);
+        return finalSize;
+    }
+
+    void PositionCards(Size size) {
+        // Include the full record travel, the corners of the rotating jacket and its shadow.
+        double halfWidth = .5, halfHeight = .5;
+        for (int i = 0; i < Children.Count; i++) {
+            var p = Target(spread, i, Children.Count);
+            double extent = .5 * (Math.Abs(Math.Sin(p.Angle)) + Math.Cos(p.Angle));
+            halfWidth = Math.Max(halfWidth, Math.Max(Math.Abs(p.X) + extent, p.X + .84));
+            halfHeight = Math.Max(halfHeight, Math.Abs(p.Y) + extent);
+        }
+        double side = Math.Max(0, Math.Min(360, Math.Min((size.Width - 32) / (2 * halfWidth),
+            (size.Height - 28) / (2 * halfHeight))));
+        for (int i = 0; i < Children.Count; ++i) {
+            var p = Target(spread, i, Children.Count);
+            double delay = (Children.Count - 1 - i) * 80;
+            double progress = Dealing ? Ease((deal.Elapsed.TotalMilliseconds - delay) / 480) : 1;
+            ((AlbumSleeve)Children[i]).Move(p, side, progress);
+        }
+    }
+
+    internal static double Ease(double t) {
+        t = Math.Clamp(t, 0, 1);
+        return t * t * (3 - 2 * t);
+    }
+}
+
+internal sealed class AlbumSleeve : Grid {
+    readonly MatrixTransform pose = new();
+    readonly TranslateTransform slide = new();
+    readonly bool reduced;
+    int generation;
+    internal double Extension => slide.X;
+
+    internal AlbumSleeve(string file, Action? open, ControlTheme theme, bool reduceMotion) {
+        reduced = reduceMotion;
+        RenderTransformOrigin = RelativePoint.Center;
+        RenderTransform = pose;
+        var jacket = new Border {
+            CornerRadius = new(22), Background = Brush.Parse("#CCCCCC"),
+            Padding = new(13, 13, 13, 0),
+            BoxShadow = BoxShadows.Parse("4 6 12 #34000000, 0 1 2 #18000000")
         };
-        var face = new Canvas { Width = 300, Height = 300 };
-        var letter = Label(Initial(file), 150);
-        letter.HorizontalAlignment = HorizontalAlignment.Center;
-        var cover = new Border { Width = 272, Height = 246, CornerRadius = new(16), Background = Brushes.White, Child = letter };
-        Place(cover, 14, 12);
-        face.Children.Add(cover);
-        if (open != null) {
-            var name = Label(file, 16, FontWeight.Medium);
-            name.Width = 264;
-            Place(name, 18, 267);
-            face.Children.Add(name);
-            var disc = Vinyl(Initial(file));
-            Place(disc, 36, 28);
-            card.Children.Add(disc);
-            disc.PointerPressed += (_, e) => {
-                if (e.GetCurrentPoint(disc).Properties.IsLeftButtonPressed) open();
-            };
-            card.PointerEntered += (_, _) => Reveal(card, true, reduceMotion);
-            card.PointerExited += (_, _) => Reveal(card, false, reduceMotion);
+        if (open == null) {
+            IsHitTestVisible = false;
+            jacket.Child = new Border { CornerRadius = new(13), Background = Brush.Parse("#E8E8E8"),
+                Margin = new Thickness(0, 0, 0, 36) };
+            Children.Add(jacket);
+            return;
         }
-        var button = ActionButton(file, face, 300, 300, () => open?.Invoke());
-        button.Theme = (ControlTheme)Resources["AlbumTheme"]!;
-        button.Focusable = button.IsTabStop = open != null;
-        Place(button, 16, 18);
-        card.Children.Add(button);
-        return card;
+
+        var title = Path.GetFileNameWithoutExtension(file).Trim();
+        string initial = title.Length == 0 ? "♪" : StringInfo.GetNextTextElement(title).ToUpperInvariant();
+        var disc = Vinyl(initial);
+        disc.RenderTransform = slide;
+        disc.PointerPressed += (_, e) => {
+            if (e.GetCurrentPoint(disc).Properties.IsLeftButtonPressed) open();
+        };
+        Children.Add(disc);
+        var face = new Grid { RowDefinitions = new RowDefinitions("*,36") };
+        var letter = Label(initial, 144);
+        letter.HorizontalAlignment = HorizontalAlignment.Center;
+        face.Children.Add(new Border { Background = Brushes.White, CornerRadius = new(13), Child = letter });
+        var caption = Label(file, 16, FontWeight.Medium);
+        caption.Margin = new Thickness(5, 0);
+        Grid.SetRow(caption, 1);
+        face.Children.Add(caption);
+        jacket.Child = face;
+        Children.Add(jacket);
+        var button = ActionButton(theme, file, new Panel(), 300, 300, open, plain: true);
+        Children.Add(button);
+        PointerEntered += (_, _) => Reveal(true);
+        PointerExited += (_, _) => Reveal(false);
     }
 
-    void Reveal(Canvas card, bool show, bool reduceMotion) {
-        if (Dealing || card.Children[0] is not Border disc) return;
-        double from = Canvas.GetLeft(disc);
-        double to = show ? 136 : 36;
+    internal void Move(AlbumDeck.Pose p, double side, double progress) {
+        pose.Matrix = Matrix.CreateScale(side / 300, side / 300) * Matrix.CreateRotation(p.Angle * progress)
+            * Matrix.CreateTranslation(p.X * side * progress, p.Y * side * progress);
+    }
+
+    internal void Ready() {
+        if (IsPointerOver && IsHitTestVisible) Reveal(true);
+    }
+
+    void Reveal(bool show) {
+        if (Parent is AlbumDeck { Dealing: true }) return;
+        double from = slide.X;
+        double to = show ? 100 : 0;
+        int token = ++generation;
         var clock = Stopwatch.StartNew();
-        disc.Tag = clock;
         void Frame(TimeSpan _) {
-            if (closed || disc.Tag != clock) return;
-            double t = reduceMotion ? 1 : Smooth(clock.Elapsed.TotalMilliseconds / (show ? 300 : 600));
-            Canvas.SetLeft(disc, from + (to - from) * t);
-            if (t < 1) RequestAnimationFrame(Frame);
-            else disc.Tag = null;
+            if (token != generation || !this.IsAttachedToVisualTree()) return;
+            double t = reduced ? 1 : AlbumDeck.Ease(clock.Elapsed.TotalMilliseconds / (show ? 300 : 600));
+            slide.X = from + (to - from) * t;
+            if (t < 1) TopLevel.GetTopLevel(this)?.RequestAnimationFrame(Frame);
         }
         Frame(default);
     }

@@ -25,18 +25,46 @@ public class NextLaunchTests {
             window.Present(new StartPage(Array.Empty<RecentProject>(), "NEXT", null, k => k,
                 () => { }, () => { }, _ => { }, () => { }, _ => { }, () => { }), false);
             Assert.False(window.Loading.IsVisible);
-            Assert.True(window.Actions.IsVisible);
-            for (int i = 0; i < 60 && window.Dealing; ++i) {
+            Assert.True(window.Welcome.IsVisible);
+            for (int i = 0; i < 60 && window.Albums.Dealing; ++i) {
                 await System.Threading.Tasks.Task.Delay(40);
                 Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick();
                 Dispatcher.UIThread.RunJobs();
             }
-            Assert.False(window.Dealing);
-            Assert.Equal(1200, window.Stage.Width);
+            Assert.False(window.Albums.Dealing);
+            Assert.Equal(1200, window.Width);
             Assert.InRange(window.Albums.Children.Count, 3, 5);
             Assert.True(window.TitleBar.IsVisible);
-            Assert.True(window.Actions.IsVisible);
+            Assert.True(window.Welcome.IsVisible);
             Assert.Equal(1, window.Footer.Opacity);
+        } finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void ResizeReflowsWithoutScalingActionsOrCoveringControls() {
+        var window = new LaunchWindow();
+        try {
+            window.Show();
+            Assert.False(window.CanResize);
+            var projects = Enumerable.Range(0, 10).Select(i => new RecentProject($"Part{i}", $"C:/Part{i}", "12:00")).ToArray();
+            window.Present(new StartPage(projects, "NEXT", "recovery.utv", k => k,
+                () => { }, () => { }, _ => { }, () => { }, _ => { }, () => { }), true);
+            Assert.True(window.CanResize);
+            Assert.Equal(8, window.Edges.Children.Count);
+            foreach (var (w, h) in new[] { (1200, 750), (480, 540), (810, 560), (1440, 900) }) {
+                window.Width = w;
+                window.Height = h;
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                var browser = window.Browser;
+                Assert.Equal(w < 808 ? 1 : 0, Grid.GetRow(browser));
+                Assert.Equal(50, browser.Primary.Children[0].Bounds.Height);
+                Assert.True(browser.Scroller.Bounds.Height >= 45);
+                Assert.True(browser.Bounds.Bottom <= window.Body.Bounds.Height + 1);
+                Assert.False(browser.Bounds.Intersects(window.Albums.Bounds));
+                Assert.True(browser.Primary.Children[0].Bounds.Width >= 120);
+                Assert.True(window.Edges.IsVisible);
+            }
         } finally { window.Close(); }
     }
 
@@ -66,22 +94,25 @@ public class NextLaunchTests {
             var button = top.GetVisualDescendants().OfType<Button>().Single();
             Assert.Equal(300, button.Bounds.Width);
             Assert.Equal(300, button.Bounds.Height);
-            var card = Assert.IsType<Canvas>(top);
-            var vinyl = card.Children[0];
+            var card = Assert.IsType<AlbumSleeve>(top);
             Point At(double x) => card.TranslatePoint(new Point(x, 168), window)!.Value;
             window.MouseMove(At(166));
             Dispatcher.UIThread.RunJobs();
             window.UpdateLayout();
-            Assert.Equal(136, Canvas.GetLeft(vinyl));
+            Assert.Equal(100, card.Extension);
             window.MouseMove(At(350));
-            Assert.Equal(136, Canvas.GetLeft(vinyl));
+            Assert.Equal(100, card.Extension);
             window.MouseMove(new Point(12, 12));
-            Assert.Equal(36, Canvas.GetLeft(vinyl));
+            Assert.Equal(0, card.Extension);
             window.MouseMove(At(166));
             window.MouseDown(At(166), MouseButton.Left);
             window.MouseUp(At(166), MouseButton.Left);
             Assert.Equal(1, demos);
-            Assert.DoesNotContain(window.Rows.GetVisualDescendants(), c => c is Button);
+            Assert.False(window.Browser.SearchButton.IsVisible);
+            Assert.False(window.Browser.Scroller.IsVisible);
+            Assert.True(window.Browser.DemoSlot.IsVisible);
+            Assert.IsType<Button>(window.Browser.DemoSlot.Content).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(2, demos);
         } finally { window.Close(); }
     }
 
@@ -103,32 +134,31 @@ public class NextLaunchTests {
             }
             Settle();
             Assert.False(window.Loading.IsVisible);
-            Assert.True(window.Actions.IsVisible);
-            Assert.Equal(6, window.Rows.Children.Count);
-            Assert.Equal(1200, window.Stage.Width);
-            Assert.Equal(750, window.Stage.Height);
-            var buttons = window.Actions.GetVisualDescendants().OfType<Button>().ToArray();
+            Assert.True(window.Welcome.IsVisible);
+            Assert.Equal(6, window.Browser.Rows.Children.Count);
+            Assert.Equal(1200, window.Width);
+            Assert.Equal(750, window.Height);
             void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Click(window.Albums.Children[0].GetVisualDescendants().OfType<Button>().Single());
             Assert.Equal("F:/Song0.utv", action);
             Click(window.Albums.Children[1].GetVisualDescendants().OfType<Button>().Single());
             Assert.Equal("F:/Song1.utv", action);
-            var primary = buttons.Where(b => b.Width == 165).OrderBy(Canvas.GetLeft).ToArray();
+            var primary = window.Browser.Primary.Children.Cast<Button>().ToArray();
             Assert.Equal(2, primary.Length);
             Assert.Equal(50, primary[0].Bounds.Height);
             Click(primary[0]);
             Assert.Equal("new", action);
             Click(primary[1]);
             Assert.Equal("open", action);
-            Click(buttons.Single(b => b.Width == 208));
+            Click(Assert.IsType<Button>(window.Browser.RestoreSlot.Content));
             Assert.Equal("backup.utv", action);
-            Click(buttons.Single(b => b.Width == 36 && b.Parent == window.Actions));
-            Assert.True(window.SearchBox.IsVisible);
-            window.SearchBox.Text = "song4";
+            Click(window.Browser.SearchButton);
+            Assert.True(window.Browser.SearchBox.IsVisible);
+            window.Browser.SearchBox.Text = "song4";
             Settle();
-            var row = Assert.Single(window.Rows.Children);
+            var row = Assert.Single(window.Browser.Rows.Children);
             Assert.Equal(65, row.Bounds.Height);
-            Click(row.GetVisualDescendants().OfType<Button>().Single(b => b.Width == 310));
+            Click(row.GetVisualDescendants().OfType<Button>().Single(b => double.IsNaN(b.Width)));
             Assert.Equal("F:/Song4.utv", action);
         } finally { window.Close(); }
     }
