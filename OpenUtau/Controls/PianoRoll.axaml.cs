@@ -92,6 +92,10 @@ namespace OpenUtau.App.Controls {
             vScroll = smoothViewport.Scroll(VScrollBar);
             xZoom = smoothViewport.Zoom((position, delta) => ViewModel.NotesViewModel.OnXZoomed(position, delta));
             yZoom = smoothViewport.Zoom((position, delta) => ViewModel.NotesViewModel.OnYZoomed(position, delta));
+            VScaler.ZoomRequested += step => {
+                yZoom.By(new Point(0, 0.5), 0.1 * step, true);
+                LyricBox?.EndEdit();
+            };
             // 编排区拖动卷帘视口指示条 ⇒ 同步卷帘滚动（上游 9caec1a6；只改视口，不入撤销栈）
             messageSubs.Add(MessageBus.Current.Listen<PianoRollViewportScrollEvent>()
                 .Subscribe(e => {

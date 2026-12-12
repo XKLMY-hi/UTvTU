@@ -33,6 +33,7 @@ namespace OpenUtau.App.Controls {
 
         public NotePropertiesControl() {
             InitializeComponent();
+            InspectorScroll.AddHandler(PointerWheelChangedEvent, ScrollInspector, RoutingStrategies.Tunnel);
             DataContext = ViewModel = new NotePropertiesViewModel();
 
             foreach (var box in this.GetLogicalDescendants().OfType<TextBox>()) {
@@ -263,6 +264,17 @@ namespace OpenUtau.App.Controls {
             ApplySliderStep(slider, value);
             args.Handled = true;
         }
+        // 普通滚轮在整块属性区滚动，Shift+滚轮保留参数微调。
+        void ScrollInspector(object? sender, PointerWheelEventArgs args) {
+            if (args.KeyModifiers != KeyModifiers.None || args.Delta.Y == 0) {
+                return;
+            }
+            var scroll = InspectorScroll;
+            double max = Math.Max(0, scroll.Extent.Height - scroll.Viewport.Height);
+            scroll.Offset = new Vector(0, Math.Clamp(scroll.Offset.Y - args.Delta.Y * 48, 0, max));
+            args.Handled = true;
+        }
+
         void SliderWheel(object? sender, PointerWheelEventArgs args) {
             if (sender is not Slider slider || slider.Tag is not string || (args.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Meta)) != 0) return;
             double step = slider.TickFrequency > 0 ? slider.TickFrequency : 1;

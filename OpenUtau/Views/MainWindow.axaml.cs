@@ -124,6 +124,7 @@ namespace OpenUtau.App.Views {
                 height => viewModel.TracksViewModel.SetTrackHeight(height),
                 () => ViewConstants.TrackHeightMin,
                 () => ViewConstants.TrackHeightMax);
+            VScaler.ZoomRequested += step => trackHeight.By(step * ViewConstants.TrackHeightDelta, true);
 
             // W11：首次运行把平台标准 VST3 目录播种进扫描路径（幂等 + 只此一次；
             // 用户之后删掉不会被复活）。素材库「效果器」页签与偏好设置 VST 页共用这份数据。

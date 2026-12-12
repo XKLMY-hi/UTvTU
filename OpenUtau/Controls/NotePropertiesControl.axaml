@@ -6,7 +6,7 @@
     <Border Name="InspectorHeading" Padding="14,0" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource md3.outline-variant}">
       <TextBlock Text="{Binding Title}" Height="NaN" Padding="0" HorizontalAlignment="Left" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold"/>
     </Border>
-    <ScrollViewer Margin="0" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" AllowAutoHide="True" Grid.Row="1" Name="InspectorScroll" Padding="10,10,10,12">
+    <ScrollViewer Margin="0" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" AllowAutoHide="False" Grid.Row="1" Name="InspectorScroll" Padding="10,10,10,12">
       <StackPanel Margin="0" Spacing="8">
         <Expander Header="{DynamicResource noteproperty.basic}" HorizontalAlignment="Stretch" Margin="0" Name="BasicGroup" Theme="{StaticResource PianoPropertyGroupTheme}" Padding="0" BorderThickness="0">
           <StackPanel IsEnabled="{Binding IsNoteSelected}" Spacing="4">

@@ -67,7 +67,16 @@ namespace OpenUtau.Test.App {
         public void ViewScaler_Button_RendersAtDeclared24() {
             var scaler = new ViewScaler { HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
             MixerGeometryTests.InWindow(scaler, 200, 200, () => {
-                var button = scaler.GetVisualDescendants().OfType<Button>().First();
+                var buttons = scaler.GetVisualDescendants().OfType<Button>().ToArray();
+                Assert.Equal(2, buttons.Length);
+                var button = buttons[0];
+                Assert.Equal(48, scaler.Bounds.Width);
+                scaler.Max = 10;
+                Assert.False(button.IsEnabled);
+                Assert.True(buttons[1].IsEnabled);
+                scaler.Value = 10;
+                Assert.True(button.IsEnabled);
+                Assert.False(buttons[1].IsEnabled);
                 Assert.Equal(24, button.MinHeight);          // 本地压掉了主题的 32
                 Assert.Equal(24, button.Bounds.Width);       // ← 判据：像素
                 Assert.Equal(24, button.Bounds.Height);      // ← 判据：像素

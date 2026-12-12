@@ -20,7 +20,8 @@
         <ColumnDefinition Width="Auto"/>
         <ColumnDefinition Width="60"/>
         <ColumnDefinition Width="*"/>
-        <ColumnDefinition Width="24"/>
+        <ColumnDefinition Width="16"/>
+        <ColumnDefinition Width="48"/>
       </Grid.ColumnDefinitions>
       <Grid Grid.Column="1" Grid.Row="1" Grid.RowSpan="2">
         <Rectangle HorizontalAlignment="Left" VerticalAlignment="Stretch" Width="4" Fill="{Binding NotesViewModel.TrackAccentColor}"/>
@@ -29,7 +30,7 @@
         </Border>
       </Grid>
       <ScrollBar Name="HScrollBar" Classes="music" Grid.Row="6" Grid.Column="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="0,2" Orientation="Horizontal" AllowAutoHide="False" DataContext="{Binding NotesViewModel}" Minimum="{Binding HScrollBarMin, Mode=OneWay}" Maximum="{Binding HScrollBarMax, Mode=OneWay}" Value="{Binding TickOffset}" ViewportSize="{Binding ViewportTicks}" LargeChange="{Binding ViewportTicks}" SmallChange="{Binding SmallChangeX}" PointerWheelChanged="HScrollPointerWheelChanged"/>
-      <ScrollBar Name="VScrollBar" Classes="music" Grid.Row="3" Grid.Column="3" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="4,0,4,0" Orientation="Vertical" AllowAutoHide="False" DataContext="{Binding NotesViewModel}" Maximum="{Binding VScrollBarMax, Mode=OneWay}" Value="{Binding TrackOffset}" ViewportSize="{Binding ViewportTracks}" LargeChange="{Binding ViewportTracks}" SmallChange="{Binding SmallChangeY}" PointerWheelChanged="VScrollPointerWheelChanged"/>
+      <ScrollBar Name="VScrollBar" Classes="music" Grid.Row="3" Grid.Column="3" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="1,0" Orientation="Vertical" AllowAutoHide="False" DataContext="{Binding NotesViewModel}" Maximum="{Binding VScrollBarMax, Mode=OneWay}" Value="{Binding TrackOffset}" ViewportSize="{Binding ViewportTracks}" LargeChange="{Binding ViewportTracks}" SmallChange="{Binding SmallChangeY}" PointerWheelChanged="VScrollPointerWheelChanged"/>
       <c:TrackBackground Grid.Column="1" Grid.Row="3" IsPianoRoll="True" IsKeyboard="True" ClipToBounds="True" DataContext="{Binding NotesViewModel}" TrackHeight="{Binding TrackHeight}" TrackOffset="{Binding TrackOffset}" Key="{Binding Key}" PointerWheelChanged="KeyboardPointerWheelChanged" PointerPressed="KeyboardPointerPressed" PointerMoved="KeyboardPointerMoved" PointerReleased="KeyboardPointerReleased" PointerCaptureLost="InputCaptureLost"/>
       <Grid Grid.Column="1" Grid.Row="5" Height="{Binding #ExpPanelSplitter.PanelHeight}" IsVisible="{Binding #ExpPanelSplitter.PanelShown}">
         <Grid.RowDefinitions>
@@ -87,13 +88,11 @@
           </ContextMenu>
         </c:NotesCanvas.ContextMenu>
       </c:NotesCanvas>
-      <!-- ══ 悬浮工具轨（W46）：竖排、overlay 在音符画布左上角（距边 12），不再占顶栏那一行 ══
-           容器：圆角 12 / md3.surface-container-highest / 1px md3.outline-variant（不加投影）。
-           按钮：36×36 / 圆角 8 / 间距 4；悬停 = md3.primary 12% 叠加；选中 = md3.primary-container。
-           分组：绘制类（选择/笔/橡皮/刀）与音高类之间一条 1px 分隔线（Figma 式，挂在音高组首项上）。
-           它**只占自己那块**（无全屏包裹层）⇒ 轨外不参与命中测试；ListBox 原生键盘行为保留。 -->
-      <Grid Grid.Row="3" Grid.Column="2" x:Name="ToolRailLayer">
-        <Border Name="ToolRail" Classes="toolRail" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="12" MaxHeight="{Binding #ToolRailLayer.Bounds.Height}">
+      <Border Grid.Column="4" Grid.Row="2" Background="Transparent" HorizontalAlignment="Stretch" VerticalAlignment="Top" Margin="0" Height="24" PointerWheelChanged="ViewScalerPointerWheelChanged">
+        <c:ViewScaler Name="VScaler" DataContext="{Binding NotesViewModel}" Value="{Binding TrackHeight}" Min="{Binding TrackHeightMin}" Max="{Binding TrackHeightMax}"/>
+      </Border>
+      <Grid Grid.Row="3" Grid.RowSpan="4" Grid.Column="4" x:Name="ToolRailLayer">
+        <Border Name="ToolRail" Classes="toolRail">
           <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <ListBox Classes="toolRail" SelectedIndex="{Binding ToolIndex}">
               <ListBox.ItemsPanel>
@@ -105,7 +104,7 @@
                 <ListBoxItem Classes="railTool cursorTool" ToolTip.Tip="{DynamicResource pianoroll.tool.selectionv2}"/>
                 <ListBoxItem Classes="railTool hasSubTool penTool" ToolTip.Tip="{DynamicResource pianoroll.tool.penv2}" Name="penTool" PointerReleased="OnToolButtonPointerReleased">
                   <FlyoutBase.AttachedFlyout>
-                    <Flyout Placement="Right" ShowMode="Transient">
+                    <Flyout Placement="Left" ShowMode="Transient">
                       <Border BorderThickness="0">
                         <ListBox SelectedIndex="{Binding PenToolIndex}" Background="Transparent" PointerReleased="PenToolListBox_PointerReleased">
                           <ListBox.ItemsPanel>
@@ -139,7 +138,7 @@
         <Rectangle Name="SelectionBox" StrokeThickness="2" Stroke="{DynamicResource SystemControlForegroundBaseHighBrush}" Fill="{DynamicResource TickLineBrushLow}" ZIndex="1000" IsHitTestVisible="False" IsVisible="False"/>
         <Polyline Name="PitchPreviewLine" StrokeThickness="2" Stroke="{DynamicResource AccentBrush1}" StrokeDashArray="4,2" IsHitTestVisible="False" IsVisible="False" ZIndex="999"/>
       </Canvas>
-      <Border Name="EditorToolbar" Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="4" Background="{DynamicResource md3.surface-container-low}" BorderBrush="{DynamicResource md3.outline-variant}" BorderThickness="0,0,0,1" Padding="8,4">
+      <Border Name="EditorToolbar" Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="5" Background="{DynamicResource md3.surface-container-low}" BorderBrush="{DynamicResource md3.outline-variant}" BorderThickness="0,0,0,1" Padding="8,4">
         <Grid ColumnDefinitions="*,Auto">
           <Border Grid.Column="0" Background="Transparent" DoubleTapped="OnHidePianoRoll"/>
           <WrapPanel Name="EditorGroups" Orientation="Horizontal" VerticalAlignment="Center">
@@ -458,15 +457,13 @@
           <TextBlock Classes="tips" Grid.Column="0" Margin="10,5" Text="{DynamicResource tip.exps}"/>
         </Border>
       </Border>
-      <Border Grid.Row="2" Grid.Column="3" Background="Transparent" HorizontalAlignment="Stretch" VerticalAlignment="Top" Margin="0" Height="24" PointerWheelChanged="ViewScalerPointerWheelChanged">
-        <c:ViewScaler Name="VScaler" DataContext="{Binding NotesViewModel}" Value="{Binding TrackHeight}" Min="{Binding TrackHeightMin}" Max="{Binding TrackHeightMax}"/>
-      </Border>
+
       <Canvas Name="ValueTipCanvas" Grid.Column="2" Grid.Row="2" Grid.RowSpan="4" IsHitTestVisible="False">
         <Border Name="ValueTip" BorderThickness="1" BorderBrush="{DynamicResource NeutralAccentBrush}" Background="{DynamicResource SystemControlBackgroundAltHighBrush}">
           <TextBlock Name="ValueTipText" Margin="2"/>
         </Border>
       </Canvas>
-      <ProgressBar Height="4" Grid.Row="7" Grid.ColumnSpan="4" Value="{Binding Progress}" IsVisible="{Binding PianoRollDetached}"/>
+      <ProgressBar Height="4" Grid.Row="7" Grid.ColumnSpan="5" Value="{Binding Progress}" IsVisible="{Binding PianoRollDetached}"/>
     </Grid>
   </Border>
 </UserControl>
