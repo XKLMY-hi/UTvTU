@@ -27,6 +27,10 @@ namespace OpenUtau.Core.Vst {
         [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
         private static extern IntPtr vst_last_error();
 
+        [DllImport(DllName, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        internal static extern IntPtr vst_load_class([MarshalAs(UnmanagedType.LPWStr)] string path,
+            [MarshalAs(UnmanagedType.LPStr)] string cid);
+
         /// <summary>Load a VST3 plugin from a bundle directory path.</summary>
         public static IntPtr Load(string bundlePath) {
             try {

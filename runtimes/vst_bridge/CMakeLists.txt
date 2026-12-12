@@ -15,7 +15,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 # ═══════════════════════════════════════════════════════════════
 #  VST3 SDK path
 # ═══════════════════════════════════════════════════════════════
-set(VST3SDK "${CMAKE_CURRENT_SOURCE_DIR}/../vst3sdk")
+set(VST3SDK "${CMAKE_CURRENT_SOURCE_DIR}/../vst3sdk" CACHE PATH "Steinberg VST3 SDK")
 if(NOT EXISTS "${VST3SDK}/pluginterfaces/vst/ivstaudioprocessor.h")
     message(FATAL_ERROR
         "VST3 SDK not found at ${VST3SDK}.  Clone it with:\n"

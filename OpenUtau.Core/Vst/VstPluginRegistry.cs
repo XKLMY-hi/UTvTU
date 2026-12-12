@@ -168,9 +168,9 @@ namespace OpenUtau.Core.Vst {
             string moduleInfoPath = Path.Combine(bundleDir, "Contents", "Resources", "moduleinfo.json");
             if (File.Exists(moduleInfoPath)) {
                 try {
-                    VstPluginEntry? entry = ParseVst3ModuleInfo(File.ReadAllText(moduleInfoPath), bundleDir);
-                    if (entry != null) {
-                        _entries[entry.Uid] = entry;
+                    var entries = ParseVst3Classes(File.ReadAllText(moduleInfoPath), bundleDir).ToArray();
+                    if (entries.Length > 0) {
+                        foreach (var entry in entries) _entries[entry.Uid] = entry;
                         statBundlesModuleInfo++;
                         return true;
                     }
@@ -204,7 +204,10 @@ namespace OpenUtau.Core.Vst {
         /// 解析 moduleinfo.json，返回第一个 VST3 音频模块类（**纯函数，便于测试**）。
         /// 没有可用类时返回 null；JSON 语法仍非法时抛 <see cref="JsonException"/>（由调用方记日志并回退）。
         /// </summary>
-        public static VstPluginEntry? ParseVst3ModuleInfo(string json, string bundleDir) {
+        public static VstPluginEntry? ParseVst3ModuleInfo(string json, string bundleDir) =>
+            ParseVst3Classes(json,bundleDir).FirstOrDefault();
+
+        internal static IEnumerable<VstPluginEntry> ParseVst3Classes(string json, string bundleDir) {
             using var doc = JsonDocument.Parse(json, ModuleInfoJsonOptions);
             var root = doc.RootElement;
 
@@ -213,7 +216,7 @@ namespace OpenUtau.Core.Vst {
             if (root.TryGetProperty("Factory Info", out var fi) && fi.TryGetProperty("Vendor", out var v))
                 vendor = v.GetString() ?? "";
 
-            if (!root.TryGetProperty("Classes", out var classes)) return null;
+            if (!root.TryGetProperty("Classes", out var classes)) yield break;
             foreach (var cls in classes.EnumerateArray()) {
                 string? cid = cls.TryGetProperty("CID", out var c) ? c.GetString() : null;
                 string? cat = cls.TryGetProperty("Category", out var ca) ? ca.GetString() : null;
@@ -222,14 +225,14 @@ namespace OpenUtau.Core.Vst {
 
                 var subs = ReadCategories(cls, "Sub Categories");
                 string uid = $"vst3:{NormalizeCid(cid)}";
-                return new VstPluginEntry {
+                yield return new VstPluginEntry {
                     Uid = uid, Name = cn ?? name, Vendor = vendor, Path = bundleDir,
                     Type = VstPluginType.VST3,
                     SubCategories = subs,
                     Role = ClassifyRole(subs),
                 };
             }
-            return null;
+            yield break;
         }
 
         /// <summary>

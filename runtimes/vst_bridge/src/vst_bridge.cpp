@@ -12,6 +12,8 @@
 
 // VST3 SDK
 #include "public.sdk/source/vst/hosting/module.h"
+#include "public.sdk/source/vst/hosting/eventlist.h"
+#include "public.sdk/source/vst/hosting/processdata.h"
 #include "public.sdk/source/vst/hosting/plugprovider.h"
 #include "public.sdk/source/vst/hosting/hostclasses.h"
 #include "public.sdk/source/vst/hosting/parameterchanges.h"
@@ -145,6 +147,8 @@ struct VstBridgeInstance {
     bool        isActivated  = false;
     bool        isProcessing = false;
     int         processMode = Vst::kRealtime;
+    Vst::HostProcessData instrument;
+    std::unique_ptr<Vst::EventList> notes;
     int         numInputs    = 2;
     int         numOutputs   = 2;
     int         maxBlockSize = 4096;
@@ -230,6 +234,10 @@ static void syncComponentToController(VstBridgeInstance* inst) {
 // ═════════════════════════════════════════════════════════════════════
 
 extern "C" VstBridgeInstance* vst_load(const wchar_t* bundlePath) {
+    return vst_load_class(bundlePath, nullptr);
+}
+
+extern "C" VstBridgeInstance* vst_load_class(const wchar_t* bundlePath, const char* cid) {
     g_lastError[0] = '\0';
     if (!bundlePath || !bundlePath[0]) { setError("null path"); return nullptr; }
 
@@ -258,7 +266,7 @@ extern "C" VstBridgeInstance* vst_load(const wchar_t* bundlePath) {
     VST3::Hosting::ClassInfo effCls;
     bool found = false;
     for (const auto& ci : factory.classInfos()) {
-        if (ci.category() == "Audio Module Class") { effCls = ci; found = true; break; }
+        if (ci.category() == "Audio Module Class" && (!cid || _stricmp(cid, ci.ID().toString().c_str()) == 0)) { effCls = ci; found = true; break; }
     }
     if (!found) { setError("no Audio Module Class"); delete inst; return nullptr; }
 
@@ -335,8 +343,7 @@ extern "C" int vst_setup(VstBridgeInstance* inst, double sr, int maxBlock) {
             }
         }
     }
-    if (inst->numInputs == 0) inst->numInputs = 2;
-    if (inst->numOutputs == 0) inst->numOutputs = 2;
+
     inst->tmpCh0.resize(maxBlock); inst->tmpCh1.resize(maxBlock);
     return 0;
 }
@@ -375,6 +382,81 @@ static tresult call_process_safe(VstBridgeInstance* inst, Vst::ProcessData& pd) 
 // ═════════════════════════════════════════════════════════════════════
 //  Audio Processing  (with param queue consumption)
 // ═════════════════════════════════════════════════════════════════════
+
+extern "C" int vst_bus_channels(VstBridgeInstance* inst, int media, int direction, int index) {
+    if (!inst || !inst->component || media < 0 || media > 1 || direction < 0 || direction > 1) return -1;
+    if (index < 0) return inst->component->getBusCount(media, direction);
+    Vst::BusInfo info {};
+    return inst->component->getBusInfo(media, direction, index, info) == kResultOk ? info.channelCount : -1;
+}
+
+extern "C" int vst_setup_instrument(VstBridgeInstance* inst, double sr, int block, int offline) {
+    if (!inst || inst->isActivated || !inst->component) return -1;
+    inst->processMode = offline ? Vst::kOffline : Vst::kRealtime;
+    if (vst_setup(inst, sr, block) != 0) return -1;
+    auto& component = *inst->component;
+    int buses = component.getBusCount(Vst::kEvent, Vst::kInput);
+    if (buses <= 0 || inst->numOutputs <= 0) { setError("Expected event input and audio output"); return -1; }
+    for (int i = 0; i < buses; ++i)
+        if (component.activateBus(Vst::kEvent, Vst::kInput, i, true) != kResultOk) return -1;
+    if (!inst->instrument.prepare(component, block, Vst::kSample32)) return -1;
+    inst->notes = std::make_unique<Vst::EventList>(4096);
+    return 0;
+}
+
+// Instrument source: feed silent auxiliary inputs and return the first output bus in stereo.
+extern "C" int vst_render_notes(VstBridgeInstance* inst, const VstNoteEvent* events, int count,
+        float* stereo, int frames, long long position) {
+    if (!inst || !inst->isActivated || !inst->notes || !stereo || frames <= 0 ||
+        frames > inst->maxBlockSize || count < 0 || count > 4096 || (count && !events)) return -1;
+    auto& pd = inst->instrument;
+    if (!pd.numOutputs || !pd.outputs[0].numChannels) return -1;
+    inst->notes->clear();
+    for (int i = 0; i < count; i++) {
+        auto& n = events[i];
+        if (n.offset < 0 || n.offset >= frames || n.key < 0 || n.key > 127 ||
+            n.channel < 0 || n.channel > 15 || n.bus < 0 ||
+            n.bus >= inst->component->getBusCount(Vst::kEvent, Vst::kInput)) return -1;
+        Vst::Event e {};
+        e.busIndex = n.bus; e.sampleOffset = n.offset;
+        if (n.on) {
+            e.type = Vst::Event::kNoteOnEvent;
+            e.noteOn.channel = n.channel; e.noteOn.pitch = n.key;
+            e.noteOn.noteId = n.id; e.noteOn.velocity = n.velocity;
+        } else {
+            e.type = Vst::Event::kNoteOffEvent;
+            e.noteOff.channel = n.channel; e.noteOff.pitch = n.key;
+            e.noteOff.noteId = n.id; e.noteOff.velocity = n.velocity;
+        }
+        if (inst->notes->addEvent(e) != kResultOk) return -1;
+    }
+    for (int dir = 0; dir < 2; ++dir) {
+        for (int i = 0; i < (dir ? pd.numOutputs : pd.numInputs); ++i) {
+            auto& b = (dir ? pd.outputs : pd.inputs)[i];
+            b.silenceFlags = dir ? 0 : ~uint64(0);
+            for (int c = 0; c < b.numChannels; ++c) std::fill_n(b.channelBuffers32[c], frames, 0.f);
+        }
+    }
+    if (!inst->isProcessing) {
+        auto r = inst->processor->setProcessing(true);
+        if (r != kResultOk && r != kNotImplemented) return -1;
+        inst->isProcessing = true;
+    }
+    Vst::ProcessContext ctx {};
+    ctx.sampleRate = inst->sampleRate; ctx.projectTimeSamples = position;
+    ctx.state = Vst::ProcessContext::kPlaying;
+    pd.processContext = &ctx; pd.inputEvents = inst->notes.get();
+    pd.processMode = inst->processMode; pd.numSamples = frames;
+    auto result = call_process_safe(inst,pd);
+    pd.processContext = nullptr;
+    if (result != kResultOk) return -1;
+    auto& main = pd.outputs[0];
+    for (int i=0; i<frames; ++i) {
+        stereo[i*2] = main.channelBuffers32[0][i];
+        stereo[i*2+1] = main.channelBuffers32[main.numChannels > 1 ? 1 : 0][i];
+    }
+    return 0;
+}
 
 static int process_audio(VstBridgeInstance* inst, float* buffer, int frames, Vst::ProcessContext* context) {
     if (!inst || !inst->processor || !inst->isActivated || frames < 0 || !buffer) return -1;

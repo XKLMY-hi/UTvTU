@@ -56,7 +56,9 @@ namespace OpenUtau.Core.Vst {
             // 同线程（Persistent Q 等线程敏感插件，桥接层实测 mismatched 线程
             // 挂起），attached 期间插件等待的消息也由该线程泵出（无死锁）。
             // UI 线程经 Invoke marshal，不阻塞。
-            _handle = HostThread.Invoke(() => _bridge.Load(_entry.Path));
+            _handle = HostThread.Invoke(() => _bridge is RealVstBridge && _entry.Uid.StartsWith("vst3:", StringComparison.Ordinal)
+                ? VstBridge.vst_load_class(_entry.Path, _entry.Uid.Substring(5))
+                : _bridge.Load(_entry.Path));
             if (_handle == IntPtr.Zero) {
                 string? err = _bridge.LastError();
                 throw new InvalidOperationException(
