@@ -16,7 +16,8 @@ namespace OpenUtau.Core.Format {
         SavedVoice[]? ArchiveVoices(UProject project, Step[] steps) {
             var records = new List<SavedVoice>();
             var references = steps.Where(s => s.Track?.Voices != null)
-                .SelectMany(s => s.Track!.Voices!.Select(id => (Part:id, Owner:s.Track.Id))).Distinct();
+                .SelectMany(s => s.Track!.Voices!.Select(id => (Part:id, Owner:s.Track.Id)))
+                .Concat(steps.Where(s => s.Voice != null).Select(s => (Part:s.Voice!.Part,Owner:s.Voice.Owner))).Distinct();
             foreach (var reference in references) {
                 var part = parts.Single(pair => pair.Value == reference.Part).Key;
                 if (project.parts.Contains(part)) continue;
@@ -24,7 +25,9 @@ namespace OpenUtau.Core.Format {
                 part.BeforeSave(project,track);
                 var binding = new PartBinding(reference.Part,-1,part.position,part.name,part.Duration,
                     part.notes.Select(n => new NoteBinding(NoteId(n),Value.Of(n),n.duration)).ToArray());
-                records.Add(new SavedVoice(VoiceClipId(reference.Part),reference.Owner,binding,UstxYaml.SerializeTree(VoiceTree(part))));
+                var tree = VoiceTree(part);
+                tree.Children["track_no"] = new YamlScalarNode("-1");
+                records.Add(new SavedVoice(VoiceClipId(reference.Part),reference.Owner,binding,UstxYaml.SerializeTree(tree)));
             }
             return records.Count == 0 ? null : records.ToArray();
         }

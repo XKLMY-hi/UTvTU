@@ -13,6 +13,62 @@ namespace OpenUtau.Test.Format {
     [Collection("UtvDesktop")]
     public class UtvProjectTests {
         [Fact]
+        public void VoiceClipMembershipAndUnsupportedBranchArePersistent() {
+            if (!OperatingSystem.IsWindows()) return;
+            using var dispatcher = OpenUtau.Test.TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel:true,installScheduler:false);
+            var folder = Directory.CreateTempSubdirectory("utv-voice-membership-");
+            var manager = DocManager.Inst;
+            var previous = manager.Project;
+            try {
+                var source = Formats.ReadProject(new[]{Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp")})!;
+                source.parts.Clear();
+                var path = UtvProject.CreateCopy(Path.Combine(folder.FullName,"song"),source);
+                Formats.LoadProject(new[]{path});
+                void Edit(UCommand command) { manager.StartUndoGroup(); manager.ExecuteCmd(command); manager.EndUndoGroup(); }
+                void Reload() { UtvProject.SaveExisting(path,manager.Project); Formats.LoadProject(new[]{path}); }
+                UVoicePart Part() => manager.Project.parts.OfType<UVoicePart>().Single();
+                var part = new UVoicePart {trackNo=0,position=480,name="created",Duration=1920};
+                Edit(new AddPartCommand(manager.Project,part));
+                var note = manager.Project.CreateNote(62,0,240);
+                note.lyric="entered";
+                note.pitch.data.Last().Y=23;
+                Edit(new AddNoteCommand(part,note));
+                Reload();
+                manager.Undo(); Assert.Empty(Part().notes);
+                manager.Undo(); Assert.Empty(manager.Project.parts);
+                Reload(); manager.Redo(); manager.Redo();
+                Assert.Equal(23,Part().notes.Single().pitch.data.Last().Y);
+                Edit(new ChangeNoteLyricCommand(Part(),Part().notes.Single(),"tuned"));
+                Edit(new RemovePartCommand(manager.Project,Part()));
+                Reload(); manager.Undo();
+                Assert.Equal("tuned",Part().notes.Single().lyric);
+                Assert.Equal(23,Part().notes.Single().pitch.data.Last().Y);
+                manager.Undo(); Assert.Equal("entered",Part().notes.Single().lyric);
+                manager.Redo(); manager.Redo(); Reload(); manager.Undo();
+                var bytes=File.ReadAllBytes(path);
+                Edit(new SetCurveCommand(manager.Project,Part(),"pitd",120,100,0,0));
+                Assert.Throws<NotSupportedException>(()=>UtvProject.SaveExisting(path,manager.Project));
+                Assert.Equal(bytes,File.ReadAllBytes(path));
+                manager.Undo();
+                Assert.Throws<NotSupportedException>(()=>UtvProject.SaveExisting(path,manager.Project));
+                Assert.Equal(bytes,File.ReadAllBytes(path));
+                Edit(new ChangeNoteLyricCommand(Part(),Part().notes.Single(),"branch"));
+                Assert.False(manager.GetRedoState(out _));
+                Reload(); Assert.Equal("branch",Part().notes.Single().lyric);
+                Edit(new AddPartCommand(manager.Project,new UVoicePart { trackNo=0,position=3840,Duration=960 }));
+                Reload();
+                manager.Undo();
+                Edit(new ChangeNoteLyricCommand(Part(),Part().notes.Single(),"replacement"));
+                Reload();
+                Assert.Equal("replacement",Part().notes.Single().lyric);
+                Assert.False(manager.GetRedoState(out _));
+            } finally {
+                manager.ExecuteCmd(new LoadProjectNotification(previous));
+                folder.Delete(true);
+            }
+        }
+
+        [Fact]
         public void NoteEntryResizeAndRemovalSurviveDifferentSaveCursors() {
             if (!OperatingSystem.IsWindows()) return;
             using var dispatcher = OpenUtau.Test.TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel:true,installScheduler:false);

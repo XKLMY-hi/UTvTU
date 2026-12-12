@@ -301,9 +301,19 @@ namespace OpenUtau.Core.Format {
             var clips = body["clips"]!.AsObject();
             var retained = extension["inactive_voices"]?.AsObject() ?? new JsonObject();
             var hidden = (history.Inactive ?? Array.Empty<UtvHistory.SavedVoice>()).Select(v => v.Binding.Id.ToString()).ToHashSet();
-            foreach (var id in hidden.Where(sources.ContainsKey)) {
+            // An undone insertion can lose its redo group before the next save.
+            var active = history.Parts.Select(p => p.Id.ToString()).ToHashSet();
+            foreach (var id in sources.Where(s => (string?)s.Value?["kind"] == "singing" && !active.Contains(s.Key))
+                    .Select(s => s.Key).ToArray()) {
                 var clip = clips.Single(c => (string?)c.Value?["source"] == id);
-                retained[id] = new JsonObject { ["clipId"]=clip.Key, ["clip"]=clip.Value!.DeepClone(), ["source"]=sources[id]!.DeepClone() };
+                if (hidden.Contains(id)) {
+                    retained[id] = new JsonObject { ["clipId"]=clip.Key, ["clip"]=clip.Value!.DeepClone(), ["source"]=sources[id]!.DeepClone() };
+                } else if (sources[id]!.AsObject().Any(f => f.Key is not ("kind" or "events" or "notes")) ||
+                        sources[id]!["events"]!.AsArray().Count != 0 ||
+                        clip.Value!.AsObject().Any(f => f.Key is not ("source" or "track" or "anchor" or "tick")) ||
+                        sources[id]!["notes"]!.AsArray().Any(n => n!.AsObject().Any(f => f.Key is not ("id" or "length" or "tick" or "pitch" or "lyric")))) {
+                    throw new NotSupportedException("Cannot discard extended singing clip data. Save as USTXP.");
+                }
                 clips.Remove(clip.Key);
                 sources.Remove(id);
             }

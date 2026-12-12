@@ -396,14 +396,15 @@ namespace OpenUtau.Core {
                 redoQueue.Clear();
             }
             while (undoQueue.Count > Util.Preferences.Default.UndoLimit) {
-                undoQueue.RemoveFromFront();
+                var retired = undoQueue.RemoveFromFront();
+                Format.UtvHistory.For(Project)?.RetireAppliedGroup(retired);
             }
             bool affectsSynthesis = undoGroup.Commands.Any(cmd => cmd.AffectsSynthesis);
             if (undoGroup.DeferValidate && affectsSynthesis) {
                 Project.ValidateFull();
             }
-            // Keep the individual mixer transitions in a single gesture for portable replay.
-            if (Format.UtvHistory.For(Project) == null || !undoGroup.Commands.Any(c => c is TrackMixCommand))
+            // UTV replay steps are keyed by the original command instances.
+            if (Format.UtvHistory.For(Project) == null)
                 undoGroup.Merge();
             undoGroup = null;
             Log.Information("undoGroup ended");
