@@ -3,7 +3,7 @@
   <UserControl.Styles>
     <Style Selector="Border#PanHitArea:focus-visible">
       <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource Next.Selection}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Next.ChannelAccent}"/>
       <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeExtraSmall}"/>
     </Style>
     <Style Selector="Border#PanHitArea:pointerover">
@@ -32,17 +32,17 @@
       <Setter Property="Background" Value="{DynamicResource Next.Fader}"/>
     </Style>
     <Style Selector="Border#StripCard.selected TextBlock#TrackNameLabel">
-      <Setter Property="Foreground" Value="{DynamicResource Next.Selection}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.ChannelAccent}"/>
     </Style>
     <Style Selector="Border#StripCard.selected Border#FaderHandle">
-      <Setter Property="Background" Value="{DynamicResource Next.Selection}"/>
+      <Setter Property="Background" Value="{DynamicResource Next.ChannelAccent}"/>
     </Style>
     <Style Selector="Border#StripCard">
       <Setter Property="BorderBrush" Value="{DynamicResource Next.Line}"/>
       <Setter Property="Background" Value="{DynamicResource Next.Channel}"/>
     </Style>
     <Style Selector="Border#StripCard.selected">
-      <Setter Property="BorderBrush" Value="{DynamicResource Next.Selection}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Next.ChannelAccent}"/>
       <Setter Property="Background" Value="{DynamicResource Next.ChannelSelected}"/>
     </Style>
     <Style Selector="Border#StripCard.selected Border.faderGrip">
@@ -55,11 +55,11 @@
   <Border Name="StripCard" Padding="10" CornerRadius="6" BorderThickness="1">
     <Grid Name="RootGrid" RowSpacing="8" RowDefinitions="210,*,32,28">
       <Grid Name="ChannelHeader" RowDefinitions="3,32,76,28,28" RowSpacing="8" Grid.Row="0">
-        <Border Grid.Row="0" Name="AccentBar" Height="3" CornerRadius="{DynamicResource Md3ShapeFull}" HorizontalAlignment="Stretch" Background="{DynamicResource Next.Selection}"/>
+        <Border Grid.Row="0" Name="AccentBar" Height="3" CornerRadius="{DynamicResource Md3ShapeFull}" HorizontalAlignment="Stretch" Background="{DynamicResource Next.ChannelAccent}"/>
         <TextBlock Grid.Row="1" Name="TrackNameLabel" FontSize="12" LineHeight="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="--" TextWrapping="Wrap" MaxHeight="32" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
         <Border Grid.Row="2" Name="EqDisplay" Height="76" CornerRadius="{DynamicResource Md3ShapeSmall}" ClipToBounds="True" Background="{DynamicResource Next.StudioCanvas}">
           <Grid>
-            <c:MixerEqCurve Name="EqCurve" CurveBrush="{DynamicResource Next.Selection}"/>
+            <c:MixerEqCurve Name="EqCurve" CurveBrush="{DynamicResource Next.ChannelAccent}"/>
             <Border Name="EqZeroLine" Height="1" VerticalAlignment="Center" Background="{DynamicResource Next.Line}"/>
             <TextBlock Text="EQ" FontSize="8" Margin="6" HorizontalAlignment="Left" VerticalAlignment="Top" Foreground="{DynamicResource Next.StudioMuted}" IsHitTestVisible="False"/>
           </Grid>
@@ -78,7 +78,7 @@
         </Grid>
       </Grid>
       <Border Name="FaderWell" CornerRadius="6" Padding="4,12" Background="{DynamicResource Next.StudioCanvas}" MinHeight="140" Grid.Row="1">
-        <c:DawFader Name="FaderBox" Width="88" FocusBrush="{DynamicResource Next.Selection}" AutomationProperties.Name="{DynamicResource controls.volume}" ToolTip.Tip="{DynamicResource controls.fader.tip}" HorizontalAlignment="Center" VerticalAlignment="Stretch">
+        <c:DawFader Name="FaderBox" Width="88" FocusBrush="{DynamicResource Next.ChannelAccent}" AutomationProperties.Name="{DynamicResource controls.volume}" ToolTip.Tip="{DynamicResource controls.fader.tip}" HorizontalAlignment="Center" VerticalAlignment="Stretch">
           <Border Name="MeterBar" Width="8" Height="{Binding #FaderBox.Bounds.Height}" Canvas.Left="4" Canvas.Top="0" CornerRadius="2" ClipToBounds="True" Background="{DynamicResource Next.MeterWell}">
             <Border Name="MeterFill" Width="8" Height="0" CornerRadius="2" VerticalAlignment="Bottom" Background="{DynamicResource Next.MeterLevel}"/>
           </Border>

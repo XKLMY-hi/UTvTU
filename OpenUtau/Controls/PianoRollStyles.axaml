@@ -50,10 +50,10 @@
 
   <!-- ══════════════════════════════════════════════════════════════════════════
        W46 悬浮工具轨（Figma 式）：容器圆角 12 / 按钮 36×36 圆角 8 / 间距 4，
-       悬停 = md3.primary 12% 叠加（在 surface-container-highest 上可辨识），
-       选中 = md3.primary-container 底 + md3.on-primary-container 图标，
+       悬停使用 Next.Selection 叠加层，
+       选中 = Next.Selection 底 + Next.OnSelection 图标，
        按下 = 轻微不透明度；分组分隔线挂在音高组首项（.pitchGroup）顶部。
-       颜色一律取 md3.* 池键（无字面量）；工具 tooltip 沿用既有字符串键（零新增翻译）。
+       颜色使用 NEXT 语义角色（无字面量）；工具 tooltip 沿用既有字符串键（零新增翻译）。
        ══════════════════════════════════════════════════════════════════════════ -->
   <Style Selector="Border.toolRail">
     <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeMedium}"/>

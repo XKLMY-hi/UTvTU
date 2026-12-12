@@ -25,6 +25,7 @@ public enum NextColor {
     ParameterPoint,
     Channel,
     ChannelSelected,
+    ChannelAccent,
     MeterWell,
     MeterLevel,
     Fader,

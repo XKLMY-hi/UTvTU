@@ -71,9 +71,9 @@ NEXT 只维护一套语义角色。内置浅色和深色值在 `Palette.axaml`�
 | 选中和告警 | Selection、OnSelection、Warning |
 | 钢琴键与网格 | PianoWhite、PianoBlack、PianoWhiteInk、PianoBlackInk、PianoLane、PianoAccidental、PianoDivider、GridBeat、GridBar |
 | 歌声编辑 | Note、NoteSelected、NoteInk、Pitch、FinalPitch、Parameter、ParameterPoint |
-| 混音与播放 | Channel、ChannelSelected、MeterWell、MeterLevel、Fader、FaderSlot、FaderGrip、Playhead、SelectionFill |
+| 混音与播放 | Channel、ChannelSelected、ChannelAccent、MeterWell、MeterLevel、Fader、FaderSlot、FaderGrip、Playhead、SelectionFill |
 
-现已支持对 51 个角色逐项覆盖。Selection 和 OnSelection 用于编曲片段。沿用已有 YAML 文件和深浅继承机制，以下片段可加入现有主题，保留其他字段。角色名区分大小写。
+现已支持对 52 个角色逐项覆盖。Selection 和 OnSelection 用于编曲片段。沿用已有 YAML 文件和深浅继承机制，以下片段可加入现有主题，保留其他字段。角色名区分大小写。
 
 ```yaml
 is_dark_mode: true
