@@ -49,6 +49,27 @@ public sealed class VstStartupScanTests : IDisposable {
     }
 
     [Fact]
+    public void ConfiguredSingleFileSynthIsProbedOnce() {
+        var source = Environment.GetEnvironmentVariable("UTVTU_TEST_SYNTH");
+        var uid = Environment.GetEnvironmentVariable("UTVTU_TEST_SYNTH_UID");
+        if (!File.Exists(source) || string.IsNullOrEmpty(uid))
+            Assert.Skip("Configure a single-file VST3 instrument and class ID.");
+        var vendor = root.CreateSubdirectory("vendor");
+        File.Copy(source, Path.Combine(vendor.FullName, Path.GetFileName(source)));
+        var timer = System.Diagnostics.Stopwatch.StartNew();
+        var first = Scan();
+        long cold = timer.ElapsedMilliseconds;
+        Assert.Equal(1, first.Inspected);
+        Assert.True(first.Entries.ContainsKey(uid));
+        timer.Restart();
+        var second = Scan(first);
+        Console.WriteLine($"VST startup: cold {cold} ms, warm {timer.Elapsed.TotalMilliseconds:F2} ms");
+        Assert.Equal(0, second.Inspected);
+        Assert.Equal(1, second.Reused);
+        Assert.Same(first.Entries[uid], second.Entries[uid]);
+    }
+
+    [Fact]
     public void BrokenUpdateRetainsWorkingEntriesAndRetries() {
         var info = Bundle("Echo", "0123");
         var first = Scan();
