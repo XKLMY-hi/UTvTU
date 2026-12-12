@@ -31,6 +31,57 @@ namespace OpenUtau.Test.App {
         };
 
         [Fact]
+        public void UtvLogTrimsUndoHistoryAndRetriesAfterLockedFile() {
+            if (!OperatingSystem.IsWindows()) return;
+            var manager = DocManager.Inst;
+            var source = Formats.ReadProject(new[] { Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp") })!;
+            source.parts.RemoveAll(p => p is UWavePart);
+            var path = UtvProject.CreateCopy(Path.Combine(directory,"limited"),source);
+            Formats.LoadProject(new[] { path });
+            Preferences.Default.UndoLimit = 2;
+            bool prior = manager.EnableUtvRecovery;
+            manager.EnableUtvRecovery = true;
+            void Volume(double value) {
+                manager.StartUndoGroup();
+                manager.ExecuteCmd(TrackMixCommands.Volume(manager.Project.tracks[0],value));
+                manager.EndUndoGroup();
+            }
+            try {
+                Volume(-1);
+                var log = Preferences.Default.RecoveryPath;
+                Volume(-2);
+                Volume(-3);
+                manager.Undo();
+                using (var db = new UtvProject.Database(log,1)) {
+                    Assert.Equal("4",db.Read("SELECT count(*) FROM recovery"));
+                }
+                var recovered = UtvProject.OpenCopy(log);
+                Assert.Equal(-2,recovered.tracks[0].Volume);
+                Assert.Equal(2,UtvHistory.For(recovered)!.Groups.Length);
+                Assert.Equal(1,UtvHistory.For(recovered)!.Cursor);
+                using (var locked = File.Open(log,FileMode.Open,FileAccess.Read,FileShare.None)) {
+                    Volume(-5);
+                    Assert.False(UtvProject.HasCurrentRecovery(manager.Project));
+                    manager.AutoSave();
+                    Assert.EndsWith(".ustxp",Preferences.Default.RecoveryPath);
+                    Assert.Equal(-5,Ustxp.Load(Preferences.Default.RecoveryPath).tracks[0].Volume);
+                }
+                Assert.Equal(-2,UtvProject.OpenCopy(log).tracks[0].Volume);
+                Volume(-6);
+                Assert.True(UtvProject.HasCurrentRecovery(manager.Project));
+                Assert.Equal(-6,UtvProject.OpenCopy(log).tracks[0].Volume);
+                Assert.Equal(2,UtvHistory.For(UtvProject.OpenCopy(log))!.Cursor);
+                manager.ExecuteCmd(new LoadProjectNotification(recovered));
+                manager.Redo();
+                Assert.Equal(-3,manager.Project.tracks[0].Volume);
+                var copy = UtvProject.CreateCopy(Path.Combine(directory,"saved-copy"),manager.Project);
+                Assert.Equal(-3,UtvProject.OpenCopy(copy).tracks[0].Volume);
+            } finally {
+                manager.EnableUtvRecovery = prior;
+            }
+        }
+
+        [Fact]
         public void UtvLogRecoversBranchesWithoutOverwritingTheSavedProject() {
             if (!OperatingSystem.IsWindows()) return;
             var manager = DocManager.Inst;

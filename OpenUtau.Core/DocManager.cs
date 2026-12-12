@@ -201,6 +201,7 @@ namespace OpenUtau.Core {
         /// </summary>
         public void MarkProjectModified() {
             if (Project == null) return;
+            Format.UtvProject.InvalidateRecovery(Project);
             Project.Saved = false;
             // 哨兵：使 autosave 跳过条件（undoQueue.LastOrDefault() == autosavedPoint）失效
             autosavedPoint = new UCommandGroup(null, false);

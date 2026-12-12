@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -19,8 +18,12 @@ namespace OpenUtau.Core.Format {
         }
 
         internal static bool HasCurrentRecovery(UProject p) =>
-            files.TryGetValue(p,out var file) && file.Recovery is { Current:true } log &&
+            files.TryGetValue(p,out var file) && file.Path == p.FilePath && file.Recovery is { Current:true } log &&
             Preferences.Default.RecoveryPath == log.Path && File.Exists(log.Path);
+
+        internal static void InvalidateRecovery(UProject p) {
+            if (files.TryGetValue(p,out var file) && file.Recovery is { } log) log.Current = false;
+        }
 
         public static void CloseRecovery(UProject p) {
             if (!files.TryGetValue(p,out var file) || file.Recovery is not { } log) return;
@@ -40,8 +43,10 @@ namespace OpenUtau.Core.Format {
             };
             try {
                 var gesture = UtvHistory.For(p)!.Delta(group);
+                int retired = action == "edit" ? log.Cursor + 1 - cursor : 0;
                 bool reset = !log.Current || log.Count >= MaxDeltas || gesture == null ||
-                    cursor != log.Cursor + (action == "undo" ? -1 : 1) || !File.Exists(log.Path);
+                    cursor != log.Cursor + (action == "undo" ? -1 : 1) - retired ||
+                    retired < 0 || !File.Exists(log.Path);
                 log.Current = false;
                 string payload;
                 if (reset) {
@@ -49,7 +54,9 @@ namespace OpenUtau.Core.Format {
                     audio.Publish(Path.GetDirectoryName(file.Path)!);
                     payload = body;
                 } else {
-                    payload = action == "edit" ? JsonSerializer.Serialize(gesture) : action;
+                    payload = action == "edit"
+                        ? JsonSerializer.Serialize(new UtvHistory.RecoveryEdit(gesture!.Name,gesture.Steps,retired))
+                        : action;
                 }
                 using var db = new Database(log.Path,6);
                 db.Run("PRAGMA trusted_schema=OFF");
@@ -62,6 +69,9 @@ namespace OpenUtau.Core.Format {
                     db.Run("DELETE FROM recovery");
                     db.Run("INSERT INTO recovery VALUES(0,?1)",payload);
                 } else {
+                    if (db.Read("PRAGMA application_id") != RecoveryMagic.ToString() ||
+                            db.Read("SELECT count(*) FROM recovery") != (log.Count+1).ToString())
+                        throw new IOException("UTV recovery log changed during editing.");
                     db.Run("INSERT INTO recovery VALUES(?1,?2)",(log.Count+1).ToString(),payload);
                 }
                 db.Run("COMMIT");
@@ -100,6 +110,7 @@ namespace OpenUtau.Core.Format {
     }
 
     internal sealed partial class UtvHistory {
+        internal sealed record RecoveryEdit(string? Name, Step[] Steps, int Retired = 0);
         internal Gesture? Delta(UCommandGroup group) =>
             completed.TryGetValue(group,out var gesture) && gesture.Steps.All(s =>
                 s.Track == null && s.Membership == null && s.Voice == null && s.Insert == null)
@@ -115,16 +126,19 @@ namespace OpenUtau.Core.Format {
                 if (Delta(group) == null) throw new InvalidDataException("Invalid recovery redo.");
                 foreach (var cmd in group.Commands) cmd.Execute();
             } else {
-                var gesture = JsonSerializer.Deserialize<Gesture>(payload)
+                var edit = JsonSerializer.Deserialize<RecoveryEdit>(payload)
                     ?? throw new InvalidDataException("Missing recovery gesture.");
+                if (edit.Retired < 0 || edit.Retired > Cursor+1)
+                    throw new InvalidDataException("Invalid recovery history limit.");
+                var gesture = new Gesture(edit.Name,edit.Steps);
                 // Reuse the history validator against the exact pre-edit state, including stable IDs.
                 var state = Capture(p,Array.Empty<UCommandGroup>(),0);
                 var replay = Bind(p,state with { Version=8, Groups=new[] { gesture } },this);
                 var group = replay.Groups.Single();
                 if (replay.Delta(group) == null) throw new InvalidDataException("Expected a recovery snapshot.");
                 completed.Add(group,gesture);
-                Groups = Groups.Take(Cursor).Append(group).ToArray();
-                Cursor++;
+                Groups = Groups.Take(Cursor).Append(group).Skip(edit.Retired).ToArray();
+                Cursor = Groups.Length;
                 foreach (var cmd in group.Commands) cmd.Execute();
             }
             p.ValidateFull();

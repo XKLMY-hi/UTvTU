@@ -425,7 +425,10 @@ namespace OpenUtau.Core.Format {
 
         public static UProject OpenCopy(string file) {
             if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Experimental UTV requires Windows SQLite.");
-            using var db = new Database(file, 1);
+            // SQLite may need to roll back an interrupted recovery transaction before reading.
+            bool interrupted = Path.GetFileName(file).StartsWith(".recovery-",StringComparison.OrdinalIgnoreCase)
+                && File.Exists(file+"-journal");
+            using var db = new Database(file, interrupted ? 2 : 1);
             db.Run("PRAGMA trusted_schema=OFF");
             db.Run("BEGIN");
             if (db.Read("PRAGMA application_id") == RecoveryMagic.ToString())
