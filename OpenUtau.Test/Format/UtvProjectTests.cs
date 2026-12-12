@@ -4,6 +4,7 @@ using System.Linq;
 using OpenUtau.Core.Format;
 using OpenUtau.Core;
 using OpenUtau.Core.Ustx;
+using OpenUtau.Core.Vst;
 using Xunit;
 
 namespace OpenUtau.Test.Format {
@@ -223,6 +224,102 @@ namespace OpenUtau.Test.Format {
                 manager.Undo();
                 manager.Undo();
                 Assert.NotEqual(-9,manager.Project.tracks[0].Volume);
+            } finally {
+                manager.ExecuteCmd(new LoadProjectNotification(previous));
+                folder.Delete(true);
+            }
+        }
+
+        [Fact]
+        public void NativeVstEditWaitsForOpenGestureAndReplaysOnlyOnItsOwnInstance() {
+            using var dispatcher = OpenUtau.Test.TestSupport.DocManagerTestSetup.EnterScopedDispatcher(installScheduler:false);
+            var manager = DocManager.Inst;
+            var previous = manager.Project;
+            var host = VstPluginManager.Inst;
+            var originalBridge = host.Bridge;
+            const string uid = "test:editor-undo";
+            VstTestSetup.Register(VstTestSetup.MakeEntry(uid));
+            var values = new System.Collections.Generic.List<float>();
+            try {
+                manager.ExecuteCmd(new LoadProjectNotification(OpenUtau.Core.Format.Ustx.Create()));
+                var track = manager.Project.tracks[0];
+                host.Bridge = new FakeVstBridge { ParameterCallback = (id,value) => values.Add(value) };
+                var slot = VstTestSetup.CreateSlot(uid);
+                track.VstSlots.Add(slot);
+                var effect = host.LoadEffect(track,slot)!;
+                using var history = new VstEditorHistory(effect,() => new[] { new VstExportParameter(51,0.1f) });
+                manager.StartUndoGroup();
+                history.Callback(0,0,0);
+                history.Callback(1,51,0.4f);
+                history.Callback(1,51,0.9f);
+                history.Callback(2,0,0);
+                dispatcher.PumpAll();
+                Assert.Null(slot.ParameterValues);
+                manager.EndUndoGroup();
+                Assert.Empty(values);
+                Assert.Equal(0.9f,slot.ParameterValues![51]);
+                manager.Undo();
+                manager.Redo();
+                Assert.Equal(new[] { 0.1f,0.9f },values);
+                history.Callback(0,0,0);
+                history.Callback(1,51,0.3f);
+                history.Callback(2,0,0);
+                host.UnloadEffect(track,0);
+                dispatcher.PumpAll();
+                Assert.Equal(0.9f,slot.ParameterValues[51]);
+            } finally {
+                host.Bridge = originalBridge;
+                manager.ExecuteCmd(new LoadProjectNotification(previous));
+            }
+        }
+
+        [Fact]
+        public void VstGestureSurvivesReplacementAndReopenOnBothSidesOfCursor() {
+            using var dispatcher = OpenUtau.Test.TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel:true,installScheduler:false);
+            var manager = DocManager.Inst;
+            var previous = manager.Project;
+            var folder = Directory.CreateTempSubdirectory("utv-parameter-");
+            try {
+                string path = UtvProject.CreateCopy(Path.Combine(folder.FullName,"project"),OpenUtau.Core.Format.Ustx.Create());
+                Formats.LoadProject(new[]{path});
+                var track = manager.Project.tracks[0];
+                void Edit(UCommand command) { manager.StartUndoGroup(); manager.ExecuteCmd(command); manager.EndUndoGroup(); }
+                Edit(TrackRackCommands.AssignVst(track,0,"missing:first"));
+                var gesture = new VstGesture();
+                gesture.SetBaseline(new(-100,0.25f));
+                gesture.SetBaseline(new(20480,0.5f));
+                gesture.Begin();
+                gesture.Begin();
+                for (int i = 0; i < 1000; i++) gesture.Change(-100,i / 1000f);
+                Assert.Empty(gesture.End());
+                gesture.Change(20480,0.8f);
+                var changes = gesture.End();
+                Assert.Equal(2,changes.Length);
+                gesture.Begin();
+                gesture.Change(20480,0.4f);
+                gesture.Change(20480,0.8f);
+                Assert.Empty(gesture.End());
+                Edit(TrackRackCommands.EditParameters(track,0,changes));
+                Edit(TrackRackCommands.AssignVst(track,0,"missing:second"));
+                Assert.Null(track.VstSlots[0].ParameterValues);
+                VstPluginSlot Reopen() {
+                    UtvProject.SaveExisting(path,manager.Project);
+                    Formats.LoadProject(new[]{path});
+                    return manager.Project.tracks[0].VstSlots[0];
+                }
+                var slot = Reopen();
+                manager.Undo();
+                Assert.Equal(0.999f,slot.ParameterValues![-100]);
+                Assert.Equal(0.8f,slot.ParameterValues[20480]);
+                manager.Undo();
+                Assert.Equal(0.25f,slot.ParameterValues[-100]);
+                Assert.Equal(0.5f,slot.ParameterValues[20480]);
+                slot = Reopen();
+                Assert.Equal(0.25f,slot.ParameterValues![-100]);
+                manager.Redo();
+                Assert.Equal(0.999f,slot.ParameterValues[-100]);
+                manager.Redo();
+                Assert.Null(slot.ParameterValues);
             } finally {
                 manager.ExecuteCmd(new LoadProjectNotification(previous));
                 folder.Delete(true);

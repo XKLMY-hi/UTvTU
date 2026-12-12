@@ -66,15 +66,40 @@ namespace OpenUtau.Core {
             var state = new TrackMixCommand.InactiveState();
             return new TrackMixCommand(new[] { track }, TrackMixProperty.Effects, () => {
                 VstPluginManager.Inst.UnloadEffect(track, entry.VstSlot);
+                state.SwapValues(slot);
                 state.Data = slot.StateData;
                 slot.StateData = null;
                 slot.Clear();
                 track.EffectRack = next;
             }, () => {
+                state.SwapValues(slot);
                 slot.PluginUid = uid; slot.StateData = state.Data; state.Data = null; slot.Bypassed = bypass;
                 track.EffectRack = old;
                 TrackMixCommands.LoadAndNotify(track, slot);
             }, "Remove MixFx rack VST") { RackSlot = entry.VstSlot, UnloadedState = state };
+        }
+
+        internal static UCommand EditParameters(UTrack track, int index, VstParameterChange[] changes) {
+            // The native controller already applied the initial edit.
+            bool initial = true;
+            void Apply(bool forward) {
+                ApplyParameters(track,index,changes,forward,!initial);
+                initial = false;
+            }
+            return new TrackMixCommand(new[] { track },TrackMixProperty.Effects,
+                () => Apply(true),() => Apply(false),"Edit VST parameters") {
+                    RackSlot = index, ParameterChanges = changes
+                };
+        }
+
+        internal static void ApplyParameters(UTrack track, int index, VstParameterChange[] changes,
+                bool forward, bool updateLive = true) {
+            var slot = track.VstSlots[index];
+            var values = new System.Collections.Generic.Dictionary<int,float>(slot.ParameterValues ?? new());
+            var delta = changes.Select(c => new VstExportParameter(c.Id,forward ? c.After : c.Before)).ToArray();
+            foreach (var p in delta) values[p.Id] = p.Value;
+            slot.ParameterValues = values;
+            if (updateLive) VstPluginManager.Inst.GetEffect(track,index)?.ApplyParameters(delta);
         }
 
         public static UCommand AssignVst(UTrack track, int index, string uid) {
@@ -89,6 +114,7 @@ namespace OpenUtau.Core {
             return new TrackMixCommand(new[] { track }, TrackMixProperty.Effects, () => {
                 if (track.VstSlots.Count == index) track.VstSlots.Add(slot);
                 VstPluginManager.Inst.UnloadEffect(track, index);
+                state.SwapValues(slot);
                 (slot.StateData,state.Data) = (state.Data,slot.IsLoaded ? slot.StateData : null);
                 slot.InstanceId = newId;
                 slot.PluginUid = uid; slot.Bypassed = false;
@@ -97,6 +123,7 @@ namespace OpenUtau.Core {
                 TrackMixCommands.LoadAndNotify(track, slot);
             }, () => {
                 VstPluginManager.Inst.UnloadEffect(track, index);
+                state.SwapValues(slot);
                 (slot.StateData,state.Data) = (state.Data,slot.StateData);
                 slot.InstanceId = oldId;
                 slot.PluginUid = oldUid; slot.Bypassed = oldBypass;

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Serilog;
 using YamlDotNet.Serialization;
 
@@ -20,6 +22,13 @@ namespace OpenUtau.Core.Vst {
         /// <summary>Plugin processor state (VST3 getState). Base64-encoded in .ustxp.</summary>
         [YamlIgnore]
         public byte[]? StateData { get; set; }
+
+        internal VstExportParameter[] SnapshotParameters() =>
+            ParameterValues == null ? Array.Empty<VstExportParameter>() :
+                ParameterValues.Select(p => new VstExportParameter(p.Key,p.Value)).ToArray();
+
+        // The controller can be ahead of getState() while playback is stopped.
+        public Dictionary<int,float>? ParameterValues { get; set; }
 
         /// <summary>Base64 wrapper for YAML serialization.</summary>
         public string? StateDataBase64 {

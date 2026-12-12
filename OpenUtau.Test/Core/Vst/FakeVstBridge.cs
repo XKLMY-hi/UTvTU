@@ -34,7 +34,8 @@ namespace OpenUtau.Core.Vst {
         public void Reset(IntPtr handle) { }
         public int GetNumParams(IntPtr handle) => 0;
         public float GetParam(IntPtr handle, int id) => 0f;
-        public void SetParam(IntPtr handle, int id, float v) { }
+        public Action<int,float>? ParameterCallback { get; set; }
+        public void SetParam(IntPtr handle, int id, float v) => ParameterCallback?.Invoke(id,v);
         public string GetParamName(IntPtr handle, int id) => $"P{id}";
         public int GetNumInputs(IntPtr handle) => 2;
         public int GetNumOutputs(IntPtr handle) => 2;

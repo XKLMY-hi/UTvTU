@@ -16,6 +16,12 @@ namespace OpenUtau.Core.Vst {
     public static class VstBridge {
         private const string DllName = "vst_bridge";
 
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        internal delegate void EditCallback(int kind, int id, float value);
+
+        [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
+        internal static extern void vst_watch_edits(IntPtr handle, EditCallback? callback);
+
         // ── Lifecycle ─────────────────────────────────────────────
 
         [DllImport(DllName, CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Unicode)]

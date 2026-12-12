@@ -14,12 +14,18 @@ namespace OpenUtau.Core.Format {
                 track.VstSlots.ElementAtOrDefault(index) is { IsLoaded:true } s
                     ? new(s.InstanceId,s.PluginUid,s.Bypassed) : null;
         }
-        internal sealed record SlotEdit(int Index, SlotIdentity? Before, SlotIdentity? After, TrackMixCommand.InactiveState? State) {
+        internal sealed record SlotEdit(int Index, SlotIdentity? Before, SlotIdentity? After, TrackMixCommand.InactiveState? State,
+                Vst.VstParameterChange[]? Changes = null) {
             internal Action<bool> Replay(UTrack track) {
                 return forward => {
                     var next = forward ? After : Before;
                     var slot = track.VstSlots[Index];
+                    if (Changes != null) {
+                        TrackRackCommands.ApplyParameters(track,Index,Changes,forward);
+                        return;
+                    }
                     if (Before?.Id != After?.Id) {
+                        State!.SwapValues(slot);
                         Vst.VstPluginManager.Inst.UnloadEffect(track,Index);
                         (slot.StateData,State!.Data) = (State.Data,slot.IsLoaded ? slot.StateData : null);
                         if (next == null) {
@@ -103,7 +109,7 @@ namespace OpenUtau.Core.Format {
                 steps.Add(cmd,new Step(Guid.Empty,0,0,Array.Empty<Change>(),Parameters:
                     new[] { new ParameterEdit(target,old,ParameterTarget.ReadTrack(track),
                         mix.RackSlot is int index ? new SlotEdit(index,previous,SlotIdentity.Read(track,index),
-                            mix.UnloadedState) : null) }));
+                            mix.UnloadedState,mix.ParameterChanges) : null) }));
                 return true;
             }
             if (cmd is not ExpCommand expression) return false;

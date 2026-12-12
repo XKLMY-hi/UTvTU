@@ -12,7 +12,11 @@ namespace OpenUtau.Core {
         public readonly TrackMixProperty Property;
         internal bool StoresBuiltInEffects { get; init; }
         internal int? RackSlot { get; init; }
+        internal Vst.VstParameterChange[]? ParameterChanges { get; init; }
         internal sealed class InactiveState {
+            public Dictionary<int,float>? Values { get; set; }
+            internal void SwapValues(Vst.VstPluginSlot slot) =>
+                (slot.ParameterValues,Values) = (Values,slot.ParameterValues);
             public byte[]? Data { get; set; }
         }
         internal InactiveState? UnloadedState { get; init; }

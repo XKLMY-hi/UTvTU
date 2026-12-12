@@ -81,7 +81,8 @@ namespace OpenUtau.Core.Format {
                 ? gesture : throw new NotSupportedException("Unsupported history group. Save as USTXP.")).ToArray();
             var recorded = gestures.SelectMany(g => g.Steps).ToArray();
             int version = 1;
-            if (recorded.Any(step => step.Move != null || step.Notes.Any(n => n.BeforeVibrato.HasValue))) version = 12;
+            if (recorded.Any(step => step.Parameters?.Any(e => e.Slot?.Changes != null) == true)) version = 13;
+            else if (recorded.Any(step => step.Move != null || step.Notes.Any(n => n.BeforeVibrato.HasValue))) version = 12;
             else if (recorded.Any(step => step.Import != null)) version = 11;
             else if (recorded.Any(step => step.Parameters?.Any(e => e.Slot != null) == true)) version = 10;
             else if (recorded.Any(step => step.Parameters != null)) version = 9;
@@ -134,7 +135,7 @@ namespace OpenUtau.Core.Format {
             }
         }
         static UtvHistory Bind(UProject p, Document doc, UtvHistory ids) {
-            if (doc.Version is not (1 or 2 or 3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11 or 12) || doc.Cursor < 0 || doc.Cursor > doc.Groups.Length)
+            if (doc.Version is not (1 or 2 or 3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11 or 12 or 13) || doc.Cursor < 0 || doc.Cursor > doc.Groups.Length)
                 throw new InvalidDataException("Unsupported UTV history version or cursor.");
             var history = new UtvHistory { voiceClips = ids.voiceClips, waveIds = ids.waveIds, trackIds = ids.trackIds, unsupported = ids.unsupported };
             var byPart = new Dictionary<Guid,UVoicePart>();
@@ -243,6 +244,12 @@ namespace OpenUtau.Core.Format {
                                             slot.After is { } newSlot && (newSlot.Id == Guid.Empty || string.IsNullOrEmpty(newSlot.Uid)) ||
                                             slot.Before?.Id == slot.After?.Id && slot.Before?.Uid != slot.After?.Uid)
                                         throw new InvalidDataException("Invalid UTV slot edit.");
+                                    if (slot.Changes is { } changes && (doc.Version < 13 ||
+                                            slot.Before != slot.After || edit.Before != edit.After || changes.Length == 0 ||
+                                            changes.Any(c => c == null || !(c.Before is >= 0 and <= 1) ||
+                                                !(c.After is >= 0 and <= 1) || c.Before == c.After) ||
+                                            changes.Select(c => c.Id).Distinct().Count() != changes.Length))
+                                        throw new InvalidDataException("Invalid VST parameter gesture.");
                                     var owner = ids.trackIds.Single(t => t.Value == target.Owner).Key;
                                     var key = (target.Owner,slot.Index);
                                     if (slot.Index >= owner.VstSlots.Count ||

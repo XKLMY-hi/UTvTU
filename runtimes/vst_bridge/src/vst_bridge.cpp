@@ -71,7 +71,7 @@ static constexpr int kMaxParams = 4096;
 /// Single producer (GUI thread, BridgeCompHandler::performEdit),
 /// single consumer (audio thread, vst_process drain).
 struct ParamQueue {
-    struct Entry { int id; float value; };
+    struct Entry { int id; std::atomic<float> value{-1.f}; };
     static constexpr size_t kRingSize = 2048;
     Entry ring[kRingSize] = {};
     std::atomic<size_t> writeIdx{0};  // producer cursor
@@ -80,8 +80,19 @@ struct ParamQueue {
     void push(int id, float v) {
         size_t w = writeIdx.load(std::memory_order_relaxed);
         size_t r = readIdx.load(std::memory_order_acquire);
-        if ((w - r) >= kRingSize) return; // full — drop silently
-        ring[w % kRingSize] = {id, v};
+        // All updates in a block have offset zero. Collapse long drags even
+        // while stopped. A negative value means the consumer already took it.
+        if (w != r) {
+            auto& last = ring[(w - 1) % kRingSize];
+            if (last.id == id) {
+                float old = last.value.load(std::memory_order_relaxed);
+                if (old >= 0 && last.value.compare_exchange_strong(old, v)) return;
+            }
+        }
+        if ((w - r) >= kRingSize) return;
+        auto& next = ring[w % kRingSize];
+        next.id = id;
+        next.value.store(v, std::memory_order_relaxed);
         writeIdx.store(w + 1, std::memory_order_release);
     }
     // Drain all pending entries. O(pending), not O(kMaxParams).
@@ -91,7 +102,7 @@ struct ParamQueue {
         size_t w = writeIdx.load(std::memory_order_acquire);
         while (r != w) {
             auto& e = ring[r % kRingSize];
-            out.emplace_back(e.id, e.value);
+            out.emplace_back(e.id, e.value.exchange(-1.f));
             r++;
         }
         readIdx.store(r, std::memory_order_release);
@@ -111,16 +122,24 @@ class BridgeCompHandler : public Vst::IComponentHandler,
 public:
     VstBridgeInstance* inst = nullptr;
 
+    // Only the controller GUI thread sends edit notifications. Never call into
+    // managed code from process(), or while applying a host undo/redo.
+    VstEditCallback callback = nullptr;
+    bool restoring = false;
+    tresult notify(int kind, int id = 0, float value = 0) {
+        if (callback && !restoring) callback(kind, id, value);
+        return kResultOk;
+    }
     // IComponentHandler
-    tresult PLUGIN_API beginEdit(Vst::ParamID) override { return kResultOk; }
+    tresult PLUGIN_API beginEdit(Vst::ParamID) override { return notify(0); }
     tresult PLUGIN_API performEdit(Vst::ParamID id, Vst::ParamValue v) override;
-    tresult PLUGIN_API endEdit(Vst::ParamID) override { return kResultOk; }
-    tresult PLUGIN_API restartComponent(int32) override { return kResultOk; }
+    tresult PLUGIN_API endEdit(Vst::ParamID) override { return notify(2); }
+    tresult PLUGIN_API restartComponent(int32 flags) override { return (flags & Vst::kParamValuesChanged) ? notify(3) : kResultOk; }
     // IComponentHandler2
-    tresult PLUGIN_API setDirty(TBool) override { return kResultOk; }
+    tresult PLUGIN_API setDirty(TBool dirty) override { return dirty ? notify(3) : kResultOk; }
     tresult PLUGIN_API requestOpenEditor(FIDString) override { return kResultOk; }
-    tresult PLUGIN_API startGroupEdit() override { return kResultOk; }
-    tresult PLUGIN_API finishGroupEdit() override { return kResultOk; }
+    tresult PLUGIN_API startGroupEdit() override { return notify(0); }
+    tresult PLUGIN_API finishGroupEdit() override { return notify(2); }
 
     tresult PLUGIN_API queryInterface(const TUID iid, void** obj) override {
         if (FUnknownPrivate::iidEqual(iid, Vst::IComponentHandler::iid) ||
@@ -176,6 +195,7 @@ struct VstBridgeInstance {
 
 tresult PLUGIN_API BridgeCompHandler::performEdit(Vst::ParamID id, Vst::ParamValue v) {
     if (inst) inst->paramQueue.push((int)id, (float)v);
+    notify(1, (int)id, (float)v);
     return kResultOk;
 }
 
@@ -598,9 +618,18 @@ extern "C" float vst_get_param(VstBridgeInstance* inst, int pid) {
     if (!inst || !inst->controller || pid < 0 || pid >= inst->paramCount) return 0.f;
     return inst->controller->getParamNormalized((Vst::ParamID)pid);
 }
+extern "C" void vst_watch_edits(VstBridgeInstance* inst, VstEditCallback callback) {
+    if (inst) inst->handler.callback = callback;
+}
 extern "C" void vst_set_param(VstBridgeInstance* inst, int pid, float v) {
-    if (!inst || !inst->controller || pid < 0 || pid >= inst->paramCount) return;
-    inst->controller->setParamNormalized((Vst::ParamID)pid, v);
+    // ParamID is an opaque uint32, not an index into getParameterInfo.
+    if (!inst || !inst->controller || !(v >= 0 && v <= 1)) return;
+    inst->handler.restoring = true;
+    if (inst->controller->setParamNormalized((Vst::ParamID)pid, v) == kResultOk) {
+        inst->stateSynced = true;
+        inst->paramQueue.push(pid, v);
+    }
+    inst->handler.restoring = false;
 }
 extern "C" const char* vst_get_param_name(VstBridgeInstance* inst, int pid) {
     static thread_local char nb[128]; nb[0] = '\0';

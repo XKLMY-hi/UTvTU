@@ -341,6 +341,7 @@ namespace OpenUtau.Core {
                         savedPoint = undoQueue.LastOrDefault();
                     }
                 } else if (cmd is LoadProjectNotification notification) {
+                    pendingVstEdits.Clear();
                     if (EnableUtvRecovery && Project != null && Project != notification.project)
                         Format.UtvProject.CloseRecovery(Project);
                     Pipeline.DocumentSnapshotStore.Inst.ForgetAll();
@@ -407,6 +408,12 @@ namespace OpenUtau.Core {
             }
         }
 
+        readonly Queue<Action> pendingVstEdits = new();
+        internal void RecordVstEdit(Action edit) {
+            if (HasOpenUndoGroup) pendingVstEdits.Enqueue(edit);
+            else edit();
+        }
+
         public void StartUndoGroup(string? nameKey = null, bool deferValidate = false) {
             if (undoGroup != null) {
                 Log.Error("undoGroup already started");
@@ -443,6 +450,7 @@ namespace OpenUtau.Core {
             Log.Information("undoGroup ended");
             Publish(new CommandHistoryChangedNotification());
             if (affectsSynthesis) ExecuteCmd(new PreRenderNotification());
+            while (!HasOpenUndoGroup && pendingVstEdits.TryDequeue(out var edit)) edit();
         }
 
         public void RollBackUndoGroup() {

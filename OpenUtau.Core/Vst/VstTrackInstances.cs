@@ -55,6 +55,7 @@ namespace OpenUtau.Core.Vst {
                     // Restore saved state if available
                     if (slot.StateData != null)
                         fx.RestoreState(slot.StateData);
+                    fx.ApplyParameters(slot.SnapshotParameters());
 
                     EnsureCapacity(index + 1);
                     _effects[index] = fx;
@@ -94,11 +95,13 @@ namespace OpenUtau.Core.Vst {
                 // 捕获加载起始 uid——锁内复查一致性（undo Clear 与复查之间无同步，
                 // 不清 uid 可能把实例装上已清空的槽——幽灵实例）
                 string startUid = slot.PluginUid;
+                var overrides = slot.ParameterValues;
                 await Task.Run(() => {
                     fx.Load();
                     fx.Setup(AudioSettings.SampleRate, AudioSettings.BlockSize);
                     if (slot.StateData != null)
                         fx.RestoreState(slot.StateData);
+                    fx.ApplyParameters(slot.SnapshotParameters());
                 }, ct).ConfigureAwait(false);
 
                 lock (_writeLock) {
@@ -112,6 +115,9 @@ namespace OpenUtau.Core.Vst {
                     EnsureCapacity(index + 1);
                     _effects[index] = fx;
                 }
+                // An undo during async loading replaces the override dictionary.
+                if (!ReferenceEquals(overrides,slot.ParameterValues))
+                    fx.RefreshSlotParameters();
                 Log.Information($"[VstTrack] T{_trackNo}S{index}: {fx.DisplayName} (async)");
                 return fx;
             } catch (OperationCanceledException) {

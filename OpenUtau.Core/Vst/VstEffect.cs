@@ -26,6 +26,29 @@ namespace OpenUtau.Core.Vst {
         public int LatencySamples => _exportLatency;
         // 原生编辑器窗口是否打开——Dispose 时必须先关闭（否则窗口悬空引用已卸载 handle）
         private bool _editorOpen;
+        VstEditorHistory? history;
+
+        internal void RefreshSlotParameters() {
+            try {
+                HostThread.Invoke(() => {
+                    if (_slot.InstanceId == InstanceId && _slot.PluginUid == Entry.Uid)
+                        ApplyParameters(_slot.SnapshotParameters());
+                });
+            } catch (Exception ex) {
+                Log.Warning(ex,"Cannot refresh parameters on {Plugin}",DisplayName);
+            }
+        }
+
+        internal void ApplyParameters(VstExportParameter[] values) {
+            if (values.Length == 0) return;
+            HostThread.Invoke(() => {
+                if (_handle == IntPtr.Zero) return;
+                foreach (var value in values) {
+                    _bridge.SetParam(_handle,value.Id,value.Value);
+                    history?.SetBaseline(value);
+                }
+            });
+        }
         // Shared for all instances: plugin modules also keep process-wide GUI thread state.
         private VstThread HostThread => VstThread.Shared;
         public string? EditorError { get; private set; }
@@ -183,6 +206,15 @@ namespace OpenUtau.Core.Vst {
             EditorError = ok ? null : _bridge.LastError();
             if (ok) {
                 _editorOpen = true;
+                if (_bridge is RealVstBridge && history == null) {
+                    try {
+                        history = new VstEditorHistory(this,() => VstBridge.CaptureExportParameters(_handle));
+                        VstBridge.vst_watch_edits(_handle,history.Callback);
+                    } catch (Exception ex) {
+                        history = null;
+                        Log.Warning(ex,"Cannot monitor VST edits for {Plugin}",DisplayName);
+                    }
+                }
                 Log.Information($"[VstEffect] Native editor opened for '{_entry.Name}'");
             } else {
                 Log.Warning($"[VstEffect] Editor failed for '{_entry.Name}': {EditorError}");
@@ -237,7 +269,14 @@ namespace OpenUtau.Core.Vst {
                 // 先关闭原生编辑器窗口——GUI 打开时直接 vst_unload 会让窗口
                 // 悬空引用已卸载的 handle → 原生崩溃（LoadProject ClearAll 场景）
                 if (_editorOpen) {
-                    HostThread.Invoke(() => _bridge.CloseEditor(_handle));
+                    HostThread.Invoke(() => {
+                        if (history != null) {
+                            VstBridge.vst_watch_edits(_handle,null);
+                            history.Dispose();
+                            history = null;
+                        }
+                        _bridge.CloseEditor(_handle);
+                    });
                     _editorOpen = false;
                 }
                 if (_isActivated) {

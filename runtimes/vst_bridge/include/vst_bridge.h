@@ -49,6 +49,8 @@ VSTBRIDGE_API int vst_setup_export(VstBridgeInstance* inst, double sampleRate, i
 VSTBRIDGE_API int vst_process_export(VstBridgeInstance* inst, float* buffer, int frames,
     long long samplePosition, double quarterNotes, double tempo, int numerator, int denominator);
 VSTBRIDGE_API int vst_get_latency_samples(VstBridgeInstance* inst);
+typedef void (*VstEditCallback)(int kind, int id, float value);
+VSTBRIDGE_API void vst_watch_edits(VstBridgeInstance* inst, VstEditCallback callback);
 VSTBRIDGE_API int vst_get_export_parameter(VstBridgeInstance* inst, int index, int* id, float* value);
 VSTBRIDGE_API int vst_set_export_parameter(VstBridgeInstance* inst, int id, float value);
 

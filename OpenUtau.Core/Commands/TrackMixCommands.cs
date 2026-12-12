@@ -160,6 +160,7 @@ namespace OpenUtau.Core {
             readonly Guid newId = Guid.NewGuid();
             Guid oldId;
             string oldUid = "";
+            readonly TrackMixCommand.InactiveState state = new();
             bool captured;
 
             public SetVstPluginCommand(UTrack track, int slotIndex, string newUid) {
@@ -175,11 +176,11 @@ namespace OpenUtau.Core {
                     oldId = slotIndex < track.VstSlots.Count ? track.VstSlots[slotIndex].InstanceId : Guid.NewGuid();
                     captured = true;
                 }
-                SetAndLoad(track, slotIndex, newUid, newId);
+                SetAndLoad(track, slotIndex, newUid, newId,state);
             }
 
             public override void Unexecute() {
-                SetAndLoad(track, slotIndex, oldUid, oldId);
+                SetAndLoad(track, slotIndex, oldUid, oldId,state);
             }
 
             public override string ToString() => $"VST slot {track.TrackName}[{slotIndex}] → {newUid}";
@@ -284,6 +285,7 @@ namespace OpenUtau.Core {
                 var sb = slots[slotB];
                 (sa.PluginUid, sb.PluginUid) = (sb.PluginUid, sa.PluginUid);
                 (sa.InstanceId, sb.InstanceId) = (sb.InstanceId, sa.InstanceId);
+                (sa.ParameterValues, sb.ParameterValues) = (sb.ParameterValues, sa.ParameterValues);
                 (sa.StateData, sb.StateData) = (sb.StateData, sa.StateData);
                 (sa.Bypassed, sb.Bypassed) = (sb.Bypassed, sa.Bypassed);
 
@@ -322,11 +324,12 @@ namespace OpenUtau.Core {
 
         // ── helpers ───────────────────────────────────────────────
 
-        static void SetAndLoad(UTrack track, int slotIndex, string newUid, Guid id) {
+        static void SetAndLoad(UTrack track, int slotIndex, string newUid, Guid id, TrackMixCommand.InactiveState state) {
             while (track.VstSlots.Count <= slotIndex)
                 track.VstSlots.Add(new VstPluginSlot(track.VstSlots.Count));
             if (slotIndex >= track.VstSlots.Count) return;
             var slot = track.VstSlots[slotIndex];
+            state.SwapValues(slot);
             slot.InstanceId = id;
             slot.PluginUid = newUid;
             if (!string.IsNullOrEmpty(newUid)) {
