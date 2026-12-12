@@ -1,6 +1,14 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <ResourceDictionary.ThemeDictionaries>
     <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="Next.Channel" Color="#F4F4F4"/>
+      <SolidColorBrush x:Key="Next.ChannelSelected" Color="#E3E8EB"/>
+      <SolidColorBrush x:Key="Next.ChannelAccent" Color="#345B72"/>
+      <SolidColorBrush x:Key="Next.MeterWell" Color="#D4D4D4"/>
+      <SolidColorBrush x:Key="Next.MeterLevel" Color="#4F7656"/>
+      <SolidColorBrush x:Key="Next.Fader" Color="#D0D0D0"/>
+      <SolidColorBrush x:Key="Next.FaderSlot" Color="#B6B6B6"/>
+      <SolidColorBrush x:Key="Next.FaderGrip" Color="#414141"/>
       <SolidColorBrush x:Key="Next.TrackHeader" Color="#F4F4F4"/>
       <SolidColorBrush x:Key="Next.TrackSelected" Color="#E1E7EB"/>
       <SolidColorBrush x:Key="Next.TrackButton" Color="#E3E3E3"/>
@@ -32,6 +40,14 @@
       <SolidColorBrush x:Key="Next.Back" Color="#D7D7D4"/>
     </ResourceDictionary>
     <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="Next.Channel" Color="#3B3B3B"/>
+      <SolidColorBrush x:Key="Next.ChannelSelected" Color="#494949"/>
+      <SolidColorBrush x:Key="Next.ChannelAccent" Color="#AEBFCC"/>
+      <SolidColorBrush x:Key="Next.MeterWell" Color="#202020"/>
+      <SolidColorBrush x:Key="Next.MeterLevel" Color="#9FAF9E"/>
+      <SolidColorBrush x:Key="Next.Fader" Color="#CDCDCD"/>
+      <SolidColorBrush x:Key="Next.FaderSlot" Color="#171717"/>
+      <SolidColorBrush x:Key="Next.FaderGrip" Color="#333333"/>
       <SolidColorBrush x:Key="Next.TrackHeader" Color="#303030"/>
       <SolidColorBrush x:Key="Next.TrackSelected" Color="#3A3A3A"/>
       <SolidColorBrush x:Key="Next.TrackButton" Color="#414141"/>
