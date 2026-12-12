@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Linq;
+using Avalonia.VisualTree;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -94,6 +96,48 @@ public class NextEditorTests : IDisposable {
         Assert.ThrowsAny<Exception>(() => session.Load(new[] { Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".utv") }));
         Assert.Same(current, doc.Project);
         Assert.Single(session.Snapshot().Clips);
+    }
+
+    [AvaloniaFact]
+    public async Task PreviewHostUsesIndependentSavePromptAndStopsOnClose() {
+        bool oldRecovery = doc.EnableUtvRecovery;
+        var host = new NextEditorHost(null, true);
+        var window = host.Window;
+        window.Show();
+        try {
+            Assert.True(doc.EnableUtvRecovery);
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+            var prompt = Assert.Single(window.OwnedWindows);
+            Assert.IsType<Window>(prompt);
+            Assert.Equal(3, prompt.GetVisualDescendants().OfType<Button>().Count(b => b.Parent is StackPanel));
+            prompt.Close();
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            Assert.True(window.IsVisible);
+            Assert.Single(doc.Project.parts);
+        } finally {
+            foreach (var prompt in window.OwnedWindows.ToArray()) prompt.Close(Decision.Cancel);
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+            foreach (var prompt in window.OwnedWindows.ToArray()) prompt.Close(Decision.No);
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+        }
+        Assert.False(window.IsVisible);
+        Assert.Equal(oldRecovery, doc.EnableUtvRecovery);
+    }
+
+    [AvaloniaFact]
+    public void SeekAndStopUseProjectTempoWithoutWritingUndoHistory() {
+        var session = new NextProjectSession();
+        session.Load();
+        int tick = session.BarStart(1);
+        session.Seek(tick);
+        Assert.Equal(tick, session.Position().Tick);
+        Assert.Equal(1, session.Position().Bar);
+        session.Stop();
+        Assert.Equal(0, session.Position().Tick);
+        Assert.False(session.Dirty);
     }
 
     public void Dispose() {

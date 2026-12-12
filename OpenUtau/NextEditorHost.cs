@@ -2,12 +2,10 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using Avalonia.Threading;
-using OpenUtau.App.Views;
 using OpenUtau.Core;
 using OpenUtau.Core.Format;
 using OpenUtau.Core.Util;
 using UTvTU.Next.Editor;
-using static OpenUtau.App.Views.MessageBox;
 using static OpenUtau.App.ThemeManager;
 
 namespace OpenUtau.App;
@@ -46,9 +44,14 @@ internal sealed class NextEditorHost : ICmdSubscriber {
     public void OnNext(UCommand cmd, bool isUndo) {
         if (cmd is ErrorMessageNotification error) {
             Dispatcher.UIThread.Post(async () => {
-                if (Window.IsVisible) await ShowError(Window, error.e);
+                if (Window.IsVisible) await Report(error.e);
             });
         }
+    }
+
+    Task Report(Exception error) {
+        Serilog.Log.Error(error, "NEXT editor operation failed");
+        return EditorPrompt.Show(Window, GetString, GetString("errors.caption"), error.Message, PromptKind.Notice);
     }
 
     async Task<bool> Handle(FileAction action) {
@@ -62,10 +65,10 @@ internal sealed class NextEditorHost : ICmdSubscriber {
                 if (paths == null || paths.Length == 0) return false;
             }
             if (session.Dirty) {
-                var answer = await Show(Window, GetString("dialogs.exitsave.message"), GetString("dialogs.exitsave.caption"),
-                    MessageBoxButtons.YesNoCancel);
-                if (answer != MessageBoxResult.No &&
-                    (answer != MessageBoxResult.Yes || !await Save(false) || session.Dirty)) return false;
+                var answer = await EditorPrompt.Show(Window, GetString, GetString("dialogs.exitsave.message"), GetString("dialogs.exitsave.caption"),
+                    PromptKind.SaveChanges);
+                if (answer != Decision.No &&
+                    (answer != Decision.Yes || !await Save(false) || session.Dirty)) return false;
             }
             if (action != FileAction.Close) {
                 session.Load(paths);
@@ -73,7 +76,7 @@ internal sealed class NextEditorHost : ICmdSubscriber {
             }
             return true;
         } catch (Exception error) {
-            await ShowError(Window, error);
+            await Report(error);
             return false;
         }
     }
@@ -88,15 +91,15 @@ internal sealed class NextEditorHost : ICmdSubscriber {
         }
         if (!Current() || string.IsNullOrEmpty(file)) return false;
         bool overwrite = !string.Equals(file, project.FilePath, StringComparison.OrdinalIgnoreCase) && File.Exists(file);
-        if (overwrite && (await Show(Window, string.Format(GetString("project.replace"), file),
-                GetString("menu.file.saveas"), MessageBoxButtons.YesNo) != MessageBoxResult.Yes || !Current())) return false;
+        if (overwrite && (await EditorPrompt.Show(Window, GetString, string.Format(GetString("project.replace"), file),
+                GetString("menu.file.saveas"), PromptKind.Confirm) != Decision.Yes || !Current())) return false;
         bool partial = false;
         if (IsUtv(file)) {
             var counts = doc.GetUtvCopyCounts();
             partial = counts.Omitted > 0;
             if (partial) {
                 var warning = string.Format(GetString("utv.save.partial"), counts.Omitted, counts.Undo, counts.Redo);
-                if (await Show(Window, warning, "UTV", MessageBoxButtons.YesNo) != MessageBoxResult.Yes ||
+                if (await EditorPrompt.Show(Window, GetString, warning, "UTV", PromptKind.Confirm) != Decision.Yes ||
                     !Current() || counts != doc.GetUtvCopyCounts()) return false;
             }
         }
