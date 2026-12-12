@@ -12,6 +12,8 @@ using static UTvTU.Next.Controls.NextControls;
 
 namespace UTvTU.Next.Editor;
 
+public enum EditorPage { Arrangement, Piano, Mixer }
+
 public partial class EditorWindow : Window {
     readonly IProjectSession session;
     readonly Func<FileAction, Task<bool>> files;
@@ -22,6 +24,11 @@ public partial class EditorWindow : Window {
     readonly TextBlock zoom = Label("100%", 13);
     Arrangement song = null!;
     bool busy, closing;
+    public EditorPage CurrentPage { get; private set; }
+    public Action<EditorPage, int?>? Navigate { get; set; }
+    public Action<int, int>? CreatePart { get; set; }
+    public Action? FinishInput { get; set; }
+    string caption = "";
     double scale = .065;
 
     public EditorWindow(IProjectSession session, Func<FileAction, Task<bool>> files, Func<string, string> text) {
@@ -33,6 +40,20 @@ public partial class EditorWindow : Window {
         parts = new ArrangementLayer(session, false);
         Ruler.Content = bars;
         Lanes.Children.Insert(0, parts);
+        Lanes.DoubleTapped += (_, e) => {
+            if (busy || CurrentPage != EditorPage.Arrangement) return;
+            var at = e.GetPosition(Lanes);
+            int track = (int)(at.Y / ArrangementLayer.Lane);
+            if (track >= song.Tracks.Count) return;
+            int tick = (int)(at.X / scale);
+            for (int i = song.Clips.Count - 1; i >= 0; i--) {
+                var clip = song.Clips[i];
+                if (clip.Track != track || tick < clip.Position || tick >= clip.Position + clip.Duration) continue;
+                if (!clip.Audio) Navigate?.Invoke(EditorPage.Piano, i);
+                return;
+            }
+            CreatePart?.Invoke(track, tick);
+        };
         Timeline.ScrollChanged += (_, _) => Sync();
         Timeline.SizeChanged += (_, _) => LayoutSong();
         Strips.PointerWheelChanged += (_, e) => {
@@ -78,6 +99,45 @@ public partial class EditorWindow : Window {
             }
         };
         Refresh();
+        DrawTabs();
+    }
+
+    void DrawTabs() {
+        Tabs.Children.Clear();
+        PartActions.Children.Clear();
+        void Tab(EditorPage page, string key) {
+            var title = text(key);
+            bool selected = CurrentPage == page;
+            var button = ActionButton(title, Label(title, 13, FontWeight.SemiBold, selected ? "Next.OnPrimary" : "Next.Ink"),
+                118, 32, () => { if (!busy && CurrentPage != page) Navigate?.Invoke(page, null); },
+                9, selected ? ButtonKind.Primary : ButtonKind.Plain);
+            Tabs.Children.Add(button);
+        }
+        Tab(EditorPage.Arrangement, "view.workspace");
+        Tab(EditorPage.Piano, "view.pianoroll");
+        Tab(EditorPage.Mixer, "view.mixer");
+        if (CurrentPage == EditorPage.Arrangement) {
+            var title = text("command.part.add");
+            PartActions.Children.Add(ActionButton(title, Label("＋  " + title, 13), 140, 32,
+                () => CreatePart?.Invoke(0, session.Position().Tick)));
+        }
+    }
+
+    public void ShowPage(EditorPage page, Control? panel = null) {
+        CurrentPage = page;
+        Workspace.Child = panel;
+        Workspace.IsVisible = panel != null;
+        ArrangementView.IsVisible = panel == null;
+        Zoom.IsVisible = panel == null;
+        if (panel == null) Refresh();
+        else Tick();
+        DrawTabs();
+        panel?.Focus();
+    }
+
+    public void UpdateSession() {
+        Title = Caption.Text = (session.Dirty ? "●  " : "") + caption;
+        Tick();
     }
 
     void Toggle() { session.PlayPause(); Tick(); }
@@ -91,30 +151,35 @@ public partial class EditorWindow : Window {
         else timer.Stop();
     }
 
-    internal async void Request(FileAction action) {
+    public async void Request(FileAction action) {
         if (busy || closing) return;
         busy = true;
         try {
-            if (!await files(action)) return;
+            FinishInput?.Invoke();
+            if (!await files(action)) { UpdateSession(); return; }
             if (action == FileAction.Close) {
                 closing = true;
                 Close();
                 return;
             }
-            if (action is FileAction.New or FileAction.Open) Timeline.Offset = default;
-            Refresh();
+            if (action is FileAction.New or FileAction.Open) {
+                Timeline.Offset = default;
+                ShowPage(EditorPage.Arrangement);
+            } else Refresh();
         } finally { busy = false; }
     }
 
     void Change(Edit edit, int track = -1) {
         if (busy) return;
+        FinishInput?.Invoke();
         session.Execute(edit, track);
         Refresh();
     }
 
     void Refresh() {
         song = session.Snapshot();
-        Title = Caption.Text = (session.Dirty ? "●  " : "") + song.Title + "    ·    UTvTU NEXT";
+        caption = song.Title + "    ·    UTvTU NEXT";
+        Title = Caption.Text = (session.Dirty ? "●  " : "") + caption;
         Count.Text = string.Format(text("mixer.tracks"), song.Tracks.Count);
         Status.Text = "NEXT   /   PREVIEW      ·      " + text("command.playback.playpause") + "   Space     /     " +
             text("menu.file.save") + "   Ctrl + S";
@@ -173,6 +238,7 @@ public partial class EditorWindow : Window {
         if (busy || e.Handled) return;
         if (e.KeyModifiers == KeyModifiers.Control) {
             switch (e.Key) {
+                case Key.M: Navigate?.Invoke(EditorPage.Mixer, null); break;
                 case Key.N: Request(FileAction.New); break;
                 case Key.O: Request(FileAction.Open); break;
                 case Key.S: Request(FileAction.Save); break;

@@ -1,5 +1,10 @@
 using System;
 using System.IO;
+using System.Linq;
+using OpenUtau.App.Controls;
+using OpenUtau.App.Editing;
+using OpenUtau.App.ViewModels;
+using OpenUtau.Core.Ustx;
 using System.Threading.Tasks;
 using Avalonia.Threading;
 using OpenUtau.Core;
@@ -15,12 +20,20 @@ internal sealed class NextEditorHost : ICmdSubscriber {
     readonly DocManager doc = DocManager.Inst;
     readonly DispatcherTimer autosave = new() { Interval = TimeSpan.FromSeconds(30) };
     readonly bool previousRecovery;
+    PianoRoll? piano;
+    MixerControl? mixer;
+    PlaybackViewModel? playback;
+    UVoicePart? selected;
+    bool updatePending;
     public EditorWindow Window { get; }
 
     public NextEditorHost(string[]? paths, bool demo) {
         previousRecovery = doc.EnableUtvRecovery;
         session.Load(paths, demo);
         Window = new EditorWindow(session, Handle, GetString);
+        Window.Navigate = Navigate;
+        Window.CreatePart = CreatePart;
+        Window.FinishInput = () => piano?.CancelActiveInput();
         autosave.Tick += (_, _) => doc.AutoSave();
         Window.Opened += (_, _) => {
             doc.EnableUtvRecovery = true;
@@ -31,10 +44,85 @@ internal sealed class NextEditorHost : ICmdSubscriber {
         Window.Closed += (_, _) => {
             autosave.Stop();
             doc.RemoveSubscriber(this);
+            DisposePages();
             PlaybackManager.Inst.StopPlayback();
             UtvProject.CloseRecovery(doc.Project);
             doc.EnableUtvRecovery = previousRecovery;
         };
+    }
+
+    void DisposePages() {
+        selected = null;
+        piano?.Dispose();
+        piano = null;
+        playback?.Dispose();
+        playback = null;
+        mixer?.Shutdown();
+        mixer = null;
+    }
+
+    void Navigate(EditorPage page, int? index) {
+        try {
+            piano?.CancelActiveInput();
+            if (page == EditorPage.Arrangement) {
+                Window.ShowPage(page);
+            } else if (page == EditorPage.Mixer) {
+                Window.ShowPage(page, mixer ??= new MixerControl());
+            } else {
+                var project = doc.Project;
+                var part = index.HasValue ? project.parts.ElementAtOrDefault(index.Value) as UVoicePart :
+                    selected != null && project.parts.Contains(selected) ? selected :
+                    project.parts.OfType<UVoicePart>().FirstOrDefault(p => p.position <= doc.playPosTick && p.End > doc.playPosTick)
+                    ?? project.parts.OfType<UVoicePart>().FirstOrDefault();
+                if (part == null) {
+                    _ = EditorPrompt.Show(Window, GetString, GetString("view.pianoroll"),
+                        GetString("view.pianoroll.selectpart"), PromptKind.Notice);
+                    return;
+                }
+                if (piano == null) {
+                    playback = new PlaybackViewModel();
+                    var model = new PianoRollViewModel { PlaybackViewModel = playback };
+                    try {
+                        piano = new PianoRoll(model);
+                        piano.InitializePianoRollWindowAsync();
+                    } catch {
+                        if (piano == null) model.Dispose();
+                        DisposePages();
+                        throw;
+                    }
+                }
+                selected = part;
+                Window.ShowPage(page, piano);
+                doc.ExecuteCmd(new LoadPartNotification(part, project, part.position));
+                piano.AttachExpressions();
+                piano.Focus();
+            }
+        } catch (Exception error) {
+            Window.ShowPage(EditorPage.Arrangement);
+            _ = Report(error);
+        }
+    }
+
+    void CreatePart(int track, int tick) {
+        var project = doc.Project;
+        if (track < 0 || track >= project.tracks.Count || doc.HasOpenUndoGroup) return;
+        var axis = project.timeAxis;
+        axis.TickPosToBarBeat(tick, out int bar, out _, out _);
+        int start = axis.BarBeatToTickPos(bar, 0);
+        var lane = project.parts.Where(p => p.trackNo == track).ToArray();
+        start = Math.Max(start, lane.Where(p => p.End <= tick).Select(p => p.End).DefaultIfEmpty(0).Max());
+        if (lane.Any(p => p.position <= tick && tick < p.End)) {
+            start = lane.Max(p => p.End);
+            axis.TickPosToBarBeat(start, out bar, out _, out _);
+        }
+        int end = Math.Min(axis.BarBeatToTickPos(bar + 4, 0),
+            lane.Where(p => p.position > start).Select(p => p.position).DefaultIfEmpty(int.MaxValue).Min());
+        if (end <= start) return;
+        var part = new UVoicePart { trackNo = track, position = start, Duration = end - start };
+        using (var gesture = new DocumentEditGesture(project, "command.part.add")) {
+            if (!gesture.Execute(new AddPartCommand(project, part))) return;
+        }
+        Navigate(EditorPage.Piano, project.parts.IndexOf(part));
     }
 
     void Remember() {
@@ -42,6 +130,18 @@ internal sealed class NextEditorHost : ICmdSubscriber {
     }
 
     public void OnNext(UCommand cmd, bool isUndo) {
+        if (cmd is not UNotification || cmd is SeekPlayPosTickNotification or LoadPartNotification) {
+            if (updatePending) return;
+            updatePending = true;
+            Dispatcher.UIThread.Post(() => {
+                updatePending = false;
+                if (!Window.IsVisible) return;
+                if (Window.CurrentPage == EditorPage.Piano && (selected == null || !doc.Project.parts.Contains(selected))) {
+                    Navigate(EditorPage.Arrangement, null);
+                }
+                Window.UpdateSession();
+            });
+        }
         if (cmd is ErrorMessageNotification error) {
             Dispatcher.UIThread.Post(async () => {
                 if (Window.IsVisible) await Report(error.e);
@@ -72,6 +172,7 @@ internal sealed class NextEditorHost : ICmdSubscriber {
             }
             if (action != FileAction.Close) {
                 session.Load(paths);
+                DisposePages();
                 Remember();
             }
             return true;

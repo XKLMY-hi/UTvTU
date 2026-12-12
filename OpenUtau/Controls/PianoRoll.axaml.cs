@@ -577,7 +577,9 @@ namespace OpenUtau.App.Controls {
 
         void OnHidePianoRoll(object sender, RoutedEventArgs args) {
             // S5：卷帘是工作区的一个视图，「隐藏卷帘」= 回工作台视图（不再是折叠停靠行）
-            if (RootWindow.DataContext is MainWindowViewModel mwvm) {
+            if (RootWindow is UTvTU.Next.Editor.EditorWindow editor) {
+                editor.Navigate?.Invoke(UTvTU.Next.Editor.EditorPage.Arrangement, null);
+            } else if (RootWindow.DataContext is MainWindowViewModel mwvm) {
                 mwvm.ViewSwitcher.SwitchToWorkspace();
             }
         }
@@ -1921,7 +1923,7 @@ namespace OpenUtau.App.Controls {
                     break;
                 case Key.F4:
                     if (isAlt) {
-                        if (RootWindow is PianoRollDetachedWindow) {
+                        if (RootWindow is PianoRollDetachedWindow or UTvTU.Next.Editor.EditorWindow) {
                             // S5：关分离窗口 = 控件收回视图区（由窗口 OnClosed → ReturnToHost 完成）
                             RootWindow.Close();
                         }
@@ -2272,7 +2274,8 @@ namespace OpenUtau.App.Controls {
                         return true;
                     }
                     if (isCtrl) {
-                        _ = MainWindow?.Save();
+                        if (RootWindow is UTvTU.Next.Editor.EditorWindow editor) editor.Request(UTvTU.Next.Editor.FileAction.Save);
+                        else _ = MainWindow?.Save();
                         return true;
                     }
                     // solo

@@ -140,6 +140,41 @@ public class NextEditorTests : IDisposable {
         Assert.False(session.Dirty);
     }
 
+    [AvaloniaFact]
+    public async Task TabsEditRealPartsAndShareMixerHistory() {
+        var host = new NextEditorHost(null, false);
+        var window = host.Window;
+        window.Show();
+        try {
+            window.CreatePart!(0, 0);
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(EditorPage.Piano, window.CurrentPage);
+            var piano = Assert.IsType<OpenUtau.App.Controls.PianoRoll>(window.Workspace.Child);
+            Assert.Same(Assert.Single(doc.Project.parts), piano.ViewModel.NotesViewModel.Part);
+            Assert.NotNull(piano.ViewModel.PlaybackViewModel);
+            window.Navigate!(EditorPage.Mixer, null);
+            window.UpdateLayout();
+            var mixer = Assert.IsType<OpenUtau.App.Controls.MixerControl>(window.Workspace.Child);
+            mixer.ViewModel.AddTrack();
+            window.Navigate(EditorPage.Arrangement, null);
+            Assert.Equal(3, window.Headers.Children.Count);
+            window.Navigate(EditorPage.Piano, 0);
+            Assert.Same(piano, window.Workspace.Child);
+            doc.Undo();
+            doc.Undo();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Empty(doc.Project.parts);
+            Assert.Equal(EditorPage.Arrangement, window.CurrentPage);
+        } finally {
+            foreach (var prompt in window.OwnedWindows.ToArray()) prompt.Close(Decision.Cancel);
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+            foreach (var prompt in window.OwnedWindows.ToArray()) prompt.Close(Decision.No);
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+        }
+    }
+
     public void Dispose() {
         doc.ExecuteCmd(new LoadProjectNotification(before));
         doc.Recovered = recovered;
