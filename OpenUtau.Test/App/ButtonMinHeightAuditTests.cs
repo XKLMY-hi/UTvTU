@@ -23,13 +23,13 @@ namespace OpenUtau.Test.App {
     /// </summary>
     [Collection("Theme")]
     public class ButtonMinHeightAuditTests {
-        /// <summary>陷阱本体：裸 Button 声明 20 高，实际渲染 32（主题 MinHeight 顶掉）。</summary>
+        /// <summary>陷阱本体：裸 Button 声明 20 高，实际渲染 40（主题 MinHeight 顶掉）。</summary>
         [AvaloniaFact]
-        public void TrapIsReal_PlainButton_Declared20_Renders32() {
+        public void TrapIsReal_PlainButton_Declared20_Renders40() {
             var button = new Button { Content = "x", Height = 20, Width = 40 };
             MixerGeometryTests.InWindow(button, 200, 200, () => {
-                Assert.Equal(32, button.MinHeight);          // 主题值（诊断用，不是判据）
-                Assert.Equal(32, button.Bounds.Height);      // ← 判据：像素
+                Assert.Equal(40, button.MinHeight);          // 主题值（诊断用，不是判据）
+                Assert.Equal(40, button.Bounds.Height);      // ← 判据：像素
             });
         }
 

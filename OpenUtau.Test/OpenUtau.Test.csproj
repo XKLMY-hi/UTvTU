@@ -55,7 +55,7 @@
     <None Include="..\OpenUtau\Views\RenderWindow.axaml" Link="Views\RenderWindow.axaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\OpenUtau\App.axaml" Link="App.axaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\OpenUtau\Styles\Md3Controls.axaml" Link="Styles\Md3Controls.axaml" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\OpenUtau\Styles\DawControls.axaml" Link="Styles\DawControls.axaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\UTvTU.DawUI\Themes\DawControls.axaml" Link="Styles\DawControls.axaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\OpenUtau\Styles\WorkspacePages.axaml" Link="Styles\WorkspacePages.axaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\OpenUtau\Styles\RenderWorkspace.axaml" Link="Styles\RenderWorkspace.axaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\OpenUtau\Styles\WorkspaceShell.axaml" Link="Styles\WorkspaceShell.axaml" CopyToOutputDirectory="PreserveNewest" />
@@ -74,8 +74,8 @@
          基准 = 生成器产物 .opencode/design/welcome-waveform/waveform-b.xaml（单一来源，可重生成）。 -->
     <None Include="..\OpenUtau\Assets\WelcomeWaveform.axaml" Link="Assets\WelcomeWaveform.axaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\.opencode\design\welcome-waveform\waveform-b.xaml" Link="waveform\waveform-b.xaml" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\OpenUtau\Styles\Md3ControlThemes.axaml" Link="Styles\Md3ControlThemes.axaml" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\OpenUtau\Styles\Md3SelectionThemes.axaml" Link="Styles\Md3SelectionThemes.axaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\UTvTU.DawUI\Themes\Md3ControlThemes.axaml" Link="Styles\Md3ControlThemes.axaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\UTvTU.DawUI\Themes\Md3SelectionThemes.axaml" Link="Styles\Md3SelectionThemes.axaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\OpenUtau\Styles\Md3Transitions.axaml" Link="Styles\Md3Transitions.axaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\OpenUtau\Controls\TrackHeader.axaml" Link="Controls\TrackHeader.axaml" CopyToOutputDirectory="PreserveNewest" />
     <!-- W45/S1′：轨头动作条契约要断言"两处入口复用同一个处理器" ⇒ 需要 .axaml.cs 原文（同 MainWindow.axaml.cs 的做法） -->

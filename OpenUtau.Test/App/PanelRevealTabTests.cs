@@ -388,22 +388,15 @@ namespace OpenUtau.Test.App {
                 "快捷展开 overlay 必须声明在中央区**之后**（否则被不透明中央区盖住：看不见也点不到）");
         }
 
-        /// <summary>
-        /// ② 混音台链面板那处 overlay 的契约（W44 ②）：链面板在分隔条右侧 ⇒ 标签必须
-        /// `AnchorRight=True`（贴右缘、向左展开），且**声明在混音区之后**（z 序 = 声明顺序；
-        /// 通道条滚动区不透明，声明在它前面会被盖住 ⇒ 看不见也命中不到）。
-        /// </summary>
         [Fact]
-        public void MixerControl_DeclaresChainRevealTab_AfterTheStrips_AnchoredRight() {
+        public void MixerControl_OpensSharedRackWithoutLegacySidePanel() {
             string xaml = File.ReadAllText(Path.Combine(FindRepoRoot(), "OpenUtau", "Controls", "MixerControl.axaml"));
-            int tabAt = xaml.IndexOf("x:Name=\"ChainRevealTab\"", StringComparison.Ordinal);
-            int stripsAt = xaml.IndexOf("Name=\"StripsScroll\"", StringComparison.Ordinal);
-            Assert.True(tabAt > 0, "找不到链面板的快捷展开标签");
-            Assert.True(stripsAt > 0, "找不到混音区通道条滚动区");
-            Assert.True(tabAt > stripsAt, "链面板 overlay 必须声明在通道条滚动区**之后**（否则被盖住：看不见也点不到）");
-            Assert.Contains("AnchorRight=\"True\"", xaml);
-            Assert.Contains("ExpandRequested=\"OnRevealChainPanel\"", xaml);
-            Assert.Contains("ZIndex=\"10\"", xaml);
+            var root = System.Xml.Linq.XDocument.Parse(xaml);
+            var button = Assert.Single(root.Descendants().Where(e => (string)e.Attribute("Name") == "ChainToggleBtn"));
+            Assert.Equal("OnToggleChainPanel",(string)button.Attribute("Click"));
+            Assert.Equal("{DynamicResource rack.open}",(string)button.Attribute("Content"));
+            Assert.DoesNotContain("ChainRevealTab",xaml);
+            Assert.DoesNotContain("OnRevealChainPanel",xaml);
         }
 
         /// <summary>

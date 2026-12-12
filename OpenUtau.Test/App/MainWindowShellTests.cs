@@ -27,8 +27,8 @@ namespace OpenUtau.Test.App {
             Assert.Contains("Width=\"{Binding #TracksPanelSplitter.PanelWidth}\"", xaml);
             Assert.Contains("Width=\"{Binding #LibraryPanelSplitter.PanelWidth}\"", xaml);
             Assert.Contains("IsVisible=\"{Binding #LibraryPanelSplitter.PanelShown}\"", xaml);
-            // 素材库内部：表头 44 / 页签 40 / 内容
-            Assert.Contains("RowDefinitions=\"40,36,*\"", xaml);
+            // 素材库内部：表头 48 / 页签 44 / 内容
+            Assert.Contains("RowDefinitions=\"48,44,*\"", xaml);
             // 编排区标尺 34（与轨道头表头同高）
             Assert.Contains("<RowDefinition Height=\"34\"/>", xaml);
         }

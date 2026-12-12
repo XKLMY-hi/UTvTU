@@ -311,17 +311,19 @@ namespace OpenUtau.Test.App {
             var btn = new Avalonia.Controls.Button();
             win.Content = btn;
             win.Show();
-            btn.ApplyTemplate();
-            Assert.Equal(new CornerRadius(8), btn.CornerRadius);
-            Assert.True(double.IsNaN(btn.Height), $"按钮高度应由 Padding/MinHeight 决定，实际 {btn.Height}");
-            Assert.Equal(new Thickness(14, 6, 14, 6), btn.Padding);
-            Assert.Equal(32, btn.MinHeight);
-            // SukiOverrides 收敛层：字体归 Plus 令牌（HarmonyOS 13px）
-            Assert.Equal(13, btn.FontSize);
-            Assert.Equal("HarmonyOS Sans SC", btn.FontFamily.Name);
-            // MD3：描边走 outline-variant、文字走 on-surface（同一套颜色池）
-            Assert.Equal(ColorPool.Current.Color(Md3Role.OnSurface),
-                Assert.IsAssignableFrom<ISolidColorBrush>(btn.Foreground).Color);
+            try {
+                btn.ApplyTemplate();
+                Assert.Equal(new CornerRadius(999), btn.CornerRadius);
+                Assert.True(double.IsNaN(btn.Height));
+                Assert.Equal(new Thickness(24,0,24,0), btn.Padding);
+                Assert.Equal(40, btn.MinHeight);
+                Assert.Equal(13, btn.FontSize);
+                Assert.Equal("HarmonyOS Sans SC", btn.FontFamily.Name);
+                Assert.Equal(ColorPool.Current.Color(Md3Role.Outline),
+                    Assert.IsAssignableFrom<ISolidColorBrush>(btn.BorderBrush).Color);
+                Assert.Equal(ColorPool.Current.Color(Md3Role.Primary),
+                    Assert.IsAssignableFrom<ISolidColorBrush>(btn.Foreground).Color);
+            } finally { win.Close(); }
         }
 
         /// <summary>ChangePianorollColor 不破坏任何投影键。</summary>

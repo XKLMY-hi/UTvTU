@@ -14,7 +14,11 @@ namespace OpenUtau.App;
 public class WindowSukiProbeTests {
     [AvaloniaFact]
     public void WindowEx_IsNativeWindow_NotSukiWindow() {
-        var win = new LoadingWindow();
+        var tool = new LoadingWindow();
+        Assert.IsAssignableFrom<WorkspaceToolView>(tool);
+        tool.Show();
+        var win = tool.WindowHost;
+        tool.Close();
         Assert.IsAssignableFrom<WindowEx>(win);
         Assert.False(win.GetType().GetProperties().Any(p => p.DeclaringType?.Namespace?.StartsWith("SukiUI") == true),
             "窗口不应再依赖 SukiUI");

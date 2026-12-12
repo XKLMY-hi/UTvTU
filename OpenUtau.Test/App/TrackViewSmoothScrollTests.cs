@@ -123,8 +123,8 @@ namespace OpenUtau.Test.App {
         [AvaloniaFact]
         public void TransportIcons_AreExplicitlySizedAndCentered() {
             string xaml = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Views", "MainWindow.axaml"));
-            // 运输条五个图标各自显式定尺（16×16）并等比缩放居中
-            foreach (string icon in new[] { "icon-skip-back", "icon-play", "icon-pause", "icon-skip-forward", "icon-metronome" }) {
+            // 运输条四个静态图标各自显式定尺（16×16）并等比缩放居中
+            foreach (string icon in new[] { "icon-skip-back", "icon-pause", "icon-skip-forward", "icon-metronome" }) {
                 string line = FindIconLine(xaml, icon);
                 Assert.Contains("Width=\"16\"", line);
                 Assert.Contains("Height=\"16\"", line);
@@ -138,6 +138,10 @@ namespace OpenUtau.Test.App {
             var transport = XDocument.Parse(xaml).Descendants()
                 .Single(e => (string)e.Attribute(names + "Name") == "TransportGroup");
             Assert.Null(transport.Attribute("Width"));
+            var play = Assert.Single(transport.Descendants().Where(e => e.Name.LocalName == "PlayPauseButton"));
+            Assert.Equal("TransportPlay",(string)play.Attribute(names+"Name"));
+            Assert.Equal("{Binding PlaybackViewModel.IsPlaying}",(string)play.Attribute("IsPlaying"));
+            Assert.Equal("OnPlayOrPause",(string)play.Attribute("Click"));
         }
 
         private static string FindIconLine(string xaml, string iconKey) {

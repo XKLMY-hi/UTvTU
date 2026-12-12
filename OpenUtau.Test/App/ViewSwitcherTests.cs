@@ -39,7 +39,7 @@ namespace OpenUtau.Test.App {
             Assert.Contains("<Style Selector=\"Button.viewTab\">", xaml);
             Assert.Contains("<Setter Property=\"Height\" Value=\"36\"/>", xaml);
             Assert.Contains("<Setter Property=\"Padding\" Value=\"12,0\"/>", xaml);
-            Assert.Contains("<Setter Property=\"FontSize\" Value=\"11\"/>", xaml);
+            Assert.Contains("<Setter Property=\"FontSize\" Value=\"{DynamicResource Md3TypeLabelSmall}\"/>", xaml);
             Assert.Contains("<Setter Property=\"FontWeight\" Value=\"SemiBold\"/>", xaml);
             // 颜色只取 md3.*（无硬编码色值）
             Assert.Contains("Button.viewTab.selected", xaml);
@@ -97,8 +97,11 @@ namespace OpenUtau.Test.App {
             // 编排区几何恒定：只有 标尺 34 / 横滚 16 / 内容 * 三行
             Assert.Contains("<RowDefinition Height=\"34\"/>", xaml);
             Assert.Contains("<RowDefinition Height=\"16\"/>", xaml);
+            var splitter = Assert.Single(System.Xml.Linq.XDocument.Parse(xaml).Descendants()
+                .Where(e => e.Name.LocalName == "GridSplitter"));
+            Assert.Equal("ContextToolSplitter",(string)splitter.Attribute("Name"));
             foreach (string gone in new[] {
-                "PianoRollRow", "ResizeTooltip", "GridSplitter", "OnMixerSplitterPressed",
+                "PianoRollRow", "ResizeTooltip", "OnMixerSplitterPressed",
                 "RowDefinition Height=\"3*\"", "IsVisible=\"{Binding ShowPianoRoll}\"",
                 "IsVisible=\"{Binding ShowMixer}\"", "PianoRollMinHeight", "MixerMinHeight",
             }) {

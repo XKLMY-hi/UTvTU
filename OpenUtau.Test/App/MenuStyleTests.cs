@@ -26,7 +26,7 @@ namespace OpenUtau.Test.App {
         public void MenuItems_HoverUsesMd3_RoundedFill() {
             string xaml = ReadStyles("Md3Menus.axaml");
             // 圆角填充式高光 + md3 角色色（旧 Plus 令牌不再用于菜单）
-            Assert.Contains("Border x:Name=\"PART_Item\" Background=\"Transparent\" CornerRadius=\"8\"", xaml);
+            Assert.Contains("Border x:Name=\"PART_Item\" Background=\"Transparent\" CornerRadius=\"{DynamicResource Md3ShapeSmall}\"", xaml);
             Assert.Contains("^:pointerover /template/ Border#PART_Item", xaml);
             Assert.Contains("md3.surface-container-highest", xaml);
             Assert.DoesNotContain("PlusBrushSurfaceHover", xaml);
@@ -40,7 +40,7 @@ namespace OpenUtau.Test.App {
             string xaml = ReadStyles("Md3Menus.axaml");
             Assert.Contains("md3.surface-container-high", xaml);
             Assert.Contains("md3.outline-variant", xaml);
-            Assert.Contains("CornerRadius=\"12\"", xaml);
+            Assert.Contains("CornerRadius=\"{DynamicResource Md3ShapeMedium}\"", xaml);
             // 淡入走动效接口（挂载即播），不再手搓 KeyFrame 秒数
             // 浮层淡入改由 Styles/Md3Transitions.axaml 的 Border.menuPopup 动画提供（框架 Animation）
             string transitions = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Styles", "Md3Transitions.axaml"));

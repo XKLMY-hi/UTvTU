@@ -82,9 +82,9 @@ namespace OpenUtau.Test.App {
             Assert.Contains("<Style Selector=\"Button.navItem TextBlock\">", xaml);
             Assert.Contains("<Style Selector=\"Button.navItem.selected TextBlock\">", xaml);
             Match size = Regex.Match(xaml,
-                "<Style Selector=\"Button.navItem TextBlock\">\\s*<Setter Property=\"FontSize\" Value=\"(\\d+)\"/>");
+                "<Style Selector=\"Button.navItem TextBlock\">\\s*<Setter Property=\"FontSize\" Value=\"\\{DynamicResource (Md3TypeBodyLarge)\\}\"/>");
             Assert.True(size.Success, "导航项子 TextBlock 未显式声明字号");
-            Assert.Equal("14", size.Groups[1].Value);
+            Assert.Equal("Md3TypeBodyLarge", size.Groups[1].Value);
             Match color = Regex.Match(xaml,
                 "<Style Selector=\"Button.navItem.selected TextBlock\">\\s*<Setter Property=\"Foreground\" Value=\"\\{DynamicResource md3\\.([a-z-]+)\\}\"/>");
             Assert.True(color.Success, "选中态子 TextBlock 未显式声明前景色");
