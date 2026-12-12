@@ -102,7 +102,14 @@ namespace OpenUtau.App {
             Log.Information("Initializing theme.");
             try {
                 CustomTheme.ListThemes();
-                await OudepLoaderRegistry.LoadAllAsync();
+                var packages = OudepLoaderRegistry.LoadAllAsync();
+                // Controls can mount before package discovery finishes. Supply a
+                // built-in palette immediately, then apply the final package resources.
+                if (!packages.IsCompleted) {
+                    var preferred = Core.Util.Preferences.Default.ThemeName;
+                    ThemeManager.Apply(preferred == "Light" ? "Light" : "Dark");
+                }
+                await packages;
             } catch (Exception e) {
                 Log.Error(e, "Failed to load themes from packages.");
             }
