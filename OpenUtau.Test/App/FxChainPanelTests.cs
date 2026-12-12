@@ -166,11 +166,23 @@ namespace OpenUtau.Test.App {
         }
         [AvaloniaFact]
         public void MixerDevotesOnlyTwoColumnsToChannelsAndMaster() {
-            var mixer = new MixerControl(); var window = Host(mixer, 800, 450);
+            Track.MixFx = new UMixFx { Enabled = true };
+            var mixer = new MixerControl(); var window = Host(mixer, 1200, 760);
             try {
                 var body = mixer.GetVisualDescendants().OfType<Grid>().First(g => g.Name == "MixerBody");
                 Assert.Equal(2, body.ColumnDefinitions.Count);
-                Assert.Empty(mixer.GetVisualDescendants().OfType<FxChainPanel>());
+                var rack = Assert.Single(mixer.GetVisualDescendants().OfType<FxChainPanel>());
+                Assert.Same(Track, rack.Track);
+                Assert.Equal(3, rack.ViewModel.Rows.Count);
+                Assert.Single(Cards(rack));
+                var strip = Assert.Single(mixer.GetVisualDescendants().OfType<MixerTrackStrip>());
+                Assert.Equal("EQ", ((TextBlock)strip.EffectsButton.Content!).Text);
+                Assert.Equal("Compressor", ((TextBlock)strip.Insert2.Content!).Text);
+                var list = rack.GetVisualDescendants().OfType<ListBox>().Single(x => x.Name == "EffectList");
+                list.SelectedIndex = 1;
+                Pump();
+                Assert.Same(rack.ViewModel.Rows[1], Assert.Single(Cards(rack)).DataContext);
+                Assert.Equal(mixer.MasterStripControl.FaderBox.Bounds.Height, strip.FaderBox.Bounds.Height, 1);
                 Assert.Single(mixer.GetVisualDescendants().OfType<Button>().Where(b => b.Name == "EffectsButton"));
             } finally { window.Close(); mixer.Shutdown(); }
         }

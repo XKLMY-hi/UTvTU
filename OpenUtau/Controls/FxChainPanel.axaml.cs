@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using System;
 using System.Threading;
 using System.Linq;
@@ -51,6 +52,28 @@ namespace OpenUtau.App.Controls {
 
         /// <summary>面板 ViewModel（测试与宿主都从这里读链行）。</summary>
         public FxChainViewModel ViewModel { get; }
+
+        internal void SelectSlot(int index) {
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => {
+                if (shutdown || !IsVisible) return;
+                if (index >= ViewModel.Rows.Count) {
+                    OnAddClick(AddButton, new RoutedEventArgs());
+                } else if (RackScroll.GetVisualDescendants().OfType<ListBox>().FirstOrDefault() is { } list) {
+                    list.SelectedIndex = index;
+                }
+            }, Avalonia.Threading.DispatcherPriority.Loaded);
+        }
+
+        internal void UseMixerLayout() {
+            // 用同一个效果链模型和编辑器，仅实例化当前行的参数面板。
+            RackScroll.HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled;
+            RackScroll.VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto;
+            RackScroll.Content = new ContentControl {
+                ContentTemplate = (Avalonia.Controls.Templates.IDataTemplate)Resources["MixerRack"]!,
+                Content = ViewModel,
+                HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+            };
+        }
 
         /// <summary>当前选中轨道。</summary>
         public UTrack? Track {

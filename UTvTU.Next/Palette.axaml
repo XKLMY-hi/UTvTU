@@ -2,9 +2,12 @@
   <ResourceDictionary.ThemeDictionaries>
     <ResourceDictionary x:Key="Light">
       <SolidColorBrush x:Key="Next.LibrarySelected" Color="#DCE6EB"/>
-      <SolidColorBrush x:Key="Next.Channel" Color="#F4F4F4"/>
-      <SolidColorBrush x:Key="Next.ChannelSelected" Color="#E3E8EB"/>
+      <SolidColorBrush x:Key="Next.Channel" Color="#E4E4E4"/>
+      <SolidColorBrush x:Key="Next.ChannelSelected" Color="#F4F4F4"/>
       <SolidColorBrush x:Key="Next.ChannelAccent" Color="#345B72"/>
+      <SolidColorBrush x:Key="Next.Insert" Color="#FAFAFA"/>
+      <SolidColorBrush x:Key="Next.MixButton" Color="#CDCDCD"/>
+      <SolidColorBrush x:Key="Next.PanDial" Color="#EEEEEE"/>
       <SolidColorBrush x:Key="Next.MeterWell" Color="#D4D4D4"/>
       <SolidColorBrush x:Key="Next.MeterLevel" Color="#4F7656"/>
       <SolidColorBrush x:Key="Next.Fader" Color="#D0D0D0"/>
@@ -42,9 +45,12 @@
     </ResourceDictionary>
     <ResourceDictionary x:Key="Dark">
       <SolidColorBrush x:Key="Next.LibrarySelected" Color="#434A4E"/>
-      <SolidColorBrush x:Key="Next.Channel" Color="#3B3B3B"/>
-      <SolidColorBrush x:Key="Next.ChannelSelected" Color="#494949"/>
+      <SolidColorBrush x:Key="Next.Channel" Color="#303030"/>
+      <SolidColorBrush x:Key="Next.ChannelSelected" Color="#3B3B3B"/>
       <SolidColorBrush x:Key="Next.ChannelAccent" Color="#AEBFCC"/>
+      <SolidColorBrush x:Key="Next.Insert" Color="#252525"/>
+      <SolidColorBrush x:Key="Next.MixButton" Color="#494949"/>
+      <SolidColorBrush x:Key="Next.PanDial" Color="#414141"/>
       <SolidColorBrush x:Key="Next.MeterWell" Color="#202020"/>
       <SolidColorBrush x:Key="Next.MeterLevel" Color="#9FAF9E"/>
       <SolidColorBrush x:Key="Next.Fader" Color="#CDCDCD"/>

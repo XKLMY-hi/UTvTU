@@ -1,4 +1,54 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="using:OpenUtau.App.Controls" x:Class="OpenUtau.App.Controls.FxChainPanel" DragDrop.AllowDrop="True">
+  <UserControl.Resources>
+    <DataTemplate x:Key="MixerRack">
+      <StackPanel Spacing="10">
+        <ListBox Name="EffectList" ItemsSource="{Binding Rows}" AutoScrollToSelectedItem="False"
+                 Background="Transparent" BorderThickness="0" SelectionMode="AlwaysSelected"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+          <ListBox.Styles>
+            <Style Selector="ListBoxItem">
+              <Setter Property="Margin" Value="0,2"/>
+              <Setter Property="Padding" Value="0"/>
+              <Setter Property="Background" Value="{DynamicResource Next.StudioTool}"/>
+              <Setter Property="Template">
+                <ControlTemplate>
+                  <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="9,5">
+                    <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"
+                                      HorizontalContentAlignment="Stretch"/>
+                  </Border>
+                </ControlTemplate>
+              </Setter>
+            </Style>
+            <Style Selector="ListBoxItem:selected">
+              <Setter Property="Background" Value="{DynamicResource Next.LibrarySelected}"/>
+            </Style>
+          </ListBox.Styles>
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <Grid ColumnDefinitions="20,30,*" Height="38" ColumnSpacing="5">
+                <TextBlock Text="{Binding Order}" VerticalAlignment="Center" Foreground="{DynamicResource Next.StudioMuted}" FontSize="10"/>
+                <Button Grid.Column="1" Theme="{StaticResource DawButtonTheme}" Command="{Binding TogglePowerCommand}"
+                        Width="28" Height="28" CornerRadius="5" Content="⏻" AutomationProperties.Name="{Binding Name}"
+                        Background="{DynamicResource Next.Insert}" Foreground="{DynamicResource Next.StudioText}"/>
+                <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2" Classes.bypassed="{Binding !IsPowered}">
+                  <StackPanel.Styles>
+                    <Style Selector="StackPanel.bypassed"><Setter Property="Opacity" Value="0.55"/></Style>
+                  </StackPanel.Styles>
+                  <TextBlock Text="{Binding Name}" Foreground="{DynamicResource Next.StudioText}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="12"/>
+                  <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource Next.StudioMuted}" TextTrimming="CharacterEllipsis" FontSize="10"/>
+                </StackPanel>
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <ContentControl Content="{Binding #EffectList.SelectedItem}" HorizontalContentAlignment="Center">
+          <ContentControl.ContentTemplate>
+            <DataTemplate><c:EffectRackCard Height="410"/></DataTemplate>
+          </ContentControl.ContentTemplate>
+        </ContentControl>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.Resources>
   <Border Name="ChainRoot" Background="{DynamicResource md3.surface-container-lowest}" Padding="12,8,12,10" ClipToBounds="True">
     <Grid RowDefinitions="Auto,*" RowSpacing="8">
       <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">

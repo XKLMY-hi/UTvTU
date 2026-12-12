@@ -53,6 +53,10 @@ public partial class MixerControl : UserControl
         InitializeComponent();
         InitChainPanelLayout();
         DataContext = ViewModel = new MixerViewModel();
+        MixerRackPanel.UseMixerLayout();
+        MixerRackPanel.BindSelection(ViewModel.WhenAnyValue(x => x.SelectedTrack));
+        SizeChanged += (_, _) => UpdateRackLayout();
+        UpdateRackLayout();
         RebuildStrips();
         ViewModel.Tracks.CollectionChanged += OnTracksChanged;
         // 选中轨道 → 通道条选中态（右侧链面板消费 ViewModel.SelectedTrack，见冻结接口 §1.1-2）
@@ -114,7 +118,32 @@ public partial class MixerControl : UserControl
     /// <summary>折叠键（工具行 chevron；折叠后仍常驻 ⇒ 一定能展开回来）。</summary>
     private void OnToggleChainPanel(object? sender, Avalonia.Interactivity.RoutedEventArgs e) {
         var track = ViewModel.SelectedTrack;
-        if (track != null) ViewModel.OpenMixFxCommand.Execute(track).Subscribe();
+        if (Bounds.Width < 600) {
+            if (track != null) ViewModel.OpenMixFxCommand.Execute(track).Subscribe();
+            return;
+        }
+        ChainPanel.IsCollapsed = !ChainPanel.IsCollapsed;
+        UpdateRackLayout();
+        PersistChainPanelLayout();
+    }
+
+    private void UpdateRackLayout() {
+        RackHost.IsVisible = Bounds.Width >= 600 && !ChainPanel.IsCollapsed;
+        RackHost.Width = Math.Clamp(Bounds.Width * .32, 360, 384);
+        ChainToggleBtn.Content = ThemeManager.GetString(RackHost.IsVisible ? "rack.signal" : "rack.open");
+    }
+
+    private void OnSlotClicked(int index) {
+        if (Bounds.Width < 600) {
+            if (ViewModel.SelectedTrack is { } track) ViewModel.OpenMixFxCommand.Execute(track).Subscribe();
+            return;
+        }
+        if (ChainPanel.IsCollapsed) {
+            ChainPanel.IsCollapsed = false;
+            UpdateRackLayout();
+            PersistChainPanelLayout();
+        }
+        MixerRackPanel.SelectSlot(index);
     }
 
     /// <summary>把槽状态写回 Preferences 并落盘（与 W16 同一份存储，不新增字段之外的东西）。</summary>
@@ -219,6 +248,7 @@ public partial class MixerControl : UserControl
         foreach (var child in TrackStripsPanel.Children)
             if (child is MixerTrackStrip strip) {
                 strip.Selected -= OnStripSelected;
+                strip.SlotClicked -= OnSlotClicked;
                 strip.DisposeSubscriptions();
             }
         TrackStripsPanel.Children.Clear();
@@ -230,6 +260,7 @@ public partial class MixerControl : UserControl
         {
             var strip = new MixerTrackStrip(ViewModel.Tracks[i]) { TrackIndex = i };
             strip.Selected += OnStripSelected;
+            strip.SlotClicked += OnSlotClicked;
             TrackStripsPanel.Children.Add(strip);
         }
         SyncStripSelection();
@@ -249,11 +280,13 @@ public partial class MixerControl : UserControl
         foreach (var child in TrackStripsPanel.Children) {
             if (child is MixerTrackStrip strip) {
                 strip.Selected -= OnStripSelected;
+                strip.SlotClicked -= OnSlotClicked;
                 strip.DisposeSubscriptions();
             }
         }
         TrackStripsPanel.Children.Clear();
 
+        MixerRackPanel.Shutdown();
         ViewModel.Dispose();
     }
 
