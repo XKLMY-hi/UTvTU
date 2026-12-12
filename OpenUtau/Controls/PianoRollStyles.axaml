@@ -3,36 +3,36 @@
 
 
   <Style Selector="CheckBox:checked /template/ Border#NormalRectangle">
-    <Setter Property="Background" Value="{DynamicResource SelectedTrackAccentBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource SelectedTrackAccentBrush}"/>
+    <Setter Property="Background" Value="{DynamicResource Next.Selection}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Next.Selection}"/>
   </Style>
 
   <Style Selector="c|DawIcon.filled">
-    <Setter Property="Fill" Value="{DynamicResource md3.on-surface-variant}"/>
+    <Setter Property="Fill" Value="{DynamicResource Next.StudioMuted}"/>
   </Style>
   <Style Selector="ListBoxItem.railTool:selected /template/ c|DawIcon.filled">
-    <Setter Property="Fill" Value="{DynamicResource md3.on-primary-container}"/>
+    <Setter Property="Fill" Value="{DynamicResource Next.OnSelection}"/>
   </Style>
   <Style Selector="ListBoxItem.railTool:focus-visible /template/ Border#PART_LayoutRoot,ListBoxItem.toolbar:focus-visible /template/ Border#PART_LayoutRoot">
-    <Setter Property="BorderBrush" Value="{DynamicResource md3.primary}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Next.Selection}"/>
     <Setter Property="BorderThickness" Value="1"/>
   </Style>
   <Style Selector="ListBoxItem.railTool:disabled,ListBoxItem.toolbar:disabled">
     <Setter Property="Opacity" Value="0.38"/>
   </Style>
   <Style Selector="CheckBox:checked:pointerover /template/ Border#NormalRectangle">
-    <Setter Property="Background" Value="{DynamicResource SelectedTrackAccentLightBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource SelectedTrackAccentLightBrush}"/>
+    <Setter Property="Background" Value="{DynamicResource Next.Selection}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Next.Selection}"/>
   </Style>
   <Style Selector="CheckBox:checked:pressed /template/ Border#NormalRectangle">
-    <Setter Property="Background" Value="{DynamicResource SelectedTrackAccentDarkBrush}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource SelectedTrackAccentDarkBrush}"/>
+    <Setter Property="Background" Value="{DynamicResource Next.OnSelection}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Next.OnSelection}"/>
   </Style>
 
   <Style Selector="Path.checkmenu">
     <Setter Property="IsHitTestVisible" Value="False"/>
     <Setter Property="Data" Value="M1,5 L4,8 L9,1"/>
-    <Setter Property="Stroke" Value="{DynamicResource SelectedTrackAccentBrush}"/>
+    <Setter Property="Stroke" Value="{DynamicResource Next.Selection}"/>
     <Setter Property="StrokeThickness" Value="2"/>
     <Setter Property="Width" Value="12"/>
     <Setter Property="Height" Value="12"/>
@@ -40,12 +40,12 @@
   </Style>
 
   <Style Selector="ComboBoxItem:selected /template/ ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource SelectedTrackAccentLightBrushSemi}"/>
+    <Setter Property="Background" Value="{DynamicResource Next.SelectionFill}"/>
   </Style>
 
   <Style Selector="ListBox.toolbar">
     <Setter Property="FontSize" Value="{DynamicResource Md3TypeBodySmall}"/>
-    <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundAltHighBrush}" />
+    <Setter Property="Background" Value="{DynamicResource Next.StudioPanel}" />
   </Style>
 
   <!-- ══════════════════════════════════════════════════════════════════════════
@@ -57,8 +57,8 @@
        ══════════════════════════════════════════════════════════════════════════ -->
   <Style Selector="Border.toolRail">
     <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeMedium}"/>
-    <Setter Property="Background" Value="{DynamicResource md3.surface-container-highest}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource md3.outline-variant}"/>
+    <Setter Property="Background" Value="{DynamicResource Next.StudioTab}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Next.Line}"/>
     <Setter Property="BorderThickness" Value="1"/>
     <Setter Property="Padding" Value="4"/>
   </Style>
@@ -87,27 +87,27 @@
       <Setter Property="Opacity" Value="{DynamicResource Md3StatePressedOpacity}"/>
     </Style>
     <Style Selector="^:selected /template/ Border#PART_LayoutRoot">
-      <Setter Property="Background" Value="{DynamicResource md3.primary-container}"/>
+      <Setter Property="Background" Value="{DynamicResource Next.Selection}"/>
     </Style>
     <Style Selector="^:selected /template/ Path.filled">
-      <Setter Property="Fill" Value="{DynamicResource md3.on-primary-container}"/>
+      <Setter Property="Fill" Value="{DynamicResource Next.OnSelection}"/>
     </Style>
     <Style Selector="^:selected /template/ Ellipse.stroked">
-      <Setter Property="Stroke" Value="{DynamicResource md3.on-primary-container}"/>
+      <Setter Property="Stroke" Value="{DynamicResource Next.OnSelection}"/>
     </Style>
     <Style Selector="^:selected /template/ Path.stroked">
-      <Setter Property="Stroke" Value="{DynamicResource md3.on-primary-container}"/>
+      <Setter Property="Stroke" Value="{DynamicResource Next.OnSelection}"/>
     </Style>
     <Style Selector="^:not(:selected) Path.filled">
-      <Setter Property="Fill" Value="{DynamicResource md3.on-surface-variant}"/>
+      <Setter Property="Fill" Value="{DynamicResource Next.StudioMuted}"/>
     </Style>
     <Style Selector="^:not(:selected) Ellipse.stroked">
       <Setter Property="StrokeThickness" Value="2"/>
-      <Setter Property="Stroke" Value="{DynamicResource md3.on-surface-variant}"/>
+      <Setter Property="Stroke" Value="{DynamicResource Next.StudioMuted}"/>
     </Style>
     <Style Selector="^:not(:selected) Path.stroked">
       <Setter Property="StrokeThickness" Value="2"/>
-      <Setter Property="Stroke" Value="{DynamicResource md3.on-surface-variant}"/>
+      <Setter Property="Stroke" Value="{DynamicResource Next.StudioMuted}"/>
     </Style>
     <Style Selector="^.hasSubTool /template/ Path#PART_SubToolArrow">
       <Setter Property="Opacity" Value="0.7"/>
@@ -132,7 +132,7 @@
                 ClipToBounds="True">
           <Grid>
             <Border Name="PART_HoverOverlay" CornerRadius="{DynamicResource Md3ShapeSmall}" Opacity="0"
-                    Background="{DynamicResource md3.primary}"/>
+                    Background="{DynamicResource Next.Selection}"/>
             <Grid Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
               <c:DawIcon Name="PART_ToolIcon" Classes="filled" Width="18" Height="18"/>
               <Path Name="PART_SubToolArrow"
@@ -149,7 +149,7 @@
             </Grid>
             <Border Name="PART_GroupSep" Height="1" Width="28" IsVisible="False"
                     HorizontalAlignment="Center" VerticalAlignment="Top"
-                    Background="{DynamicResource md3.outline-variant}"/>
+                    Background="{DynamicResource Next.Line}"/>
           </Grid>
         </Border>
       </ControlTemplate>
@@ -158,14 +158,14 @@
       <Setter Property="Padding" Value="4"/>
       <Setter Property="MinWidth" Value="0"/>
       <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeMedium}"/>
-      <Setter Property="Background" Value="{DynamicResource md3.surface-container-highest}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource md3.outline-variant}"/>
+      <Setter Property="Background" Value="{DynamicResource Next.StudioTab}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Next.Line}"/>
       <Setter Property="BorderThickness" Value="1"/>
     </Style>
   </Style>
 
   <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
-    <Setter Property="Background" Value="{DynamicResource SelectedTrackAccentLightBrushSemi}"/>
+    <Setter Property="Background" Value="{DynamicResource Next.SelectionFill}"/>
   </Style>
 
   <Style Selector="ListBoxItem.toolbar">
@@ -174,23 +174,23 @@
     <Setter Property="Height" Value="20"/>
     <Setter Property="Width" Value="20"/>
     <Setter Property="Padding" Value="1"/>
-    <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundAltHighBrush}" />
+    <Setter Property="Background" Value="{DynamicResource Next.StudioPanel}" />
     <Setter Property="ContextFlyout" Value="{Binding $self.(FlyoutBase.AttachedFlyout)}" />
 
     <Style Selector="^:pointerover /template/ Border#PART_LayoutRoot">
-        <Setter Property="Background" Value="{DynamicResource NeutralAccentBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource Next.StudioMuted}"/>
     </Style>
     <Style Selector="^:pressed /template/ Border#PART_LayoutRoot">
-        <Setter Property="Background" Value="{DynamicResource NeutralAccentBrushPointerOver}"/>
+        <Setter Property="Background" Value="{DynamicResource Next.Hover}"/>
     </Style>
     <Style Selector="^:selected /template/ Border#PART_LayoutRoot">
-        <Setter Property="Background" Value="{DynamicResource NeutralAccentBrushSemi}"/>
+        <Setter Property="Background" Value="{DynamicResource Next.Line}"/>
     </Style>
     <Style Selector="^:selected:pointerover /template/ Border#PART_LayoutRoot">
-        <Setter Property="Background" Value="{DynamicResource NeutralAccentBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource Next.StudioMuted}"/>
     </Style>
     <Style Selector="^:selected:pressed /template/ Border#PART_LayoutRoot">
-        <Setter Property="Background" Value="{DynamicResource NeutralAccentBrushPointerOver}"/>
+        <Setter Property="Background" Value="{DynamicResource Next.Hover}"/>
     </Style>
     <Style Selector="^.hasSubTool /template/ Path#PART_SubToolArrow">
         <Setter Property="Opacity" Value="0.7" />
@@ -199,15 +199,15 @@
         <Setter Property="Opacity" Value="1.0" />
     </Style>
     <Style Selector="^:not(:selected) Path.filled">
-        <Setter Property="Fill" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        <Setter Property="Fill" Value="{DynamicResource Next.StudioText}" />
     </Style>
     <Style Selector="^:not(:selected) Ellipse.stroked">
         <Setter Property="StrokeThickness" Value="1"/>
-        <Setter Property="Stroke" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        <Setter Property="Stroke" Value="{DynamicResource Next.StudioText}" />
     </Style>
     <Style Selector="^:not(:selected) Path.stroked">
         <Setter Property="StrokeThickness" Value="1"/>
-        <Setter Property="Stroke" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+        <Setter Property="Stroke" Value="{DynamicResource Next.StudioText}" />
     </Style>
 
     <Setter Property="Template">
@@ -286,40 +286,40 @@
   </Style>
 
   <Style Selector="Slider.fader">
-    <Setter Property="Foreground" Value="{DynamicResource SelectedTrackAccentBrush}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Next.Selection}"/>
 
     <Style Selector="^:pointerover">
       <Style Selector="^ /template/ RepeatButton#PART_DecreaseButton">
-        <Setter Property="Background" Value="{DynamicResource SelectedTrackAccentLightBrush}" />
+        <Setter Property="Background" Value="{DynamicResource Next.Selection}" />
       </Style>
       <Style Selector="^ /template/ Thumb">
-        <Setter Property="Background" Value="{DynamicResource SelectedTrackAccentLightBrush}" />
+        <Setter Property="Background" Value="{DynamicResource Next.Selection}" />
       </Style>
     </Style>
 
     <Style Selector="^:pressed">
       <Style Selector="^ /template/ RepeatButton#PART_DecreaseButton">
-        <Setter Property="Background" Value="{DynamicResource SelectedTrackAccentDarkBrush}" />
+        <Setter Property="Background" Value="{DynamicResource Next.OnSelection}" />
       </Style>
       <Style Selector="^ /template/ Thumb">
-        <Setter Property="Background" Value="{DynamicResource SelectedTrackAccentDarkBrush}" />
+        <Setter Property="Background" Value="{DynamicResource Next.OnSelection}" />
       </Style>
     </Style>
   </Style>
 
   <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
-    <Setter Property="BorderBrush" Value="{DynamicResource SelectedTrackAccentBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Next.Selection}"/>
   </Style>
 
   <Style Selector="ToggleSwitch">
     <Style Selector="^:checked /template/ Border#SwitchKnobBounds">
-      <Setter Property="Background" Value="{DynamicResource SelectedTrackAccentBrush}" />
+      <Setter Property="Background" Value="{DynamicResource Next.Selection}" />
     </Style>
     <Style Selector="^:checked:pointerover /template/ Border#SwitchKnobBounds">
-      <Setter Property="Background" Value="{DynamicResource SelectedTrackAccentLightBrush}" />
+      <Setter Property="Background" Value="{DynamicResource Next.Selection}" />
     </Style>
     <Style Selector="^:checked:pressed /template/ Border#SwitchKnobBounds">
-      <Setter Property="Background" Value="{DynamicResource SelectedTrackAccentDarkBrush}" />
+      <Setter Property="Background" Value="{DynamicResource Next.OnSelection}" />
     </Style>
   </Style>
 
@@ -350,9 +350,9 @@
                     Name="CheckOuterEllipse"
                     Width="14"
                     Height="14"
-                    Fill="{DynamicResource SelectedTrackAccentBrush}"
+                    Fill="{DynamicResource Next.Selection}"
                     Opacity="0"
-                    Stroke="{DynamicResource SelectedTrackAccentBrush}"
+                    Stroke="{DynamicResource Next.Selection}"
                     StrokeThickness="2"
                     UseLayoutRounding="False" />
 
@@ -360,9 +360,9 @@
                     Name="CheckGlyph"
                     Width="7"
                     Height="7"
-                    Fill="{DynamicResource SystemControlBackgroundAltHighBrush}"
+                    Fill="{DynamicResource Next.StudioPanel}"
                     Opacity="0"
-                    Stroke="{DynamicResource SystemControlBackgroundAltHighBrush}"
+                    Stroke="{DynamicResource Next.StudioPanel}"
                     UseLayoutRounding="False" />
               </Grid>
 
@@ -386,12 +386,12 @@
       <Setter Property="Fill" Value="{DynamicResource RadioButtonOuterEllipseFillPointerOver}" />
     </Style>
     <Style Selector="^:pointerover /template/ Ellipse#CheckOuterEllipse">
-      <Setter Property="Stroke" Value="{DynamicResource SelectedTrackAccentLightBrush}" />
-      <Setter Property="Fill" Value="{DynamicResource SelectedTrackAccentLightBrush}" />
+      <Setter Property="Stroke" Value="{DynamicResource Next.Selection}" />
+      <Setter Property="Fill" Value="{DynamicResource Next.Selection}" />
     </Style>
     <Style Selector="^:pointerover /template/ Ellipse#CheckGlyph">
-      <Setter Property="Stroke" Value="{DynamicResource SystemControlBackgroundAltHighBrush}" />
-      <Setter Property="Fill" Value="{DynamicResource SystemControlBackgroundAltHighBrush}" />
+      <Setter Property="Stroke" Value="{DynamicResource Next.StudioPanel}" />
+      <Setter Property="Fill" Value="{DynamicResource Next.StudioPanel}" />
     </Style>
   </Style>
 
@@ -407,10 +407,10 @@
     <Setter Property="Fill" Value="Transparent" />
   </Style>
   <Style Selector="ScrollBar.music[IsExpanded=true] /template/ Thumb.thumb">
-    <Setter Property="Background" Value="{DynamicResource NeutralAccentBrushSemi}" />
+    <Setter Property="Background" Value="{DynamicResource Next.Line}" />
   </Style>
   <Style Selector="ScrollBar.music[IsExpanded=true] /template/ Thumb.thumb:pointerover">
-    <Setter Property="Background" Value="{DynamicResource NeutralAccentBrush}" />
+    <Setter Property="Background" Value="{DynamicResource Next.StudioMuted}" />
   </Style>
   <Style Selector="ScrollBar.music /template/ RepeatButton.line /template/ Border#Root" >
     <Setter Property="Background" Value="Transparent" />
@@ -440,16 +440,16 @@
   <Style Selector="ScrollBar.music /template/ RepeatButton.line /template/ Path#Arrow" >
     <Setter Property="Width" Value="24" />
     <Setter Property="Height" Value="24" />
-    <Setter Property="Fill" Value="{DynamicResource NeutralAccentBrushSemi}" />
+    <Setter Property="Fill" Value="{DynamicResource Next.Line}" />
   </Style>
   <Style Selector="ScrollBar.music /template/ RepeatButton.line:pointerover /template/ Path#Arrow" >
     <Setter Property="Width" Value="24" />
     <Setter Property="Height" Value="24" />
-    <Setter Property="Fill" Value="{DynamicResource NeutralAccentBrush}" />
+    <Setter Property="Fill" Value="{DynamicResource Next.StudioMuted}" />
   </Style>
   <Style Selector="ScrollBar.music /template/ RepeatButton.line:pressed /template/ Path#Arrow" >
     <Setter Property="Width" Value="24" />
     <Setter Property="Height" Value="24" />
-    <Setter Property="Fill" Value="{DynamicResource NeutralAccentBrush}" />
+    <Setter Property="Fill" Value="{DynamicResource Next.StudioMuted}" />
   </Style>
 </Styles>

@@ -19,6 +19,27 @@ namespace OpenUtau.Test.App;
 
 [Collection("Theme")]
 public class NextPaletteTests {
+    [AvaloniaFact]
+    public void PianoPaintFollowsWindowThemeAndCachesPerCanvas() {
+        var canvas = new Border();
+        var window = new Window { Content = canvas, RequestedThemeVariant = ThemeVariant.Dark };
+        try {
+            window.Show();
+            var paint = OpenUtau.App.Controls.PianoPaint.For(canvas);
+            Assert.Same(paint, OpenUtau.App.Controls.PianoPaint.For(canvas));
+            Assert.Equal(Color.Parse("#AEBFCC"), ((ISolidColorBrush)paint.Note).Color);
+            Assert.Equal(Color.Parse("#1D252A"), ((ISolidColorBrush)paint.Ink).Color);
+            Assert.Same(canvas.Brush(NextColor.ParameterPoint), paint.Point);
+            window.RequestedThemeVariant = ThemeVariant.Light;
+            var light = OpenUtau.App.Controls.PianoPaint.For(canvas);
+            Assert.NotSame(paint, light);
+            Assert.Same(canvas.Brush(NextColor.Note), light.Note);
+            Assert.NotSame(paint.Note, light.Note);
+        } finally {
+            window.Close();
+        }
+    }
+
     [Fact]
     public void NextDoesNotDependOnLegacyUiOrDocumentSingletons() {
         var references = typeof(LaunchWindow).Assembly.GetReferencedAssemblies().Select(r => r.Name);

@@ -97,7 +97,10 @@ namespace OpenUtau.App.Controls {
             InvalidateVisual();
         }
 
+        private PianoPaint paint = null!;
+
         public override void Render(DrawingContext context) {
+            paint = PianoPaint.For(this);
             base.Render(context);
             if (Part == null) {
                 return;
@@ -127,12 +130,12 @@ namespace OpenUtau.App.Controls {
             if (descriptor.type == UExpressionType.Curve) {
                 var curve = Part.curves.FirstOrDefault(c => c.descriptor == descriptor);
                 double defaultHeight = Math.Round(Bounds.Height - Bounds.Height * (descriptor.defaultValue - descriptor.min) / (descriptor.max - descriptor.min));
-                var lPen = ThemeManager.AccentPen1;
-                var lPen2 = ThemeManager.AccentPen1Thickness2;
-                var lPenSelected = ThemeManager.AccentPen2;
-                var lPen2Selected = ThemeManager.AccentPen2Thickness2;
-                var lPen3 = new Pen(ThemeManager.NeutralAccentBrush, 1, new DashStyle(new double[] { 4, 4 }, 0));
-                var brush = ThemeManager.AccentBrush1;
+                var lPen = paint.NormalLines[0];
+                var lPen2 = paint.NormalLines[1];
+                var lPenSelected = paint.SelectedLines[0];
+                var lPen2Selected = paint.SelectedLines[1];
+                var lPen3 = new Pen(paint.Muted, 1, new DashStyle(new double[] { 4, 4 }, 0));
+                var brush = paint.Point;
                 double x3 = Math.Round(viewModel.TickToneToPoint(leftTick, 0).X);
                 double x4 = Math.Round(viewModel.TickToneToPoint(rightTick, 0).X);
                 context.DrawLine(lPen3, new Point(x3, defaultHeight), new Point(x4, defaultHeight));
@@ -240,7 +243,7 @@ namespace OpenUtau.App.Controls {
                             }
                         }
                         geometry.Figures!.Add(figure);
-                        context.DrawGeometry(ThemeManager.RealCurveFillBrush, ThemeManager.RealCurvePen, geometry);
+                        context.DrawGeometry(paint.Fill, paint.RealCurve, geometry);
                         offset = end;
                     }
                 }
@@ -257,9 +260,9 @@ namespace OpenUtau.App.Controls {
                     continue;
                 }
                 var note = phoneme.Parent;
-                var hPen = selectedNotes.Contains(note) ? ThemeManager.AccentPen2Thickness2 : ThemeManager.AccentPen1Thickness2;
-                var vPen = selectedNotes.Contains(note) ? ThemeManager.AccentPen2Thickness3 : ThemeManager.AccentPen1Thickness3;
-                var brush = selectedNotes.Contains(note) ? ThemeManager.AccentBrush2 : ThemeManager.AccentBrush1;
+                var hPen = selectedNotes.Contains(note) ? paint.SelectedLines[1] : paint.NormalLines[1];
+                var vPen = selectedNotes.Contains(note) ? paint.SelectedLines[2] : paint.NormalLines[2];
+                var brush = selectedNotes.Contains(note) ? paint.Selected : paint.Point;
                 var (value, overriden) = phoneme.GetExpression(project, track, Key);
                 double x1 = Math.Round(viewModel.TickToneToPoint(phoneme.position, 0).X);
                 double x2 = Math.Round(viewModel.TickToneToPoint(phoneme.End, 0).X);
@@ -269,7 +272,7 @@ namespace OpenUtau.App.Controls {
                     context.DrawLine(vPen, new Point(x1 + 0.5, zeroHeight + 0.5), new Point(x1 + 0.5, valueHeight + 3));
                     context.DrawLine(hPen, new Point(x1 + 3, valueHeight), new Point(Math.Max(x1 + 3, x2 - 3), valueHeight));
                     using (var state = context.PushTransform(Matrix.CreateTranslation(x1 + 0.5, valueHeight))) {
-                        context.DrawGeometry(overriden ? brush : ThemeManager.BackgroundBrush, vPen, pointGeometry);
+                        context.DrawGeometry(overriden ? brush : paint.Canvas, vPen, pointGeometry);
                     }
                 } else if (descriptor.type == UExpressionType.Options) {
                     for (int i = 0; i < descriptor.options.Length; ++i) {
@@ -281,7 +284,7 @@ namespace OpenUtau.App.Controls {
                                 }
                                 context.DrawGeometry(null, hPen, circleGeometry);
                             } else {
-                                context.DrawGeometry(null, ThemeManager.NeutralAccentPenSemi, circleGeometry);
+                                context.DrawGeometry(null, paint.Grid, circleGeometry);
                             }
                         }
                     }
@@ -299,14 +302,14 @@ namespace OpenUtau.App.Controls {
                     if (string.IsNullOrEmpty(option)) {
                         option = "\"\"";
                     }
-                    var textLayout = TextLayoutCache.Get(option, ThemeManager.ForegroundBrush, 12);
+                    var textLayout = TextLayoutCache.Get(option, paint.Text, 12);
                     double y = optionHeight * (descriptor.options.Length - 1 - i + 0.5) - textLayout.Height * 0.5;
                     y = Math.Round(y);
                     var size = new Size(textLayout.Width + 8, textLayout.Height + 2);
                     using (var state = context.PushTransform(Matrix.CreateTranslation(12, y))) {
                         context.DrawRectangle(
-                            ThemeManager.BackgroundBrush,
-                            ThemeManager.NeutralAccentPenSemi,
+                            paint.Canvas,
+                            paint.Grid,
                             new Rect(new Point(-4, -0.5), size), 4, 4);
                         textLayout.Draw(context, new Point());
                     }
@@ -314,7 +317,7 @@ namespace OpenUtau.App.Controls {
             }
         }
 
-        static IPen DrivenPen => new Pen(ThemeManager.FinalPitchBrush, 1.5, new DashStyle(new double[] { 3, 2 }, 0));
+        IPen DrivenPen => paint.Driven;
 
         /// <summary>A masked curve's runs; nothing is drawn where it has no value.</summary>
         private void DrawMaskedCurve(DrawingContext context, NotesViewModel viewModel, UExpressionDescriptor descriptor,
@@ -323,7 +326,7 @@ namespace OpenUtau.App.Controls {
             if (curve == null) {
                 return;
             }
-            var pen = ThemeManager.AccentPen1Thickness2;
+            var pen = paint.NormalLines[1];
             foreach (var run in curve.runs) {
                 if (run.End < leftTick || run.x > rightTick) {
                     continue;

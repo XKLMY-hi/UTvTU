@@ -36,7 +36,7 @@
       <ScrollViewer Grid.Column="1" Grid.Row="1" Name="Timeline" Background="{DynamicResource Next.StudioCanvas}"
                     HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
         <Panel Name="Lanes" HorizontalAlignment="Left" VerticalAlignment="Top" Background="Transparent">
-          <Border Name="Head" Width="2" HorizontalAlignment="Left" Background="{DynamicResource Next.StudioText}" IsHitTestVisible="False"/>
+          <Border Name="Head" Width="2" HorizontalAlignment="Left" Background="{DynamicResource Next.Playhead}" IsHitTestVisible="False"/>
         </Panel>
       </ScrollViewer>
     </Grid>

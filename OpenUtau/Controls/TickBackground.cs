@@ -1,3 +1,4 @@
+using UTvTU.Next.Theming;
 using System;
 using System.Collections.ObjectModel;
 using Avalonia;
@@ -129,6 +130,8 @@ namespace OpenUtau.App.Controls {
         }
 
         public override void Render(DrawingContext context) {
+            var ink = IsArrangement ? ArrangementVisuals.Brush("md3.on-surface", ThemeManager.BarNumberBrush)
+                : this.Brush(NextColor.StudioMuted);
             if (TickWidth <= 0) {
                 return;
             }
@@ -161,7 +164,7 @@ namespace OpenUtau.App.Controls {
                 int labelStride = IsArrangement ? Math.Max(1, (int)Math.Ceiling(32 / Math.Max(1, rulerBarWidth))) : 1;
                 if (ShowBar && bar % labelStride == 0) {
                     var textLayout = TextLayoutCache.Get((bar + 1).ToString(),
-                        IsArrangement ? ArrangementVisuals.Brush("md3.on-surface", ThemeManager.BarNumberBrush) : ThemeManager.BarNumberBrush,
+                        ink,
                         IsArrangement ? 11 : 10, IsArrangement);
                     using (var state = context.PushTransform(Matrix.CreateTranslation(x + (IsArrangement ? 6 : 3), IsArrangement ? 17 : 10))) {
                         textLayout.Draw(context, new Point());
@@ -220,7 +223,7 @@ namespace OpenUtau.App.Controls {
                 foreach (var tempo in project.tempos) {
                     double x = Math.Round(tempo.position * TickWidth - pixelOffset) + 0.5;
                     context.DrawLine(penDanshed, new Point(x, 0), new Point(x, 24));
-                    var textLayout = TextLayoutCache.Get(tempo.bpm.ToString("#0.00"), ThemeManager.BarNumberBrush, 10);
+                    var textLayout = TextLayoutCache.Get(tempo.bpm.ToString("#0.00"), ink, 10);
                     using (var state = context.PushTransform(Matrix.CreateTranslation(x + 3, 0))) {
                         textLayout.Draw(context, new Point());
                     }
@@ -228,9 +231,9 @@ namespace OpenUtau.App.Controls {
 
                 foreach (var timeSig in project.timeSignatures) {
                     int tick = project.timeAxis.BarBeatToTickPos(timeSig.barPosition, 0);
-                    var barTextLayout = TextLayoutCache.Get((timeSig.barPosition + 1).ToString(), ThemeManager.BarNumberBrush, 10);
+                    var barTextLayout = TextLayoutCache.Get((timeSig.barPosition + 1).ToString(), ink, 10);
                     double x = Math.Round(tick * TickWidth - pixelOffset) + 0.5 + barTextLayout.Width + 4;
-                    var textLayout = TextLayoutCache.Get($"{timeSig.beatPerBar}/{timeSig.beatUnit}", ThemeManager.BarNumberBrush, 10);
+                    var textLayout = TextLayoutCache.Get($"{timeSig.beatPerBar}/{timeSig.beatUnit}", ink, 10);
                     using (var state = context.PushTransform(Matrix.CreateTranslation(x + 3, 10))) {
                         textLayout.Draw(context, new Point());
                     }

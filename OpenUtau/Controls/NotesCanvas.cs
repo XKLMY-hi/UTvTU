@@ -461,7 +461,10 @@ namespace OpenUtau.App.Controls {
         static Rect Inflate(Point leftTop, Size size, double d) =>
             new Rect(leftTop.X - d, leftTop.Y - d, size.Width + d * 2, size.Height + d * 2);
 
+        private PianoPaint paint = null!;
+
         public override void Render(DrawingContext context) {
+            paint = PianoPaint.For(this);
             base.Render(context);
             if (Part == null) {
                 return;
@@ -488,7 +491,7 @@ namespace OpenUtau.App.Controls {
                             if (xOffset + otherVoicePart.Duration <= leftTick || rightTick <= xOffset) {
                                 continue;
                             }
-                            var brush = ThemeManager.NeutralAccentBrushSemi;
+                            var brush = paint.Fill;
                             if ((uint)otherVoicePart.trackNo < (uint)DocManager.Inst.Project.tracks.Count) {
                                 var track = DocManager.Inst.Project.tracks[otherVoicePart.trackNo];
                                 brush = ThemeManager.GetTrackColor(track.TrackColor).AccentColorLightSemi;
@@ -706,14 +709,14 @@ namespace OpenUtau.App.Controls {
             leftTop += GetPlaybackBounceOffset(note);
             Point rightBottom = new Point(leftTop.X + size.Width, leftTop.Y + size.Height);
             var brush = selectedNotes.Contains(note)
-                ? (note.Error ? ThemeManager.AccentBrush2Semi : ThemeManager.AccentBrush2)
-                : (note.Error ? ThemeManager.AccentBrush1Semi : ThemeManager.AccentBrush1);
+                ? (note.Error ? paint.Warning : paint.Selected)
+                : (note.Error ? paint.Warning : paint.Note);
             if (!selectedNotes.Contains(note)) {
                 float highlight = ShowPlaybackNoteHighlight
                     ? (note == activePlaybackNote ? activeHighlight : note == fadingPlaybackNote ? fadingHighlight : 0)
                     : 0;
                 if (highlight > 0.001f) {
-                    brush = BlendBrush(brush, note.Error ? ThemeManager.AccentBrush2Semi : ThemeManager.AccentBrush2, highlight);
+                    brush = BlendBrush(brush, note.Error ? paint.Warning : paint.Selected, highlight);
                 }
             }
             context.DrawRectangle(brush, null, new Rect(leftTop, rightBottom), NotesGeometry.NoteBodyCornerRadius, NotesGeometry.NoteBodyCornerRadius);
@@ -738,8 +741,8 @@ namespace OpenUtau.App.Controls {
                 
                 if (isTransition) {
                     var badgeBrush = selectedNotes.Contains(note)
-                        ? (note.Error ? ThemeManager.AccentBrush2Semi : ThemeManager.AccentBrush2)
-                        : (note.Error ? ThemeManager.AccentBrush1Semi : ThemeManager.AccentBrush1);
+                        ? (note.Error ? paint.Warning : paint.Selected)
+                        : (note.Error ? paint.Warning : paint.Note);
 
                     if (isCurrentDefault) {
                         // Due to the limitation, we'll display a dot to inndicate
@@ -758,7 +761,7 @@ namespace OpenUtau.App.Controls {
                             boxRect.Y + boxHeight / 2
                         );
                         context.DrawRectangle(badgeBrush, null, boxRect, 3, 3);
-                        context.DrawEllipse(Brushes.White, null, center, dotRadius, dotRadius);
+                        context.DrawEllipse(paint.Ink, null, center, dotRadius, dotRadius);
                         
                     } else {
                         var factory = OpenUtau.Api.PhonemizerFactory.Get(currentPh) ?? OpenUtau.Api.PhonemizerFactory.GetAll().FirstOrDefault(f => f.name == currentPh || (currentPh.Length > 0 && f.name.EndsWith(currentPh)));
@@ -795,19 +798,19 @@ namespace OpenUtau.App.Controls {
             }
             string displayLyric = note.lyric;
             int txtsize = 12;
-            var textLayout = TextLayoutCache.Get(displayLyric, Brushes.White, txtsize,
+            var textLayout = TextLayoutCache.Get(displayLyric, paint.Ink, txtsize,
                 useUiFont: Preferences.Default.UseUiFontForNotes);
             if (txtsize > size.Height) {
                 return;
             }
             if (textLayout.Height + 5 < size.Height) {
                 txtsize = (int)(12 * (size.Height / textLayout.Height));
-                textLayout = TextLayoutCache.Get(displayLyric, Brushes.White, txtsize,
+                textLayout = TextLayoutCache.Get(displayLyric, paint.Ink, txtsize,
                     useUiFont: Preferences.Default.UseUiFontForNotes);
             }
             if (textLayout.Width + 5 > size.Width) {
                 displayLyric = displayLyric[0] + "..";
-                textLayout = TextLayoutCache.Get(displayLyric, Brushes.White, txtsize,
+                textLayout = TextLayoutCache.Get(displayLyric, paint.Ink, txtsize,
                     useUiFont: Preferences.Default.UseUiFontForNotes);
                 if (textLayout.Width + 5 > size.Width) {
                     return;
@@ -851,8 +854,8 @@ namespace OpenUtau.App.Controls {
             points.Clear();
             points.Add(p0);
 
-            var brush = note.pitch.snapFirst ? ThemeManager.AccentBrush3 : null;
-            var pen = ThemeManager.AccentPen3;
+            var brush = note.pitch.snapFirst ? paint.Pitch : null;
+            var pen = paint.PitchLine;
             using (var state = context.PushTransform(Matrix.CreateTranslation(p0.X, p0.Y))) {
                 context.DrawGeometry(brush, pen, pointGeometry);
             }
@@ -916,7 +919,7 @@ namespace OpenUtau.App.Controls {
                 return;
             }
 
-            var pen = ThemeManager.AccentPen3;
+            var pen = paint.PitchLine;
             float nPeriod = (float)viewModel.Project.timeAxis.TicksBetweenMsPos(note.PositionMs, note.PositionMs + vibrato.period) / note.duration;
             float nPos = vibrato.NormalizedStart;
             var point = vibrato.Evaluate(nPos, nPeriod, note);
@@ -937,7 +940,7 @@ namespace OpenUtau.App.Controls {
             var vibrato = note.vibrato;
             var togglePos = vibrato.GetToggle(note);
             Point icon = viewModel.TickToneToPoint(togglePos.X, togglePos.Y);
-            var pen = ThemeManager.BarNumberPen;
+            var pen = paint.Detail;
             using (var state = context.PushTransform(Matrix.CreateTranslation(icon.X - 10, icon.Y))) {
                 context.DrawGeometry(vibrato.length == 0 ? null : pen.Brush, pen, vibratoIcon);
             }
@@ -948,7 +951,7 @@ namespace OpenUtau.App.Controls {
             if (vibrato.length == 0) {
                 return;
             }
-            var pen = ThemeManager.BarNumberPen!;
+            var pen = paint.Detail!;
             Point start = viewModel.TickToneToPoint(vibrato.GetEnvelopeStart(note));
             Point fadeIn = viewModel.TickToneToPoint(vibrato.GetEnvelopeFadeIn(note));
             Point fadeOut = viewModel.TickToneToPoint(vibrato.GetEnvelopeFadeOut(note));
@@ -977,7 +980,7 @@ namespace OpenUtau.App.Controls {
         }
 
         private void RenderFinalPitch(double leftTick, double rightTick, NotesViewModel viewModel, DrawingContext context) {
-            var pen = ThemeManager.FinalPitchPen!;
+            var pen = paint.FinalLine!;
             lock (Part!) {
                 foreach (var phrase in Part!.renderPhrases) {
                     if (phrase.position - Part.position > rightTick || phrase.end - Part.position < leftTick) {
