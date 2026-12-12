@@ -15,7 +15,7 @@ namespace OpenUtau.Core.Util {
             });
         }
 
-        public static void Write(string path, Action<string> writeCompleteFile) {
+        public static void Write(string path, Action<string> writeCompleteFile, bool overwrite = true) {
             string temporaryPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             try {
                 writeCompleteFile(temporaryPath);
@@ -23,7 +23,7 @@ namespace OpenUtau.Core.Util {
                     FileAccess.Write, FileShare.None)) {
                     stream.Flush(flushToDisk: true);
                 }
-                File.Move(temporaryPath, path, overwrite: true);
+                File.Move(temporaryPath, path, overwrite);
             } finally {
                 if (File.Exists(temporaryPath)) {
                     try { File.Delete(temporaryPath); }

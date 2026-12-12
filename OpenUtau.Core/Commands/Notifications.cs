@@ -77,6 +77,9 @@ namespace OpenUtau.Core {
 
     public class SaveProjectNotification : UNotification {
         public string Path;
+        public bool AllowPartialHistory { get; init; }
+        public bool Overwrite { get; init; }
+        public bool Succeeded { get; internal set; }
         public SaveProjectNotification(string path) {
             Path = path;
         }

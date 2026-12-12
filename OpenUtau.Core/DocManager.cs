@@ -191,8 +191,7 @@ namespace OpenUtau.Core {
         // recorder is scoped to this load and never enables UTV recovery or changes USTXP.
         internal Format.UtvHistory CopyHistory { get; private set; } = new();
 
-        // A first copy can start at a later baseline, but must never replay across
-        // a missing gesture. Editing an existing UTV always requires the full history.
+        // Only an explicitly confirmed save may stop at an unsupported gesture.
         public (int Undo, int Redo, int Omitted) GetUtvCopyCounts() {
             int undo = undoQueue.Reverse().TakeWhile(CopyHistory.CanPersist).Count();
             int redo = redoQueue.Reverse().TakeWhile(CopyHistory.CanPersist).Count();
@@ -202,7 +201,7 @@ namespace OpenUtau.Core {
 
         internal Format.UtvHistory.Document CaptureUtvHistory(UProject project, Format.UtvHistory history, bool allowPartial = false) {
             if (Project != project || HasOpenUndoGroup) throw new InvalidOperationException("Finish the active gesture before saving UTV history.");
-            if (allowPartial && Format.UtvHistory.For(project) == null) {
+            if (allowPartial) {
                 var (undo,redo,_) = GetUtvCopyCounts();
                 return history.Capture(project,undoQueue.Skip(undoQueue.Count - undo)
                     .Concat(redoQueue.Reverse().Take(redo)).ToArray(),undo);
@@ -259,7 +258,7 @@ namespace OpenUtau.Core {
                 return;
             }
             // A live drag can still roll back. Back up only completed UTV gestures.
-            if (HasOpenUndoGroup && Format.UtvHistory.For(Project) != null) return;
+            if (HasOpenUndoGroup && (EnableUtvRecovery || Format.UtvHistory.For(Project) != null)) return;
             if (EnableUtvRecovery && Format.UtvProject.HasCurrentRecovery(Project)) return;
             if (undoQueue.LastOrDefault() == autosavedPoint && (undoGroup == null || undoGroup.Commands.Count == 0)) {
                 Log.Information("Autosave skipped.");
@@ -331,15 +330,27 @@ namespace OpenUtau.Core {
                     string path = string.IsNullOrEmpty(saveProjectNotif.Path) ? Project.FilePath : saveProjectNotif.Path;
                     if (string.Equals(Path.GetExtension(path), ".utv", StringComparison.OrdinalIgnoreCase)) {
                         try {
-                            Format.UtvProject.SaveExisting(path, Project);
-                            savedPoint = undoQueue.LastOrDefault();
+                            if (string.Equals(path,Project.FilePath,StringComparison.OrdinalIgnoreCase)) {
+                                Format.UtvProject.SaveExisting(path,Project,allowPartialHistory:saveProjectNotif.AllowPartialHistory);
+                            } else {
+                                Format.UtvProject.SaveAs(path,Project,saveProjectNotif.AllowPartialHistory,saveProjectNotif.Overwrite);
+                            }
+                            Recovered = false;
+                            if (!string.IsNullOrEmpty(Preferences.Default.RecoveryPath)) {
+                                Preferences.Default.RecoveryPath = string.Empty;
+                                Preferences.TrySave();
+                            }
                         } catch (Exception ex) {
                             ExecuteCmd(new ErrorMessageNotification(ex));
                             return;
                         }
-                    } else if (Format.Ustxp.Save(path, Project)) {
-                        savedPoint = undoQueue.LastOrDefault();
+                    } else {
+                        if (!Format.Ustxp.Save(path,Project)) return;
+                        Format.UtvProject.Detach(Project);
                     }
+                    savedPoint = undoQueue.LastOrDefault();
+                    saveProjectNotif.Path = Project.FilePath;
+                    saveProjectNotif.Succeeded = true;
                 } else if (cmd is LoadProjectNotification notification) {
                     pendingVstEdits.Clear();
                     if (EnableUtvRecovery && Project != null && Project != notification.project)

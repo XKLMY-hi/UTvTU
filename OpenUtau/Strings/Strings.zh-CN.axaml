@@ -252,7 +252,7 @@
   <system:String x:Key="instrument.busy">正在独立进程中渲染…</system:String>
   <system:String x:Key="instrument.changed">工程已更改，请重新打开片段后再试。</system:String>
   <system:String x:Key="instrument.silent">乐器未输出声音，请检查预设和音域。</system:String>
-  <system:String x:Key="menu.file.utvcopy">另存实验 UTV 工程副本…</system:String>
+  <system:String x:Key="menu.file.utvcopy">另存独立 UTV 工程副本…</system:String>
     <system:String x:Key="menu.file.utvconvert">只读转换 USTXP 到新 UTV 工程…</system:String>
     <system:String x:Key="utv.migration.result">已创建 project.utv 并归档原始 USTXP 字节。调声、插件状态与未知字段依赖桌面数据，框架尚不能独立编辑。</system:String>
     <system:String x:Key="utv.copy.created">打开新目录中的 project.utv 后可原位保存。</system:String>
@@ -1740,6 +1740,8 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="exps.type.maskedcurve">遮罩曲线</system:String>
     <system:String x:Key="autosave.backup">正在编辑自动备份，请另存为新工程以恢复自动保存。</system:String>
     <system:String x:Key="dialogs.drop.projects">是否作为新工程打开？选择“否”将轨道追加到当前工程。多个工程一起打开时使用第一个工程的速度与拍号。</system:String>
+    <system:String x:Key="project.replace">是否替换已有工程「{0}」？</system:String>
+    <system:String x:Key="utv.save.partial">将保存当前工程内容、{1} 步撤销和 {2} 步重做。有 {0} 步历史无法随工程保存，关闭工程前仍可使用。是否继续？</system:String>
     <system:String x:Key="utv.copy.partial">部分操作暂不支持重放。副本会保留当前工程内容、{1} 步撤销和 {2} 步重做，有 {0} 步历史无法保留。是否继续？</system:String>
     <system:String x:Key="utv.copy.history">已写入 {0} 步撤销、{1} 步重做。</system:String>
 </ResourceDictionary>

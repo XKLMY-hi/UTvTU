@@ -31,6 +31,110 @@ namespace OpenUtau.Test.App {
         };
 
         [Fact]
+        public void NamedUtvSaveKeepsLiveSessionAndRecoveryThroughFormatSwitches() {
+            var manager = DocManager.Inst;
+            var p = OpenUtau.Core.Format.Ustx.Create();
+            manager.ExecuteCmd(new LoadProjectNotification(p));
+            bool prior = manager.EnableUtvRecovery;
+            manager.EnableUtvRecovery = true;
+            string path = Path.Combine(directory,"mix.utv");
+            string classic = Path.Combine(directory,"legacy.ustxp");
+            void Edit(UCommand cmd) {
+                manager.StartUndoGroup();
+                manager.ExecuteCmd(cmd);
+                manager.EndUndoGroup();
+            }
+            try {
+                Assert.Equal("mix.utv",OpenUtau.App.FilePicker.ProjectPath("mix",null));
+                Assert.Equal("mix.ustxp",OpenUtau.App.FilePicker.ProjectPath("mix",OpenUtau.App.FilePicker.USTXP));
+                Assert.Equal("mix.UTV",OpenUtau.App.FilePicker.ProjectPath("mix.UTV",OpenUtau.App.FilePicker.UTV));
+                Edit(TrackMixCommands.Volume(p.tracks[0],-3));
+                var firstLog = Preferences.Default.RecoveryPath;
+                Assert.True(UtvProject.HasCurrentRecovery(p));
+                Assert.Equal(-3,UtvProject.OpenCopy(firstLog).tracks[0].Volume);
+                var save = new SaveProjectNotification(path);
+                manager.ExecuteCmd(save);
+                Assert.True(save.Succeeded);
+                Assert.Same(p,manager.Project);
+                Assert.Equal(path,p.FilePath);
+                Assert.True(manager.ChangesSaved);
+                Assert.False(File.Exists(firstLog));
+                Assert.Same(manager.CopyHistory,UtvHistory.For(p));
+                Preferences.AddRecentFileIfEnabled(path);
+                Assert.Equal(path,Preferences.Default.RecentFiles.First());
+                manager.Undo();
+                manager.ExecuteCmd(new SaveProjectNotification(""));
+                Assert.Equal(0,UtvProject.OpenCopy(path).tracks[0].Volume);
+                manager.Redo();
+                Edit(new BpmCommand(p,143));
+                Edit(TrackMixCommands.Volume(p.tracks[0],-7));
+                Assert.Equal((1,0,2),manager.GetUtvCopyCounts());
+                var log = Preferences.Default.RecoveryPath;
+                Assert.Equal(143,UtvProject.OpenCopy(log).tempos[0].bpm);
+                var original = File.ReadAllBytes(path);
+                Assert.Throws<NotSupportedException>(() => UtvProject.SaveExisting(path,p));
+                Assert.Equal(original,File.ReadAllBytes(path));
+                var confirmed = new SaveProjectNotification("") { AllowPartialHistory=true };
+                manager.ExecuteCmd(confirmed);
+                Assert.True(confirmed.Succeeded);
+                Assert.False(File.Exists(log));
+                Assert.Equal((1,0,2),manager.GetUtvCopyCounts());
+                var opened = UtvProject.OpenCopy(path);
+                Assert.Equal(143,opened.tempos[0].bpm);
+                Assert.Single(UtvHistory.For(opened)!.Groups);
+                manager.ExecuteCmd(new SaveProjectNotification(classic));
+                Assert.Equal(classic,p.FilePath);
+                Assert.Null(UtvHistory.For(p));
+                var savedUtv = File.ReadAllBytes(path);
+                Edit(TrackMixCommands.Volume(p.tracks[0],-9));
+                manager.ExecuteCmd(new SaveProjectNotification(""));
+                Assert.Equal(-9,Ustxp.Load(classic).tracks[0].Volume);
+                Assert.Equal(savedUtv,File.ReadAllBytes(path));
+                Assert.False(UtvProject.HasCurrentRecovery(p));
+            } finally {
+                UtvProject.CloseRecovery(p);
+                manager.EnableUtvRecovery = prior;
+            }
+        }
+
+        [Fact]
+        public void NamedUtvPublishesMediaBeforeManifestAndPreservesOldFilesOnFailure() {
+            var manager = DocManager.Inst;
+            var p = OpenUtau.Core.Format.Ustx.Create();
+            manager.ExecuteCmd(new LoadProjectNotification(p));
+            string wave = Path.Combine(directory,"input.wav");
+            using (var writer = new NAudio.Wave.WaveFileWriter(wave,new NAudio.Wave.WaveFormat(44100,16,1)))
+                writer.Write(new byte[88200],0,88200);
+            OpenUtau.App.ViewModels.MainWindowViewModel.ImportAudioOnNewTrack(p,wave);
+            var part = p.parts.OfType<UWavePart>().Single();
+            part.Peaks?.GetAwaiter().GetResult();
+            string path = Path.Combine(directory,"song.utv");
+            var request = new SaveProjectNotification(path);
+            manager.ExecuteCmd(request);
+            Assert.True(request.Succeeded);
+            Assert.StartsWith(Path.Combine(directory,"media"),part.FilePath);
+            Assert.Equal(File.ReadAllBytes(wave),File.ReadAllBytes(part.FilePath));
+            var destination = Path.Combine(directory,"other.utv");
+            File.WriteAllText(destination,"original");
+            Assert.Throws<IOException>(() => UtvProject.SaveAs(destination,p,false,false));
+            Assert.Throws<IOException>(() => UtvProject.SaveAs(destination,p,false,true,
+                () => throw new IOException("disk full",unchecked((int)0x80070070))));
+            Assert.Equal("original",File.ReadAllText(destination));
+            Assert.Empty(Directory.GetFiles(directory,"*.tmp"));
+            Assert.Equal(path,p.FilePath);
+            var branch = Path.Combine(Directory.CreateDirectory(Path.Combine(directory,"branch")).FullName,"song.utv");
+            manager.ExecuteCmd(new SaveProjectNotification(branch));
+            Assert.Equal(branch,p.FilePath);
+            Assert.StartsWith(Path.Combine(directory,"branch","media"),part.FilePath);
+            Assert.True(File.Exists(UtvProject.OpenCopy(path).parts.OfType<UWavePart>().Single().FilePath));
+            part.FilePath = Path.Combine(directory,"absent.wav");
+            var missing = Path.Combine(directory,"missing.utv");
+            Assert.Throws<FileNotFoundException>(() => UtvProject.SaveAs(missing,p,false,false));
+            Assert.False(File.Exists(missing));
+            Assert.Equal(branch,p.FilePath);
+        }
+
+        [Fact]
         public void PitchCurvesAndRackReplayFromDeltasAndAcrossSaveCursors() {
             if (!OperatingSystem.IsWindows()) return;
             var manager = DocManager.Inst;

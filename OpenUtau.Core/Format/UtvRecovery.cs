@@ -15,19 +15,22 @@ namespace OpenUtau.Core.Format {
             internal int Count;
             internal int Cursor;
             internal bool Current;
+            internal bool Partial;
         }
 
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UProject,RecoveryLog> logs = new();
+
         internal static bool HasCurrentRecovery(UProject p) =>
-            files.TryGetValue(p,out var file) && file.Path == p.FilePath && file.Recovery is { Current:true } log &&
+            logs.TryGetValue(p,out var log) && log.Current &&
             Preferences.Default.RecoveryPath == log.Path && File.Exists(log.Path);
 
         internal static void InvalidateRecovery(UProject p) {
-            if (files.TryGetValue(p,out var file) && file.Recovery is { } log) log.Current = false;
+            if (logs.TryGetValue(p,out var log)) log.Current = false;
         }
 
         public static void CloseRecovery(UProject p) {
-            if (!files.TryGetValue(p,out var file) || file.Recovery is not { } log) return;
-            file.Recovery = null;
+            if (!logs.TryGetValue(p,out var log)) return;
+            logs.Remove(p);
             if (Preferences.Default.RecoveryPath == log.Path) {
                 Preferences.Default.RecoveryPath = string.Empty;
                 Preferences.TrySave();
@@ -37,21 +40,28 @@ namespace OpenUtau.Core.Format {
         }
 
         internal static void RecordRecovery(UProject p,UCommandGroup group,string action,int cursor) {
-            if (!files.TryGetValue(p,out var file) || file.Path != p.FilePath) return;
-            var log = file.Recovery ??= new RecoveryLog {
-                Path = Path.Combine(Path.GetDirectoryName(file.Path)!, ".recovery-" + Id() + ".utv")
-            };
+            if (!OperatingSystem.IsWindows()) return;
+            files.TryGetValue(p,out var file);
+            if (!string.IsNullOrEmpty(p.FilePath) && file?.Path != p.FilePath) return;
+            var directory = file == null ? PathManager.Inst.BackupsPath : Path.GetDirectoryName(file.Path)!;
+            var log = logs.GetValue(p,_ => new RecoveryLog {
+                Path = Path.Combine(directory, ".recovery-" + Id() + ".utv")
+            });
             try {
-                var gesture = UtvHistory.For(p)!.Delta(group);
+                var manager = DocManager.Inst;
+                var gesture = manager.CopyHistory.Delta(group);
+                bool partial = manager.GetUtvCopyCounts().Omitted > 0;
                 int retired = action == "edit" ? log.Cursor + 1 - cursor : 0;
-                bool reset = !log.Current || log.Count >= MaxDeltas || gesture == null ||
+                bool reset = partial || log.Partial || !log.Current || log.Count >= MaxDeltas || gesture == null ||
                     cursor != log.Cursor + (action == "undo" ? -1 : 1) - retired ||
                     retired < 0 || !File.Exists(log.Path);
                 log.Current = false;
                 string payload;
                 if (reset) {
-                    var (body,audio) = Snapshot(file,p);
-                    audio.Publish(Path.GetDirectoryName(file.Path)!);
+                    var (body,audio) = file == null ? NewSnapshot(p,null,partial) : Snapshot(file,p,partial);
+                    Directory.CreateDirectory(directory);
+                    audio.Publish(directory);
+                    log.Partial = partial;
                     payload = body;
                 } else {
                     payload = action == "edit"

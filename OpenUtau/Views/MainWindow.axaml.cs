@@ -467,11 +467,12 @@ namespace OpenUtau.App.Views {
 
         async void OnMenuSave(object sender, RoutedEventArgs args) => await Save();
         public async Task Save() {
-            if (!viewModel.ProjectSaved) {
+            var project = DocManager.Inst.Project;
+            var path = project.FilePath ?? string.Empty;
+            if (!IsUtv(path) && !Ustxp.IsUstxpFile(path)) {
                 await SaveAs();
             } else {
-                viewModel.SaveProject();
-                if (!DocManager.Inst.ChangesSaved) return;
+                if (!await SaveTo(project,path) || !DocManager.Inst.ChangesSaved) return;
                 string message = ThemeManager.GetString("progress.saved");
                 message = string.Format(message, DateTime.Now);
                 DocManager.Inst.ExecuteCmd(new ProgressBarNotification(0, message));
@@ -525,11 +526,36 @@ namespace OpenUtau.App.Views {
         async void OnMenuSaveAs(object sender, RoutedEventArgs args) => await SaveAs();
         internal async Task SaveAs() {
             var project = DocManager.Inst.Project;
-            var file = await FilePicker.SaveFileAboutProject(
-                this, "menu.file.saveas", FilePicker.USTXP);
-            if (!shellDisposed && ReferenceEquals(project, DocManager.Inst.Project) && !string.IsNullOrEmpty(file)) {
-                viewModel.SaveProject(file);
+            var file = await FilePicker.SaveProjectAs(this);
+            if (!shellDisposed && ReferenceEquals(project,DocManager.Inst.Project) && !string.IsNullOrEmpty(file) &&
+                    await SaveTo(project,file)) {
+                Preferences.Default.RecentOpenProjectDirectory = Path.GetDirectoryName(file)!;
+                Preferences.TrySave();
             }
+        }
+
+        static bool IsUtv(string? path) => string.Equals(Path.GetExtension(path),".utv",StringComparison.OrdinalIgnoreCase);
+
+        async Task<bool> SaveTo(UProject project,string file) {
+            var manager = DocManager.Inst;
+            if (manager.HasOpenUndoGroup) manager.EndUndoGroup();
+            bool Current() => !shellDisposed && ReferenceEquals(project,manager.Project) && !manager.HasOpenUndoGroup;
+            if (!Current()) return false;
+            bool overwrite = !string.Equals(file,project.FilePath,StringComparison.OrdinalIgnoreCase) && File.Exists(file);
+            if (overwrite && (await MessageBox.Show(this,string.Format(ThemeManager.GetString("project.replace"),file),
+                    ThemeManager.GetString("menu.file.saveas"),MessageBox.MessageBoxButtons.YesNo) != MessageBox.MessageBoxResult.Yes ||
+                    !Current())) return false;
+            bool partial = false;
+            if (IsUtv(file)) {
+                var counts = manager.GetUtvCopyCounts();
+                partial = counts.Omitted > 0;
+                if (partial) {
+                    var warning = string.Format(ThemeManager.GetString("utv.save.partial"),counts.Omitted,counts.Undo,counts.Redo);
+                    if (await MessageBox.Show(this,warning,"UTV",MessageBox.MessageBoxButtons.YesNo) != MessageBox.MessageBoxResult.Yes ||
+                            !Current() || manager.GetUtvCopyCounts() != counts) return false;
+                }
+            }
+            return viewModel.SaveProject(file,partial,overwrite);
         }
 
         void OnMenuSaveTemplate(object sender, RoutedEventArgs args) {

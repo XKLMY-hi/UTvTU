@@ -30,6 +30,9 @@ namespace OpenUtau.Core.Format {
         // the corresponding gesture has aged out of the undo queue.
         internal bool ImportedTiming { get; private set; }
         internal static UtvHistory? For(UProject p) => sessions.TryGetValue(p, out var session) ? session : null;
+        internal static void Adopt(UProject project,UtvHistory recorder) => sessions.AddOrUpdate(project,recorder);
+        internal static void Detach(UProject project) => sessions.Remove(project);
+
         static Guid Identity<T>(Dictionary<T, Guid> map, T item) where T : notnull {
             if (!map.TryGetValue(item, out var id)) map.Add(item, id = Guid.NewGuid());
             return id;
@@ -65,7 +68,8 @@ namespace OpenUtau.Core.Format {
         }
 
         internal void RetireAppliedGroup(UCommandGroup group) {
-            if (!completed.TryGetValue(group,out _)) unsupported = true;
+            // Retired edits are outside the saved range. Refresh the timing projection.
+            if (!completed.TryGetValue(group,out _)) ImportedTiming = true;
         }
 
         internal Document Capture(UProject p, UCommandGroup[] groups, int cursor) {

@@ -186,8 +186,9 @@ namespace OpenUtau.Core.Util {
 
         public static void AddRecentFileIfEnabled(string filePath){
             //Users can choose adding .ust, .vsqx and .mid files to recent files or not
-            string ext = Path.GetExtension(filePath);
+            string ext = Path.GetExtension(filePath).ToLowerInvariant();
             switch(ext){
+                case ".utv":
                 case ".ustx":
                 case ".ustxp":
                     AddRecentFile(filePath);

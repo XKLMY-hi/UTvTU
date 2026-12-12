@@ -337,7 +337,7 @@ Do you want to continue by splitting at the nearest position after current playh
   <system:String x:Key="instrument.busy">Rendering in a separate process…</system:String>
   <system:String x:Key="instrument.changed">The project changed. Reopen the clip and try again.</system:String>
   <system:String x:Key="instrument.silent">The instrument returned silence. Check the preset and note range.</system:String>
-  <system:String x:Key="menu.file.utvcopy">Save experimental UTV project copy…</system:String>
+  <system:String x:Key="menu.file.utvcopy">Save a separate UTV project copy…</system:String>
     <system:String x:Key="menu.file.utvconvert">Convert USTXP to a new UTV project…</system:String>
     <system:String x:Key="utv.migration.result">Created project.utv. The original USTXP bytes are archived in the project. Tuning, plug-in state and unknown fields use the desktop payload; the framework does not edit them.</system:String>
     <system:String x:Key="utv.copy.created">Open project.utv in the new directory. Save updates the opened project.</system:String>
@@ -1612,6 +1612,8 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="exps.type.maskedcurve">Masked Curve</system:String>
     <system:String x:Key="autosave.backup">Editing an automatic backup. Save As to resume autosaving.</system:String>
     <system:String x:Key="dialogs.drop.projects">Open as a new project? Choose No to append tracks to the current project. Multiple projects use the first project's tempo when opened together.</system:String>
+    <system:String x:Key="project.replace">Replace the existing project at {0}?</system:String>
+    <system:String x:Key="utv.save.partial">The current project will be saved with {1} undo steps and {2} redo steps. {0} steps cannot be saved across sessions. Your current undo stack will remain available until you close the project. Continue?</system:String>
     <system:String x:Key="utv.copy.partial">Some edits cannot be replayed. This copy will keep the current project and {1} undo / {2} redo steps. {0} history steps will be omitted. Continue?</system:String>
     <system:String x:Key="utv.copy.history">Saved {0} undo and {1} redo steps.</system:String>
 </ResourceDictionary>

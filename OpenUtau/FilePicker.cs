@@ -9,7 +9,7 @@ using OpenUtau.Core.Util;
 namespace OpenUtau.App {
     internal class FilePicker {
         public static FilePickerFileType ProjectFiles { get; } = new("Project Files") {
-            Patterns = new[] { "*.ustxp", "*.ustx", "*.utv", "*.vsqx", "*.ust", "*.mid", "*.midi", "*.ufdata", "*.musicxml", "*.svp", "*.sv2" },
+            Patterns = new[] { "*.utv", "*.ustxp", "*.ustx", "*.vsqx", "*.ust", "*.mid", "*.midi", "*.ufdata", "*.musicxml", "*.svp", "*.sv2" },
         };
         public static FilePickerFileType ExpressionGraph { get; } = new("Expression graph") { Patterns = new[] { "*.ougraph" } };
         public static FilePickerFileType UTV { get; } = new("UTV") { Patterns = new[] { "*.utv" } };
@@ -174,6 +174,29 @@ namespace OpenUtau.App {
         public async static Task<string?> SaveFile
             (Window window, string titleKey, params FilePickerFileType[] types) {
             return await SaveFile(window, titleKey, null, null, types);
+        }
+
+        internal static string ProjectPath(string path,FilePickerFileType? selected) {
+            string ext = Path.GetExtension(path);
+            if (ext.Equals(".utv",System.StringComparison.OrdinalIgnoreCase) ||
+                ext.Equals(".ustxp",System.StringComparison.OrdinalIgnoreCase)) return path;
+            return path + (selected == USTXP ? ".ustxp" : ".utv");
+        }
+
+        internal static async Task<string?> SaveProjectAs(Window window) {
+            var recent = Preferences.Default.RecentOpenProjectDirectory;
+            var result = await window.StorageProvider.SaveFilePickerWithResultAsync(new FilePickerSaveOptions {
+                Title = ThemeManager.GetString("menu.file.saveas"),
+                FileTypeChoices = new[] { UTV, USTXP },
+                SuggestedFileType = UTV,
+                SuggestedStartLocation = string.IsNullOrEmpty(recent) ? null :
+                    await window.StorageProvider.TryGetFolderFromPathAsync(recent),
+                SuggestedFileName = Path.GetFileNameWithoutExtension(DocManager.Inst.Project.FilePath),
+                // Confirm the final path after resolving the extension.
+                ShowOverwritePrompt = false,
+            });
+            var path = result.File?.TryGetLocalPath();
+            return string.IsNullOrEmpty(path) ? null : ProjectPath(path,result.SelectedFileType);
         }
 
         public async static Task<string?> SaveFileAboutProject

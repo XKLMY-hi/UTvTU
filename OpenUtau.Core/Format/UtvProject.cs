@@ -10,7 +10,7 @@ using System.Text.Json.Nodes;
 using OpenUtau.Core.Ustx;
 
 namespace OpenUtau.Core.Format {
-    /// <summary>Explicit desktop copy of a singing arrangement in the experimental schema-3 directory.</summary>
+    /// <summary>Desktop UTV project with a SQLite manifest and content-addressed media.</summary>
     public static partial class UtvProject {
         const int Magic = 0x55545631;
         const string LegacyExtensionKey = "utvtu_desktop_v1";
@@ -58,9 +58,39 @@ namespace OpenUtau.Core.Format {
             return CreateCopy(directory,project,provenance,allowPartialHistory);
         }
         static string CreateCopy(string directory, UProject project, JsonNode? provenance, bool allowPartialHistory = false) {
-            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Experimental UTV requires Windows SQLite.");
+            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("UTV requires Windows SQLite.");
             directory = Path.GetFullPath(directory);
             if (Directory.Exists(directory) || File.Exists(directory)) throw new IOException("Choose a new project directory.");
+            var (body,audio) = NewSnapshot(project,provenance,allowPartialHistory);
+            var stage = Path.Combine(Path.GetDirectoryName(directory)!, ".utv-" + Id());
+            Directory.CreateDirectory(stage);
+            try {
+                Directory.CreateDirectory(Path.Combine(stage, "media"));
+                audio.Publish(stage);
+                WriteDatabase(Path.Combine(stage,"project.utv"),Id(),body);
+                Directory.Move(stage, directory);
+            } finally {
+                if (Directory.Exists(stage)) Directory.Delete(stage, true);
+            }
+            return Path.Combine(directory, "project.utv");
+        }
+
+        static void WriteDatabase(string path,string revision,string body) {
+            using (var db = new Database(path, 6)) {
+                db.Run($"PRAGMA application_id={Magic};");
+                db.Run("PRAGMA user_version=3");
+                db.Run("BEGIN IMMEDIATE");
+                db.Run("CREATE TABLE revision(id TEXT PRIMARY KEY,label TEXT,ops TEXT,body TEXT)");
+                db.Run("CREATE TABLE timeline(pos INTEGER PRIMARY KEY,id TEXT UNIQUE)");
+                db.Run("CREATE TABLE head(cursor INTEGER,saved TEXT)");
+                db.Run("INSERT INTO revision VALUES(?1,'Desktop copy','[]',?2)", revision, body);
+                db.Run("INSERT INTO timeline VALUES(0,?1)", revision);
+                db.Run("INSERT INTO head VALUES(0,?1)", revision);
+                db.Run("COMMIT");
+            }
+        }
+
+        static (string, AudioPlan) NewSnapshot(UProject project, JsonNode? provenance, bool allowPartialHistory) {
             if (project.parts.Any(p => p is not (UVoicePart or UWavePart)))
                 throw new NotSupportedException("This part type cannot be saved as UTV. Save the project as USTXP.");
             var manager = DocManager.Inst;
@@ -96,29 +126,35 @@ namespace OpenUtau.Core.Format {
             var audio = ProjectAudio(project,session!,history,body);
             string yaml = DesktopYaml(project,audio.Paths);
             body[ExtensionKey] = new JsonObject { ["projection"] = Digest(body), ["yaml"] = yaml, ["wave_ids"] = WaveIds(project,session!), ["retained_waves"] = JsonSerializer.SerializeToNode(audio.Dormant), ["retained_tracks"] = JsonSerializer.SerializeToNode(session!.InactiveTracks(project,history)), ["migration"] = provenance, ["history"] = JsonSerializer.SerializeToNode(history) };
-            var stage = Path.Combine(Path.GetDirectoryName(directory)!, ".utv-" + Id());
-            Directory.CreateDirectory(stage);
-            try {
-                Directory.CreateDirectory(Path.Combine(stage, "media"));
-                audio.Publish(stage);
-                using (var db = new Database(Path.Combine(stage, "project.utv"), 6)) {
-                    string revision = Id();
-                    db.Run($"PRAGMA application_id={Magic};");
-                    db.Run("PRAGMA user_version=3");
-                    db.Run("BEGIN IMMEDIATE");
-                    db.Run("CREATE TABLE revision(id TEXT PRIMARY KEY,label TEXT,ops TEXT,body TEXT)");
-                    db.Run("CREATE TABLE timeline(pos INTEGER PRIMARY KEY,id TEXT UNIQUE)");
-                    db.Run("CREATE TABLE head(cursor INTEGER,saved TEXT)");
-                    db.Run("INSERT INTO revision VALUES(?1,'Desktop copy','[]',?2)", revision, body.ToJsonString());
-                    db.Run("INSERT INTO timeline VALUES(0,?1)", revision);
-                    db.Run("INSERT INTO head VALUES(0,?1)", revision);
-                    db.Run("COMMIT");
-                }
-                Directory.Move(stage, directory);
-            } finally {
-                if (Directory.Exists(stage)) Directory.Delete(stage, true);
-            }
-            return Path.Combine(directory, "project.utv");
+            return (body.ToJsonString(),audio);
+        }
+
+        // Publish the manifest last. Keep the old session and recovery log on failure.
+        internal static void SaveAs(string path,UProject project,bool allowPartialHistory,
+                bool overwrite,Action? beforePublish = null) {
+            path = Path.GetFullPath(path);
+            if (File.Exists(path) && !overwrite) throw new IOException("Project already exists.");
+            var (body,audio) = files.TryGetValue(project,out var previous)
+                ? Snapshot(previous,project,allowPartialHistory)
+                : NewSnapshot(project,null,allowPartialHistory);
+            var next = new EditingFile { Path=path, Body=body, Revision=Id() };
+            audio.Publish(Path.GetDirectoryName(path)!);
+            Util.AtomicFile.Write(path,temp => {
+                WriteDatabase(temp,next.Revision,body);
+                beforePublish?.Invoke();
+            },overwrite);
+            CloseRecovery(project);
+            files.AddOrUpdate(project,next);
+            UtvHistory.Adopt(project,DocManager.Inst.CopyHistory);
+            project.FilePath = path;
+            ApplyMediaPaths(next,audio);
+            project.Saved = true;
+        }
+
+        internal static void Detach(UProject project) {
+            CloseRecovery(project);
+            files.Remove(project);
+            UtvHistory.Detach(project);
         }
 
         // Same stable sort as UProject.BeforeSave uses for the serialized wave_parts sequence.
@@ -156,6 +192,7 @@ namespace OpenUtau.Core.Format {
             internal readonly List<UtvHistory.Dormant> Dormant = new();
             internal void Publish(string directory) {
                 string media = Path.Combine(directory,"media");
+                if (Files.Count > 0) Directory.CreateDirectory(media);
                 foreach (var pair in Files) {
                     var destination = Path.Combine(media,pair.Key);
                     if (File.Exists(destination)) {
@@ -343,25 +380,24 @@ namespace OpenUtau.Core.Format {
         }
 
         sealed class EditingFile {
-            internal RecoveryLog? Recovery;
             public required string Path;
             public required string Body;
             public required string Revision;
         }
         static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UProject, EditingFile> files = new();
 
-        internal static void SaveExisting(string path, UProject project, Action? beforeCommit = null) {
+        internal static void SaveExisting(string path, UProject project, Action? beforeCommit = null, bool allowPartialHistory = false) {
             if (!files.TryGetValue(project, out var file) || !string.Equals(file.Path,Path.GetFullPath(path),StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Save a new UTV copy before editing this file.");
-            var (next,audio) = Snapshot(file,project);
+            var (next,audio) = Snapshot(file,project,allowPartialHistory);
             Commit(file,next,audio,beforeCommit);
             CloseRecovery(project);
             project.Saved = true;
         }
 
-        static (string, AudioPlan) Snapshot(EditingFile file,UProject project) {
+        static (string, AudioPlan) Snapshot(EditingFile file,UProject project,bool allowPartialHistory = false) {
             var session = UtvHistory.For(project)!;
-            var history = DocManager.Inst.CaptureUtvHistory(project,session);
+            var history = DocManager.Inst.CaptureUtvHistory(project,session,allowPartialHistory);
             var body = JsonNode.Parse(file.Body)!.AsObject();
             var extension = body[ExtensionKey]!.AsObject();
             body.Remove(ExtensionKey);
@@ -386,7 +422,7 @@ namespace OpenUtau.Core.Format {
                     note["lyric"] = n.Value.Lyric;
                 }
             }
-            if (session.ImportedTiming) {
+            if (session.ImportedTiming || allowPartialHistory) {
                 body["tempos"] = JsonSerializer.SerializeToNode(project.tempos.Select(t => new double[] { t.position, t.bpm }));
                 body["meters"] = JsonSerializer.SerializeToNode(project.timeSignatures.Select(m =>
                     new[] { project.timeAxis.BarBeatToTickPos(m.barPosition, 0), m.beatPerBar, m.beatUnit }));
@@ -428,6 +464,10 @@ namespace OpenUtau.Core.Format {
             beforeCommit?.Invoke();
             db.Run("COMMIT");
             file.Body = next;
+            ApplyMediaPaths(file,audio);
+        }
+
+        static void ApplyMediaPaths(EditingFile file, AudioPlan audio) {
             foreach (var pair in audio.Paths) {
                 var name = pair.Key.name;
                 pair.Key.FilePath = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file.Path)!,pair.Value));
@@ -437,7 +477,7 @@ namespace OpenUtau.Core.Format {
         }
 
         public static UProject OpenCopy(string file) {
-            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Experimental UTV requires Windows SQLite.");
+            if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("UTV requires Windows SQLite.");
             // SQLite may need to roll back an interrupted recovery transaction before reading.
             bool interrupted = Path.GetFileName(file).StartsWith(".recovery-",StringComparison.OrdinalIgnoreCase)
                 && File.Exists(file+"-journal");
