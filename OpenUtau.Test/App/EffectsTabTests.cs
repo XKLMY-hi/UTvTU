@@ -283,9 +283,11 @@ namespace OpenUtau.Test.App {
             Assert.Contains("{DynamicResource sidebar.effects}", xaml);
 
             // 浏览器：搜索框 36 胶囊 + 列表 + 空态/未找到 + 路径管理 + 拖拽源
-            Assert.Contains("x:Name=\"PluginSearchBox\"", xaml);
-            Assert.Contains("Height=\"36\" CornerRadius=\"999\"", xaml);
-            Assert.Contains("Watermark=\"{DynamicResource sidebar.effects.search}\"", xaml);
+            var search = System.Xml.Linq.XDocument.Parse(xaml).Descendants().Single(e =>
+                e.Name.LocalName == "TextBox" && e.Attribute("{http://schemas.microsoft.com/winfx/2006/xaml}Name")?.Value == "PluginSearchBox");
+            Assert.Equal("36", search.Attribute("Height")?.Value);
+            Assert.Equal("{DynamicResource Md3ShapeFull}", search.Attribute("CornerRadius")?.Value);
+            Assert.Equal("{DynamicResource sidebar.effects.search}", search.Attribute("PlaceholderText")?.Value);
             Assert.Contains("ItemsSource=\"{Binding Plugins}\"", xaml);
             Assert.Contains("DataContext=\"{Binding PluginBrowser}\"", xaml);
             Assert.Contains("{Binding ShowNoPlugins}", xaml);
