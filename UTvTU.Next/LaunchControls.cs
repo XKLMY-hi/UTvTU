@@ -26,7 +26,6 @@ internal static class LaunchControls {
             BorderThickness = new Thickness(plain ? 0 : 1), CornerRadius = new CornerRadius(radius)
         };
         if (!plain) {
-            button.Classes.Add("raised");
             button[!Button.BackgroundProperty] = new DynamicResourceExtension("Next.Face");
             button[!Button.BorderBrushProperty] = new DynamicResourceExtension("Next.Edge");
         }

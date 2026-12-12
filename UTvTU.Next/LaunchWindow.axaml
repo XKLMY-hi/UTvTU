@@ -12,14 +12,11 @@
           <SolidColorBrush x:Key="Next.Ink" Color="#17181A"/>
           <SolidColorBrush x:Key="Next.Muted" Color="#53565B"/>
           <SolidColorBrush x:Key="Next.Line" Color="#30000000"/>
-          <SolidColorBrush x:Key="Next.Edge" Color="#50000000"/>
+          <SolidColorBrush x:Key="Next.Edge" Color="#33000000"/>
           <SolidColorBrush x:Key="Next.Row" Color="#ECEDEE"/>
           <SolidColorBrush x:Key="Next.Hover" Color="#FAFAFB"/>
           <SolidColorBrush x:Key="Next.Down" Color="#CFD1D4"/>
-          <LinearGradientBrush x:Key="Next.Face" StartPoint="0%,0%" EndPoint="0%,100%">
-            <GradientStop Color="#FAFAFB" Offset="0"/>
-            <GradientStop Color="#E8E9EB" Offset="1"/>
-          </LinearGradientBrush>
+          <SolidColorBrush x:Key="Next.Face" Color="#F1F2F3"/>
           <LinearGradientBrush x:Key="Next.Paper" StartPoint="0%,0%" EndPoint="85%,100%">
             <GradientStop Color="#FFFEFA" Offset="0"/>
             <GradientStop Color="#E3E2DD" Offset="1"/>
@@ -34,14 +31,11 @@
           <SolidColorBrush x:Key="Next.Ink" Color="#F2F2F3"/>
           <SolidColorBrush x:Key="Next.Muted" Color="#B2B5BC"/>
           <SolidColorBrush x:Key="Next.Line" Color="#25FFFFFF"/>
-          <SolidColorBrush x:Key="Next.Edge" Color="#48FFFFFF"/>
+          <SolidColorBrush x:Key="Next.Edge" Color="#2FFFFFFF"/>
           <SolidColorBrush x:Key="Next.Row" Color="#27282C"/>
-          <SolidColorBrush x:Key="Next.Hover" Color="#42444A"/>
+          <SolidColorBrush x:Key="Next.Hover" Color="#3A3B41"/>
           <SolidColorBrush x:Key="Next.Down" Color="#242529"/>
-          <LinearGradientBrush x:Key="Next.Face" StartPoint="0%,0%" EndPoint="0%,100%">
-            <GradientStop Color="#3D3F45" Offset="0"/>
-            <GradientStop Color="#323339" Offset="1"/>
-          </LinearGradientBrush>
+          <SolidColorBrush x:Key="Next.Face" Color="#303136"/>
           <LinearGradientBrush x:Key="Next.Paper" StartPoint="0%,0%" EndPoint="85%,100%">
             <GradientStop Color="#44464C" Offset="0"/>
             <GradientStop Color="#28292F" Offset="1"/>
@@ -63,17 +57,11 @@
             </Border>
           </ControlTemplate>
         </Setter>
-        <Style Selector="^.raised /template/ Border#Panel">
-          <Setter Property="BoxShadow" Value="inset 0 1 0 #32FFFFFF, 0 1 2 #24000000"/>
-        </Style>
         <Style Selector="^:pointerover /template/ Border#Panel">
           <Setter Property="Background" Value="{DynamicResource Next.Hover}"/>
         </Style>
         <Style Selector="^:pressed /template/ Border#Panel">
           <Setter Property="Background" Value="{DynamicResource Next.Down}"/>
-        </Style>
-        <Style Selector="^.raised:pressed /template/ Border#Panel">
-          <Setter Property="BoxShadow" Value="inset 0 2 3 #29000000"/>
         </Style>
         <Style Selector="^:focus-visible /template/ Border#Panel">
           <Setter Property="BoxShadow" Value="0 0 0 2 #FFFFFF, 0 0 0 3 #171717"/>

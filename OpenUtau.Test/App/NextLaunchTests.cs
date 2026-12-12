@@ -161,11 +161,11 @@ public class NextLaunchTests {
             Assert.Equal(new Thickness(1), primary.BorderThickness);
             Assert.NotNull(primary.BorderBrush);
             var panel = primary.GetVisualDescendants().OfType<Border>().First(b => b.Name == "Panel");
-            Assert.True(panel.BoxShadow.Count > 0);
-            var dark = Assert.IsAssignableFrom<ILinearGradientBrush>(panel.Background);
+            Assert.Equal(0, panel.BoxShadow.Count);
+            Assert.True(Red(panel.Background) < 80);
             window.RequestedThemeVariant = ThemeVariant.Light;
             Dispatcher.UIThread.RunJobs();
-            Assert.NotSame(dark, panel.Background);
+            Assert.True(Red(panel.Background) > 220);
             Assert.True(Red(window.Browser.StartTitle.Foreground) < 60);
         } finally {
             window.Close();
