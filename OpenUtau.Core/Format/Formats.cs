@@ -156,40 +156,68 @@ namespace OpenUtau.Core.Format {
             if (loadedProjects == null || loadedProjects.Length < 1) {
                 return;
             }
-            int initialTracks = project.tracks.Count;
-            int initialParts = project.parts.Count;
-            foreach (UProject loaded in loadedProjects) {
-                int trackCount = project.tracks.Count;
-                foreach (var (abbr, descriptor) in loaded.expressions) {
-                    if (!project.expressions.ContainsKey(abbr)) {
-                        project.expressions.Add(abbr, descriptor);
-                    }
+            var manager = DocManager.Inst;
+            if (manager.Project != project || manager.HasOpenUndoGroup)
+                throw new System.InvalidOperationException("Finish the active edit before importing tracks.");
+            var commands = PrepareImport(project, loadedProjects, importTempo);
+            manager.StartUndoGroup("menu.file.importtracks", deferValidate:true);
+            try {
+                foreach (var command in commands) manager.ExecuteCmd(command);
+                project.ValidateFull();
+                manager.ActiveUndoGroup!.DeferValidate = false;
+            } catch {
+                manager.RollBackUndoGroup();
+                throw;
+            } finally {
+                manager.EndUndoGroup();
+            }
+        }
+
+        // Only fresh file loads are consumed here. Keep audio resolved against the source
+        // project and give copied plugin instances distinct identities.
+        static List<UCommand> PrepareImport(UProject project, UProject[] sources, bool importTempo) {
+            if (sources.Contains(project) || sources.Distinct().Count() != sources.Length ||
+                    sources.Any(p => p.parts.Any(part => (uint)part.trackNo >= (uint)p.tracks.Count)))
+                throw new InvalidDataException("Invalid track import.");
+            var commands = new List<UCommand>();
+            var expressions = sources.SelectMany(p => p.expressions.Values)
+                .Where(e => !project.expressions.ContainsKey(e.abbr)).DistinctBy(e => e.abbr)
+                .Select(e => Yaml.DefaultSerializer.Serialize(e)).ToArray();
+            if (importTempo || expressions.Length != 0) {
+                var edit = new ImportEdit(importTempo ? ImportSettings.Read(project) : null,
+                    importTempo ? ImportSettings.Read(sources[0]) : null, expressions);
+                var timing = ImportSettings.Read(project);
+                edit.Verify(ref timing, project.expressions.Keys.ToHashSet(), true);
+                commands.Add(new ImportSettingsCommand(project, edit));
+            }
+            int offset = project.tracks.Count;
+            foreach (var source in sources) {
+                int index = offset;
+                foreach (var track in source.tracks) {
+                    track.TrackNo = index++;
+                    foreach (var slot in track.VstSlots) slot.InstanceId = System.Guid.NewGuid();
+                    commands.Add(new AddTrackCommand(project, track));
                 }
-                foreach (var track in loaded.tracks) {
-                    track.TrackNo = project.tracks.Count;
-                    project.tracks.Add(track);
+                foreach (var part in source.parts) {
+                    part.trackNo += offset;
+                    if (part is UWavePart { instrument: { } clip }) clip.InstanceId = System.Guid.NewGuid();
+                    commands.Add(new AddPartCommand(project, part));
                 }
-                foreach (var part in loaded.parts) {
-                    project.parts.Add(part);
-                    part.trackNo += trackCount;
-                }
+                offset = index;
             }
-            if (importTempo) {
-                var loaded = loadedProjects[0];
-                project.timeSignatures.Clear();
-                project.timeSignatures.AddRange(loaded.timeSignatures);
-                project.tempos.Clear();
-                project.tempos.AddRange(loaded.tempos);
-            }
-            for (int i = initialTracks; i < project.tracks.Count; i++) {
-                project.tracks[i].AfterLoad(project);
-            }
-            for (int i = initialParts; i < project.parts.Count; i++) {
-                var part = project.parts[i];
-                part.AfterLoad(project, project.tracks[part.trackNo]);
-            }
+            return commands;
+        }
+
+        public static void OpenCombined(string[] files) {
+            var sources = ReadProjects(files);
+            if (sources.Length != files.Length || sources.Length < 2)
+                throw new InvalidDataException("Expected multiple projects.");
+            var project = Ustx.Create();
+            project.tracks.Clear();
+            foreach (var command in PrepareImport(project, sources, true)) command.Execute();
             project.ValidateFull();
             DocManager.Inst.ExecuteCmd(new LoadProjectNotification(project));
+            DocManager.Inst.MarkProjectModified();
         }
 
         /// <summary>

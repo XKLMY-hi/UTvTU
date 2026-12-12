@@ -1611,4 +1611,5 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="tracks.expressiongraph.none">none</system:String>
   <system:String x:Key="exps.type.maskedcurve">Masked Curve</system:String>
     <system:String x:Key="autosave.backup">Editing an automatic backup. Save As to resume autosaving.</system:String>
+    <system:String x:Key="dialogs.drop.projects">Open as a new project? Choose No to append tracks to the current project. Multiple projects use the first project's tempo when opened together.</system:String>
 </ResourceDictionary>

@@ -378,6 +378,11 @@ namespace OpenUtau.Core.Format {
                     note["lyric"] = n.Value.Lyric;
                 }
             }
+            if (history.Groups.SelectMany(g => g.Steps).Any(s => s.Import?.After != null)) {
+                body["tempos"] = JsonSerializer.SerializeToNode(project.tempos.Select(t => new double[] { t.position, t.bpm }));
+                body["meters"] = JsonSerializer.SerializeToNode(project.timeSignatures.Select(m =>
+                    new[] { project.timeAxis.BarBeatToTickPos(m.barPosition, 0), m.beatPerBar, m.beatUnit }));
+            }
             var order = UpdateTrackOrder(project,session,body,extension);
             for (int i = 0; i < order.Count; i++) {
                 var track = project.tracks[i];

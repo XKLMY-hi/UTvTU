@@ -1739,4 +1739,5 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="tracks.expressiongraph.none">无</system:String>
   <system:String x:Key="exps.type.maskedcurve">遮罩曲线</system:String>
     <system:String x:Key="autosave.backup">正在编辑自动备份，请另存为新工程以恢复自动保存。</system:String>
+    <system:String x:Key="dialogs.drop.projects">是否作为新工程打开？选择“否”将轨道追加到当前工程。多个工程一起打开时使用第一个工程的速度与拍号。</system:String>
 </ResourceDictionary>

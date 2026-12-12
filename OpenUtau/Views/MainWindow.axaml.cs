@@ -540,6 +540,29 @@ namespace OpenUtau.App.Views {
             dialog.ShowDialog(this);
         }
 
+        async Task ImportProjectTracks(string[] files) {
+            var loadedProjects = Formats.ReadProjects(files);
+            if (loadedProjects == null || loadedProjects.Length == 0) {
+                return;
+            }
+            // Imports tempo for new projects, otherwise asks the user.
+            bool importTempo = DocManager.Inst.Project.parts.Count == 0;
+            if (!importTempo && loadedProjects[0].tempos.Count > 0) {
+                var tempoString = string.Join("\n",
+                    loadedProjects[0].tempos
+                        .Select(tempo => $"position: {tempo.position}, tempo: {tempo.bpm}")
+                    );
+                // Ask the user
+                var result = await MessageBox.Show(
+                    this,
+                    ThemeManager.GetString("dialogs.importtracks.importtempo") + "\n" + tempoString,
+                    ThemeManager.GetString("dialogs.importtracks.caption"),
+                    MessageBox.MessageBoxButtons.YesNo);
+                importTempo = result == MessageBox.MessageBoxResult.Yes;
+            }
+            viewModel.ImportTracks(loadedProjects, importTempo);
+        }
+
         async void OnMenuImportTracks(object sender, RoutedEventArgs args) {
             var files = await FilePicker.OpenFilesAboutProject(
                 this, "menu.file.importtracks",
@@ -555,26 +578,7 @@ namespace OpenUtau.App.Views {
                 return;
             }
             try {
-                var loadedProjects = Formats.ReadProjects(files);
-                if (loadedProjects == null || loadedProjects.Length == 0) {
-                    return;
-                }
-                // Imports tempo for new projects, otherwise asks the user.
-                bool importTempo = DocManager.Inst.Project.parts.Count == 0;
-                if (!importTempo && loadedProjects[0].tempos.Count > 0) {
-                    var tempoString = string.Join("\n",
-                        loadedProjects[0].tempos
-                            .Select(tempo => $"position: {tempo.position}, tempo: {tempo.bpm}")
-                        );
-                    // Ask the user
-                    var result = await MessageBox.Show(
-                        this,
-                        ThemeManager.GetString("dialogs.importtracks.importtempo") + "\n" + tempoString,
-                        ThemeManager.GetString("dialogs.importtracks.caption"),
-                        MessageBox.MessageBoxButtons.YesNo);
-                    importTempo = result == MessageBox.MessageBoxResult.Yes;
-                }
-                viewModel.ImportTracks(loadedProjects, importTempo);
+                await ImportProjectTracks(files);
             } catch (Exception e) {
                 Log.Error(e, $"Failed to import files");
                 _ = await MessageBox.ShowError(this, new MessageCustomizableException("Failed to import files", "<translate:errors.failed.importfiles>", e));
@@ -1713,7 +1717,7 @@ namespace OpenUtau.App.Views {
                 }
                 return;
             }
-            string[] ProjectExts = { ".ustxp", ".ustx", ".ust", ".vsqx", ".ufdata", ".musicxml", ".mid", ".midi", ".svp", ".sv2" };
+            string[] ProjectExts = { ".utv", ".ustxp", ".ustx", ".ust", ".vsqx", ".ufdata", ".musicxml", ".mid", ".midi", ".svp", ".sv2" };
             string[] ArchiveExts = { ".zip", ".rar", ".uar" };
             string[] AudioExts = { ".mp3", ".wav", ".ogg", ".flac" };
             string[] SupportedExts = ProjectExts
@@ -1738,37 +1742,31 @@ namespace OpenUtau.App.Views {
                 return;
             }
             string FirstExt = Path.GetExtension(supportedFiles[0]).ToLower();
-            // 欢迎视图下拖入工程 / 音频：直接进入编辑器
             if (ProjectExts.Contains(FirstExt) || AudioExts.Contains(FirstExt)) {
-                HideWelcome();
-            }
-            //If multiple project/audio files are dropped, open/import them all.
-            if (ProjectExts.Contains(FirstExt) || AudioExts.Contains(FirstExt)) {
-                var projectFiles = supportedFiles.Where(file => ProjectExts.Contains(Path.GetExtension(file).ToLower())).ToArray();
-                    if (projectFiles.Length > 0) {
+                var projectFiles = supportedFiles.Where(file => ProjectExts.Contains(Path.GetExtension(file).ToLowerInvariant())).ToArray();
+                if (projectFiles.Length > 0) {
                     try {
-                        var loadedProjects = Formats.ReadProjects(files);
-                        // Imports tempo for new projects, otherwise asks the user.
-                        bool importTempo = DocManager.Inst.Project.parts.Count == 0;
-                        if (!importTempo && loadedProjects[0].tempos.Count > 0) {
-                            var tempoString = string.Join("\n",
-                                loadedProjects[0].tempos
-                                    .Select(tempo => $"position: {tempo.position}, tempo: {tempo.bpm}")
-                                );
-                            // Ask the user
-                            var result = await MessageBox.Show(
-                                this,
-                                ThemeManager.GetString("dialogs.importtracks.importtempo") + "\n" + tempoString,
-                                ThemeManager.GetString("dialogs.importtracks.caption"),
-                                MessageBox.MessageBoxButtons.YesNo);
-                            importTempo = result == MessageBox.MessageBoxResult.Yes;
+                        bool open = IsWelcomeVisible;
+                        if (!open) {
+                            var choice = await MessageBox.Show(this, ThemeManager.GetString("dialogs.drop.projects"),
+                                ThemeManager.GetString("dialogs.importtracks.caption"), MessageBox.MessageBoxButtons.YesNoCancel);
+                            if (choice == MessageBox.MessageBoxResult.Cancel) return;
+                            open = choice == MessageBox.MessageBoxResult.Yes;
                         }
-                        viewModel.ImportTracks(loadedProjects, importTempo);
+                        if (open) {
+                            if (!DocManager.Inst.ChangesSaved && !await AskIfSaveAndContinue()) return;
+                            if (projectFiles.Length == 1) viewModel.OpenProject(projectFiles);
+                            else Formats.OpenCombined(projectFiles);
+                        } else {
+                            await ImportProjectTracks(projectFiles);
+                        }
                     } catch (Exception e) {
                         Log.Error(e, "Failed to import project");
                         _ = await MessageBox.ShowError(this, new MessageCustomizableException("Failed to import files", "<translate:errors.failed.importfiles>", e));
+                        return;
                     }
                 }
+                HideWelcome();
                 var audioFiles = supportedFiles.Where(file => AudioExts.Contains(Path.GetExtension(file).ToLower())).ToArray();
                 foreach (var audioFile in audioFiles) {
                     try {

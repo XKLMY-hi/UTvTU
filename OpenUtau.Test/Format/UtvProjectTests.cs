@@ -13,6 +13,63 @@ namespace OpenUtau.Test.Format {
     [Collection("UtvDesktop")]
     public class UtvProjectTests {
         [Fact]
+        public void MultiProjectImportIsOneReversibleStepAcrossReopen() {
+            using var dispatcher = OpenUtau.Test.TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel:true,installScheduler:false);
+            var manager = DocManager.Inst;
+            var previous = manager.Project;
+            var folder = Directory.CreateTempSubdirectory("utv-import-");
+            try {
+                var file = Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp");
+                UProject Source() {
+                    var source = Formats.ReadProject(new[]{file})!;
+                    source.parts.RemoveAll(p => p is UWavePart);
+                    return source;
+                }
+                var target = Source();
+                target.parts.Clear();
+                string path = UtvProject.CreateCopy(Path.Combine(folder.FullName,"project"),target);
+                Formats.LoadProject(new[]{path});
+                var project = manager.Project;
+                var first = Source();
+                first.tempos[0].bpm = 143;
+                first.RegisterExpression(new UExpressionDescriptor("imported", "imp", 0, 10, 1));
+                var second = Source();
+                var tracks = project.tracks.Count;
+                double bpm = project.tempos[0].bpm;
+                var count = first.parts.Count + second.parts.Count;
+                Assert.True(count > 0);
+                manager.StartUndoGroup();
+                manager.ExecuteCmd(TrackMixCommands.Volume(project.tracks[0],-9));
+                manager.EndUndoGroup();
+                Formats.ImportTracks(project,new[]{first,second},true);
+                Assert.Equal(tracks+first.tracks.Count+second.tracks.Count,project.tracks.Count);
+                Assert.Equal(count,project.parts.Count);
+                Assert.Equal(143,project.tempos[0].bpm);
+                Assert.True(project.expressions.ContainsKey("imp"));
+                UtvProject.SaveExisting(path,project);
+                Formats.LoadProject(new[]{path});
+                manager.Undo();
+                Assert.Equal(tracks,manager.Project.tracks.Count);
+                Assert.Empty(manager.Project.parts);
+                Assert.False(manager.Project.expressions.ContainsKey("imp"));
+                Assert.Equal(bpm,manager.Project.tempos[0].bpm);
+                Assert.Equal(-9,manager.Project.tracks[0].Volume);
+                UtvProject.SaveExisting(path,manager.Project);
+                Formats.LoadProject(new[]{path});
+                manager.Redo();
+                Assert.Equal(count,manager.Project.parts.Count);
+                Assert.Equal(143,manager.Project.tempos[0].bpm);
+                Assert.True(manager.Project.expressions.ContainsKey("imp"));
+                manager.Undo();
+                manager.Undo();
+                Assert.NotEqual(-9,manager.Project.tracks[0].Volume);
+            } finally {
+                manager.ExecuteCmd(new LoadProjectNotification(previous));
+                folder.Delete(true);
+            }
+        }
+
+        [Fact]
         public void MissingRackPluginSurvivesReplacementBypassRemovalAndReopen() {
             using var dispatcher = OpenUtau.Test.TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel:true,installScheduler:false);
             var manager = DocManager.Inst;
