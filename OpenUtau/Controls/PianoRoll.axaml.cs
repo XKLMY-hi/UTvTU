@@ -79,6 +79,11 @@ namespace OpenUtau.App.Controls {
 
         private bool syncingExpPanel;
 
+        // Leave room for numeric input and the slider while keeping the note canvas usable.
+        private void EditorSizeChanged(object? sender, SizeChangedEventArgs args) {
+            InspectorContent.Width = Math.Clamp(Math.Round(args.NewSize.Width * .24), 272, 344);
+        }
+
         public PianoRoll(PianoRollViewModel model) {
             InitializeComponent();
             DataContext = ViewModel = model;

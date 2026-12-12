@@ -62,6 +62,40 @@ namespace OpenUtau.Test.App {
         }
 
         [AvaloniaFact]
+        public void InspectorAndScrollBarLeaveAlignedEditingLanes() {
+            var (window, roll, _, _, scope) = Fixture();
+            var notes = roll.ViewModel.NotesViewModel;
+            bool previous = notes.ShowNoteParams;
+            try {
+                notes.ShowNoteParams = true;
+                foreach (int width in new[] { 800, 1440, 1000 }) {
+                    window.Width = width;
+                    Settle(window);
+                    var canvas = roll.GetVisualDescendants().OfType<NotesCanvas>().Single();
+                    var inspector = roll.FindControl<Border>("NoteInspector")!;
+                    var toolbar = roll.FindControl<Border>("EditorToolbar")!;
+                    var ruler = roll.FindControl<Canvas>("TimelineCanvas")!;
+                    var scroll = roll.FindControl<Avalonia.Controls.Primitives.ScrollBar>("HScrollBar")!;
+                    Assert.True(inspector.IsVisible);
+                    Assert.InRange(inspector.Bounds.Width, 272, 346);
+                    Assert.True(inspector.Bounds.Right <= canvas.Bounds.Left);
+                    Assert.True(toolbar.Bounds.Bottom <= inspector.Bounds.Top);
+                    Assert.Equal(ruler.Bounds.Left, canvas.Bounds.Left, 1);
+                    Assert.Equal(ruler.Bounds.Width, canvas.Bounds.Width, 1);
+                    Assert.Equal(scroll.Bounds.Left, canvas.Bounds.Left, 1);
+                    Assert.True(scroll.Bounds.Top >= canvas.Bounds.Bottom);
+                    Assert.True(canvas.Bounds.Width > 400);
+                }
+                notes.ShowNoteParams = false;
+                Settle(window);
+                Assert.Equal(60, roll.GetVisualDescendants().OfType<NotesCanvas>().Single().Bounds.Left, 1);
+            } finally {
+                notes.ShowNoteParams = previous;
+                Close(window, scope);
+            }
+        }
+
+        [AvaloniaFact]
         public void ToolRail_IsVerticalOverlayAtCanvasTopLeft_Margin12() {
             var (window, roll, rail, list, scope) = Fixture();
             try {
