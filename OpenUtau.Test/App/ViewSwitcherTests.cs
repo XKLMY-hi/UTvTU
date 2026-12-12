@@ -33,6 +33,7 @@ namespace OpenUtau.Test.App {
             Assert.Contains("x:Name=\"ViewSwitcher\" Orientation=\"Horizontal\" Spacing=\"6\"", xaml);
             foreach (string icon in new[] { "workspace", "pianoroll", "mixer" }) {
                 Assert.Contains($"{{StaticResource next-icon-{icon}}}", xaml);
+                Assert.Contains($"AutomationProperties.Name=\"{{DynamicResource view.{icon}}}\"", xaml);
             }
         }
 

@@ -89,7 +89,9 @@ namespace OpenUtau.Test.App {
 
         [AvaloniaFact]
         public void ProjectTitle_UsesFileNameAndUnsavedMarker() {
-            Assert.Equal("* Ballad", MainWindowViewModel.FormatProjectTitle(@"C:\Songs\Ballad.ustxp", "other", false));
+            Assert.Equal("雨后的房间.utv", MainWindowViewModel.FormatProjectTitle(@"C:\Songs\雨后的房间.utv\project.utv", "other", true));
+            Assert.Equal("project.utv", RecentFileInfo.DisplayName(@"C:\Songs\project.utv"));
+            Assert.Equal("* Ballad.ustxp", MainWindowViewModel.FormatProjectTitle(@"C:\Songs\Ballad.ustxp", "other", false));
             Assert.Equal("Imported song", MainWindowViewModel.FormatProjectTitle(null, "Imported song", true));
             Assert.Equal("* " + ThemeManager.GetString("window.untitled"), MainWindowViewModel.FormatProjectTitle(null, "New Project", false));
         }

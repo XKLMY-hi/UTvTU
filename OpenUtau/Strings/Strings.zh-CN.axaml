@@ -774,10 +774,10 @@ Syntax: prefix,suffix</system:String>-->
 
   <!-- Sidebar (phase E) -->
   <system:String x:Key="sidebar.projects">项目</system:String>
-  <system:String x:Key="sidebar.library">素材库</system:String>
+  <system:String x:Key="sidebar.library">资源库</system:String>
   <system:String x:Key="sidebar.recentprojects">最近项目</system:String>
   <system:String x:Key="sidebar.singers">歌手</system:String>
-  <system:String x:Key="sidebar.samples">伴奏</system:String>
+  <system:String x:Key="sidebar.samples">采样</system:String>
   <system:String x:Key="sidebar.vst">乐器</system:String>
   <system:String x:Key="sidebar.vst.comingsoon">即将推出</system:String>
   <system:String x:Key="sidebar.play">试听</system:String>
@@ -786,7 +786,7 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="sidebar.samples.empty">未找到音频文件。可在偏好设置 → 路径中添加目录</system:String>
   <system:String x:Key="sidebar.library.empty">素材库功能开发中</system:String>
   <system:String x:Key="sidebar.midi">MIDI</system:String>
-  <system:String x:Key="sidebar.effects">效果器</system:String>
+  <system:String x:Key="sidebar.effects">效果</system:String>
   <system:String x:Key="view.workspace">编曲</system:String>
   <system:String x:Key="view.welcome">欢迎</system:String>
   <system:String x:Key="prefs.midi.empty">本版本尚无 MIDI 设备设置。</system:String>
