@@ -1203,8 +1203,8 @@ namespace OpenUtau.App.ViewModels {
             if (track.TryGetExpDescriptor(Project, expKey, out var descriptor)) {
                 return descriptor.type == UExpressionType.MaskedCurve || track.RendererSettings.Renderer.SupportsExpression(descriptor);
             }
-            if (expKey == track.VoiceColorExp.abbr) {
-                return track.RendererSettings.Renderer.SupportsExpression(track.VoiceColorExp);
+            if (track.VoiceColorExp is { } color && expKey == color.abbr) {
+                return track.RendererSettings.Renderer.SupportsExpression(color);
             }
             return true;
         }

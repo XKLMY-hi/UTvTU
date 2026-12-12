@@ -335,6 +335,9 @@ namespace OpenUtau.Test.App {
 
         [AvaloniaFact]
         public void NotificationBeforeMount_AndPartChangeWhileDetached_AreRestoredOnAttach() {
+            // A piano roll may already be listening before a singer provides voice colors.
+            using var notes = new NotesViewModel();
+            Assert.Null(project.tracks[0].VoiceColorExp);
             var control = new NotePropertiesControl();
             using var model = (NotePropertiesViewModel)control.DataContext!;
             project.tracks[0].RendererSettings.Renderer = new DescriptorOnlyRenderer();
