@@ -5,12 +5,17 @@ namespace OpenUtau.Core.Format {
         internal bool CanPersist(UCommandGroup group) => completed.TryGetValue(group, out _);
 
         // Freeze the portable gesture before the live undo queue merges commands.
-        // Unsupported groups stay undoable but cannot be saved until discarded.
+        // A gesture without a replay codec defines a new snapshot boundary.
         internal void CompleteGesture(UCommandGroup group) {
             var result = new List<Step>();
             UCommand? previous = null;
             foreach (var cmd in group.Commands) {
-                if (!steps.TryGetValue(cmd, out var next)) return;
+                if (!steps.TryGetValue(cmd, out var next)) {
+                    // A later branch may remove this group from the redo stack
+                    // after its timing changes reached a partial snapshot.
+                    ImportedTiming = true;
+                    return;
+                }
                 if (previous != null && (previous.GetType() == cmd.GetType() ||
                         previous is ResizeNoteCommand or VibratoLengthCommand && cmd is ResizeNoteCommand or VibratoLengthCommand) &&
                         CombineDrag(cmd, result[^1], next) is { } combined) {

@@ -70,7 +70,12 @@ namespace OpenUtau.Test.App {
                 Edit(TrackMixCommands.Volume(p.tracks[0],-7));
                 Assert.Equal((1,0,2),manager.GetUtvCopyCounts());
                 var log = Preferences.Default.RecoveryPath;
-                Assert.Equal(143,UtvProject.OpenCopy(log).tempos[0].bpm);
+                var recovered = UtvProject.OpenCopy(log);
+                Assert.Equal(143,recovered.tempos[0].bpm);
+                Assert.Equal(-7,recovered.tracks[0].Volume);
+                Assert.Single(UtvHistory.For(recovered)!.Groups);
+                using (var db = new UtvProject.Database(log,1))
+                    Assert.Equal("2",db.Read("SELECT count(*) FROM recovery"));
                 var original = File.ReadAllBytes(path);
                 Assert.Throws<NotSupportedException>(() => UtvProject.SaveExisting(path,p));
                 Assert.Equal(original,File.ReadAllBytes(path));

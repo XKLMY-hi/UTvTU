@@ -50,15 +50,20 @@ namespace OpenUtau.Core.Format {
             try {
                 var manager = DocManager.Inst;
                 var gesture = manager.CopyHistory.Delta(group);
-                bool partial = manager.GetUtvCopyCounts().Omitted > 0;
+                var range = manager.GetUtvCopyCounts();
+                bool partial = range.Omitted > 0;
+                // The recovery cursor is relative to the replayable suffix. A gap
+                // changes the baseline once, then later gestures can append deltas.
+                if (partial) cursor = range.Undo;
                 int retired = action == "edit" ? log.Cursor + 1 - cursor : 0;
-                bool reset = partial || log.Partial || !log.Current || log.Count >= MaxDeltas || gesture == null ||
+                bool reset = partial != log.Partial || !log.Current || log.Count >= MaxDeltas || gesture == null ||
                     cursor != log.Cursor + (action == "undo" ? -1 : 1) - retired ||
                     retired < 0 || !File.Exists(log.Path);
                 log.Current = false;
                 string payload;
                 if (reset) {
-                    var (body,audio) = file == null ? NewSnapshot(p,null,partial) : Snapshot(file,p,partial);
+                    var (body,audio) = file == null ? NewSnapshot(p,null,partial,recovery:true)
+                        : Snapshot(file,p,partial,recovery:true);
                     Directory.CreateDirectory(directory);
                     audio.Publish(directory);
                     log.Partial = partial;

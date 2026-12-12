@@ -90,7 +90,7 @@ namespace OpenUtau.Core.Format {
             }
         }
 
-        static (string, AudioPlan) NewSnapshot(UProject project, JsonNode? provenance, bool allowPartialHistory) {
+        static (string, AudioPlan) NewSnapshot(UProject project, JsonNode? provenance, bool allowPartialHistory, bool recovery = false) {
             if (project.parts.Any(p => p is not (UVoicePart or UWavePart)))
                 throw new NotSupportedException("This part type cannot be saved as UTV. Save the project as USTXP.");
             var manager = DocManager.Inst;
@@ -124,7 +124,7 @@ namespace OpenUtau.Core.Format {
                 tracks, clips, sources, order, resources = new JsonObject(), automation = new JsonObject(),
                 mixer = new { master = root, channels, routes, devices = new JsonObject() } })!.AsObject();
             var audio = ProjectAudio(project,session!,history,body);
-            string yaml = DesktopYaml(project,audio.Paths);
+            string yaml = DesktopYaml(project,audio.Paths,recovery);
             body[ExtensionKey] = new JsonObject { ["projection"] = Digest(body), ["yaml"] = yaml, ["wave_ids"] = WaveIds(project,session!), ["retained_waves"] = JsonSerializer.SerializeToNode(audio.Dormant), ["retained_tracks"] = JsonSerializer.SerializeToNode(session!.InactiveTracks(project,history)), ["migration"] = provenance, ["history"] = JsonSerializer.SerializeToNode(history) };
             return (body.ToJsonString(),audio);
         }
@@ -162,7 +162,7 @@ namespace OpenUtau.Core.Format {
             JsonSerializer.SerializeToNode(project.parts.OfType<UWavePart>().OrderBy(w => w.trackNo)
                 .ThenBy(w => w.position).Select(w => session.WaveId(w)));
 
-        static string DesktopYaml(UProject project, Dictionary<UWavePart,string>? embedded = null) {
+        static string DesktopYaml(UProject project, Dictionary<UWavePart,string> embedded, bool recovery) {
             var oldPaths = project.parts.OfType<UWavePart>().ToDictionary(w => w,w => w.relativePath);
             var missingSingerColors = project.tracks.Where(track => track.Singer?.Found != true)
                 .ToDictionary(track => track,track => track.VoiceColorNames);
@@ -171,12 +171,12 @@ namespace OpenUtau.Core.Format {
             try {
                 project.ustxVersion = Ustx.kUstxVersion;
                 project.ustxpVersion = Ustxp.kUstxpVersion;
-                project.BeforeSave();
+                project.BeforeSave(recovery ? TimeSpan.FromMilliseconds(100) : null);
                 foreach (var pair in missingSingerColors) {
                     pair.Key.VoiceColorNames = pair.Value;
                     pair.Key.singer ??= pair.Key.Singer?.Name;
                 }
-                if (embedded != null) foreach (var wave in oldPaths.Keys) wave.relativePath = embedded[wave];
+                foreach (var wave in oldPaths.Keys) wave.relativePath = embedded[wave];
                 return Ustxp.SerializeForSave(project);
             } finally {
                 project.ustxVersion = oldBase;
@@ -395,7 +395,7 @@ namespace OpenUtau.Core.Format {
             project.Saved = true;
         }
 
-        static (string, AudioPlan) Snapshot(EditingFile file,UProject project,bool allowPartialHistory = false) {
+        static (string, AudioPlan) Snapshot(EditingFile file,UProject project,bool allowPartialHistory = false,bool recovery = false) {
             var session = UtvHistory.For(project)!;
             var history = DocManager.Inst.CaptureUtvHistory(project,session,allowPartialHistory);
             var body = JsonNode.Parse(file.Body)!.AsObject();
@@ -441,7 +441,7 @@ namespace OpenUtau.Core.Format {
             var audio = ProjectAudio(project,session,history,body);
             UtvHistory.ValidateProjection(history,body);
             extension["projection"] = Digest(body);
-            extension["yaml"] = DesktopYaml(project,audio.Paths);
+            extension["yaml"] = DesktopYaml(project,audio.Paths,recovery);
             extension["retained_waves"] = JsonSerializer.SerializeToNode(audio.Dormant);
             extension["retained_tracks"] = JsonSerializer.SerializeToNode(session.InactiveTracks(project,history));
             extension["wave_ids"] = WaveIds(project,session);
