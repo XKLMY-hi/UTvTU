@@ -5,8 +5,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using OpenUtau.App;
-using OpenUtau.Classic;
-using OpenUtau.Core;
 using Serilog;
 
 namespace OpenUtau.App.Views {

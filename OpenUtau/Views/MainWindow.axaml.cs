@@ -1762,6 +1762,11 @@ namespace OpenUtau.App.Views {
                 }
                 return;
             }
+            var files = args.DataTransfer.TryGetFiles()?.Select(i => i.Path.LocalPath).ToArray() ?? Array.Empty<string>();
+            await OpenDroppedFiles(files, IsWelcomeVisible);
+        }
+
+        internal async Task OpenDroppedFiles(string[] files, bool fromWelcome) {
             string[] ProjectExts = { ".utv", ".ustxp", ".ustx", ".ust", ".vsqx", ".ufdata", ".musicxml", ".mid", ".midi", ".svp", ".sv2" };
             string[] ArchiveExts = { ".zip", ".rar", ".uar" };
             string[] AudioExts = { ".mp3", ".wav", ".ogg", ".flac" };
@@ -1773,7 +1778,6 @@ namespace OpenUtau.App.Views {
                 .Append(Core.Vogen.VogenSingerInstaller.FileExt)
                 .Append(PackageManager.OudepExt)
                 .ToArray();
-            var files = args.DataTransfer.TryGetFiles()?.Select(i => i.Path.LocalPath).ToArray() ?? new string[] { };
             if (files.Length == 0) {
                 return;
             }
@@ -1791,7 +1795,7 @@ namespace OpenUtau.App.Views {
                 var projectFiles = supportedFiles.Where(file => ProjectExts.Contains(Path.GetExtension(file).ToLowerInvariant())).ToArray();
                 if (projectFiles.Length > 0) {
                     try {
-                        bool open = IsWelcomeVisible;
+                        bool open = fromWelcome;
                         if (!open) {
                             var choice = await MessageBox.Show(this, ThemeManager.GetString("dialogs.drop.projects"),
                                 ThemeManager.GetString("dialogs.importtracks.caption"), MessageBox.MessageBoxButtons.YesNoCancel);

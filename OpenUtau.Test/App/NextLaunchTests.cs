@@ -12,6 +12,28 @@ namespace OpenUtau.Test.App;
 
 [Collection("Theme")]
 public class NextLaunchTests {
+    [AvaloniaFact]
+    public async System.Threading.Tasks.Task AnimatedWindowReachesTheSameFinalLayout() {
+        var window = new LaunchWindow();
+        try {
+            window.Show();
+            window.Present(new StartPage(Array.Empty<RecentProject>(), "NEXT", null, k => k,
+                () => { }, () => { }, _ => { }, () => { }, _ => { }), false);
+            Assert.True(window.Loading.IsVisible);
+            for (int i = 0; i < 60 && window.Actions.Effect != null; ++i) {
+                await System.Threading.Tasks.Task.Delay(40);
+                Avalonia.Headless.AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                Dispatcher.UIThread.RunJobs();
+            }
+            Assert.Null(window.Actions.Effect);
+            Assert.Equal(1200, window.Stage.Width);
+            Assert.Equal(128, Canvas.GetLeft(window.Mark.Children[0]));
+            Assert.True(window.TitleBar.IsVisible);
+            Assert.True(window.Actions.IsVisible);
+            Assert.Equal(1, window.Footer.Opacity);
+        } finally { window.Close(); }
+    }
+
     [Fact]
     public void FocusFollowsMotion() {
         var early = LaunchWindow.FocusFrame.At(.25);
@@ -33,7 +55,7 @@ public class NextLaunchTests {
             var projects = Enumerable.Range(0, 6).Select(i => new RecentProject(
                 $"Song{i}.utv", $"F:/Song{i}.utv", "14:32")).ToArray();
             window.Present(new StartPage(projects, "NEXT", "backup.utv", k => k,
-                () => action = "new", () => action = "open", path => action = path, () => action = "more"), true);
+                () => action = "new", () => action = "open", path => action = path, () => action = "more", _ => action = "drop"), true);
             void Settle() {
                 Dispatcher.UIThread.RunJobs();
                 window.UpdateLayout();

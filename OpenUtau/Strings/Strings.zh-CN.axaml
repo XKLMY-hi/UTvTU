@@ -753,6 +753,7 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="next.min">最小化</system:String>
   <system:String x:Key="next.max">最大化 / 还原</system:String>
   <system:String x:Key="next.close">关闭</system:String>
+  <system:String x:Key="next.classic">旧版欢迎页 · 模板、偏好设置和更多工具</system:String>
   <system:String x:Key="next.copy">复制工程路径</system:String>
   <system:String x:Key="next.today">今天</system:String>
   <system:String x:Key="next.yesterday">昨天</system:String>

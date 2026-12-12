@@ -10,18 +10,17 @@ using Avalonia.Platform.Storage;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Styling;
-using Avalonia.Threading;
-using Avalonia.VisualTree;
 using Shape = Avalonia.Controls.Shapes.Path;
 
 namespace UTvTU.Next;
 
 public record RecentProject(string Name, string Path, string Date);
 public record StartPage(IReadOnlyList<RecentProject> Projects, string Version, string? Recovery,
-    Func<string, string> Text, Action New, Action Open, Action<string> Load, Action More);
+    Func<string, string> Text, Action New, Action Open, Action<string> Load, Action More, Action<string[]> Drop);
 
 public partial class LaunchWindow : Window {
     readonly Shape logo, next, credit;
+    readonly Border logoLayer = new() { Width = 330, Height = 120 };
     readonly Border dot = new() { Width = 4, Height = 4, Background = Brushes.Black, CornerRadius = new(2) };
     readonly TranslateTransform slide = new();
     readonly BlurEffect blur = new(), smallBlur = new(), creditBlur = new(), listBlur = new();
@@ -38,7 +37,8 @@ public partial class LaunchWindow : Window {
         logo.Effect = blur;
         next.Effect = smallBlur;
         credit.Effect = creditBlur;
-        Mark.Children.Add(logo);
+        logoLayer.Child = logo;
+        Mark.Children.Add(logoLayer);
         Mark.Children.Add(next);
         Mark.Children.Add(credit);
         Mark.Children.Add(dot);
@@ -73,7 +73,7 @@ public partial class LaunchWindow : Window {
 
     // Coordinates are local to each exported panel, excluding the transparent artboard margins.
     void SetMark(double expand, double move) {
-        Place(logo, 26 + 413 * expand - 311 * move, 71 + 246 * expand, .52 + .48 * expand + .5 * move);
+        Place(logoLayer, 26 + 413 * expand - 311 * move, 71 + 246 * expand, .52 + .48 * expand + .5 * move);
         Place(next, 198 + 560 * expand - 156 * move, 112 + 292 * expand + 40 * move, 1 + 1.5 * move);
         Place(credit, 29 + 416 * expand - 307 * move, 22 + 295 * expand, 1 + .5 * move);
         Place(dot, 110 + 416 * expand - 269 * move, 24 + 295 * expand + move, 1 + .5 * move);
@@ -113,10 +113,13 @@ public partial class LaunchWindow : Window {
             double travel = (ms - 440) / 760;
             var frame = FocusFrame.At(travel);
             SetMark(expand, frame.Move);
-            blur.Radius = 4 * frame.Focus;
-            smallBlur.Radius = 3 * frame.Focus;
-            creditBlur.Radius = frame.Focus;
-            if (frame.Focus > 0) Mark.Effect = shadow;
+            blur.Radius = 4 * frame.Focus / (1 + .5 * frame.Move);
+            smallBlur.Radius = 3 * frame.Focus / (1 + 1.5 * frame.Move);
+            creditBlur.Radius = frame.Focus / (1 + .5 * frame.Move);
+            if (frame.Focus > 0) {
+                shadow.Opacity = .25 * frame.Focus;
+                logoLayer.Effect = shadow;
+            }
             slide.X = 465 * (1 - frame.Move);
             Actions.Opacity = Smooth(travel * 2);
             listBlur.Radius = 5 * (1 - frame.Focus);
@@ -196,9 +199,9 @@ public partial class LaunchWindow : Window {
         }
         Add(ActionButton(t("welcome.search.placeholder"), Glyph(Artwork.Search, 17, 17, "#555555"),
             36, 36, ToggleSearch, plain: true), 335, 498);
-        var version = ActionButton(t("welcome.quicklinks"), Label(p.Version, 11, FontWeight.SemiBold),
+        var version = ActionButton(t("next.classic"), Label(p.Version, 11, FontWeight.SemiBold),
             190, 30, p.More, plain: true);
-        ToolTip.SetTip(version, t("welcome.quicklinks"));
+        ToolTip.SetTip(version, t("next.classic"));
         VersionArea.Children.Add(version);
         void CaptionButton(string name, string icon, int size, Action action) =>
             Caption.Children.Add(ActionButton(name, Glyph(icon, size, size, "#111111"), 38, 38, action, plain: true));
@@ -263,7 +266,10 @@ public partial class LaunchWindow : Window {
     }
 
     void OnDrop(object? sender, DragEventArgs e) {
-        if (e.DataTransfer.TryGetFiles()?.FirstOrDefault()?.TryGetLocalPath() is { } path &&
-            System.IO.File.Exists(path)) page?.Load(path);
+        var paths = e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath())
+            .OfType<string>().Where(System.IO.File.Exists).ToArray();
+        if (paths is not { Length: > 0 }) return;
+        e.Handled = true;
+        page?.Drop(paths);
     }
 }

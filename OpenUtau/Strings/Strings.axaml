@@ -965,6 +965,7 @@ General
   <system:String x:Key="next.min">Minimize</system:String>
   <system:String x:Key="next.max">Maximize / Restore</system:String>
   <system:String x:Key="next.close">Close</system:String>
+  <system:String x:Key="next.classic">Classic welcome · templates, preferences and tools</system:String>
   <system:String x:Key="next.copy">Copy file path</system:String>
   <system:String x:Key="next.today">Today</system:String>
   <system:String x:Key="next.yesterday">Yesterday</system:String>

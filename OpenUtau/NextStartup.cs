@@ -72,7 +72,7 @@ internal sealed class NextStartup {
                 DisplayDate(i.LastWriteTime))).ToArray(), PlusInfo.VersionString,
                 File.Exists(prefs.RecoveryPath) ? prefs.RecoveryPath : null,
                 ThemeManager.GetString, () => Enter(), Pick, path => Enter(new[] { path }),
-                () => Enter(legacyWelcome: true)), prefs.ReduceMotion);
+                () => Enter(legacyWelcome: true), paths => Enter(paths, drop: true)), prefs.ReduceMotion);
         } catch (Exception error) {
             Log.Error(error, "NEXT startup failed");
             if (window.IsVisible) {
@@ -98,18 +98,21 @@ internal sealed class NextStartup {
         if (paths is { Length: > 0 }) Enter(paths);
     }
 
-    async void Enter(string[]? paths = null, bool legacyWelcome = false) {
+    async void Enter(string[]? paths = null, bool legacyWelcome = false, bool drop = false) {
         if (busy || !window.IsVisible) return;
         busy = true;
         try {
-            if (paths != null && paths.Any(path => !File.Exists(path)))
-                throw new FileNotFoundException(ThemeManager.GetString("next.missing"), paths.First(path => !File.Exists(path)));
+            if (paths?.FirstOrDefault(path => !File.Exists(path)) is { } missing)
+                throw new FileNotFoundException(ThemeManager.GetString("next.missing"), missing);
             var editor = new MainWindow(skipWelcome: !legacyWelcome);
             editor.Show();
             desktop.MainWindow = editor;
             LoadingWindow.InitializeLoadingWindow();
             window.Close();
-            if (paths != null) editor.OpenProjectFiles(paths);
+            if (paths != null) {
+                if (drop) await editor.OpenDroppedFiles(paths, fromWelcome: true);
+                else editor.OpenProjectFiles(paths);
+            }
         } catch (Exception e) {
             Log.Error(e, "Failed to enter editor");
             if (desktop.MainWindow is { IsVisible: true } parent)
@@ -117,21 +120,21 @@ internal sealed class NextStartup {
         } finally { busy = false; }
     }
 
-        private static void InitAudio() {
-            Log.Information("Initializing audio.");
-            if (!OS.IsWindows() || Core.Util.Preferences.Default.PreferPortAudio) {
-                try {
-                    PlaybackManager.Inst.AudioOutput = new Audio.MiniAudioOutput();
-                } catch (Exception e1) {
-                    Log.Error(e1, "Failed to init MiniAudio");
-                }
-            } else {
-                try {
-                    PlaybackManager.Inst.AudioOutput = new NAudioOutput();
-                } catch (Exception e2) {
-                    Log.Error(e2, "Failed to init NAudio");
-                }
+    private static void InitAudio() {
+        Log.Information("Initializing audio.");
+        if (!OS.IsWindows() || Core.Util.Preferences.Default.PreferPortAudio) {
+            try {
+                PlaybackManager.Inst.AudioOutput = new Audio.MiniAudioOutput();
+            } catch (Exception e1) {
+                Log.Error(e1, "Failed to init MiniAudio");
             }
-            Log.Information("Initialized audio.");
+        } else {
+            try {
+                PlaybackManager.Inst.AudioOutput = new NAudioOutput();
+            } catch (Exception e2) {
+                Log.Error(e2, "Failed to init NAudio");
+            }
         }
+        Log.Information("Initialized audio.");
+    }
 }
