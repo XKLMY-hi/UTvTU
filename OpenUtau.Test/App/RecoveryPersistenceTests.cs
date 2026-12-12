@@ -31,6 +31,65 @@ namespace OpenUtau.Test.App {
         };
 
         [Fact]
+        public void UtvLogRecoversBranchesWithoutOverwritingTheSavedProject() {
+            if (!OperatingSystem.IsWindows()) return;
+            var manager = DocManager.Inst;
+            var source = Formats.ReadProject(new[] { Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp") })!;
+            source.parts.RemoveAll(p => p is UWavePart);
+            var path = UtvProject.CreateCopy(Path.Combine(directory,"journal"),source);
+            var original = File.ReadAllBytes(path);
+            Formats.LoadProject(new[] { path });
+            var p = manager.Project;
+            var part = p.parts.OfType<UVoicePart>().First();
+            var note = part.notes.First();
+            void Edit(UCommand cmd) {
+                manager.StartUndoGroup();
+                manager.ExecuteCmd(cmd);
+                manager.EndUndoGroup();
+            }
+            string Lyric(UProject project) => project.parts.OfType<UVoicePart>().First().notes.First().lyric;
+            bool prior = manager.EnableUtvRecovery;
+            manager.EnableUtvRecovery = true;
+            try {
+                Edit(new ChangeNoteLyricCommand(part,note,"base"));
+                var log = Preferences.Default.RecoveryPath;
+                Assert.True(File.Exists(log));
+                Edit(new ChangeNoteLyricCommand(part,note,"delta"));
+                Edit(TrackMixCommands.Volume(p.tracks[0],-7));
+                manager.Undo();
+                var recovered = Formats.ReadProject(new[] { log })!;
+                Assert.Equal("delta",Lyric(recovered));
+                Assert.False(recovered.Saved);
+                Assert.Empty(recovered.FilePath);
+                Assert.Equal(2,UtvHistory.For(recovered)!.Cursor);
+                manager.Redo();
+                Assert.Equal(-7,UtvProject.OpenCopy(log).tracks[0].Volume);
+                manager.Undo();
+                manager.Undo();
+                Edit(new ChangeNoteLyricCommand(part,note,"branch"));
+                manager.AutoSave();
+                Assert.Equal(log,Preferences.Default.RecoveryPath);
+                using (var db = new UtvProject.Database(log,1)) {
+                    Assert.Equal("8",db.Read("SELECT count(*) FROM recovery"));
+                    Assert.Equal("undo",db.Read("SELECT payload FROM recovery WHERE seq=3"));
+                }
+                Assert.Equal(original,File.ReadAllBytes(path));
+                Assert.Throws<IOException>(() => UtvProject.SaveExisting(path,p,() => throw new IOException()));
+                recovered = UtvProject.OpenCopy(log);
+                Assert.Equal("branch",Lyric(recovered));
+                Assert.Equal(2,UtvHistory.For(recovered)!.Groups.Length);
+                Edit(new AddNoteCommand(part,p.CreateNote(66,part.Duration+120,120)));
+                Assert.Equal(part.notes.Count,UtvProject.OpenCopy(log).parts.OfType<UVoicePart>().First().notes.Count);
+                manager.ExecuteCmd(new SaveProjectNotification(""));
+                Assert.False(File.Exists(log));
+                Assert.Empty(Preferences.Default.RecoveryPath);
+                Assert.Equal("branch",Lyric(UtvProject.OpenCopy(path)));
+            } finally {
+                manager.EnableUtvRecovery = prior;
+            }
+        }
+
+        [Fact]
         public void CompletedDragsPersistAsSingleTransitionsAndRollbackNeverReachesBackup() {
             if (!OperatingSystem.IsWindows()) return;
             var manager = DocManager.Inst;

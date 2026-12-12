@@ -177,6 +177,7 @@ namespace OpenUtau.Core {
         UCommandGroup? savedPoint = null;
         UCommandGroup? autosavedPoint = null;
         public bool Recovered { get; set; } = false; // Flag to not overwrite backup file
+        public bool EnableUtvRecovery { get; set; }
 
         public bool ChangesSaved {
             get {
@@ -240,6 +241,7 @@ namespace OpenUtau.Core {
             }
             // A live drag can still roll back. Back up only completed UTV gestures.
             if (HasOpenUndoGroup && Format.UtvHistory.For(Project) != null) return;
+            if (EnableUtvRecovery && Format.UtvProject.HasCurrentRecovery(Project)) return;
             if (undoQueue.LastOrDefault() == autosavedPoint && (undoGroup == null || undoGroup.Commands.Count == 0)) {
                 Log.Information("Autosave skipped.");
                 return;
@@ -315,6 +317,8 @@ namespace OpenUtau.Core {
                         savedPoint = undoQueue.LastOrDefault();
                     }
                 } else if (cmd is LoadProjectNotification notification) {
+                    if (EnableUtvRecovery && Project != null && Project != notification.project)
+                        Format.UtvProject.CloseRecovery(Project);
                     Pipeline.DocumentSnapshotStore.Inst.ForgetAll();
                     undoQueue.Clear();
                     redoQueue.Clear();
@@ -408,7 +412,10 @@ namespace OpenUtau.Core {
             }
             if (Format.UtvHistory.For(Project) == null)
                 undoGroup.Merge();
+            var finished = undoGroup;
             undoGroup = null;
+            if (EnableUtvRecovery && finished.Commands.Count > 0)
+                Format.UtvProject.RecordRecovery(Project,finished,"edit",undoQueue.Count);
             Log.Information("undoGroup ended");
             Publish(new CommandHistoryChangedNotification());
             if (affectsSynthesis) ExecuteCmd(new PreRenderNotification());
@@ -450,6 +457,7 @@ namespace OpenUtau.Core {
                 Publish(cmd, true);
             }
             redoQueue.AddToBack(group);
+            if (EnableUtvRecovery) Format.UtvProject.RecordRecovery(Project,group,"undo",undoQueue.Count);
             Publish(new CommandHistoryChangedNotification());
             if (group.Commands.Any(c => c.AffectsSynthesis)) ExecuteCmd(new PreRenderNotification());
         }
@@ -474,6 +482,7 @@ namespace OpenUtau.Core {
                 Publish(cmd);
             }
             undoQueue.AddToBack(group);
+            if (EnableUtvRecovery) Format.UtvProject.RecordRecovery(Project,group,"redo",undoQueue.Count);
             Publish(new CommandHistoryChangedNotification());
             if (group.Commands.Any(c => c.AffectsSynthesis)) ExecuteCmd(new PreRenderNotification());
         }

@@ -1,0 +1,133 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using OpenUtau.Core.Ustx;
+using OpenUtau.Core.Util;
+using Serilog;
+
+namespace OpenUtau.Core.Format {
+    public static partial class UtvProject {
+        const int RecoveryMagic = 0x55545231;
+        const int MaxDeltas = 64;
+        sealed class RecoveryLog {
+            internal required string Path;
+            internal int Count;
+            internal int Cursor;
+            internal bool Current;
+        }
+
+        internal static bool HasCurrentRecovery(UProject p) =>
+            files.TryGetValue(p,out var file) && file.Recovery is { Current:true } log &&
+            Preferences.Default.RecoveryPath == log.Path && File.Exists(log.Path);
+
+        public static void CloseRecovery(UProject p) {
+            if (!files.TryGetValue(p,out var file) || file.Recovery is not { } log) return;
+            file.Recovery = null;
+            if (Preferences.Default.RecoveryPath == log.Path) {
+                Preferences.Default.RecoveryPath = string.Empty;
+                Preferences.TrySave();
+            }
+            try { File.Delete(log.Path); }
+            catch (Exception ex) { Log.Warning(ex,"Unable to remove UTV recovery file"); }
+        }
+
+        internal static void RecordRecovery(UProject p,UCommandGroup group,string action,int cursor) {
+            if (!files.TryGetValue(p,out var file) || file.Path != p.FilePath) return;
+            var log = file.Recovery ??= new RecoveryLog {
+                Path = Path.Combine(Path.GetDirectoryName(file.Path)!, ".recovery-" + Id() + ".utv")
+            };
+            try {
+                var gesture = UtvHistory.For(p)!.Delta(group);
+                bool reset = !log.Current || log.Count >= MaxDeltas || gesture == null ||
+                    cursor != log.Cursor + (action == "undo" ? -1 : 1) || !File.Exists(log.Path);
+                log.Current = false;
+                string payload;
+                if (reset) {
+                    var (body,audio) = Snapshot(file,p);
+                    audio.Publish(Path.GetDirectoryName(file.Path)!);
+                    payload = body;
+                } else {
+                    payload = action == "edit" ? JsonSerializer.Serialize(gesture) : action;
+                }
+                using var db = new Database(log.Path,6);
+                db.Run("PRAGMA trusted_schema=OFF");
+                db.Run("PRAGMA synchronous=FULL");
+                db.Run("BEGIN IMMEDIATE");
+                if (reset) {
+                    db.Run($"PRAGMA application_id={RecoveryMagic}");
+                    db.Run("PRAGMA user_version=1");
+                    db.Run("CREATE TABLE IF NOT EXISTS recovery(seq INTEGER PRIMARY KEY, payload TEXT NOT NULL)");
+                    db.Run("DELETE FROM recovery");
+                    db.Run("INSERT INTO recovery VALUES(0,?1)",payload);
+                } else {
+                    db.Run("INSERT INTO recovery VALUES(?1,?2)",(log.Count+1).ToString(),payload);
+                }
+                db.Run("COMMIT");
+                log.Count = reset ? 0 : log.Count+1;
+                log.Cursor = cursor;
+                if (Preferences.Default.RecoveryPath != log.Path) {
+                    string previous = Preferences.Default.RecoveryPath;
+                    Preferences.Default.RecoveryPath = log.Path;
+                    if (!Preferences.TrySave()) {
+                        Preferences.Default.RecoveryPath = previous;
+                        throw new IOException("Failed to publish UTV recovery path.");
+                    }
+                }
+                log.Current = true;
+            } catch (Exception ex) {
+                log.Current = false;
+                Log.Warning(ex,"UTV recovery unavailable, keeping periodic USTXP backup enabled");
+            }
+        }
+
+        static UProject ReadRecovery(Database db,string file) {
+            if (db.Read("PRAGMA user_version") != "1" ||
+                    !int.TryParse(db.Read("SELECT count(*) FROM recovery"),out int count) ||
+                    count < 1 || count > MaxDeltas+1)
+                throw new InvalidDataException("Invalid UTV recovery log.");
+            var p = LoadBody(file,db.Read("SELECT payload FROM recovery WHERE seq=0"),"");
+            var history = UtvHistory.For(p)!;
+            for (int i=1; i<count; i++)
+                history.Recover(p,db.Read("SELECT payload FROM recovery WHERE seq=?1",i.ToString()));
+            // Recovery is a detached copy. Never write through to the original or the log.
+            files.Remove(p);
+            p.FilePath = string.Empty;
+            p.Saved = false;
+            return p;
+        }
+    }
+
+    internal sealed partial class UtvHistory {
+        internal Gesture? Delta(UCommandGroup group) =>
+            completed.TryGetValue(group,out var gesture) && gesture.Steps.All(s =>
+                s.Track == null && s.Membership == null && s.Voice == null && s.Insert == null)
+                ? gesture : null;
+
+        internal void Recover(UProject p,string payload) {
+            if (payload == "undo" && Cursor > 0) {
+                var group = Groups[--Cursor];
+                if (Delta(group) == null) throw new InvalidDataException("Invalid recovery undo.");
+                foreach (var cmd in group.Commands.AsEnumerable().Reverse()) cmd.Unexecute();
+            } else if (payload == "redo" && Cursor < Groups.Length) {
+                var group = Groups[Cursor++];
+                if (Delta(group) == null) throw new InvalidDataException("Invalid recovery redo.");
+                foreach (var cmd in group.Commands) cmd.Execute();
+            } else {
+                var gesture = JsonSerializer.Deserialize<Gesture>(payload)
+                    ?? throw new InvalidDataException("Missing recovery gesture.");
+                // Reuse the history validator against the exact pre-edit state, including stable IDs.
+                var state = Capture(p,Array.Empty<UCommandGroup>(),0);
+                var replay = Bind(p,state with { Version=8, Groups=new[] { gesture } },this);
+                var group = replay.Groups.Single();
+                if (replay.Delta(group) == null) throw new InvalidDataException("Expected a recovery snapshot.");
+                completed.Add(group,gesture);
+                Groups = Groups.Take(Cursor).Append(group).ToArray();
+                Cursor++;
+                foreach (var cmd in group.Commands) cmd.Execute();
+            }
+            p.ValidateFull();
+        }
+    }
+}

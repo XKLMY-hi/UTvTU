@@ -11,7 +11,7 @@ using OpenUtau.Core.Ustx;
 
 namespace OpenUtau.Core.Format {
     /// <summary>Explicit desktop copy of a singing arrangement in the experimental schema-3 directory.</summary>
-    public static class UtvProject {
+    public static partial class UtvProject {
         const int Magic = 0x55545631;
         const string LegacyExtensionKey = "utvtu_desktop_v1";
         const string ExtensionKey = "utvtu_desktop_v2";
@@ -335,6 +335,7 @@ namespace OpenUtau.Core.Format {
         }
 
         sealed class EditingFile {
+            internal RecoveryLog? Recovery;
             public required string Path;
             public required string Body;
             public required string Revision;
@@ -344,6 +345,13 @@ namespace OpenUtau.Core.Format {
         internal static void SaveExisting(string path, UProject project, Action? beforeCommit = null) {
             if (!files.TryGetValue(project, out var file) || !string.Equals(file.Path,Path.GetFullPath(path),StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Save a new UTV copy before editing this file.");
+            var (next,audio) = Snapshot(file,project);
+            Commit(file,next,audio,beforeCommit);
+            CloseRecovery(project);
+            project.Saved = true;
+        }
+
+        static (string, AudioPlan) Snapshot(EditingFile file,UProject project) {
             var session = UtvHistory.For(project)!;
             var history = DocManager.Inst.CaptureUtvHistory(project,session);
             var body = JsonNode.Parse(file.Body)!.AsObject();
@@ -390,7 +398,10 @@ namespace OpenUtau.Core.Format {
             extension["wave_ids"] = WaveIds(project,session);
             extension["history"] = JsonSerializer.SerializeToNode(history);
             body[ExtensionKey] = extension;
-            string next = body.ToJsonString();
+            return (body.ToJsonString(),audio);
+        }
+
+        static void Commit(EditingFile file,string next,AudioPlan audio,Action? beforeCommit) {
             using var db = new Database(file.Path,2);
             db.Run("PRAGMA trusted_schema=OFF");
             db.Run("BEGIN IMMEDIATE");
@@ -417,12 +428,18 @@ namespace OpenUtau.Core.Format {
             using var db = new Database(file, 1);
             db.Run("PRAGMA trusted_schema=OFF");
             db.Run("BEGIN");
+            if (db.Read("PRAGMA application_id") == RecoveryMagic.ToString())
+                return ReadRecovery(db, file);
             if (db.Read("PRAGMA application_id") != Magic.ToString() || db.Read("PRAGMA user_version") != "3")
                 throw new InvalidDataException("Unsupported UTV format or version.");
             if (db.Read("SELECT count(*) FROM timeline") != "1" || db.Read("SELECT cursor FROM head") != "0")
                 throw new NotSupportedException("This project contains framework revisions. Open it in the UTV framework.");
             var revision = db.Read("SELECT id FROM timeline JOIN head ON pos=cursor WHERE id=saved");
             var raw = db.Read("SELECT body FROM revision WHERE id=?1",revision);
+            return LoadBody(file,raw,revision);
+        }
+
+        static UProject LoadBody(string file,string raw,string revision) {
             var body = JsonNode.Parse(raw)!.AsObject();
             var key = body.ContainsKey(ExtensionKey) ? ExtensionKey : LegacyExtensionKey;
             var ext = body[key]?.AsObject() ?? throw new NotSupportedException("This UTV has no desktop fidelity data. Open it in the UTV framework.");

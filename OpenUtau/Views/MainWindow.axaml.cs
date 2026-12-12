@@ -150,6 +150,7 @@ namespace OpenUtau.App.Views {
                 });
             timer.Start();
 
+            DocManager.Inst.EnableUtvRecovery = true;
             autosaveTimer = new DispatcherTimer(
                 TimeSpan.FromSeconds(30),
                 DispatcherPriority.Normal,
@@ -2728,6 +2729,7 @@ namespace OpenUtau.App.Views {
                 // 缓存目录刚被清空 / 延迟销毁的 VST handle 可能正被读取 → 退出期崩溃。
                 PlaybackManager.Inst.StopPlayback();
                 ShutdownDetachedViews();
+                UtvProject.CloseRecovery(DocManager.Inst.Project);
                 Preferences.Default.MainWindowSize.Set(Width, Height, Position.X, Position.Y, (int)WindowState);
                 Preferences.Default.RecoveryPath = string.Empty;
                 Preferences.Save();
