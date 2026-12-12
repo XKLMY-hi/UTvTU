@@ -33,7 +33,7 @@ namespace OpenUtau.Core {
                 bool old = slot.Bypassed;
                 void Apply(bool bypass) {
                     slot.Bypassed = bypass;
-                    if (!bypass && VstPluginManager.Inst.GetEffect(track.TrackNo, entry.VstSlot) == null)
+                    if (!bypass && VstPluginManager.Inst.GetEffect(track, entry.VstSlot) == null)
                         TrackMixCommands.LoadAndNotify(track, slot);
                 }
                 return new TrackMixCommand(new[] { track }, TrackMixProperty.Effects,
@@ -65,7 +65,7 @@ namespace OpenUtau.Core {
             bool bypass = slot.Bypassed;
             byte[]? state = null;
             return new TrackMixCommand(new[] { track }, TrackMixProperty.Effects, () => {
-                VstPluginManager.Inst.UnloadEffect(track.TrackNo, entry.VstSlot);
+                VstPluginManager.Inst.UnloadEffect(track, entry.VstSlot);
                 state = slot.StateData?.ToArray();
                 slot.Clear();
                 track.EffectRack = next;
@@ -81,20 +81,23 @@ namespace OpenUtau.Core {
             if (index < 0 || index > track.VstSlots.Count) throw new ArgumentOutOfRangeException(nameof(index));
             var slot = index < track.VstSlots.Count ? track.VstSlots[index] : new VstPluginSlot(index);
             string oldUid = slot.PluginUid;
+            Guid oldId = slot.InstanceId, newId = Guid.NewGuid();
             bool oldBypass = slot.Bypassed;
             byte[]? oldState = slot.StateData?.ToArray(), newState = null;
             System.Collections.Generic.List<UTrackEffect>? next = null;
             return new TrackMixCommand(new[] { track }, TrackMixProperty.Effects, () => {
                 if (track.VstSlots.Count == index) track.VstSlots.Add(slot);
-                VstPluginManager.Inst.UnloadEffect(track.TrackNo, index);
+                VstPluginManager.Inst.UnloadEffect(track, index);
                 oldState = slot.StateData?.ToArray();
+                slot.InstanceId = newId;
                 slot.PluginUid = uid; slot.StateData = newState?.ToArray(); slot.Bypassed = false;
                 next ??= TrackEffectRack.Read(track).Select(e => e.Clone()).ToList();
                 track.EffectRack = next;
                 TrackMixCommands.LoadAndNotify(track, slot);
             }, () => {
-                VstPluginManager.Inst.UnloadEffect(track.TrackNo, index);
+                VstPluginManager.Inst.UnloadEffect(track, index);
                 newState = slot.StateData?.ToArray();
+                slot.InstanceId = oldId;
                 slot.PluginUid = oldUid; slot.StateData = oldState?.ToArray(); slot.Bypassed = oldBypass;
                 track.EffectRack = old;
                 if (slot.IsLoaded) TrackMixCommands.LoadAndNotify(track, slot);

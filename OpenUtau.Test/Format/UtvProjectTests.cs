@@ -191,6 +191,8 @@ namespace OpenUtau.Test.Format {
                 var singing = project.parts.OfType<UVoicePart>().First();
                 var initial = singing.trackNo;
                 var first = project.tracks[0];
+                var plugin = new OpenUtau.Core.Vst.VstPluginSlot(0) { PluginUid="missing-vst", StateData=new byte[] { 19 } };
+                first.VstSlots.Add(plugin);
                 Edit(new AddTrackCommand(project,new UTrack(project){TrackNo=0}));
                 Assert.Equal(initial+1,singing.trackNo);
                 Edit(new MoveTrackCommand(project,first,true));
@@ -206,6 +208,9 @@ namespace OpenUtau.Test.Format {
                 Formats.LoadProject(new[]{manifest});
                 project = manager.Project;
                 Assert.Empty(project.parts.OfType<UWavePart>());
+                var reopenedPlugin = project.tracks[0].VstSlots.Single(s => s.PluginUid=="missing-vst");
+                Assert.Equal(plugin.InstanceId,reopenedPlugin.InstanceId);
+                Assert.Equal(plugin.StateData,reopenedPlugin.StateData);
                 manager.Undo();
                 var restored = project.parts.OfType<UWavePart>().Single();
                 restored.Peaks?.GetAwaiter().GetResult();

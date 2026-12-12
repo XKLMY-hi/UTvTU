@@ -35,7 +35,7 @@ namespace OpenUtau.Core {
             else project.tracks.Add(track);
             UpdateTrackNo();
         }
-        public override void Unexecute() { project.tracks.Remove(track); UpdateTrackNo(); }
+        public override void Unexecute() { Vst.VstPluginManager.Inst.Detach(track); project.tracks.Remove(track); UpdateTrackNo(); }
     }
 
     public class RemoveTrackCommand : TrackCommand {
@@ -50,7 +50,7 @@ namespace OpenUtau.Core {
         }
         public override string ToString() { return "Remove track"; }
         public override void Execute() {
-            project.tracks.Remove(track);
+            Vst.VstPluginManager.Inst.Detach(track); project.tracks.Remove(track);
             foreach (var part in removedParts) {
                 project.parts.Remove(part);
                 part.trackNo = -1;

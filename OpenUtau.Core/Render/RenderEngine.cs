@@ -253,16 +253,16 @@ namespace OpenUtau.Core.Render {
                 if (export?.OwnedVstEffects != null) {
                     if (export.OwnedVstEffects.TryGetValue(i, out ownedEffects)) vstEffects.AddRange(ownedEffects);
                 } else if (mode != MixFxMode.Off && export?.VstEffects != false && track.VstSlots != null) {
-                    var active = Vst.VstPluginManager.Inst.GetActiveEffects(track.TrackNo);
+                    var active = Vst.VstPluginManager.Inst.GetActiveEffects(track);
                     if (active.Count == 0 && track.VstSlots.Any(s => s.IsLoaded && !s.Bypassed)) {
                         // 兜底：槽位有插件但实例未加载（异步加载未触发/未完成/工程
                         // 恢复路径未走到）——渲染前同步补加载，保证 VST 生效
                         foreach (var s in track.VstSlots) {
                             if (s.IsLoaded && !s.Bypassed) {
-                                Vst.VstPluginManager.Inst.LoadEffect(track.TrackNo, s);
+                                Vst.VstPluginManager.Inst.LoadEffect(track, s);
                             }
                         }
-                        active = Vst.VstPluginManager.Inst.GetActiveEffects(track.TrackNo);
+                        active = Vst.VstPluginManager.Inst.GetActiveEffects(track);
                     }
                     foreach (var fx in active)
                         vstEffects.Add(fx);

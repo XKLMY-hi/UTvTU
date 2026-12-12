@@ -9,6 +9,8 @@ namespace OpenUtau.Core.Vst {
     /// are resolved at load time from the global VstPluginRegistry.
     /// </summary>
     public class VstPluginSlot {
+        // Older files acquire an identity once, on first load.
+        public Guid InstanceId { get; set; } = Guid.NewGuid();
         /// <summary>Global plugin identity (VST3 CID or VST2 composite key).</summary>
         public string PluginUid { get; set; } = string.Empty;
 

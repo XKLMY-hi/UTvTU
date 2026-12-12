@@ -6,6 +6,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using OpenUtau.Audio;
+using OpenUtau.Core.Ustx;
 using Serilog;
 
 namespace OpenUtau.Core.Vst {
@@ -22,7 +23,55 @@ namespace OpenUtau.Core.Vst {
         public IVstBridge Bridge { get; set; } = RealVstBridge.Instance;
 
         private readonly object _lock = new();
+        // A UTrack belongs to one live document and follows edits to the track order.
+        private readonly ConcurrentDictionary<UTrack, VstTrackInstances> owned = new(ReferenceEqualityComparer.Instance);
+        private readonly List<VstTrackInstances> retired = new();
+        // Ordinal API retained for standalone callers and the legacy plug-in API.
         private readonly ConcurrentDictionary<int, VstTrackInstances> _tracks = new();
+
+        VstTrackInstances GetOrCreate(UTrack track) {
+            lock (_lock) {
+                var host = owned.GetOrAdd(track, static t => new VstTrackInstances(t.TrackNo));
+                host.Bridge = Bridge;
+                return host;
+            }
+        }
+
+        public VstEffect? LoadEffect(UTrack track, VstPluginSlot slot) =>
+            GetOrCreate(track).LoadAt(slot.SlotIndex,slot);
+        public Task<VstEffect?> LoadEffectAsync(UTrack track, VstPluginSlot slot, CancellationToken ct = default) =>
+            GetOrCreate(track).LoadAtAsync(slot.SlotIndex,slot,ct);
+
+        public VstEffect? GetEffect(UTrack track, int index) {
+            if ((uint)index >= (uint)track.VstSlots.Count) return null;
+            if (!owned.TryGetValue(track,out var host)) _tracks.TryGetValue(track.TrackNo,out host);
+            var fx = host?[index];
+            return fx != null && ReferenceEquals(fx.Slot,track.VstSlots[index]) &&
+                fx.InstanceId == fx.Slot.InstanceId && fx.Entry.Uid == fx.Slot.PluginUid ? fx : null;
+        }
+
+        public IReadOnlyList<VstEffect> GetActiveEffects(UTrack track) =>
+            track.VstSlots.Select(s => GetEffect(track,s.SlotIndex)).OfType<VstEffect>()
+                .Where(fx => !fx.IsBypassed).ToArray();
+
+        public void UnloadEffect(UTrack track,int index) {
+            if (owned.TryGetValue(track,out var host)) host.UnloadAt(index);
+            else if (GetEffect(track,index) != null) UnloadEffect(track.TrackNo,index);
+        }
+
+        public void SaveAllStates(UTrack track,TimeSpan? budget = null) {
+            if (owned.TryGetValue(track,out var host)) SaveStates(host,budget);
+            else if (_tracks.TryGetValue(track.TrackNo,out var legacy))
+                SaveStates(legacy,budget,track);
+        }
+
+        internal void Detach(UTrack track) {
+            lock (_lock) {
+                if (!owned.TryRemove(track,out var host)) return;
+                host.UnloadAll();
+                retired.Add(host);
+            }
+        }
 
         // ── Scanning ────────────────────────────────────────────
 
@@ -85,6 +134,8 @@ namespace OpenUtau.Core.Vst {
 
         /// <summary>Get a specific slot's effect.</summary>
         public VstEffect? GetEffect(int trackNo, int slotIndex) {
+            foreach (var pair in owned)
+                if (pair.Key.TrackNo == trackNo) return GetEffect(pair.Key,slotIndex);
             if (_tracks.TryGetValue(trackNo, out var ti))
                 return ti[slotIndex];
             return null;
@@ -95,18 +146,24 @@ namespace OpenUtau.Core.Vst {
 
         public void SaveAllStates(int trackNo, TimeSpan? budget = null) {
             if (!_tracks.TryGetValue(trackNo, out var ti)) return;
+            SaveStates(ti,budget);
+        }
+
+        static void SaveStates(VstTrackInstances ti,TimeSpan? budget,UTrack? owner = null) {
             var all = ti.GetAllEffects();
             var elapsed = Stopwatch.StartNew();
             foreach (var fx in all) {
-                if (!ReferenceEquals(ti[fx.Slot.SlotIndex], fx) || fx.Slot.PluginUid != fx.Entry.Uid) continue;
+                if (owner != null && !owner.VstSlots.Contains(fx.Slot)) continue;
+                if (!ReferenceEquals(ti[fx.Slot.SlotIndex], fx) || fx.InstanceId != fx.Slot.InstanceId || fx.Slot.PluginUid != fx.Entry.Uid) continue;
                 var state = budget.HasValue ? fx.TrySaveState(budget.Value - elapsed.Elapsed) : fx.SaveState();
-                if (state != null && ReferenceEquals(ti[fx.Slot.SlotIndex], fx) && fx.Slot.PluginUid == fx.Entry.Uid)
+                if (state != null && ReferenceEquals(ti[fx.Slot.SlotIndex], fx) && fx.InstanceId == fx.Slot.InstanceId && fx.Slot.PluginUid == fx.Entry.Uid)
                     fx.Slot.StateData = state;
             }
         }
 
         public void RemoveTrack(int trackNo) {
             lock (_lock) {
+                foreach (var track in owned.Keys.Where(t => t.TrackNo == trackNo)) Detach(track);
                 if (_tracks.TryGetValue(trackNo, out var ti)) {
                     ti.Dispose(); _tracks.TryRemove(trackNo, out _);
                 }
@@ -124,6 +181,9 @@ namespace OpenUtau.Core.Vst {
             }
             lock (_lock) {
                 foreach (var kv in _tracks) kv.Value.FlushPendingDispose();
+                foreach (var kv in owned) kv.Value.FlushPendingDispose();
+                foreach (var host in retired) host.Dispose();
+                retired.Clear();
             }
             return true;
         }
@@ -135,12 +195,16 @@ namespace OpenUtau.Core.Vst {
         public void UnloadAllTracks() {
             lock (_lock) {
                 foreach (var kv in _tracks) kv.Value.UnloadAll();
+                foreach (var track in owned.Keys) Detach(track);
             }
         }
 
         public void ClearAll() {
             lock (_lock) {
                 foreach (var kv in _tracks) kv.Value.Dispose();
+                foreach (var host in owned.Values.Concat(retired)) host.Dispose();
+                owned.Clear();
+                retired.Clear();
                 _tracks.Clear();
             }
         }

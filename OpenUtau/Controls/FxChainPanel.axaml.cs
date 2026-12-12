@@ -203,8 +203,8 @@ namespace OpenUtau.App.Controls {
                 return;
             }
             // 共享实例：没有就现加载（原生调用走异步路径，不卡 UI 线程）
-            var fx = VstPluginManager.Inst.GetEffect(track.TrackNo, slotIndex)
-                     ?? await VstPluginManager.Inst.LoadEffectAsync(track.TrackNo, slot);
+            var fx = VstPluginManager.Inst.GetEffect(track, slotIndex)
+                     ?? await VstPluginManager.Inst.LoadEffectAsync(track, slot);
             if (!Current()) return;
             if (fx == null) {
                 OnUi(() => {

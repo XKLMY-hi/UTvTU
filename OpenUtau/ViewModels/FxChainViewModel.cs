@@ -481,7 +481,7 @@ namespace OpenUtau.App.ViewModels {
                     row.Detail = slot.PluginVendor;
                     row.BadgeText = FxChainCatalog.VstBadge(slot);
                     row.Status = slot.Entry == null ? ThemeManager.GetString("rack.missing")
-                        : VstPluginManager.Inst.GetEffect(track.TrackNo, entry.VstSlot)?.IsLoaded == true
+                        : VstPluginManager.Inst.GetEffect(track, entry.VstSlot)?.IsLoaded == true
                             ? ThemeManager.GetString("rack.ready") : ThemeManager.GetString("rack.retry");
                 }
                 desired.Add(row);

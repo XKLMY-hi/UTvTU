@@ -102,17 +102,19 @@ namespace OpenUtau.Core {
 
         /// <summary>添加槽位并加载插件（do：写 UID + 异步 Load；undo：Unload + Clear）。</summary>
         public static UCommand AddVstSlot(UTrack track, int slotIndex, string pluginUid) {
+            var id = Guid.NewGuid();
             return new LambdaCommand(
                 () => {
                     while (track.VstSlots.Count <= slotIndex)
                         track.VstSlots.Add(new VstPluginSlot(track.VstSlots.Count));
                     var slot = track.VstSlots[slotIndex];
+                    slot.InstanceId = id;
                     slot.PluginUid = pluginUid;
                     if (!string.IsNullOrEmpty(pluginUid)) LoadAndNotify(track, slot);
                 },
                 () => {
                     if (slotIndex >= track.VstSlots.Count) return;
-                    VstPluginManager.Inst.UnloadEffect(track.TrackNo, slotIndex);
+                    VstPluginManager.Inst.UnloadEffect(track, slotIndex);
                     track.VstSlots[slotIndex].Clear();
                 },
                 $"VST slot {track.TrackName}[{slotIndex}] ← {pluginUid}");
@@ -127,7 +129,7 @@ namespace OpenUtau.Core {
             return new LambdaCommand(
                 () => {
                     if (slotIndex >= track.VstSlots.Count) return;
-                    VstPluginManager.Inst.UnloadEffect(track.TrackNo, slotIndex);
+                    VstPluginManager.Inst.UnloadEffect(track, slotIndex);
                     track.VstSlots[slotIndex].Clear();
                 },
                 () => {
@@ -155,6 +157,8 @@ namespace OpenUtau.Core {
             readonly UTrack track;
             readonly int slotIndex;
             readonly string newUid;
+            readonly Guid newId = Guid.NewGuid();
+            Guid oldId;
             string oldUid = "";
             bool captured;
 
@@ -168,13 +172,14 @@ namespace OpenUtau.Core {
                 if (!captured) {
                     // do 首次执行时捕获旧 UID（此时是真正替换前的值）
                     oldUid = slotIndex < track.VstSlots.Count ? track.VstSlots[slotIndex].PluginUid : "";
+                    oldId = slotIndex < track.VstSlots.Count ? track.VstSlots[slotIndex].InstanceId : Guid.NewGuid();
                     captured = true;
                 }
-                SetAndLoad(track, slotIndex, newUid);
+                SetAndLoad(track, slotIndex, newUid, newId);
             }
 
             public override void Unexecute() {
-                SetAndLoad(track, slotIndex, oldUid);
+                SetAndLoad(track, slotIndex, oldUid, oldId);
             }
 
             public override string ToString() => $"VST slot {track.TrackName}[{slotIndex}] → {newUid}";
@@ -271,13 +276,14 @@ namespace OpenUtau.Core {
                 if (slotA < 0 || slotB < 0 || slotA >= slots.Count || slotB >= slots.Count) return;
 
                 // 1) 状态写回 + 卸载（UnloadEffect 内部 SaveState 写回各自槽；延迟销毁由管理器负责）
-                VstPluginManager.Inst.UnloadEffect(track.TrackNo, slotA);
-                VstPluginManager.Inst.UnloadEffect(track.TrackNo, slotB);
+                VstPluginManager.Inst.UnloadEffect(track, slotA);
+                VstPluginManager.Inst.UnloadEffect(track, slotB);
 
                 // 2) 载荷互换（对合操作）
                 var sa = slots[slotA];
                 var sb = slots[slotB];
                 (sa.PluginUid, sb.PluginUid) = (sb.PluginUid, sa.PluginUid);
+                (sa.InstanceId, sb.InstanceId) = (sb.InstanceId, sa.InstanceId);
                 (sa.StateData, sb.StateData) = (sb.StateData, sa.StateData);
                 (sa.Bypassed, sb.Bypassed) = (sb.Bypassed, sa.Bypassed);
 
@@ -316,16 +322,17 @@ namespace OpenUtau.Core {
 
         // ── helpers ───────────────────────────────────────────────
 
-        static void SetAndLoad(UTrack track, int slotIndex, string newUid) {
+        static void SetAndLoad(UTrack track, int slotIndex, string newUid, Guid id) {
             while (track.VstSlots.Count <= slotIndex)
                 track.VstSlots.Add(new VstPluginSlot(track.VstSlots.Count));
             if (slotIndex >= track.VstSlots.Count) return;
             var slot = track.VstSlots[slotIndex];
+            slot.InstanceId = id;
             slot.PluginUid = newUid;
             if (!string.IsNullOrEmpty(newUid)) {
                 LoadAndNotify(track, slot);
             } else {
-                VstPluginManager.Inst.UnloadEffect(track.TrackNo, slotIndex);
+                VstPluginManager.Inst.UnloadEffect(track, slotIndex);
             }
         }
 
@@ -334,15 +341,16 @@ namespace OpenUtau.Core {
         /// （DocManager.ExecuteCmd 非 UI 线程自动回投）。undo 恢复旧 UID 时由 do 闭包
         /// 首次执行的旧值记录——SetVstPlugin 的 undo 需要旧值，见闭包设计。
         /// </summary>
-        internal static void LoadAndNotify(UTrack track, VstPluginSlot slot) {
-            _ = Task.Run(async () => {
-                try {
-                    await VstPluginManager.Inst.LoadEffectAsync(track.TrackNo, slot);
-                    DocManager.Inst.ExecuteCmd(new VstSlotChangedNotification(track.TrackNo, slot.SlotIndex));
-                } catch (Exception ex) {
-                    Log.Error(ex, $"[VstCmd] Load failed T{track.TrackNo}S{slot.SlotIndex}");
-                }
-            });
+        internal static void LoadAndNotify(UTrack track, VstPluginSlot slot) => _ = LoadAndNotifyAsync(track,slot);
+
+        static async Task LoadAndNotifyAsync(UTrack track, VstPluginSlot slot) {
+            try {
+                var fx = await VstPluginManager.Inst.LoadEffectAsync(track, slot).ConfigureAwait(false);
+                if (fx == null || VstPluginManager.Inst.GetEffect(track,slot.SlotIndex) != fx) return;
+                DocManager.Inst.ExecuteCmd(new VstSlotChangedNotification(track.TrackNo, slot.SlotIndex));
+            } catch (Exception ex) {
+                Log.Error(ex, $"[VstCmd] Load failed T{track.TrackNo}S{slot.SlotIndex}");
+            }
         }
     }
 }

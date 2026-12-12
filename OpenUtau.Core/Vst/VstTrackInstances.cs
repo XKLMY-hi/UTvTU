@@ -29,6 +29,8 @@ namespace OpenUtau.Core.Vst {
 
         // Dispose 标记——在飞的 LoadAtAsync 完成后复查，禁止写入已销毁的实例
         private bool _disposed;
+        readonly Dictionary<int,long> generations = new();
+        long serial;
 
         public VstTrackInstances(int trackNo) => _trackNo = trackNo;
 
@@ -39,6 +41,8 @@ namespace OpenUtau.Core.Vst {
         /// </summary>
         public VstEffect? LoadAt(int index, VstPluginSlot slot) {
             lock (_writeLock) {
+                if (_disposed) return null;
+                generations[index] = ++serial;
                 UnloadAtLocked(index);
 
                 if (!slot.IsLoaded || slot.Bypassed) return null;
@@ -69,13 +73,21 @@ namespace OpenUtau.Core.Vst {
         /// 加载期间音频线程继续使用旧实例（平滑过渡），完成后旧实例进延迟销毁队列。
         /// </summary>
         public async Task<VstEffect?> LoadAtAsync(int index, VstPluginSlot slot, CancellationToken ct = default) {
+            long generation;
+            lock (_writeLock) {
+                if (_disposed) return null;
+                generation = generations[index] = ++serial;
+            }
             await _loadGate.WaitAsync(ct).ConfigureAwait(false);
             VstEffect? fx = null;
             try {
                 if (ct.IsCancellationRequested) return null;
-                if (_disposed || !slot.IsLoaded || slot.Bypassed) {
-                    UnloadAt(index);
-                    return null;
+                lock (_writeLock) {
+                    if (_disposed || generations.GetValueOrDefault(index) != generation) return null;
+                    if (!slot.IsLoaded || slot.Bypassed) {
+                        UnloadAtLocked(index);
+                        return null;
+                    }
                 }
 
                 fx = new VstEffect(slot, Bridge);
@@ -91,7 +103,8 @@ namespace OpenUtau.Core.Vst {
 
                 lock (_writeLock) {
                     // 复查：加载期间可能被撤销/清空（uid 已空）/轨道已删除/uid 被替换——丢弃实例
-                    if (ct.IsCancellationRequested || _disposed || !slot.IsLoaded || slot.Bypassed || slot.PluginUid != startUid) {
+                    if (ct.IsCancellationRequested || _disposed || generations.GetValueOrDefault(index) != generation ||
+                            !slot.IsLoaded || slot.Bypassed || slot.InstanceId != fx.InstanceId || slot.PluginUid != startUid) {
                         fx.Dispose();
                         return null;
                     }
@@ -116,7 +129,10 @@ namespace OpenUtau.Core.Vst {
 
         /// <summary>Unload the effect at a slot index.</summary>
         public void UnloadAt(int index) {
-            lock (_writeLock) { UnloadAtLocked(index); }
+            lock (_writeLock) {
+                generations.Remove(index);
+                UnloadAtLocked(index);
+            }
         }
 
         /// <summary>
@@ -126,6 +142,7 @@ namespace OpenUtau.Core.Vst {
         /// </summary>
         public void UnloadAll() {
             lock (_writeLock) {
+                generations.Clear();
                 for (int i = 0; i < _effects.Length; i++) {
                     UnloadAtLocked(i);
                 }
@@ -139,9 +156,9 @@ namespace OpenUtau.Core.Vst {
                 // Save state before disposal so user params persist across reloads
                 // Slot objects are reused by replace/reorder commands. An old instance
                 // must never overwrite the incoming plugin's serialized state.
-                if (fx.Slot.PluginUid == fx.Entry.Uid) {
+                if (fx.InstanceId == fx.Slot.InstanceId && fx.Slot.PluginUid == fx.Entry.Uid) {
                     var state = fx.TrySaveState(TimeSpan.FromMilliseconds(100));
-                    if (state != null && fx.Slot.PluginUid == fx.Entry.Uid) fx.Slot.StateData = state;
+                    if (state != null && fx.InstanceId == fx.Slot.InstanceId && fx.Slot.PluginUid == fx.Entry.Uid) fx.Slot.StateData = state;
                 }
 
                 // Defer Dispose — audio thread may still be processing this effect.

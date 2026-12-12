@@ -30,6 +30,7 @@ namespace OpenUtau.Core.Vst {
         private VstThread HostThread => VstThread.Shared;
         public string? EditorError { get; private set; }
         public VstPluginSlot Slot => _slot;
+        public Guid InstanceId { get; }
         public VstPluginEntry Entry => _entry;
         public string DisplayName => _entry.Name;
         public bool IsLoaded => _handle != IntPtr.Zero;
@@ -37,6 +38,7 @@ namespace OpenUtau.Core.Vst {
 
         public VstEffect(VstPluginSlot slot, IVstBridge? bridge = null) {
             _slot = slot;
+            InstanceId = slot.InstanceId;
             _bridge = bridge ?? RealVstBridge.Instance;
             _entry = VstPluginRegistry.Inst.TryGet(slot.PluginUid)
                      ?? throw new InvalidOperationException($"Plugin not found: {slot.PluginUid}");

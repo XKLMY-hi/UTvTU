@@ -20,7 +20,7 @@ namespace OpenUtau.Core.Export {
                 foreach (var slot in target.Track.VstSlots?.Where(s => s.IsLoaded && !s.Bypassed).OrderBy(s => s.SlotIndex) ?? Enumerable.Empty<VstPluginSlot>()) {
                     byte[]? state = slot.StateData?.ToArray();
                     var parameters = Array.Empty<VstExportParameter>();
-                    var live = VstPluginManager.Inst.GetEffect(target.Index, slot.SlotIndex);
+                    var live = VstPluginManager.Inst.GetEffect(target.Track, slot.SlotIndex);
                     if (live?.IsLoaded == true && live.Slot.PluginUid == slot.PluginUid) {
                         var captured = live.CaptureExportState();
                         state = captured.State.ToArray();

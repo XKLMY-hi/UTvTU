@@ -67,7 +67,7 @@ namespace OpenUtau.Core.SignalChain {
                     if (index < 0 || index >= track.VstSlots.Count) return null;
                     var slot = track.VstSlots[index];
                     if (!slot.IsLoaded || slot.Bypassed) return null;
-                    var fx = VstPluginManager.Inst.GetEffect(track.TrackNo, index);
+                    var fx = VstPluginManager.Inst.GetEffect(track, index);
                     return fx?.IsLoaded == true && fx.Entry?.Uid == slot.PluginUid ? fx : null;
                 }
             }

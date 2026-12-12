@@ -14,6 +14,45 @@ namespace OpenUtau.Core.Vst {
         }
 
         [Fact]
+        public async Task InvalidatedLoadCannotPublishEvenWhenTheUidIsReused() {
+            using var host = new VstTrackInstances(0) { Bridge = new FakeVstBridge { LoadDelay=TimeSpan.FromMilliseconds(60) } };
+            var slot = VstTestSetup.CreateSlot(TestUid);
+            var old = host.LoadAtAsync(0,slot);
+            host.UnloadAt(0);
+            var current = host.LoadAtAsync(0,slot);
+            Assert.Null(await old);
+            Assert.NotNull(await current);
+            Assert.Same(await current,host[0]);
+        }
+
+        [Fact]
+        public void SamePluginOnTwoTracksFollowsTheOwnerAcrossSwapAndDeletion() {
+            var manager = new VstPluginManager { Bridge = new FakeVstBridge() };
+            var p = new Ustx.UProject();
+            var a = p.tracks[0];
+            var b = new Ustx.UTrack { TrackNo=1 };
+            p.tracks.Add(b);
+            a.VstSlots.Add(VstTestSetup.CreateSlot(TestUid));
+            b.VstSlots.Add(VstTestSetup.CreateSlot(TestUid));
+            try {
+                var first = manager.LoadEffect(a,a.VstSlots[0]);
+                var second = manager.LoadEffect(b,b.VstSlots[0]);
+                Assert.NotNull(first);
+                Assert.NotNull(second);
+                var swap = new MoveTrackCommand(p,a,false);
+                swap.Execute();
+                Assert.Same(first,manager.GetEffect(p.tracks[1],0));
+                Assert.Same(second,manager.GetEffect(p.tracks[0],0));
+                manager.Detach(b);
+                Assert.Null(manager.GetEffect(b,0));
+                Assert.True(second.IsLoaded);
+                swap.Unexecute();
+                Assert.Same(first,manager.GetEffect(a,0));
+                Assert.Null(manager.GetEffect(new Ustx.UTrack { TrackNo=0 },0));
+            } finally { manager.ClearAll(); }
+        }
+
+        [Fact]
         public async Task ReplacingPluginDoesNotOverwriteTheIncomingStateWithTheRetiredInstance() {
             const string nextUid = "test:replacement-state-owner";
             VstTestSetup.Register(VstTestSetup.MakeEntry(nextUid));

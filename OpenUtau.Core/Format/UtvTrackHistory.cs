@@ -50,7 +50,6 @@ namespace OpenUtau.Core.Format {
             if (cmd is MoveTrackCommand move) {
                 int left = move.index;
                 if (left < 0 || left + 1 >= project.tracks.Count) return false;
-                if (project.tracks.Skip(left).Take(2).Any(t => t.VstSlots.Any(slot => slot.IsLoaded))) return false;
                 var edit = new TrackEdit(TrackId(project.tracks[left]),left,false,Array.Empty<Guid>(),TrackId(project.tracks[left + 1]),true);
                 cmd.Execute();
                 steps.Add(cmd,new Step(Guid.Empty,0,0,Array.Empty<Change>(),Track:edit));
@@ -60,15 +59,12 @@ namespace OpenUtau.Core.Format {
                 cmd is not RemoveTrackCommand || index < 0 || index >= project.tracks.Count ||
                 project.parts.Any(part => part.trackNo == index && part is not (UWavePart or UVoicePart))) return false;
             int adjacent = add ? index : index + 1;
-            // The live plugin host indexes loaded effects by ordinal. Restrict history to saved slots
-            // when insert/remove shifts other tracks until live-host remapping is verified.
-            if (adjacent < project.tracks.Count && project.tracks.Skip(index).Any(t => t.VstSlots.Any(slot => slot.IsLoaded))) return false;
             Guid? neighbor = adjacent < project.tracks.Count ? TrackId(project.tracks[adjacent]) : null;
             var waves = cmd is RemoveTrackCommand remove
                 ? remove.removedParts.OfType<UWavePart>().Select(WaveId).ToArray() : Array.Empty<Guid>();
             var voices = cmd is RemoveTrackCommand deletion ? deletion.removedParts.OfType<UVoicePart>().Select(PartId).ToArray() : null;
             if (!add && track.VstSlots.Any(slot => slot.IsLoaded))
-                Vst.VstPluginManager.Inst.SaveAllStates(index);
+                Vst.VstPluginManager.Inst.SaveAllStates(track);
             cmd.Execute();
             steps.Add(cmd,new Step(Guid.Empty,0,0,Array.Empty<Change>(),Track:new TrackEdit(TrackId(track),index,add,waves,neighbor,Voices:voices is { Length: > 0 } ? voices : null)));
             return true;
