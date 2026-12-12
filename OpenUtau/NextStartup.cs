@@ -92,13 +92,15 @@ internal sealed class NextStartup {
         var project = Core.Format.Ustx.Create();
         project.name = "UTvTU";
         project.tracks[0].TrackName = "UTvTU";
-        var part = new Core.Ustx.UVoicePart { name = "NEXT", trackNo = 0, Duration = 7680 };
+        var part = new Core.Ustx.UVoicePart { name = "NEXT", trackNo = 0 };
         int[] melody = { 60, 64, 67, 69, 67, 64, 62, 64, 65, 69, 72, 71, 67, 64, 62, 60 };
         for (int i = 0; i < melody.Length; i++) {
             var note = project.CreateNote(melody[i], i * 480, i % 4 == 3 ? 480 : 420);
             note.lyric = "la";
             part.notes.Add(note);
         }
+        // Match UVoicePart.AfterLoad even when the final note ends on a beat.
+        part.Duration = part.GetMinDurTick(project);
         project.parts.Add(part);
         return project;
     }

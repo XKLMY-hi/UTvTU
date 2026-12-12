@@ -1,5 +1,9 @@
 using System;
 using System.Linq;
+using System.IO;
+using Avalonia;
+using Avalonia.Input;
+using Avalonia.Headless;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
@@ -62,7 +66,20 @@ public class NextLaunchTests {
             var button = top.GetVisualDescendants().OfType<Button>().Single();
             Assert.Equal(300, button.Bounds.Width);
             Assert.Equal(300, button.Bounds.Height);
-            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var card = Assert.IsType<Canvas>(top);
+            var vinyl = card.Children[0];
+            Point At(double x) => card.TranslatePoint(new Point(x, 168), window)!.Value;
+            window.MouseMove(At(166));
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.Equal(136, Canvas.GetLeft(vinyl));
+            window.MouseMove(At(350));
+            Assert.Equal(136, Canvas.GetLeft(vinyl));
+            window.MouseMove(new Point(12, 12));
+            Assert.Equal(36, Canvas.GetLeft(vinyl));
+            window.MouseMove(At(166));
+            window.MouseDown(At(166), MouseButton.Left);
+            window.MouseUp(At(166), MouseButton.Left);
             Assert.Equal(1, demos);
             Assert.DoesNotContain(window.Rows.GetVisualDescendants(), c => c is Button);
         } finally { window.Close(); }
@@ -114,5 +131,34 @@ public class NextLaunchTests {
             Click(row.GetVisualDescendants().OfType<Button>().Single(b => b.Width == 310));
             Assert.Equal("F:/Song4.utv", action);
         } finally { window.Close(); }
+    }
+}
+
+[Collection("UtvDesktop")]
+public class NextLaunchProjectTests {
+    [Fact]
+    public void DemoSurvivesSaveAndRecentOrderIgnoresWriteTime() {
+        if (!OperatingSystem.IsWindows()) return;
+        using var dispatcher = TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel: true, installScheduler: false);
+        var temp = Directory.CreateTempSubdirectory("next-album-");
+        var manager = OpenUtau.Core.DocManager.Inst;
+        var previous = manager.Project;
+        try {
+            var demo = NextStartup.CreateDemo();
+            demo.ValidateFull();
+            manager.ExecuteCmd(new OpenUtau.Core.LoadProjectNotification(demo));
+            string path = OpenUtau.Core.Format.UtvProject.CreateCopy(Path.Combine(temp.FullName, "demo"), demo);
+            var copy = OpenUtau.Core.Format.UtvProject.OpenCopy(path);
+            Assert.Equal("UTvTU", copy.name);
+            Assert.Equal(16, Assert.IsType<OpenUtau.Core.Ustx.UVoicePart>(Assert.Single(copy.parts)).notes.Count);
+            var other = Path.Combine(temp.FullName, "other.utv");
+            File.WriteAllText(other, "");
+            File.SetLastWriteTime(other, DateTime.Now.AddHours(1));
+            Assert.Equal(new[] { path, other }, NextStartup.AvailableProjects(new[] {
+                Path.Combine(temp.FullName, "missing.utv"), path, other, path }));
+        } finally {
+            manager.ExecuteCmd(new OpenUtau.Core.LoadProjectNotification(previous));
+            temp.Delete(true);
+        }
     }
 }
