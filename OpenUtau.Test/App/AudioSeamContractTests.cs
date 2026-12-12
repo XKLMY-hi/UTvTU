@@ -33,26 +33,29 @@ namespace OpenUtau.Test.App {
         [InlineData("InvalidatePhraseCache")]
         [InlineData("ReleaseSourceTemp")]
         public void RenderEngine_ExposesStaticFacade(string name) {
-            var method = typeof(RenderEngine).GetMethod(
-                name, BindingFlags.Public | BindingFlags.Static);
-            Assert.True(method != null, $"RenderEngine.{name} 必须是 public static（合成层对外门面）");
+            Assert.Contains(typeof(RenderEngine).GetMethods(BindingFlags.Public | BindingFlags.Static),
+                method => method.Name == name);
         }
 
         [Fact]
         public void RenderEngine_FacadeSignatures_AreStable() {
-            // 播放：返回 MasterAdapter（消费层唯一需要的合成产物形态）
-            var play = typeof(RenderEngine).GetMethod("RenderProject", BindingFlags.Public | BindingFlags.Static);
-            Assert.Equal(typeof(Tuple<MasterAdapter, System.Collections.Generic.List<Fader>>),
-                play!.ReturnType);
-
-            // 离线混音：返回 WaveMix
-            var mixdown = typeof(RenderEngine).GetMethod("RenderMixdown", BindingFlags.Public | BindingFlags.Static);
-            Assert.Equal(typeof(Tuple<WaveMix, System.Collections.Generic.List<Fader>>),
-                mixdown!.ReturnType);
-
-            // 逐轨：WaveMix 列表
-            var tracks = typeof(RenderEngine).GetMethod("RenderTracks", BindingFlags.Public | BindingFlags.Static);
-            Assert.Equal(typeof(System.Collections.Generic.List<WaveMix>), tracks!.ReturnType);
+            // Playback and export callers use both the original and cancellable overloads.
+            void Check(string name, Type result, params Type[] options) {
+                var prefix = new[] { typeof(UProject), typeof(TaskScheduler), typeof(CancellationTokenSource).MakeByRefType() };
+                foreach (var token in new[] { Type.EmptyTypes, new[] { typeof(CancellationToken) } }) {
+                    var signature = prefix.Concat(token).Concat(options).ToArray();
+                    var method = typeof(RenderEngine).GetMethod(name, BindingFlags.Public | BindingFlags.Static,
+                        null, signature, null);
+                    Assert.NotNull(method);
+                    Assert.Equal(result, method.ReturnType);
+                    Assert.All(method.GetParameters().Skip(prefix.Length + token.Length), p => Assert.True(p.IsOptional));
+                }
+            }
+            Check("RenderProject", typeof(Tuple<MasterAdapter, System.Collections.Generic.List<Fader>>),
+                typeof(int), typeof(int), typeof(int));
+            Check("RenderMixdown", typeof(Tuple<WaveMix, System.Collections.Generic.List<Fader>>),
+                typeof(bool), typeof(bool), typeof(int), typeof(int), typeof(int));
+            Check("RenderTracks", typeof(System.Collections.Generic.List<WaveMix>), typeof(int), typeof(int));
         }
 
         // ── 2. 播放层不得知道合成内部状态 ──────────────────────────────────
