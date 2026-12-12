@@ -17,11 +17,16 @@ public record StartPage(IReadOnlyList<RecentProject> Projects, string Version, s
     Func<string, string> Text, Action New, Action Open, Action<string> Load, Action More, Action<string[]> Drop, Action Demo);
 
 public partial class LaunchWindow : Window {
+    const double ShadowMargin = 18;
+    static readonly BoxShadows Shadow = BoxShadows.Parse("0 4 14 #38000000, 0 1 3 #30000000");
     StartPage? page;
     bool? narrow;
 
     public LaunchWindow() {
         InitializeComponent();
+        Width = Loading.Width + 2 * ShadowMargin;
+        Height = Loading.Height + 2 * ShadowMargin;
+        UpdateFrame();
         var logo = Glyph(Artwork.Wordmark, 330, 120);
         var next = Glyph(Artwork.Next, 28, 12);
         var credit = Glyph(Artwork.Credit, 82, 12);
@@ -61,7 +66,7 @@ public partial class LaunchWindow : Window {
         var scaling = source.RenderScaling;
         double scale = area is { } screen
             ? Math.Min(1, Math.Min(screen.Width / (1200 * scaling), screen.Height / (750 * scaling))) : 1;
-        var center = source.Position + PixelPoint.FromPoint(new Point(222, 87.5), scaling);
+        var center = source.Position + PixelPoint.FromPoint(new Point(source.Width / 2, source.Height / 2), scaling);
         WindowStartupLocation = WindowStartupLocation.Manual;
         Loading.IsVisible = false;
         CanResize = true;
@@ -135,7 +140,10 @@ public partial class LaunchWindow : Window {
 
     void UpdateFrame() {
         Edges.IsVisible = Welcome.IsVisible && WindowState == WindowState.Normal;
-        Surface.CornerRadius = new CornerRadius(WindowState == WindowState.Maximized ? 0 : 8);
+        bool normal = WindowState != WindowState.Maximized;
+        Frame.Margin = new Thickness(normal ? ShadowMargin : 0);
+        Frame.BoxShadow = normal ? Shadow : default;
+        Frame.CornerRadius = Surface.CornerRadius = new CornerRadius(normal ? 8 : 0);
     }
 
     void TitlePressed(object? sender, PointerPressedEventArgs e) {

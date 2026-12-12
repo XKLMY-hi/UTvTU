@@ -40,8 +40,8 @@ public class NextLaunchTests {
             welcome.Show();
             NextStartup.RetireAfterFirstFrame(token, welcome);
             Assert.True(token.IsVisible);
-            Assert.Equal(444, token.Width);
-            Assert.Equal(175, token.Height);
+            Assert.Equal(444, token.Surface.Bounds.Width);
+            Assert.Equal(175, token.Surface.Bounds.Height);
             for (int i = 0; i < 40 && token.IsVisible; i++) {
                 await System.Threading.Tasks.Task.Delay(25);
                 AvaloniaHeadlessPlatform.ForceRenderTimerTick();
@@ -99,20 +99,22 @@ public class NextLaunchTests {
                 AvaloniaHeadlessPlatform.ForceRenderTimerTick();
                 Dispatcher.UIThread.RunJobs();
                 var browser = window.Browser;
-                Assert.Equal(w < 808 ? 1 : 0, Grid.GetRow(browser));
+                Assert.Equal(window.Surface.Bounds.Width < 808 ? 1 : 0, Grid.GetRow(browser));
                 Assert.Equal(50, browser.Primary.Children[0].Bounds.Height);
                 Assert.True(browser.Scroller.Bounds.Height >= 45);
                 Assert.True(browser.Bounds.Bottom <= window.Body.Bounds.Height + 1);
                 Assert.False(browser.Bounds.Intersects(window.Albums.Bounds));
                 Assert.True(browser.Primary.Children[0].Bounds.Width >= 120);
                 Assert.True(window.Edges.IsVisible);
-                double width = window.ClientSize.Width, height = window.ClientSize.Height;
+                Assert.True(window.Frame.BoxShadow.Count > 0);
+                double width = window.Surface.Bounds.Width, height = window.Surface.Bounds.Height;
                 var grips = new[] {
                     new Point(12, 12), new Point(width / 2, 4), new Point(width - 12, 12),
                     new Point(4, height / 2), new Point(width - 4, height / 2),
                     new Point(12, height - 12), new Point(width / 2, height - 4), new Point(width - 12, height - 12)
                 };
                 for (int i = 0; i < grips.Length; i++) {
+                    grips[i] = window.Surface.TranslatePoint(grips[i], window)!.Value;
                     window.MouseMove(grips[i]);
                     var grip = window.Edges.Children[i];
                     var actual = window.InputHitTest(grips[i]);

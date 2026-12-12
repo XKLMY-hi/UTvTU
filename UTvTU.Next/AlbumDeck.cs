@@ -6,6 +6,7 @@ using Avalonia;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
@@ -151,29 +152,41 @@ internal sealed class AlbumSleeve : Grid {
             BorderThickness = new(0, 1, 0, 0), Margin = new Thickness(18, 0, 18, 4),
             VerticalAlignment = VerticalAlignment.Bottom, Child = band
         });
-        var sheen = new LinearGradientBrush {
-            StartPoint = RelativePoint.TopLeft, EndPoint = new RelativePoint(1, .55, RelativeUnit.Relative),
-            GradientStops = {
-                new GradientStop(Color.Parse("#00FFFFFF"), 0),
-                new GradientStop(Color.Parse("#25FFFFFF"), .31),
-                new GradientStop(Color.Parse("#08FFFFFF"), .33),
-                new GradientStop(Color.Parse("#00FFFFFF"), .61)
-            }
-        };
-        face.Children.Add(new Border { Background = sheen });
         jacket.Child = face;
         Children.Add(jacket);
         var button = ActionButton(theme, file, new Panel(), 300, 300, open, radius: 0, plain: true);
         Children.Add(button);
-        if (!reduced) {
-            PointerMoved += (_, e) => {
-                double shift = Math.Clamp(e.GetPosition(this).X / 300, 0, 1) * .36;
-                sheen.StartPoint = new RelativePoint(shift, 0, RelativeUnit.Relative);
-                sheen.EndPoint = new RelativePoint(1 + shift, .55, RelativeUnit.Relative);
-            };
+        var light = new RadialGradientBrush {
+            RadiusX = new RelativeScalar(.62, RelativeUnit.Relative),
+            RadiusY = new RelativeScalar(.62, RelativeUnit.Relative),
+            GradientStops = {
+                new GradientStop(Colors.White, 0),
+                new GradientStop(Color.Parse("#00FFFFFF"), 1)
+            }
+        };
+        var highlight = new Border {
+            BorderBrush = light, BorderThickness = new Thickness(2),
+            IsHitTestVisible = false, IsVisible = false
+        };
+        highlight.Child = new Border { Background = light, Opacity = .09 };
+        Children.Add(highlight);
+        void Illuminate(PointerEventArgs e) {
+            if (Parent is AlbumDeck { Dealing: true }) return;
+            var point = e.GetPosition(this);
+            highlight.IsVisible = new Rect(Bounds.Size).Contains(point);
+            if (!highlight.IsVisible) return;
+            light.Center = light.GradientOrigin = reduced ? RelativePoint.Center :
+                new RelativePoint(point.X / Bounds.Width, point.Y / Bounds.Height, RelativeUnit.Relative);
         }
-        PointerEntered += (_, _) => Reveal(true);
-        PointerExited += (_, _) => Reveal(false);
+        PointerMoved += (_, e) => Illuminate(e);
+        PointerEntered += (_, e) => {
+            Illuminate(e);
+            Reveal(true);
+        };
+        PointerExited += (_, _) => {
+            highlight.IsVisible = false;
+            Reveal(false);
+        };
     }
 
     internal void Move(AlbumDeck.Pose p, double side, double progress) {

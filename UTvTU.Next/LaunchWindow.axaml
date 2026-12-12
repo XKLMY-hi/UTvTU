@@ -1,6 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:next="using:UTvTU.Next" x:Class="UTvTU.Next.LaunchWindow"
-        Title="UTvTU NEXT" Width="444" Height="175" CanResize="False"
+        Title="UTvTU NEXT" CanResize="False"
         WindowDecorations="None" WindowStartupLocation="CenterScreen"
         Background="Transparent" TransparencyLevelHint="Transparent" Foreground="{DynamicResource Next.Ink}"
         FontFamily="avares://OpenUtau/Assets/Fonts/#HarmonyOS Sans SC">
@@ -17,14 +17,8 @@
           <SolidColorBrush x:Key="Next.Hover" Color="#FAFAFB"/>
           <SolidColorBrush x:Key="Next.Down" Color="#CFD1D4"/>
           <SolidColorBrush x:Key="Next.Face" Color="#F1F2F3"/>
-          <LinearGradientBrush x:Key="Next.Paper" StartPoint="0%,0%" EndPoint="85%,100%">
-            <GradientStop Color="#FFFEFA" Offset="0"/>
-            <GradientStop Color="#E3E2DD" Offset="1"/>
-          </LinearGradientBrush>
-          <LinearGradientBrush x:Key="Next.Back" StartPoint="0%,0%" EndPoint="85%,100%">
-            <GradientStop Color="#E4E3DF" Offset="0"/>
-            <GradientStop Color="#C9C9C6" Offset="1"/>
-          </LinearGradientBrush>
+          <SolidColorBrush x:Key="Next.Paper" Color="#F1F0EC"/>
+          <SolidColorBrush x:Key="Next.Back" Color="#D7D7D4"/>
         </ResourceDictionary>
         <ResourceDictionary x:Key="Dark">
           <SolidColorBrush x:Key="Next.Surface" Color="#1C1D20"/>
@@ -36,14 +30,8 @@
           <SolidColorBrush x:Key="Next.Hover" Color="#3A3B41"/>
           <SolidColorBrush x:Key="Next.Down" Color="#242529"/>
           <SolidColorBrush x:Key="Next.Face" Color="#303136"/>
-          <LinearGradientBrush x:Key="Next.Paper" StartPoint="0%,0%" EndPoint="85%,100%">
-            <GradientStop Color="#44464C" Offset="0"/>
-            <GradientStop Color="#28292F" Offset="1"/>
-          </LinearGradientBrush>
-          <LinearGradientBrush x:Key="Next.Back" StartPoint="0%,0%" EndPoint="85%,100%">
-            <GradientStop Color="#383A40" Offset="0"/>
-            <GradientStop Color="#222328" Offset="1"/>
-          </LinearGradientBrush>
+          <SolidColorBrush x:Key="Next.Paper" Color="#35363A"/>
+          <SolidColorBrush x:Key="Next.Back" Color="#2B2C30"/>
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
       <SolidColorBrush x:Key="Next.Vinyl" Color="#232323"/>
@@ -81,6 +69,7 @@
       </ControlTheme>
     </ResourceDictionary>
   </Window.Resources>
+  <Border Name="Frame" CornerRadius="8">
   <Border Name="Surface" Background="{DynamicResource Next.Surface}" CornerRadius="8" ClipToBounds="True">
     <Grid>
       <Canvas Name="Loading" Width="444" Height="175">
@@ -106,5 +95,6 @@
       </Grid>
       <Grid Name="Edges" IsVisible="False" ColumnDefinitions="7,*,7" RowDefinitions="7,*,7"/>
     </Grid>
+  </Border>
   </Border>
 </Window>
