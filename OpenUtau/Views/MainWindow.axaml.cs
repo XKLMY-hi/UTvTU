@@ -446,9 +446,9 @@ namespace OpenUtau.App.Views {
             viewModel.RefreshCacheSize();
         }
 
-        /// <summary>品牌按钮 = 应用菜单（MenuFlyout）：点开前刷新「最近打开 / 模板 / 缓存」列表。</summary>
         void OnAppMenuClicked(object? sender, RoutedEventArgs args) {
-            OnMainMenuOpened(sender!, args);
+            EditorMenu.Open();
+            FileMenu.Open();
         }
 
         void OnMenuOpenProjectLocation(object sender, RoutedEventArgs args) {
@@ -885,6 +885,8 @@ namespace OpenUtau.App.Views {
             TransportGroup.IsVisible = chrome.ShowTransport;
             ViewSwitcherGroup.IsVisible = chrome.ShowViewSwitcher;
             TopRightCluster.IsVisible = chrome.ShowRightCluster;
+            WorkspaceUtilities.IsVisible = chrome.ShowRightCluster;
+            TransportSurface.IsVisible = chrome.ShowTransport || chrome.ShowRightCluster;
             ViewSwitcher.IsVisible = chrome.ShowViewSwitcher;
             DetachViewButton.IsVisible = chrome.ShowDetachButton;
         }

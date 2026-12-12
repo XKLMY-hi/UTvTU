@@ -1,30 +1,68 @@
 <Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <Style Selector="Border.shellTools,Border.viewSwitch">
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="Padding" Value="3"/>
-  </Style>
-  <Style Selector="Button.topBtn,Button.viewTab,Button.libTab">
-    <Setter Property="Background" Value="{DynamicResource Next.Soft}"/>
-    <Setter Property="Foreground" Value="{DynamicResource Next.Ink}"/>
-    <Setter Property="FontWeight" Value="Bold"/>
+  <Style Selector="Border.shellRow">
+    <Setter Property="Background" Value="{DynamicResource Next.StudioBase}"/>
     <Setter Property="BorderThickness" Value="0"/>
-    <Setter Property="CornerRadius" Value="9"/>
   </Style>
-  <Style Selector="Button.topBtn">
-    <Setter Property="Width" Value="32"/><Setter Property="Height" Value="32"/><Setter Property="MinHeight" Value="32"/>
+  <Style Selector="Menu.studioMenu">
+    <Setter Property="Background" Value="Transparent"/>
+  </Style>
+  <Style Selector="Menu.studioMenu > MenuItem">
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="Foreground" Value="{DynamicResource Next.StudioMuted}"/>
+    <Setter Property="Padding" Value="12,4"/>
+    <Setter Property="Height" Value="32"/>
+  </Style>
+  <Style Selector="Button.topBtn,ToggleButton.metronome">
+    <Setter Property="Width" Value="34"/>
+    <Setter Property="Height" Value="32"/>
+    <Setter Property="MinHeight" Value="32"/>
+    <Setter Property="CornerRadius" Value="8"/>
+    <Setter Property="Background" Value="{DynamicResource Next.StudioTool}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Next.Ink}"/>
+  </Style>
+  <Style Selector="Button.tpBtn,ToggleButton.tpBtn:not(.metronome)">
+    <Setter Property="Width" Value="38"/>
+    <Setter Property="Background" Value="{DynamicResource Next.StudioKey}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Next.Ink}"/>
+    <Setter Property="CornerRadius" Value="10"/>
+  </Style>
+  <Style Selector="Button.tpPlay.expressivePlay">
+    <Setter Property="Width" Value="42"/>
+    <Setter Property="Height" Value="36"/>
+    <Setter Property="CornerRadius" Value="10"/>
   </Style>
   <Style Selector="Button.topBtn.shellPrimary">
     <Setter Property="Width" Value="NaN"/>
-    <Setter Property="MinWidth" Value="82"/>
+    <Setter Property="MinWidth" Value="86"/>
+    <Setter Property="Height" Value="34"/>
     <Setter Property="Padding" Value="12,0"/>
   </Style>
-  <Style Selector="Button.topBtn.shellPrimary,Button.viewTab.selected,Button.libTab.selected">
-    <Setter Property="Background" Value="{DynamicResource Next.Primary}"/>
+  <Style Selector="Button.topBtn.shellPrimary,Button.tpPlay.expressivePlay,ToggleButton.tpBtn:checked">
+    <Setter Property="Background" Value="{DynamicResource Next.StudioAction}"/>
     <Setter Property="Foreground" Value="{DynamicResource Next.OnPrimary}"/>
   </Style>
+  <Style Selector="Button.viewTab,Button.libTab">
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Foreground" Value="{DynamicResource Next.Ink}"/>
+    <Setter Property="FontWeight" Value="Normal"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="CornerRadius" Value="8"/>
+  </Style>
+  <Style Selector="Button.viewTab">
+    <Setter Property="Theme" Value="{StaticResource DawButtonTheme}"/>
+    <Setter Property="Width" Value="118"/>
+    <Setter Property="Height" Value="34"/>
+    <Setter Property="Padding" Value="2,0"/>
+    <Setter Property="FontSize" Value="12"/>
+  </Style>
+  <Style Selector="Button.viewTab.selected,Button.libTab.selected">
+    <Setter Property="Background" Value="{DynamicResource Next.StudioTab}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Next.Ink}"/>
+    <Setter Property="FontWeight" Value="Bold"/>
+  </Style>
   <Style Selector="Button.libTab">
-    <Setter Property="Height" Value="32"/><Setter Property="MinHeight" Value="32"/>
-    <Setter Property="CornerRadius" Value="10"/><Setter Property="FontSize" Value="11"/>
+    <Setter Property="Height" Value="30"/><Setter Property="MinHeight" Value="30"/>
+    <Setter Property="CornerRadius" Value="6"/><Setter Property="FontSize" Value="11"/>
   </Style>
   <Style Selector="Button.libTab TextBlock"><Setter Property="FontSize" Value="11"/></Style>
   <Style Selector="Border.sideItem">

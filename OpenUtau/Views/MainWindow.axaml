@@ -2,8 +2,6 @@
   <controls:WindowEx.Styles>
     <StyleInclude Source="/Styles/ToolWorkspace.axaml"/>
   </controls:WindowEx.Styles>
-  <!-- 沿用 GitHub 原版的胶囊分组与 56 DIP 顶栏；窄窗自适应为 56 + 44。
-       品牌、菜单、工程命令与当前导航生命周期保持同一入口。 -->
   <Window.Styles>
     <StyleInclude Source="/Styles/WorkspaceShell.axaml"/>
     <StyleInclude Source="/Styles/FrontendShell.axaml"/>
@@ -11,153 +9,132 @@
   <!-- Integrated app bar; WindowEx reserves only the drawn frame, not an extra title row. -->
   <Border Padding="0">
     <Grid>
-      <Grid Name="WorkspaceSurface">
+      <Grid Name="WorkspaceSurface" Background="{DynamicResource Next.StudioBase}">
         <!-- MainGrid：主内容（overlay 时模糊目标） -->
         <Grid x:Name="MainGrid" RowDefinitions="Auto,*,32">
-          <!-- Original UTvTU group hierarchy, with a second row only when groups cannot fit. -->
           <Border x:Name="ShellHeaderRow" Grid.Row="0" Classes="shellRow">
             <c:WorkspaceHeader x:Name="WorkspaceHeader" CaptionInset="{DynamicResource Md3WorkspaceCaptionWidth}" Background="Transparent" chrome:WindowDecorationProperties.ElementRole="TitleBar">
-              <Button AutomationProperties.Name="UTvTU" ToolTip.Tip="{DynamicResource menu.file}" x:Name="AppMenuButton" chrome:WindowDecorationProperties.ElementRole="User" Classes="brandBtn" Click="OnAppMenuClicked">
-                <Button.Flyout>
-                  <MenuFlyout Placement="BottomEdgeAlignedLeft">
-                    <MenuItem Header="{DynamicResource menu.file}">
-                      <MenuItem Header="{DynamicResource menu.file.new}" InputGesture="Ctrl+N" Click="OnMenuNew"/>
-                      <MenuItem Header="{DynamicResource menu.file.newfromtemplate}" ItemsSource="{Binding OpenTemplatesMenuItems}" Classes="MenuItemWithSubMenu"/>
-                      <MenuItem Header="{DynamicResource menu.file.savetemplate}" Click="OnMenuSaveTemplate"/>
-                      <MenuItem Header="-" Height="1"/>
-                      <MenuItem Header="{DynamicResource menu.file.open}" InputGesture="Ctrl+O" Click="OnMenuOpen"/>
-                      <MenuItem Header="{DynamicResource menu.file.openrecent}" ItemsSource="{Binding OpenRecentMenuItems}" Classes="MenuItemWithSubMenu"/>
-                      <MenuItem Header="{DynamicResource menu.file.openprojectlocation}" Click="OnMenuOpenProjectLocation"/>
-                      <MenuItem Header="-" Height="1"/>
-                      <MenuItem Header="{DynamicResource menu.file.save}" InputGesture="Ctrl+S" Click="OnMenuSave"/>
-                      <MenuItem Header="{DynamicResource menu.file.saveas}" InputGesture="Ctrl+Shift+S" Click="OnMenuSaveAs"/>
-                    <MenuItem Header="{DynamicResource menu.file.utvcopy}" Click="OnMenuUtvCopy"/>
-                    <MenuItem Header="{DynamicResource menu.file.utvconvert}" Click="OnMenuUtvConvert"/>
-                      <MenuItem Header="-" Height="1"/>
-                      <MenuItem Header="{DynamicResource menu.file.importtracks}" Click="OnMenuImportTracks"/>
-                      <MenuItem Header="{DynamicResource menu.file.importaudio}" Click="OnMenuImportAudio"/>
-                      <MenuItem Header="{DynamicResource instrument.title}" Click="OnInstrumentClip"/>
-                      <MenuItem Header="-" Height="1"/>
-                      <MenuItem Header="{DynamicResource menu.file.exportaudio}">
-                        <MenuItem Header="{DynamicResource menu.file.render}" InputGesture="Ctrl+Shift+R" Click="OnMenuRender"/>
-                        <Separator/>
-                        <MenuItem Header="{DynamicResource menu.file.exportwav}" Click="OnMenuExportWav"/>
-                        <MenuItem Header="{DynamicResource menu.file.exportwavto}" Click="OnMenuExportWavTo"/>
-                        <MenuItem Header="{DynamicResource menu.file.exportmixdown}" Click="OnMenuExportMixdown"/>
-                      </MenuItem>
-                      <MenuItem Header="{DynamicResource menu.file.exportproject}">
-                        <MenuItem Header="{DynamicResource menu.file.exportust}" Click="OnMenuExportUst"/>
-                        <MenuItem Header="{DynamicResource menu.file.exportustto}" Click="OnMenuExportUstTo"/>
-                        <MenuItem Header="{DynamicResource menu.file.exportmidi}" Click="OnMenuExportMidi"/>
-                        <MenuItem Header="{DynamicResource menu.file.exportds}" Click="OnMenuExportDsTo"/>
-                        <!-- W27：另存为纯净 .ustx（原版可直读、不含 Plus 专有字段）——跨软件交付的唯一安全路径。
-                         注意：它不阻止"原版重存丢 Plus 字段"（那需要侧车/容器，属 A+/B 方案）。 -->
-                        <MenuItem Header="{DynamicResource menu.file.exportcleanustx}" Click="OnMenuExportCleanUstx"/>
-                      </MenuItem>
-                      <MenuItem Header="{DynamicResource menu.file.openexportlocation}" Click="OnMenuOpenProjectLocation"/>
-                    </MenuItem>
-                    <MenuItem Header="{DynamicResource menu.edit}">
-                      <MenuItem Header="{Binding UndoText}" InputGesture="Ctrl+Z" Command="{Binding Undo}" IsEnabled="{Binding CanUndo}"/>
-                      <MenuItem Header="{Binding RedoText}" InputGesture="Ctrl+Y" Command="{Binding Redo}" IsEnabled="{Binding CanRedo}"/>
-                    </MenuItem>
-                    <MenuItem Header="{DynamicResource menu.project}">
-                      <MenuItem Header="{DynamicResource menu.project.expressions}" Click="OnMenuExpressionss"/>
-                      <MenuItem Header="{DynamicResource menu.project.remaptimeaxis}" Click="OnMenuRemapTimeaxis"/>
-                    </MenuItem>
-                    <MenuItem Header="{DynamicResource menu.tools}">
-                      <MenuItem Header="{DynamicResource menu.tools.layout}">
-                        <MenuItem Header="{DynamicResource panel.toggle.tracks}" ToggleType="CheckBox" IsChecked="{Binding ShowTracksPanel, Mode=TwoWay}"/>
-                        <MenuItem Header="{DynamicResource panel.toggle.library}" ToggleType="CheckBox" IsChecked="{Binding ShowLibraryPanel, Mode=TwoWay}"/>
-                        <MenuItem Header="{DynamicResource panel.reset}" Click="OnMenuResetPanelLayout"/>
-                        <Separator/>
-                        <MenuItem Header="{DynamicResource menu.tools.layout.reset}" Click="OnMenuLayoutReset"/>
-                        <MenuItem Header="{DynamicResource menu.tools.layout.vsplit11}" Click="OnMenuLayoutVSplit11"/>
-                        <MenuItem Header="{DynamicResource menu.tools.layout.vsplit12}" Click="OnMenuLayoutVSplit12"/>
-                        <MenuItem Header="{DynamicResource menu.tools.layout.vsplit13}" Click="OnMenuLayoutVSplit13"/>
-                        <MenuItem Header="{DynamicResource menu.tools.layout.hsplit11}" Click="OnMenuLayoutHSplit11"/>
-                        <MenuItem Header="{DynamicResource menu.tools.layout.hsplit12}" Click="OnMenuLayoutHSplit12"/>
-                        <MenuItem Header="{DynamicResource menu.tools.layout.hsplit13}" Click="OnMenuLayoutHSplit13"/>
-                      </MenuItem>
-                      <MenuItem Header="{DynamicResource menu.tools.fullscreen}" InputGesture="F11" Click="OnMenuFullScreen"/>
-                      <!-- W28 命令层：快捷键总览（只读，数据源 = CommandRegistry） -->
-                      <MenuItem Header="{DynamicResource command.shortcutoverview}" Click="OnMenuShortcutOverview"/>
-                      <MenuItem Header="{Binding ClearCacheHeader}" Click="OnMenuClearCache"/>
-                      <MenuItem Header="{DynamicResource menu.tools.debugwindow}" Click="OnMenuDebugWindow"/>
-                      <!-- fx-rack：控件陈列室（MD3 机架控件家族审阅入口） -->
-                      <MenuItem Header="{DynamicResource menu.tools.controlgallery}" Click="OnMenuControlGallery"/>
-                      <MenuItem Header="{DynamicResource menu.tools.mixer}" InputGesture="Ctrl+M" Click="OnMenuMixer"/>
-                      <MenuItem Header="{DynamicResource phoneticassistant.caption}" Click="OnMenuPhoneticAssistant"/>
-                      <MenuItem Header="{DynamicResource menu.tools.singers}" Click="OnMenuSingers"/>
-                      <MenuItem Header="{DynamicResource menu.tools.singer.install}" Click="OnMenuInstallSinger"/>
-                      <MenuItem Header="{DynamicResource menu.tools.wavtoolresampler.install}" Click="OnMenuInstallWavtoolResampler"/>
-                      <MenuItem Header="{DynamicResource menu.tools.packages}" Click="OnMenuPackageManager"/>
-                      <MenuItem Header="{DynamicResource menu.tools.prefs}" Click="OnMenuPreferences"/>
-                    </MenuItem>
-                    <MenuItem Header="{DynamicResource menu.help}">
-                      <MenuItem Header="{DynamicResource menu.help.wiki}" Click="OnMenuWiki"/>
-                      <MenuItem Header="{DynamicResource menu.help.checkupdate}" Click="OnMenuCheckUpdate"/>
-                      <MenuItem Header="{DynamicResource menu.help.reportissue}" Click="OnMenuReportIssue"/>
-                      <MenuItem Header="{DynamicResource menu.help.logslocation}" Click="OnMenuLogsLocation"/>
-                    </MenuItem>
-                  </MenuFlyout>
-                </Button.Flyout>
-                <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Md3Spacing3}">
-                  <!-- W40：顶栏品牌 = 「标志 + 字标，无括号」。cap 15 落在品牌阶梯的 14–23 档 ⇒ 按规则**去括号**；
-                   原音符瓦片（md3.primary-container + icon-music）与文字 UTvTU 已删。
-                   尺寸与 SplashWindow 同一套口径（缩放 s = cap / 277.4707 = 15/277.4707 = 0.054060）：
-                     · 标志 brand-mark（源描边语义，描边 = 64 网格内 8 = 尺寸÷8）：要满足"标志墨迹高 = 字标 cap"，
-                       墨迹（38 单元 + 描边 8）占 64 网格的 46 ⇒ 渲染盒 = 15 × 64/46 = 20.9（rendered 描边 ≈ 2.6）
-                     · 字标 brand-wordmark（U/T 提取件，**Fill**）高 = cap = 15 ⇒ 宽 = 1032.4137 × s = 55.8
-                     · 切角 v 必须**单独描边**补齐（U/T 键不含 v；v 是自交单环，EvenOdd 填充会出贯穿细缝）：
-                       中心线 91×142 单元 → 元素框 4.92×7.68、描边 61 × s = 3.30、左缘 463.011 × s = 25.03、顶 100.711 × s = 5.44
-                     · 间距 = 0.42 × cap = 6.3；整组不撑高顶栏（原元素总高 36，此处最高 20.9） -->
-                  <StackPanel Orientation="Horizontal" Spacing="6.3" VerticalAlignment="Center">
-                    <Viewbox Width="20.9" Height="20.9" Stretch="Uniform">
-                      <Path Data="{StaticResource brand-mark}" Stroke="{DynamicResource md3.primary}" StrokeThickness="8" StrokeLineCap="Round" StrokeJoin="Round" Width="64" Height="64"/>
-                    </Viewbox>
-                    <Canvas Width="55.8" Height="15" VerticalAlignment="Center">
-                      <Path Data="{StaticResource brand-wordmark}" Fill="{DynamicResource md3.on-surface}" Width="55.8" Height="15" Stretch="Uniform"/>
-                      <Path Data="{StaticResource brand-v-chevron}" Stroke="{DynamicResource md3.on-surface}" StrokeThickness="3.30" StrokeLineCap="Round" StrokeJoin="Round" Width="4.92" Height="7.68" Stretch="Uniform" Canvas.Left="25.03" Canvas.Top="5.44"/>
-                    </Canvas>
-                  </StackPanel>
-                  <TextBlock x:Name="ScreenTitle" Text="{Binding ProjectTitle}" ToolTip.Tip="{Binding Title}" FontSize="{DynamicResource Md3TypeLabelSmall}" VerticalAlignment="Center" MaxWidth="100" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource md3.on-surface-variant}"/>
+              <StackPanel x:Name="TitleCommands" chrome:WindowDecorationProperties.ElementRole="User" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
+                <Button x:Name="AppMenuButton" Classes="brandBtn" Click="OnAppMenuClicked" AutomationProperties.Name="UTvTU" ToolTip.Tip="{DynamicResource menu.file}">
+                  <TextBlock Text="UTvTU" FontSize="25" FontWeight="Black" VerticalAlignment="Center" Foreground="{DynamicResource Next.StudioText}"/>
+                </Button>
+                <Menu x:Name="EditorMenu" Classes="studioMenu" Opened="OnMainMenuOpened" VerticalAlignment="Center">
+                <MenuItem Header="{DynamicResource menu.file}" x:Name="FileMenu">
+                  <MenuItem Header="{DynamicResource menu.file.new}" InputGesture="Ctrl+N" Click="OnMenuNew"/>
+                  <MenuItem Header="{DynamicResource menu.file.newfromtemplate}" ItemsSource="{Binding OpenTemplatesMenuItems}" Classes="MenuItemWithSubMenu"/>
+                  <MenuItem Header="{DynamicResource menu.file.savetemplate}" Click="OnMenuSaveTemplate"/>
+                  <MenuItem Header="-" Height="1"/>
+                  <MenuItem Header="{DynamicResource menu.file.open}" InputGesture="Ctrl+O" Click="OnMenuOpen"/>
+                  <MenuItem Header="{DynamicResource menu.file.openrecent}" ItemsSource="{Binding OpenRecentMenuItems}" Classes="MenuItemWithSubMenu"/>
+                  <MenuItem Header="{DynamicResource menu.file.openprojectlocation}" Click="OnMenuOpenProjectLocation"/>
+                  <MenuItem Header="-" Height="1"/>
+                  <MenuItem Header="{DynamicResource menu.file.save}" InputGesture="Ctrl+S" Click="OnMenuSave"/>
+                  <MenuItem Header="{DynamicResource menu.file.saveas}" InputGesture="Ctrl+Shift+S" Click="OnMenuSaveAs"/>
+                <MenuItem Header="{DynamicResource menu.file.utvcopy}" Click="OnMenuUtvCopy"/>
+                <MenuItem Header="{DynamicResource menu.file.utvconvert}" Click="OnMenuUtvConvert"/>
+                  <MenuItem Header="-" Height="1"/>
+                  <MenuItem Header="{DynamicResource menu.file.importtracks}" Click="OnMenuImportTracks"/>
+                  <MenuItem Header="{DynamicResource menu.file.importaudio}" Click="OnMenuImportAudio"/>
+                  <MenuItem Header="{DynamicResource instrument.title}" Click="OnInstrumentClip"/>
+                  <MenuItem Header="-" Height="1"/>
+                  <MenuItem Header="{DynamicResource menu.file.exportaudio}">
+                    <MenuItem Header="{DynamicResource menu.file.render}" InputGesture="Ctrl+Shift+R" Click="OnMenuRender"/>
+                    <Separator/>
+                    <MenuItem Header="{DynamicResource menu.file.exportwav}" Click="OnMenuExportWav"/>
+                    <MenuItem Header="{DynamicResource menu.file.exportwavto}" Click="OnMenuExportWavTo"/>
+                    <MenuItem Header="{DynamicResource menu.file.exportmixdown}" Click="OnMenuExportMixdown"/>
+                  </MenuItem>
+                  <MenuItem Header="{DynamicResource menu.file.exportproject}">
+                    <MenuItem Header="{DynamicResource menu.file.exportust}" Click="OnMenuExportUst"/>
+                    <MenuItem Header="{DynamicResource menu.file.exportustto}" Click="OnMenuExportUstTo"/>
+                    <MenuItem Header="{DynamicResource menu.file.exportmidi}" Click="OnMenuExportMidi"/>
+                    <MenuItem Header="{DynamicResource menu.file.exportds}" Click="OnMenuExportDsTo"/>
+                    <!-- W27：另存为纯净 .ustx（原版可直读、不含 Plus 专有字段）——跨软件交付的唯一安全路径。
+                     注意：它不阻止"原版重存丢 Plus 字段"（那需要侧车/容器，属 A+/B 方案）。 -->
+                    <MenuItem Header="{DynamicResource menu.file.exportcleanustx}" Click="OnMenuExportCleanUstx"/>
+                  </MenuItem>
+                  <MenuItem Header="{DynamicResource menu.file.openexportlocation}" Click="OnMenuOpenProjectLocation"/>
+                </MenuItem>
+                <MenuItem Header="{DynamicResource menu.edit}">
+                  <MenuItem Header="{Binding UndoText}" InputGesture="Ctrl+Z" Command="{Binding Undo}" IsEnabled="{Binding CanUndo}"/>
+                  <MenuItem Header="{Binding RedoText}" InputGesture="Ctrl+Y" Command="{Binding Redo}" IsEnabled="{Binding CanRedo}"/>
+                </MenuItem>
+                <MenuItem Header="{DynamicResource menu.project}">
+                  <MenuItem Header="{DynamicResource menu.project.expressions}" Click="OnMenuExpressionss"/>
+                  <MenuItem Header="{DynamicResource menu.project.remaptimeaxis}" Click="OnMenuRemapTimeaxis"/>
+                </MenuItem>
+                <MenuItem Header="{DynamicResource menu.tools}">
+                  <MenuItem Header="{DynamicResource menu.tools.layout}">
+                    <MenuItem Header="{DynamicResource panel.toggle.tracks}" ToggleType="CheckBox" IsChecked="{Binding ShowTracksPanel, Mode=TwoWay}"/>
+                    <MenuItem Header="{DynamicResource panel.toggle.library}" ToggleType="CheckBox" IsChecked="{Binding ShowLibraryPanel, Mode=TwoWay}"/>
+                    <MenuItem Header="{DynamicResource panel.reset}" Click="OnMenuResetPanelLayout"/>
+                    <Separator/>
+                    <MenuItem Header="{DynamicResource menu.tools.layout.reset}" Click="OnMenuLayoutReset"/>
+                    <MenuItem Header="{DynamicResource menu.tools.layout.vsplit11}" Click="OnMenuLayoutVSplit11"/>
+                    <MenuItem Header="{DynamicResource menu.tools.layout.vsplit12}" Click="OnMenuLayoutVSplit12"/>
+                    <MenuItem Header="{DynamicResource menu.tools.layout.vsplit13}" Click="OnMenuLayoutVSplit13"/>
+                    <MenuItem Header="{DynamicResource menu.tools.layout.hsplit11}" Click="OnMenuLayoutHSplit11"/>
+                    <MenuItem Header="{DynamicResource menu.tools.layout.hsplit12}" Click="OnMenuLayoutHSplit12"/>
+                    <MenuItem Header="{DynamicResource menu.tools.layout.hsplit13}" Click="OnMenuLayoutHSplit13"/>
+                  </MenuItem>
+                  <MenuItem Header="{DynamicResource menu.tools.fullscreen}" InputGesture="F11" Click="OnMenuFullScreen"/>
+                  <!-- W28 命令层：快捷键总览（只读，数据源 = CommandRegistry） -->
+                  <MenuItem Header="{DynamicResource command.shortcutoverview}" Click="OnMenuShortcutOverview"/>
+                  <MenuItem Header="{Binding ClearCacheHeader}" Click="OnMenuClearCache"/>
+                  <MenuItem Header="{DynamicResource menu.tools.debugwindow}" Click="OnMenuDebugWindow"/>
+                  <!-- fx-rack：控件陈列室（MD3 机架控件家族审阅入口） -->
+                  <MenuItem Header="{DynamicResource menu.tools.controlgallery}" Click="OnMenuControlGallery"/>
+                  <MenuItem Header="{DynamicResource menu.tools.mixer}" InputGesture="Ctrl+M" Click="OnMenuMixer"/>
+                  <MenuItem Header="{DynamicResource phoneticassistant.caption}" Click="OnMenuPhoneticAssistant"/>
+                  <MenuItem Header="{DynamicResource menu.tools.singers}" Click="OnMenuSingers"/>
+                  <MenuItem Header="{DynamicResource menu.tools.singer.install}" Click="OnMenuInstallSinger"/>
+                  <MenuItem Header="{DynamicResource menu.tools.wavtoolresampler.install}" Click="OnMenuInstallWavtoolResampler"/>
+                  <MenuItem Header="{DynamicResource menu.tools.packages}" Click="OnMenuPackageManager"/>
+                  <MenuItem Header="{DynamicResource menu.tools.prefs}" Click="OnMenuPreferences"/>
+                </MenuItem>
+                <MenuItem Header="{DynamicResource menu.help}">
+                  <MenuItem Header="{DynamicResource menu.help.wiki}" Click="OnMenuWiki"/>
+                  <MenuItem Header="{DynamicResource menu.help.checkupdate}" Click="OnMenuCheckUpdate"/>
+                  <MenuItem Header="{DynamicResource menu.help.reportissue}" Click="OnMenuReportIssue"/>
+                  <MenuItem Header="{DynamicResource menu.help.logslocation}" Click="OnMenuLogsLocation"/>
+                </MenuItem>
+                </Menu>
+              </StackPanel>
+              <TextBlock x:Name="ScreenTitle" Text="{Binding ProjectTitle}" ToolTip.Tip="{Binding Title}" FontSize="12" MaxWidth="400"
+                         TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource Next.StudioMuted}"/>
+              <Grid x:Name="TransportGroup" chrome:WindowDecorationProperties.ElementRole="User" VerticalAlignment="Center"
+                    ColumnDefinitions="Auto,178*,78*,78*,Auto" ColumnSpacing="6" MaxWidth="646">
+                <StackPanel x:Name="TransportKeys" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <Button Classes="tpBtn" AutomationProperties.Name="{DynamicResource command.playback.gohome}" ToolTip.Tip="{DynamicResource command.playback.gohome}" Command="{Binding PlaybackViewModel.SeekStart}">
+                    <Path Width="20" Height="20" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-home}" Fill="{Binding $parent[Button].Foreground}"/>
+                  </Button>
+                  <Button Classes="tpBtn" Command="{Binding PlaybackViewModel.Stop}" AutomationProperties.Name="{DynamicResource next.stop}" ToolTip.Tip="{DynamicResource next.stop}">
+                    <Path Width="20" Height="20" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-stop}" Fill="{Binding $parent[Button].Foreground}"/>
+                  </Button>
+                  <c:PlayPauseButton x:Name="TransportPlay" Classes="tpPlay" IsPlaying="{Binding PlaybackViewModel.IsPlaying}" AutomationProperties.Name="{DynamicResource command.playback.playpause}" ToolTip.Tip="{DynamicResource command.playback.playpause}" Click="OnPlayOrPause"/>
+                  <Button Classes="tpBtn" AutomationProperties.Name="{DynamicResource command.playback.goend}" ToolTip.Tip="{DynamicResource command.playback.goend}" Command="{Binding PlaybackViewModel.SeekEnd}">
+                    <c:DawIcon Data="{StaticResource icon-skip-forward}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/>
+                  </Button>
+                  <ToggleButton Classes="tpBtn" IsChecked="{Binding PlaybackViewModel.HasRangeSelection, Mode=OneWay}"
+                                Command="{Binding PlaybackViewModel.ToggleLoop}" AutomationProperties.Name="{DynamicResource render.loop}" ToolTip.Tip="{DynamicResource render.loop}">
+                    <Path Width="20" Height="20" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-loop}" Fill="{Binding $parent[ToggleButton].Foreground}"/>
+                  </ToggleButton>
                 </StackPanel>
-              </Button>
-              <StackPanel x:Name="TransportGroup" chrome:WindowDecorationProperties.ElementRole="User" Orientation="Horizontal" Spacing="{DynamicResource Md3Spacing3}" VerticalAlignment="Center">
-                <!-- 原设计：40 DIP 胶囊与 36 DIP 圆形按钮。 -->
-                <Border x:Name="TransportPill" Classes="transportPill">
-                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Md3Spacing1}" VerticalAlignment="Center">
-                    <Button Classes="tpBtn" AutomationProperties.Name="{DynamicResource command.playback.gohome}" ToolTip.Tip="{DynamicResource command.playback.gohome}" Command="{Binding PlaybackViewModel.SeekStart}">
-                      <c:DawIcon Data="{StaticResource icon-skip-back}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/>
-                    </Button>
-                    <c:PlayPauseButton x:Name="TransportPlay" Classes="tpPlay" IsPlaying="{Binding PlaybackViewModel.IsPlaying}" AutomationProperties.Name="{DynamicResource command.playback.playpause}" ToolTip.Tip="{DynamicResource command.playback.playpause}" Click="OnPlayOrPause"/>
-                    <Button Classes="tpBtn" AutomationProperties.Name="{DynamicResource command.playback.playpause}" ToolTip.Tip="{DynamicResource command.playback.playpause}" Command="{Binding PlaybackViewModel.Pause}">
-                      <c:DawIcon Data="{StaticResource icon-pause}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/>
-                    </Button>
-                    <Button Classes="tpBtn" AutomationProperties.Name="{DynamicResource command.playback.goend}" ToolTip.Tip="{DynamicResource command.playback.goend}" Command="{Binding PlaybackViewModel.SeekEnd}">
-                      <c:DawIcon Data="{StaticResource icon-skip-forward}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/>
-                    </Button>
-                    <ToggleButton Classes="tpBtn" IsChecked="{Binding PlaybackViewModel.Metronome}" AutomationProperties.Name="{DynamicResource prefs.playback.metronome}" ToolTip.Tip="{DynamicResource prefs.playback.metronome}">
-                      <c:DawIcon Data="{StaticResource icon-metronome}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/>
-                    </ToggleButton>
+                <Viewbox Grid.Column="1" x:Name="TimeReadout" VerticalAlignment="Center" StretchDirection="DownOnly" HorizontalAlignment="Stretch">
+                  <StackPanel>
+                    <TextBlock Text="{Binding PlaybackViewModel.MusicalPosition}" Classes="clock" FontWeight="Bold" FontSize="25" Foreground="{DynamicResource Next.StudioText}"/>
+                    <TextBlock Text="{Binding PlaybackViewModel.ElapsedTime}" FontSize="10" Foreground="{DynamicResource Next.StudioMuted}"/>
                   </StackPanel>
-                </Border>
-                <!-- 播放位置：等宽读数。 -->
-                <Border x:Name="TimeReadout" Classes="tpReadout" Padding="10,0">
-                  <TextBlock Text="{Binding Path=PlaybackViewModel.PlayPosTime, StringFormat={}{0:mm\\:ss\\.fff}}" FontSize="{DynamicResource Md3TypeBodyLarge}" FontFamily="Consolas" VerticalAlignment="Center" HorizontalAlignment="Center" TextAlignment="Center" Foreground="{DynamicResource md3.on-surface}"/>
-                </Border>
-                <!-- 工程速度 / 拍号，沿用现有编辑入口。 -->
-                <Border x:Name="TempoReadout" Classes="tpChip" Padding="8,0">
-                  <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Md3Spacing2}" VerticalAlignment="Center">
-                    <TextBlock ToolTip.Tip="BPM" Background="Transparent" PointerPressed="OnEditBpm" Cursor="Hand" FontSize="{DynamicResource Md3TypeBodyLarge}" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource md3.primary}">
-                      <TextBlock.Text>
-                        <MultiBinding StringFormat="{}{0:#0.00}">
-                          <Binding Path="PlaybackViewModel.Bpm"/>
-                        </MultiBinding>
-                      </TextBlock.Text>
-                    </TextBlock>
-                    <TextBlock Text="BPM" FontSize="{DynamicResource Md3TypeLabelTiny}" VerticalAlignment="Center" Foreground="{DynamicResource md3.on-surface-variant}"/>
-                    <TextBlock Background="Transparent" PointerPressed="OnEditTimeSignature" Cursor="Hand" FontSize="{DynamicResource Md3TypeBodyLarge}" VerticalAlignment="Center" Foreground="{DynamicResource md3.on-surface}">
+                </Viewbox>
+                <Viewbox Grid.Column="2" x:Name="TempoReadout" VerticalAlignment="Center" PointerPressed="OnEditBpm" Cursor="Hand" StretchDirection="DownOnly" HorizontalAlignment="Stretch">
+                  <StackPanel>
+                    <TextBlock Text="{Binding PlaybackViewModel.Bpm, StringFormat={}{0:0.0#}}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource Next.StudioText}"/>
+                    <TextBlock Text="BPM" FontSize="10" Foreground="{DynamicResource Next.StudioMuted}"/>
+                  </StackPanel>
+                </Viewbox>
+                <Viewbox Grid.Column="3" VerticalAlignment="Center" PointerPressed="OnEditTimeSignature" Cursor="Hand" StretchDirection="DownOnly" HorizontalAlignment="Stretch">
+                  <StackPanel>
+                    <TextBlock FontSize="18" FontWeight="Bold" Foreground="{DynamicResource Next.StudioText}">
                       <TextBlock.Text>
                         <MultiBinding StringFormat="{}{0} / {1}">
                           <Binding Path="PlaybackViewModel.BeatPerBar"/>
@@ -165,97 +142,98 @@
                         </MultiBinding>
                       </TextBlock.Text>
                     </TextBlock>
+                    <TextBlock Text="{DynamicResource dialogs.timesig.caption}" TextTrimming="CharacterEllipsis" FontSize="10" Foreground="{DynamicResource Next.StudioMuted}"/>
                   </StackPanel>
-                </Border>
-              </StackPanel>
-              <StackPanel x:Name="ViewSwitcherGroup" chrome:WindowDecorationProperties.ElementRole="User" Orientation="Horizontal" Spacing="{DynamicResource Md3Spacing2}" HorizontalAlignment="Left" VerticalAlignment="Center">
-                <Border x:Name="ViewSwitcher" Classes="viewSwitch">
-                  <StackPanel Orientation="Horizontal" Spacing="3">
-                    <Button x:Name="ViewTabWorkspace" Classes="viewTab" Tag="workspace" Classes.selected="{Binding ViewSwitcher.ShowWorkspace}" Click="OnViewTabClicked" Content="{DynamicResource view.workspace}"/>
-                    <Border ToolTip.Tip="{Binding PianoRollNavigation.Hint}">
-                      <Button x:Name="ViewTabPianoRoll" Classes="viewTab" Tag="pianoroll" Classes.selected="{Binding ViewSwitcher.ShowPianoRoll}" IsEnabled="{Binding PianoRollNavigation.CanOpen}" ToolTip.Tip="{Binding PianoRollNavigation.Hint}" Click="OnViewTabClicked" Content="{DynamicResource view.pianoroll}"/>
-                    </Border>
-                    <Button x:Name="ViewTabMixer" Classes="viewTab" Tag="mixer" Classes.selected="{Binding ViewSwitcher.ShowMixer}" Click="OnViewTabClicked" Content="{DynamicResource view.mixer}"/>
+                </Viewbox>
+                <ToggleButton Grid.Column="4" Classes="tpBtn metronome" IsChecked="{Binding PlaybackViewModel.Metronome}" AutomationProperties.Name="{DynamicResource prefs.playback.metronome}" ToolTip.Tip="{DynamicResource prefs.playback.metronome}">
+                  <Path Width="16" Height="16" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-metronome}" Fill="{Binding $parent[ToggleButton].Foreground}"/>
+                </ToggleButton>
+              </Grid>
+              <StackPanel x:Name="TopRightCluster" chrome:WindowDecorationProperties.ElementRole="User" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                <Button Classes="topBtn" Command="{Binding Undo}" IsEnabled="{Binding CanUndo}" AutomationProperties.Name="{DynamicResource menu.edit.undo}" ToolTip.Tip="{DynamicResource menu.edit.undo}">
+                  <Path Width="16" Height="16" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-undo}" Fill="{Binding $parent[Button].Foreground}"/>
+                </Button>
+                <Button Classes="topBtn" Command="{Binding Redo}" IsEnabled="{Binding CanRedo}" AutomationProperties.Name="{DynamicResource menu.edit.redo}" ToolTip.Tip="{DynamicResource menu.edit.redo}">
+                  <Path Width="16" Height="16" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-redo}" Fill="{Binding $parent[Button].Foreground}"/>
+                </Button>
+                <Button x:Name="ShellSaveButton" Classes="topBtn" Click="OnMenuSave" AutomationProperties.Name="{DynamicResource menu.file.save}" ToolTip.Tip="{DynamicResource menu.file.save}">
+                  <Path Width="16" Height="16" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-save}" Fill="{Binding $parent[Button].Foreground}"/>
+                </Button>
+                <Button x:Name="ShellRenderButton" Classes="topBtn shellPrimary" Click="OnMenuRender" AutomationProperties.Name="{DynamicResource menu.file.render}" ToolTip.Tip="{DynamicResource menu.file.render}">
+                  <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Path Width="16" Height="16" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-render}" Fill="{Binding $parent[Button].Foreground}"/>
+                    <TextBlock Text="{DynamicResource next.render}" TextTrimming="CharacterEllipsis" MaxWidth="88" VerticalAlignment="Center" FontSize="12" FontWeight="Bold" Foreground="{Binding $parent[Button].Foreground}"/>
                   </StackPanel>
-                </Border>
-                <Button x:Name="DetachViewButton" Classes="topBtn" Click="OnDetachViewClicked" AutomationProperties.Name="{DynamicResource view.detach}" ToolTip.Tip="{DynamicResource view.detach}">
-                  <c:DawIcon Data="{StaticResource icon-external-link}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/>
                 </Button>
               </StackPanel>
-              <StackPanel x:Name="TopRightCluster" chrome:WindowDecorationProperties.ElementRole="User" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                <Border Classes="shellTools">
-                  <StackPanel Orientation="Horizontal" Spacing="2">
-                    <Button x:Name="ShellSaveButton" Classes="topBtn" Click="OnMenuSave" AutomationProperties.Name="{DynamicResource menu.file.save}" ToolTip.Tip="{DynamicResource menu.file.save}">
-                      <c:DawIcon Data="{StaticResource icon-save}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/>
-                    </Button>
-                    <Button x:Name="ShellRenderButton" Classes="topBtn shellPrimary" Click="OnMenuRender" AutomationProperties.Name="{DynamicResource menu.file.render}" ToolTip.Tip="{DynamicResource menu.file.render}">
-                      <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
-                        <!-- Waveform approximated from the supplied PNG. Rounded stroke endpoints are retained. -->
-                        <Viewbox Width="16" Height="15">
-                          <Canvas Width="46" Height="42">
-                            <Path Data="M2 17v6 M10.4 9v19 M18.6 2v36.5 M26.8 13v11 M35 6v24 M43.2 17v6"
-                                  Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="4" StrokeLineCap="Round"/>
-                          </Canvas>
-                        </Viewbox>
-                        <TextBlock Text="{DynamicResource prefs.rendering}" VerticalAlignment="Center" FontSize="13" FontWeight="Bold"
-                                   Foreground="{Binding $parent[Button].Foreground}" MaxWidth="86" TextTrimming="CharacterEllipsis"/>
+              <Border x:Name="ViewSwitcherGroup" chrome:WindowDecorationProperties.ElementRole="User" VerticalAlignment="Center">
+                <StackPanel x:Name="ViewSwitcher" Orientation="Horizontal" Spacing="6">
+                  <Button x:Name="ViewTabWorkspace" Classes="viewTab" Tag="workspace" Classes.selected="{Binding ViewSwitcher.ShowWorkspace}" Click="OnViewTabClicked">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <Path Width="16" Height="16" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-workspace}" Fill="{Binding $parent[Button].Foreground}"/>
+                      <TextBlock Text="{DynamicResource view.workspace}" MaxWidth="90" TextTrimming="CharacterEllipsis" Foreground="{Binding $parent[Button].Foreground}" FontWeight="{Binding $parent[Button].FontWeight}" FontSize="12" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Button>
+                  <Border ToolTip.Tip="{Binding PianoRollNavigation.Hint}">
+                    <Button x:Name="ViewTabPianoRoll" Classes="viewTab" Tag="pianoroll" Classes.selected="{Binding ViewSwitcher.ShowPianoRoll}" IsEnabled="{Binding PianoRollNavigation.CanOpen}" ToolTip.Tip="{Binding PianoRollNavigation.Hint}" Click="OnViewTabClicked">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Path Width="16" Height="16" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-pianoroll}" Fill="{Binding $parent[Button].Foreground}"/>
+                        <TextBlock Text="{DynamicResource view.pianoroll}" MaxWidth="90" TextTrimming="CharacterEllipsis" Foreground="{Binding $parent[Button].Foreground}" FontWeight="{Binding $parent[Button].FontWeight}" FontSize="12" VerticalAlignment="Center"/>
                       </StackPanel>
                     </Button>
-                  </StackPanel>
+                  </Border>
+                  <Button x:Name="ViewTabMixer" Classes="viewTab" Tag="mixer" Classes.selected="{Binding ViewSwitcher.ShowMixer}" Click="OnViewTabClicked">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <Path Width="16" Height="16" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-mixer}" Fill="{Binding $parent[Button].Foreground}"/>
+                      <TextBlock Text="{DynamicResource view.mixer}" MaxWidth="90" TextTrimming="CharacterEllipsis" Foreground="{Binding $parent[Button].Foreground}" FontWeight="{Binding $parent[Button].FontWeight}" FontSize="12" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Button>
+                </StackPanel>
+              </Border>
+              <StackPanel x:Name="WorkspaceUtilities" chrome:WindowDecorationProperties.ElementRole="User" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                <Border Height="24" VerticalAlignment="Center" PointerWheelChanged="ViewScalerPointerWheelChanged">
+                  <c:ViewScaler Name="VScaler" DataContext="{Binding TracksViewModel}" Value="{Binding TrackHeight}" Min="{Binding TrackHeightMin}" Max="{Binding TrackHeightMax}"/>
                 </Border>
-                <Border Classes="shellTools">
-                  <StackPanel Orientation="Horizontal" Spacing="2">
-                    <Button Classes="topBtn" Command="{Binding Undo}" IsEnabled="{Binding CanUndo}" AutomationProperties.Name="{DynamicResource menu.edit.undo}" ToolTip.Tip="{DynamicResource menu.edit.undo}">
-                      <c:DawIcon Data="{StaticResource icon-undo}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/>
-                    </Button>
-                    <Button Classes="topBtn" Command="{Binding Redo}" IsEnabled="{Binding CanRedo}" AutomationProperties.Name="{DynamicResource menu.edit.redo}" ToolTip.Tip="{DynamicResource menu.edit.redo}">
-                      <c:DawIcon Data="{StaticResource icon-redo}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/>
-                    </Button>
-                  </StackPanel>
-                </Border>
-                <Border Classes="shellTools">
-                  <StackPanel Orientation="Horizontal" Spacing="2">
-                    <Button Classes="topBtn" AutomationProperties.Name="{DynamicResource menu.tools.layout}" ToolTip.Tip="{DynamicResource menu.tools.layout}">
-                      <Button.Flyout>
-                        <MenuFlyout Placement="BottomEdgeAlignedRight">
-                          <!-- W16 面板系统：折叠/展开开关（面板折叠后仍从这里找回；混音台视图同样可达 —— 顶栏 chrome 三个工作视图都显示） -->
-                          <MenuItem Header="{DynamicResource panel.toggle.tracks}" ToggleType="CheckBox" IsChecked="{Binding ShowTracksPanel, Mode=TwoWay}"/>
-                          <MenuItem Header="{DynamicResource panel.toggle.library}" ToggleType="CheckBox" IsChecked="{Binding ShowLibraryPanel, Mode=TwoWay}"/>
-                          <MenuItem Header="{DynamicResource panel.reset}" Click="OnMenuResetPanelLayout"/>
-                          <Separator/>
-                          <MenuItem Header="{DynamicResource menu.tools.layout.reset}" Click="OnMenuLayoutReset"/>
-                          <MenuItem Header="{DynamicResource menu.tools.layout.vsplit11}" Click="OnMenuLayoutVSplit11"/>
-                          <MenuItem Header="{DynamicResource menu.tools.layout.vsplit12}" Click="OnMenuLayoutVSplit12"/>
-                          <MenuItem Header="{DynamicResource menu.tools.layout.vsplit13}" Click="OnMenuLayoutVSplit13"/>
-                          <MenuItem Header="{DynamicResource menu.tools.layout.hsplit11}" Click="OnMenuLayoutHSplit11"/>
-                          <MenuItem Header="{DynamicResource menu.tools.layout.hsplit12}" Click="OnMenuLayoutHSplit12"/>
-                          <MenuItem Header="{DynamicResource menu.tools.layout.hsplit13}" Click="OnMenuLayoutHSplit13"/>
-                        </MenuFlyout>
-                      </Button.Flyout>
-                      <c:DawIcon Data="{StaticResource icon-layout}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/>
-                    </Button>
-                    <Button Classes="topBtn" Click="OnMenuMixer" AutomationProperties.Name="{DynamicResource menu.tools.mixer}" ToolTip.Tip="{DynamicResource menu.tools.mixer}">
-                      <c:DawIcon Data="{StaticResource icon-sliders}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/>
-                    </Button>
-                    <Button Classes="topBtn" Click="OnOpenResources" AutomationProperties.Name="{DynamicResource workspace.resources}" ToolTip.Tip="{DynamicResource workspace.resources}">
-                      <c:DawIcon Data="{StaticResource icon-folder-open}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/>
-                    </Button>
-                    <Button Classes="topBtn" Click="OnMenuPreferences" AutomationProperties.Name="{DynamicResource menu.tools.prefs}" ToolTip.Tip="{DynamicResource menu.tools.prefs}">
-                      <c:DawIcon Data="{StaticResource icon-settings}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/>
-                    </Button>
-                    <Border Height="24" VerticalAlignment="Center" PointerWheelChanged="ViewScalerPointerWheelChanged">
-                      <c:ViewScaler Name="VScaler" DataContext="{Binding TracksViewModel}" Value="{Binding TrackHeight}" Min="{Binding TrackHeightMin}" Max="{Binding TrackHeightMax}"/>
-                    </Border>
-                  </StackPanel>
-                </Border>
+                <Button Classes="topBtn" Click="OnMenuMixer" AutomationProperties.Name="{DynamicResource menu.tools.mixer}" ToolTip.Tip="{DynamicResource menu.tools.mixer}">
+                  <c:DawIcon Data="{StaticResource icon-sliders}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/>
+                </Button>
+                <Button Classes="topBtn" Click="OnOpenResources" AutomationProperties.Name="{DynamicResource workspace.resources}" ToolTip.Tip="{DynamicResource workspace.resources}">
+                  <c:DawIcon Data="{StaticResource icon-folder-open}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/>
+                </Button>
+                <Button Classes="topBtn" Click="OnMenuPreferences" AutomationProperties.Name="{DynamicResource menu.tools.prefs}" ToolTip.Tip="{DynamicResource menu.tools.prefs}">
+                  <c:DawIcon Data="{StaticResource icon-settings}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/>
+                </Button>
+                <Button Classes="topBtn" AutomationProperties.Name="{DynamicResource menu.tools.layout}" ToolTip.Tip="{DynamicResource menu.tools.layout}">
+                  <Button.Flyout>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                      <!-- W16 面板系统：折叠/展开开关（面板折叠后仍从这里找回；混音台视图同样可达 —— 顶栏 chrome 三个工作视图都显示） -->
+                      <MenuItem Header="{DynamicResource panel.toggle.tracks}" ToggleType="CheckBox" IsChecked="{Binding ShowTracksPanel, Mode=TwoWay}"/>
+                      <MenuItem Header="{DynamicResource panel.toggle.library}" ToggleType="CheckBox" IsChecked="{Binding ShowLibraryPanel, Mode=TwoWay}"/>
+                      <MenuItem Header="{DynamicResource panel.reset}" Click="OnMenuResetPanelLayout"/>
+                      <Separator/>
+                      <MenuItem Header="{DynamicResource menu.tools.layout.reset}" Click="OnMenuLayoutReset"/>
+                      <MenuItem Header="{DynamicResource menu.tools.layout.vsplit11}" Click="OnMenuLayoutVSplit11"/>
+                      <MenuItem Header="{DynamicResource menu.tools.layout.vsplit12}" Click="OnMenuLayoutVSplit12"/>
+                      <MenuItem Header="{DynamicResource menu.tools.layout.vsplit13}" Click="OnMenuLayoutVSplit13"/>
+                      <MenuItem Header="{DynamicResource menu.tools.layout.hsplit11}" Click="OnMenuLayoutHSplit11"/>
+                      <MenuItem Header="{DynamicResource menu.tools.layout.hsplit12}" Click="OnMenuLayoutHSplit12"/>
+                      <MenuItem Header="{DynamicResource menu.tools.layout.hsplit13}" Click="OnMenuLayoutHSplit13"/>
+                    </MenuFlyout>
+                  </Button.Flyout>
+                  <Path Width="16" Height="16" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-layout}" Fill="{Binding $parent[Button].Foreground}"/>
+                </Button>
+                <Button x:Name="DetachViewButton" Classes="topBtn" Click="OnDetachViewClicked" AutomationProperties.Name="{DynamicResource view.detach}" ToolTip.Tip="{DynamicResource view.detach}">
+                  <Path Width="16" Height="16" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-detach}" Fill="{Binding $parent[Button].Foreground}"/>
+                </Button>
               </StackPanel>
+              <Border Name="TransportSurface" Background="{DynamicResource Next.StudioPanel}" CornerRadius="12" ZIndex="-1" IsHitTestVisible="False"/>
             </c:WorkspaceHeader>
           </Border>
           <!-- ══════════ 工作区（W16 面板系统）：左 轨头 · 分隔条 · 中 编排区 · 分隔条 · 右 素材库 ══════════
            两列都是 Auto：宽度由面板自己的 Width="{Binding XxxPanel.Width}" 决定（默认值见 PanelLayoutPreferences，
            拖拽/双击复位由 PanelSplitter 负责），折叠时面板 IsVisible=false ⇒ 列宽 0，不留空白也不留窄条。
            中央列 `*`（MinWidth=320）保证拖宽面板时不会把编排区挤没。 -->
-          <Grid Grid.Row="1" Name="EditorToolsLayout">
+          <Grid Grid.Row="1" Name="EditorToolsLayout" Margin="16,0">
             <Grid.RowDefinitions>
               <RowDefinition Height="*" MinHeight="120"/>
               <RowDefinition Height="Auto"/>
@@ -295,7 +273,7 @@
              标签既看不见、也命中不到 —— W44 验收 FAIL 的根因）。 ── -->
               <!-- 实际声明位置在本文件靠后（MainLayout 末尾），见那里的同名注释 -->
               <!-- ── 中：编排区（工作台视图：标尺 34 / 横向滚动 16 / 轨道区）── -->
-              <Grid Grid.Column="2" ColumnDefinitions="*,8" Background="{DynamicResource md3.surface}" IsVisible="{Binding ViewSwitcher.ShowWorkspace}">
+              <Grid Grid.Column="2" ColumnDefinitions="*,8" Background="{DynamicResource Next.StudioCanvas}" IsVisible="{Binding ViewSwitcher.ShowWorkspace}">
                 <Grid Grid.Row="0" Grid.Column="0" x:Name="ArrangementArea">
                   <!-- 标尺 34 / 横向滚动 16 / 轨道区（与外壳契约 MainWindowShellTests 同形） -->
                   <Grid.RowDefinitions>
@@ -355,7 +333,7 @@
               <!-- ── 右：素材库 272（表头 44 / 页签 40 / 内容；工作台与混音台可见 —— 混音台里要能拖插件进链面板）── -->
               <Border Grid.Column="4" IsVisible="{Binding ViewSwitcher.ShowLibrary}">
                 <Border x:Name="LibraryPanelHost" Width="{Binding #LibraryPanelSplitter.PanelWidth}" IsVisible="{Binding #LibraryPanelSplitter.PanelShown}" Background="Transparent" BorderBrush="{DynamicResource md3.outline-variant}" BorderThickness="0">
-                  <Border Name="LibrarySurface" Margin="8,12,12,12" CornerRadius="16" BorderThickness="1" BorderBrush="{DynamicResource md3.outline-variant}" Background="{DynamicResource md3.surface-container}" ClipToBounds="True">
+                  <Border Name="LibrarySurface" Margin="6,0,0,0" CornerRadius="12" BorderThickness="0" Background="{DynamicResource Next.StudioPanel}" ClipToBounds="True">
                     <Grid RowDefinitions="48,44,*">
                       <!-- 表头 -->
                       <Border Grid.Row="0" BorderBrush="{DynamicResource md3.outline-variant}" BorderThickness="0,0,0,1">
@@ -635,7 +613,7 @@
             </Border>
           </Grid>
           <!-- ══════════ 状态条 32：左侧引擎/进度 · 右侧版本 ══════════ -->
-          <Border x:Name="ShellStatusRow" Grid.Row="2" Background="{DynamicResource md3.surface-container}" BorderBrush="{DynamicResource md3.outline-variant}" BorderThickness="0,1,0,0">
+          <Border x:Name="ShellStatusRow" Grid.Row="2" Background="{DynamicResource Next.StudioBase}" BorderThickness="0">
             <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="16,0">
               <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="{DynamicResource Md3Spacing2}" VerticalAlignment="Center">
                 <Border Width="7" Height="7" CornerRadius="{DynamicResource Md3ShapeFull}" VerticalAlignment="Center" Background="{DynamicResource md3.primary}"/>

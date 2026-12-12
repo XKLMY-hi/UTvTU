@@ -132,17 +132,25 @@ namespace OpenUtau.Test.App {
             using var geometry = RealGeometry();
             using var f = new WorkspaceShellLayoutTests.Fixture(width, 900, ThemeVariant.Dark);
             var icons = f.Shell.GetVisualDescendants().OfType<DawIcon>().ToArray();
-            Assert.True(icons.Length >= 12);
+            Assert.NotEmpty(icons);
             foreach (var icon in icons) {
                 var button = icon.GetVisualAncestors().OfType<Button>().FirstOrDefault();
                 if (button == null) continue;
                 Contained(icon);
                 Center(icon, button, icon.RenderedInkBounds.Center);
             }
+            var paths = f.Artwork.ToArray();
+            Assert.True(paths.Length >= 12);
+            foreach (var path in paths) {
+                Assert.NotNull(path.Data);
+                Assert.InRange(path.Data.Bounds.Left, -0.01, path.Width);
+                Assert.InRange(path.Data.Bounds.Top, -0.01, path.Height);
+                Assert.True(path.Data.Bounds.Right <= path.Width + .01 && path.Data.Bounds.Bottom <= path.Height + .01);
+            }
             foreach (var name in new[] { "ViewTabWorkspace", "ViewTabPianoRoll", "ViewTabMixer" }) {
                 var button = (Button)f.NamedControls[name];
-                var label = button.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "PART_Label");
-                Center(label, button);
+                var label = button.GetVisualDescendants().OfType<TextBlock>().Single();
+                Center(Assert.IsType<StackPanel>(button.Content), button);
                 Assert.Equal(button.FontSize, label.FontSize);
                 Assert.Equal(button.Foreground, label.Foreground);
                 var before = label.Bounds;

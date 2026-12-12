@@ -962,6 +962,8 @@ General
   <system:String x:Key="next.loading3">Preparing workspace…</system:String>
   <system:String x:Key="next.demo">Demo project</system:String>
   <system:String x:Key="next.demoHint">Open a melody and try editing notes</system:String>
+  <system:String x:Key="next.stop">Stop</system:String>
+  <system:String x:Key="next.render">Render</system:String>
   <system:String x:Key="next.open">Open project…</system:String>
   <system:String x:Key="next.hints">Ctrl + N  New project     /     Ctrl + O  Open project</system:String>
   <system:String x:Key="next.restore">Recover project</system:String>

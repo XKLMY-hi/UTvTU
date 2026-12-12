@@ -1,6 +1,15 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <ResourceDictionary.ThemeDictionaries>
     <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="Next.StudioBase" Color="#E7E7E7"/>
+      <SolidColorBrush x:Key="Next.StudioPanel" Color="#F4F4F4"/>
+      <SolidColorBrush x:Key="Next.StudioCanvas" Color="#EFEFEF"/>
+      <SolidColorBrush x:Key="Next.StudioText" Color="#202020"/>
+      <SolidColorBrush x:Key="Next.StudioMuted" Color="#535353"/>
+      <SolidColorBrush x:Key="Next.StudioKey" Color="#FFFFFF"/>
+      <SolidColorBrush x:Key="Next.StudioTool" Color="#FFFFFF"/>
+      <SolidColorBrush x:Key="Next.StudioTab" Color="#CDCDCD"/>
+      <SolidColorBrush x:Key="Next.StudioAction" Color="#252525"/>
       <SolidColorBrush x:Key="Next.Surface" Color="#DFE0E1"/>
       <SolidColorBrush x:Key="Next.Ink" Color="#17181A"/>
       <SolidColorBrush x:Key="Next.Muted" Color="#53565B"/>
@@ -17,6 +26,15 @@
       <SolidColorBrush x:Key="Next.Back" Color="#D7D7D4"/>
     </ResourceDictionary>
     <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="Next.StudioBase" Color="#242424"/>
+      <SolidColorBrush x:Key="Next.StudioPanel" Color="#2D2D2D"/>
+      <SolidColorBrush x:Key="Next.StudioCanvas" Color="#292929"/>
+      <SolidColorBrush x:Key="Next.StudioText" Color="#EEEEEE"/>
+      <SolidColorBrush x:Key="Next.StudioMuted" Color="#B5B5B5"/>
+      <SolidColorBrush x:Key="Next.StudioKey" Color="#3B3B3B"/>
+      <SolidColorBrush x:Key="Next.StudioTool" Color="#383838"/>
+      <SolidColorBrush x:Key="Next.StudioTab" Color="#424242"/>
+      <SolidColorBrush x:Key="Next.StudioAction" Color="#DCDCDC"/>
       <SolidColorBrush x:Key="Next.Surface" Color="#1C1D20"/>
       <SolidColorBrush x:Key="Next.Ink" Color="#F2F2F3"/>
       <SolidColorBrush x:Key="Next.Muted" Color="#B2B5BC"/>

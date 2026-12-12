@@ -123,12 +123,12 @@ namespace OpenUtau.Test.App {
         [AvaloniaFact]
         public void TransportIcons_AreExplicitlySizedAndCentered() {
             string xaml = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Views", "MainWindow.axaml"));
-            // 运输条四个静态图标各自显式定尺（16×16）并等比缩放居中
-            foreach (string icon in new[] { "icon-skip-back", "icon-pause", "icon-skip-forward", "icon-metronome" }) {
-                string line = FindIconLine(xaml, icon);
-                Assert.Contains("Width=\"16\"", line);
-                Assert.Contains("Height=\"16\"", line);
-                Assert.Contains("<c:DawIcon", line);
+            foreach (var (key, size) in new[] { ("home", 20), ("stop", 20), ("loop", 20), ("metronome", 16), ("render", 16) }) {
+                var icon = XDocument.Parse(xaml).Descendants().Single(e =>
+                    (string)e.Attribute("Data") == "{StaticResource next-icon-" + key + "}");
+                Assert.Equal(size, (int)icon.Attribute("Width"));
+                Assert.Equal(size, (int)icon.Attribute("Height"));
+                Assert.Equal("None", (string)icon.Attribute("Stretch"));
             }
             // 产品局部样式给按钮定尺；运输容器宽度随内容计算。
             string styles = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Styles", "WorkspaceShell.axaml"));
@@ -144,13 +144,5 @@ namespace OpenUtau.Test.App {
             Assert.Equal("OnPlayOrPause",(string)play.Attribute("Click"));
         }
 
-        private static string FindIconLine(string xaml, string iconKey) {
-            foreach (string line in xaml.Split('\n')) {
-                if (line.Contains($"{{StaticResource {iconKey}}}") && line.Contains("<c:DawIcon")) {
-                    return line;
-                }
-            }
-            throw new Xunit.Sdk.XunitException($"MainWindow.axaml 里找不到 {iconKey} 的 DawIcon 行");
-        }
     }
 }
