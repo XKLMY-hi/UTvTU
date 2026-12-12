@@ -10,6 +10,7 @@ namespace OpenUtau.Core {
     public sealed class TrackMixCommand : UCommand {
         public readonly IReadOnlyList<UTrack> Tracks;
         public readonly TrackMixProperty Property;
+        internal bool StoresBuiltInEffects { get; init; }
         readonly Action apply;
         readonly Action revert;
         readonly string description;

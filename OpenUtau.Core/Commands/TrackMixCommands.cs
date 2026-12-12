@@ -247,7 +247,7 @@ namespace OpenUtau.Core {
             return new TrackMixCommand(new[] { track }, TrackMixProperty.Effects,
                 () => track.MixFx = fx,
                 () => track.MixFx = old,
-                $"Set MixFx on {track.TrackName}");
+                $"Set MixFx on {track.TrackName}") { StoresBuiltInEffects = true };
         }
 
         /// <summary>

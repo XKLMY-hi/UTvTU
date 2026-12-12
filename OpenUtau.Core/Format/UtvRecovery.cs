@@ -133,7 +133,7 @@ namespace OpenUtau.Core.Format {
                 var gesture = new Gesture(edit.Name,edit.Steps);
                 // Reuse the history validator against the exact pre-edit state, including stable IDs.
                 var state = Capture(p,Array.Empty<UCommandGroup>(),0);
-                var replay = Bind(p,state with { Version=8, Groups=new[] { gesture } },this);
+                var replay = Bind(p,state with { Version=9, Groups=new[] { gesture } },this);
                 var group = replay.Groups.Single();
                 if (replay.Delta(group) == null) throw new InvalidDataException("Expected a recovery snapshot.");
                 completed.Add(group,gesture);

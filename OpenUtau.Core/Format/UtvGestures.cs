@@ -24,6 +24,15 @@ namespace OpenUtau.Core.Format {
 
         static Step? CombineDrag(UCommand cmd, Step first, Step next) {
             // Keep discontinuities visible to the history validator.
+            if (first.Parameters is { } startValues && next.Parameters is { } endValues &&
+                    startValues.Length == endValues.Length) {
+                var edits = new ParameterEdit[startValues.Length];
+                for (int i = 0; i < edits.Length; i++) {
+                    if (startValues[i].Target != endValues[i].Target || startValues[i].After != endValues[i].Before) return null;
+                    edits[i] = startValues[i] with { After = endValues[i].After };
+                }
+                return first with { Parameters = edits };
+            }
             if (cmd is MoveNoteCommand or ResizeNoteCommand &&
                     first.Part == next.Part && first.AfterLength == next.BeforeLength &&
                     first.Notes.Length == next.Notes.Length) {

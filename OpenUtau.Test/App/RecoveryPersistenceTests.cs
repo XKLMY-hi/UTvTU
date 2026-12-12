@@ -31,6 +31,82 @@ namespace OpenUtau.Test.App {
         };
 
         [Fact]
+        public void PitchCurvesAndRackReplayFromDeltasAndAcrossSaveCursors() {
+            if (!OperatingSystem.IsWindows()) return;
+            var manager = DocManager.Inst;
+            var source = Formats.ReadProject(new[] { Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp") })!;
+            source.parts.RemoveAll(p => p is UWavePart);
+            UVoicePart Part(UProject p) => p.parts.OfType<UVoicePart>().First();
+            Part(source).curves.Clear();
+            source.tracks[0].EffectRack = null;
+            var path = UtvProject.CreateCopy(Path.Combine(directory,"curves"),source);
+            Formats.LoadProject(new[] { path });
+            var p = manager.Project;
+            var part = Part(p);
+            var track = p.tracks[0];
+            var point = part.notes.First().pitch.data.Last();
+            float oldY = point.Y;
+            void Edit(params UCommand[] commands) {
+                manager.StartUndoGroup();
+                foreach (var cmd in commands) manager.ExecuteCmd(cmd);
+                manager.EndUndoGroup();
+            }
+            bool prior = manager.EnableUtvRecovery;
+            manager.EnableUtvRecovery = true;
+            try {
+                Edit(TrackMixCommands.Volume(track,-5));
+                Edit(new MovePitchPointCommand(part,point,0,3),new MovePitchPointCommand(part,point,0,4));
+                Edit(new SetCurveCommand(p,part,"pitd",120,75,0,0),new SetCurveCommand(p,part,"pitd",240,100,120,75));
+                Edit(new SetCurveCommand(p,part,"dyn",120,20,0,0));
+                Edit(new SetMaskedCurveCommand(part,"custom",0,0.25f,25,0.75f));
+                Edit(TrackRackCommands.Add(track,TrackEffectKind.Eq));
+                var id = track.EffectRack!.Last().Id;
+                Edit(TrackRackCommands.Settings(track,id,new UMixFx { Enabled=true, EqLowDb=4.5 }));
+                Edit(TrackRackCommands.Power(track,id,false));
+                void Check(UProject project) {
+                    var voice = Part(project);
+                    Assert.Equal(oldY+7,voice.notes.First().pitch.data.Last().Y);
+                    Assert.Equal(100,voice.curves.Single(c => c.abbr=="pitd").Sample(240));
+                    Assert.Equal(20,voice.curves.Single(c => c.abbr=="dyn").Sample(120));
+                    Assert.True(voice.maskedCurves.Single().TrySample(25,out var value));
+                    Assert.Equal(0.75f,value);
+                    var eq = project.tracks[0].EffectRack!.Single(e => e.Id == id);
+                    Assert.Equal(id,eq.Id);
+                    Assert.False(eq.Settings!.Enabled);
+                    Assert.Equal(4.5,eq.Settings.EqLowDb);
+                    Assert.All(UtvHistory.For(project)!.Groups,g => Assert.Single(g.Commands));
+                }
+                Assert.True(UtvProject.HasCurrentRecovery(p));
+                Check(UtvProject.OpenCopy(Preferences.Default.RecoveryPath));
+                UtvProject.SaveExisting(path,p);
+                Formats.LoadProject(new[] { path });
+                Check(manager.Project);
+                manager.Undo();
+                Assert.True(manager.Project.tracks[0].EffectRack!.Single(e => e.Id == id).Settings!.Enabled);
+                for (int i=0;i<6;i++) manager.Undo();
+                Assert.Null(manager.Project.tracks[0].EffectRack);
+                Assert.Empty(Part(manager.Project).maskedCurves);
+                Assert.All(Part(manager.Project).curves,c => Assert.Empty(c.xs));
+                Assert.Equal(oldY,Part(manager.Project).notes.First().pitch.data.Last().Y);
+                UtvProject.SaveExisting(path,manager.Project);
+                Formats.LoadProject(new[] { path });
+                for (int i=0;i<7;i++) manager.Redo();
+                Check(manager.Project);
+                Edit(TrackRackCommands.Remove(manager.Project.tracks[0],id));
+                Assert.DoesNotContain(UtvProject.OpenCopy(Preferences.Default.RecoveryPath).tracks[0].EffectRack!,e => e.Id == id);
+                Edit(TrackMixCommands.SetMixFx(manager.Project.tracks[0],null));
+                UtvProject.SaveExisting(path,manager.Project);
+                Formats.LoadProject(new[] { path });
+                Assert.Null(manager.Project.tracks[0].MixFx);
+                manager.Undo();
+                Assert.Equal(3.5,manager.Project.tracks[0].MixFx.EqLowDb);
+            } finally {
+                UtvProject.CloseRecovery(manager.Project);
+                manager.EnableUtvRecovery = prior;
+            }
+        }
+
+        [Fact]
         public void UtvLogTrimsUndoHistoryAndRetriesAfterLockedFile() {
             if (!OperatingSystem.IsWindows()) return;
             var manager = DocManager.Inst;

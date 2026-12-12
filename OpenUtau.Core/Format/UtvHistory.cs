@@ -14,7 +14,7 @@ namespace OpenUtau.Core.Format {
         internal sealed record NoteBinding(Guid Id, Value Value, int Length, string? Image = null);
         internal sealed record PartBinding(Guid Id, int Track, int Tick, string Name, int Length, NoteBinding[] Notes);
         internal sealed record Change(Guid Id, Value Before, Value After, int? BeforeTicks = null, int? AfterTicks = null);
-        internal sealed record Step(Guid Part, int BeforeLength, int AfterLength, Change[] Notes, WaveEdit? Wave = null, MixEdit[]? Mix = null, TrackMixProperty? Property = null, Membership? Membership = null, TrackEdit? Track = null, bool? Insert = null, VoiceMembership? Voice = null);
+        internal sealed record Step(Guid Part, int BeforeLength, int AfterLength, Change[] Notes, WaveEdit? Wave = null, MixEdit[]? Mix = null, TrackMixProperty? Property = null, Membership? Membership = null, TrackEdit? Track = null, bool? Insert = null, VoiceMembership? Voice = null, ParameterEdit[]? Parameters = null);
         internal sealed record Gesture(string? Name, Step[] Steps);
         internal sealed record Document(int Version, PartBinding[] Parts, Gesture[] Groups, int Cursor, SavedVoice[]? Inactive = null, DetachedNote[]? Detached = null);
 
@@ -35,7 +35,7 @@ namespace OpenUtau.Core.Format {
         internal Guid NoteId(UNote note) => Identity(notes, note);
 
         internal void Execute(UCommand cmd) {
-            if (ExecuteVoiceMembership(cmd) || ExecuteArrangement(cmd)) return;
+            if (ExecuteParameters(cmd) || ExecuteVoiceMembership(cmd) || ExecuteArrangement(cmd)) return;
             if (cmd is not (MoveNoteCommand or ChangeNoteLyricCommand or AddNoteCommand or RemoveNoteCommand or ResizeNoteCommand)) {
                 cmd.Execute();
                 return;
@@ -69,7 +69,8 @@ namespace OpenUtau.Core.Format {
                 ? gesture : throw new NotSupportedException("Unsupported history group. Save as USTXP.")).ToArray();
             var recorded = gestures.SelectMany(g => g.Steps).ToArray();
             int version = 1;
-            if (recorded.Any(step => step.Voice != null)) version = 8;
+            if (recorded.Any(step => step.Parameters != null)) version = 9;
+            else if (recorded.Any(step => step.Voice != null)) version = 8;
             else if (bindings.Any(part => part.Notes.Any(n => n.Image != null)) || recorded.Any(step => step.Insert.HasValue || step.Notes.Any(n => n.BeforeTicks.HasValue))) version = 7;
             else if (recorded.Any(step => step.Track?.Voices != null)) version = 6;
             else if (recorded.Any(step => step.Track?.Neighbor != null)) version = 5;
@@ -118,7 +119,7 @@ namespace OpenUtau.Core.Format {
             }
         }
         static UtvHistory Bind(UProject p, Document doc, UtvHistory ids) {
-            if (doc.Version is not (1 or 2 or 3 or 4 or 5 or 6 or 7 or 8) || doc.Cursor < 0 || doc.Cursor > doc.Groups.Length)
+            if (doc.Version is not (1 or 2 or 3 or 4 or 5 or 6 or 7 or 8 or 9) || doc.Cursor < 0 || doc.Cursor > doc.Groups.Length)
                 throw new InvalidDataException("Unsupported UTV history version or cursor.");
             var history = new UtvHistory { voiceClips = ids.voiceClips, waveIds = ids.waveIds, trackIds = ids.trackIds, unsupported = ids.unsupported };
             var byPart = new Dictionary<Guid,UVoicePart>();
@@ -174,6 +175,7 @@ namespace OpenUtau.Core.Format {
             }
             void Verify(IEnumerable<Gesture> groups, bool forward) {
                 var presentAtStep = presentNotes.ToHashSet();
+                var parameters = new Dictionary<ParameterTarget,string>();
                 var ticks = byNote.ToDictionary(pair => pair.Key,pair => pair.Value.duration);
                 var state = new Dictionary<Guid,Value>(values);
                 var duration = new Dictionary<Guid,int>(lengths);
@@ -185,6 +187,26 @@ namespace OpenUtau.Core.Format {
                 foreach (var group in groups) {
                     if (group.Steps.Length == 0) throw new InvalidDataException("Empty history gesture.");
                     foreach (var s in forward ? group.Steps.AsEnumerable() : group.Steps.Reverse()) {
+                        if (s.Parameters is { } edits) {
+                            if (doc.Version < 9 || edits.Length == 0 || s.Notes.Length != 0 || s.Insert != null ||
+                                    s.Voice != null || s.Wave != null || s.Mix != null || s.Track != null || s.Membership != null)
+                                throw new InvalidDataException("Invalid UTV parameter step.");
+                            foreach (var edit in edits) {
+                                var target = edit.Target;
+                                if (target.IsEffect ? !order.Contains(target.Owner) :
+                                        !activeVoices.ContainsKey(target.Owner) || target.Note is Guid id &&
+                                        (!presentAtStep.Contains(id) || owners[id] != target.Owner))
+                                    throw new InvalidDataException("Inactive UTV parameter target.");
+                                var current = parameters.TryGetValue(target,out var prior) ? prior :
+                                    target.Read(byPart,byNote,ids.trackIds);
+                                if (current != (forward ? edit.Before : edit.After))
+                                    throw new InvalidDataException($"UTV {target.Kind} history differs from the project ({target.Key}).");
+                                var next = forward ? edit.After : edit.Before;
+                                target.Validate(next);
+                                parameters[target] = next;
+                            }
+                            continue;
+                        }
                         if (s.Voice is { } voice) {
                             if (doc.Version < 8 || !order.Contains(voice.Owner) || !byPart.ContainsKey(voice.Part))
                                 throw new InvalidDataException("Invalid voice membership history.");
@@ -257,7 +279,7 @@ namespace OpenUtau.Core.Format {
             history.Groups = doc.Groups.Select(g => {
                 var group = new UCommandGroup(g.Name,true);
                 foreach (var step in g.Steps) {
-                    var cmd = history.RestoreVoiceMembership(p,step) ?? history.RestoreArrangement(p,step) ?? new Replay(byPart[step.Part],step.Notes.Select(n => byNote[n.Id]),step);
+                    var cmd = RestoreParameters(p,step,byPart,byNote,ids.trackIds) ?? history.RestoreVoiceMembership(p,step) ?? history.RestoreArrangement(p,step) ?? new Replay(byPart[step.Part],step.Notes.Select(n => byNote[n.Id]),step);
                     group.Commands.Add(cmd);
                 }
                 history.completed.Add(group,g);

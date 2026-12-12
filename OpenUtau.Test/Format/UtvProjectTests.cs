@@ -46,7 +46,7 @@ namespace OpenUtau.Test.Format {
                 manager.Undo(); Assert.Equal("entered",Part().notes.Single().lyric);
                 manager.Redo(); manager.Redo(); Reload(); manager.Undo();
                 var bytes=File.ReadAllBytes(path);
-                Edit(new SetCurveCommand(manager.Project,Part(),"pitd",120,100,0,0));
+                Edit(new BpmCommand(manager.Project,133));
                 Assert.Throws<NotSupportedException>(()=>UtvProject.SaveExisting(path,manager.Project));
                 Assert.Equal(bytes,File.ReadAllBytes(path));
                 manager.Undo();

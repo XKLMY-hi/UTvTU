@@ -245,7 +245,7 @@ namespace OpenUtau.Core {
     }
 
     public class MovePitchPointCommand : PitchExpCommand {
-        readonly PitchPoint point;
+        internal readonly PitchPoint point;
         readonly float deltaX;
         readonly float deltaY;
         public MovePitchPointCommand(UVoicePart part, PitchPoint point, float deltaX, float deltaY) : base(part) {
@@ -278,7 +278,7 @@ namespace OpenUtau.Core {
 
     public class SetPitchPointsCommand : PitchExpCommand {
         UPitch[] oldPitch;
-        UNote[] Notes;
+        internal readonly UNote[] Notes;
         UPitch newPitch;
         public SetPitchPointsCommand(UVoicePart part, UNote note, UPitch pitch) : base(part) {
             Notes = new UNote[] { note };
@@ -310,7 +310,7 @@ namespace OpenUtau.Core {
 
     public class SetCurveCommand : ExpCommand {
         readonly UProject project;
-        readonly string abbr;
+        internal readonly string abbr;
         readonly int x;
         readonly int y;
         readonly int lastX;
@@ -378,12 +378,12 @@ namespace OpenUtau.Core {
 
     public class MergedSetCurveCommand : ExpCommand {
         readonly UProject project;
-        readonly string abbr;
+        internal readonly string abbr;
         readonly int[] oldXs;
         readonly int[] oldYs;
         readonly int[] newXs;
         readonly int[] newYs;
-        readonly bool setReal;
+        internal readonly bool setReal;
         // Curve-only edit: same options as the SetCurveCommand it replaces in batch writes.
         public override ValidateOptions ValidateOptions
             => new ValidateOptions {
@@ -439,7 +439,7 @@ namespace OpenUtau.Core {
 
     public class PasteCurveCommand : ExpCommand {
         readonly UProject project;
-        readonly string abbr;
+        internal readonly string abbr;
         readonly int[] xs;
         readonly int[] ys;
         int[]? oldXs;
@@ -502,7 +502,7 @@ namespace OpenUtau.Core {
     }
 
     public class ClearCurveCommand : ExpCommand {
-        readonly string abbr;
+        internal readonly string abbr;
         readonly int[] oldXs;
         readonly int[] oldYs;
         public ClearCurveCommand(UVoicePart part, string abbr) : base(part) {

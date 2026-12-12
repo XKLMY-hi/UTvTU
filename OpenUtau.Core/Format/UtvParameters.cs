@@ -1,0 +1,173 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using OpenUtau.Core.Ustx;
+
+namespace OpenUtau.Core.Format {
+    internal sealed partial class UtvHistory {
+        internal sealed record ParameterEdit(ParameterTarget Target, string Before, string After);
+        internal enum ParameterKind { Curve, Masked, Pitch, Effects }
+        sealed record Points(int[] X, int[] Y);
+        sealed record Effects(UMixFx? Mix, List<UTrackEffect>? Rack);
+        static readonly JsonSerializerOptions parameterJson = new() { IncludeFields = true, IgnoreReadOnlyProperties = true };
+
+        internal sealed record ParameterTarget(ParameterKind Kind, Guid Owner, string Key, Guid? Note = null) {
+            [JsonIgnore] internal bool IsEffect => Kind == ParameterKind.Effects;
+            internal string Read(Dictionary<Guid,UVoicePart> parts, Dictionary<Guid,UNote> notes, Dictionary<UTrack,Guid> tracks) =>
+                IsEffect ? ReadTrack(tracks.Single(t => t.Value == Owner).Key) :
+                ReadPart(parts[Owner], Note is Guid id ? notes[id] : null);
+
+            internal static string ReadTrack(UTrack track) =>
+                JsonSerializer.Serialize(new Effects(track.MixFx,track.EffectRack));
+
+            internal string ReadPart(UVoicePart part, UNote? note) {
+                if (Kind == ParameterKind.Curve) {
+                    var curve = part.curves.FirstOrDefault(c => c.abbr == Key);
+                    return JsonSerializer.Serialize(new Points(curve?.xs.ToArray() ?? Array.Empty<int>(),
+                        curve?.ys.ToArray() ?? Array.Empty<int>()));
+                }
+                if (Kind == ParameterKind.Masked)
+                    return JsonSerializer.Serialize(part.maskedCurves.FirstOrDefault(c => c.abbr == Key)?.runs,parameterJson);
+                if (Kind == ParameterKind.Pitch && note != null) {
+                    // Validation derives the snapped first Y from the preceding note.
+                    var pitch = note.pitch;
+                    return JsonSerializer.Serialize(new {
+                        pitch.snapFirst,
+                        data = pitch.data.Select((p,i) => new { p.X, Y = i == 0 && pitch.snapFirst ? 0 : p.Y, p.shape, p.autoCompleted })
+                    });
+                }
+                throw new InvalidDataException("Unknown UTV expression target.");
+            }
+
+            internal void Validate(string value) {
+                if ((Kind == ParameterKind.Pitch) != Note.HasValue)
+                    throw new InvalidDataException("Invalid UTV pitch target.");
+                switch (Kind) {
+                    case ParameterKind.Curve:
+                        var points = JsonSerializer.Deserialize<Points>(value);
+                        if (points != null && points.X.Length == points.Y.Length) return;
+                        break;
+                    case ParameterKind.Masked:
+                        var runs = JsonSerializer.Deserialize<List<UMaskedRun>>(value,parameterJson);
+                        if (runs == null || runs.All(r => r.ys.Length > 0)) return;
+                        break;
+                    case ParameterKind.Pitch:
+                        var pitch = JsonSerializer.Deserialize<UPitch>(value,parameterJson);
+                        if (pitch != null && pitch.data.Count > 0 && pitch.data.All(p => Enum.IsDefined(p.shape))) return;
+                        break;
+                    case ParameterKind.Effects:
+                        var fx = JsonSerializer.Deserialize<Effects>(value);
+                        if (fx != null && (fx.Rack == null || fx.Rack.All(e => Enum.IsDefined(e.Kind)))) return;
+                        break;
+                }
+                throw new InvalidDataException("Invalid UTV expression or rack data.");
+            }
+        }
+
+        bool ExecuteParameters(UCommand cmd) {
+            if (cmd is TrackMixCommand { StoresBuiltInEffects:true, Tracks.Count:1 } mix) {
+                var track = mix.Tracks[0];
+                var target = new ParameterTarget(ParameterKind.Effects,TrackId(track),"");
+                string old = ParameterTarget.ReadTrack(track);
+                cmd.Execute();
+                steps.Add(cmd,new Step(Guid.Empty,0,0,Array.Empty<Change>(),Parameters:
+                    new[] { new ParameterEdit(target,old,ParameterTarget.ReadTrack(track)) }));
+                return true;
+            }
+            if (cmd is not ExpCommand expression) return false;
+            var part = expression.Part;
+            string? key = cmd switch {
+                SetCurveCommand c => c.abbr,
+                MergedSetCurveCommand { setReal:false } c => c.abbr,
+                PasteCurveCommand c => c.abbr,
+                ClearCurveCommand c => c.abbr,
+                MaskedCurveCommand c => c.Key,
+                _ => null
+            };
+            ParameterTarget[] targets;
+            UNote?[] affected;
+            if (key != null) {
+                var kind = cmd is MaskedCurveCommand ? ParameterKind.Masked : ParameterKind.Curve;
+                targets = new[] { new ParameterTarget(kind,PartId(part),key) };
+                affected = new UNote?[] { null };
+            } else if (cmd is PitchExpCommand pitch) {
+                affected = cmd switch {
+                    SetPitchPointsCommand set => set.Notes,
+                    SetPitchPointShapeCommand shape => shape.Notes,
+                    MovePitchPointCommand move => part.notes.Where(n => n.pitch.data.Contains(move.point)).ToArray(),
+                    ChangePitchPointShapeCommand change => part.notes.Where(n => n.pitch.data.Contains(change.Point)).ToArray(),
+                    _ => new[] { pitch.Note }
+                };
+                if (affected.Length == 0 || affected.Any(n => n == null)) return false;
+                targets = affected.Select(n => new ParameterTarget(ParameterKind.Pitch,PartId(part),"",NoteId(n!))).ToArray();
+            } else return false;
+            var before = targets.Select((t,i) => t.ReadPart(part,affected[i])).ToArray();
+            cmd.Execute();
+            var edits = targets.Select((t,i) => new ParameterEdit(t,before[i],t.ReadPart(part,affected[i]))).ToArray();
+            steps.Add(cmd,new Step(PartId(part),0,0,Array.Empty<Change>(),Parameters:edits));
+            return true;
+        }
+
+        static UCommand? RestoreParameters(UProject project, Step step, Dictionary<Guid,UVoicePart> parts,
+                Dictionary<Guid,UNote> notes, Dictionary<UTrack,Guid> tracks) {
+            if (step.Parameters is not { } edits) return null;
+            var target = edits[0].Target;
+            if (edits.Any(e => e.Target.Kind != target.Kind || e.Target.Owner != target.Owner) ||
+                    edits.Select(e => e.Target).Distinct().Count() != edits.Length)
+                throw new InvalidDataException("Mixed UTV expression targets.");
+            if (target.IsEffect) {
+                var track = tracks.Single(t => t.Value == target.Owner).Key;
+                var edit = edits.Single();
+                void Apply(string value) {
+                    var fx = JsonSerializer.Deserialize<Effects>(value)!;
+                    track.MixFx = fx.Mix!;
+                    track.EffectRack = fx.Rack;
+                }
+                return new TrackMixCommand(new[] { track },TrackMixProperty.Effects,
+                    () => Apply(edit.After),() => Apply(edit.Before),"Edit track effects");
+            }
+            var part = parts[target.Owner];
+            if (target.Kind == ParameterKind.Curve) {
+                var edit = edits.Single();
+                var before = JsonSerializer.Deserialize<Points>(edit.Before)!;
+                var after = JsonSerializer.Deserialize<Points>(edit.After)!;
+                return new MergedSetCurveCommand(project,part,target.Key,before.X,before.Y,after.X,after.Y);
+            }
+            if (target.Kind == ParameterKind.Masked) {
+                var edit = edits.Single();
+                void Apply(string value) {
+                    var runs = JsonSerializer.Deserialize<List<UMaskedRun>>(value,parameterJson);
+                    part.maskedCurves.RemoveAll(c => c.abbr == target.Key);
+                    if (runs != null) part.maskedCurves.Add(new UMaskedCurve(target.Key) { runs = runs });
+                }
+                return new ExpressionReplay(part,() => Apply(edit.After),() => Apply(edit.Before));
+            }
+            var affected = edits.Select(e => notes[e.Target.Note!.Value]).ToArray();
+            // Swap instances so later live drags keep their references to individual pitch points.
+            UPitch[]? alternate = null;
+            void Swap(bool forward) {
+                lock (part) {
+                    alternate ??= edits.Select(e => JsonSerializer.Deserialize<UPitch>(
+                        forward ? e.After : e.Before,parameterJson)!).ToArray();
+                    for (int i=0; i<affected.Length; i++)
+                        (affected[i].pitch,alternate[i]) = (alternate[i],affected[i].pitch);
+                }
+            }
+            return new ExpressionReplay(part,() => Swap(true),() => Swap(false));
+        }
+
+        sealed class ExpressionReplay : ExpCommand {
+            readonly Action apply, revert;
+            internal ExpressionReplay(UVoicePart part,Action apply,Action revert) : base(part) {
+                this.apply = apply;
+                this.revert = revert;
+            }
+            public override void Execute() => apply();
+            public override void Unexecute() => revert();
+            public override string ToString() => "Edit expression";
+        }
+    }
+}

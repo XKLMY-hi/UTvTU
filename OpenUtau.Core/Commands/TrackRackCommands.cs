@@ -8,7 +8,7 @@ namespace OpenUtau.Core {
         public static UCommand Set(UTrack track, System.Collections.Generic.List<UTrackEffect>? next) {
             var old = track.EffectRack;
             return new TrackMixCommand(new[] { track }, TrackMixProperty.Effects,
-                () => track.EffectRack = next, () => track.EffectRack = old, "Set MixFx rack");
+                () => track.EffectRack = next, () => track.EffectRack = old, "Set MixFx rack") { StoresBuiltInEffects = true };
         }
 
         public static UCommand Add(UTrack track, TrackEffectKind kind) {
