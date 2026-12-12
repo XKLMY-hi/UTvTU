@@ -190,7 +190,7 @@ namespace OpenUtau.Test.Core.Format {
 
         /// <summary>
         /// 声库缺失时的产品行为（记录在案）：<c>AfterLoad</c> 用 <c>CreateMissing</c> 兜底，
-        /// 随后 <c>UTrack.Validate</c> 把渲染器设置清空——fixture 必须连同伪声库一起使用。
+        /// 随后 <c>UTrack.Validate</c> 清空持久化设置，运行时按偏好启用正弦波试听。
         /// </summary>
         [Fact]
         public void Fixture_WithoutVoicebank_ClearsRenderSettings() {
@@ -207,7 +207,10 @@ namespace OpenUtau.Test.Core.Format {
                 Assert.NotNull(track.Singer);
                 Assert.False(track.Singer!.Found);
                 Assert.Null(track.RendererSettings.renderer);
-                Assert.Null(track.RendererSettings.Renderer);
+                Assert.Null(track.RendererSettings.resampler);
+                Assert.Null(track.RendererSettings.wavtool);
+                Assert.Same(OpenUtau.Core.Util.Preferences.Default.PlaySineWhenNoSinger ? SineRenderer.Instance : null,
+                    track.RendererSettings.Renderer);
                 // 恢复路径 = **声库就位后重新加载工程**（app 里对应"装好声库再打开工程"）：
                 // 注意：仅把声库塞回 SingerManager 再 ValidateFull 是不够的——轨道上的
                 // Singer 仍是 CreateMissing 占位对象（Found=false），且缺声库那次 Validate
