@@ -6,6 +6,35 @@ using Xunit;
 
 namespace OpenUtau.Test.Core.Vst {
     public class InstrumentPlayerTests {
+        [Fact]
+        public void MidiImportKeepsOverlappingNotesAndScalesTicks() {
+            var path = System.IO.Path.GetTempFileName();
+            try {
+                System.IO.File.WriteAllBytes(path,new byte[] {
+                    77,84,104,100,0,0,0,6,0,0,0,1,0,96,
+                    77,84,114,107,0,0,0,20,0,144,60,80,0,145,67,100,
+                    96,128,60,0,0,129,67,0,0,255,47,0
+                });
+                var notes = OpenUtau.Core.Ustx.UInstrumentClip.ImportMidi(path,480);
+                Assert.Equal(2,notes.Count);
+                Assert.All(notes,n => Assert.Equal((0,480),(n.Tick,n.Length)));
+                Assert.Equal((67,100,2),(notes[1].Key,notes[1].Velocity,notes[1].Channel));
+            } finally { System.IO.File.Delete(path); }
+        }
+
+        [Avalonia.Headless.XUnit.AvaloniaFact]
+        public void EditorBindsToAnIndependentNoteList() {
+            var project = new OpenUtau.Core.Ustx.UProject();
+            var wave = new OpenUtau.Core.Ustx.UWavePart { instrument = new OpenUtau.Core.Ustx.UInstrumentClip {
+                Notes = { new OpenUtau.Core.Ustx.UInstrumentNote() }
+            } };
+            var view = new OpenUtau.App.Views.InstrumentDialog(project,wave);
+            var grid = Avalonia.Controls.ControlExtensions.FindControl<Avalonia.Controls.DataGrid>(view,"Notes");
+            var note = grid.ItemsSource.Cast<OpenUtau.Core.Ustx.UInstrumentNote>().Single();
+            note.Key = 66;
+            Assert.Equal(60,wave.instrument.Notes[0].Key);
+        }
+
         sealed class Probe : IVstInstrumentProcessor {
             internal readonly List<(long Sample,int Id,bool On)> Events = new();
             internal int Resets;

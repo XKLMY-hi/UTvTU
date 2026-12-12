@@ -36,6 +36,7 @@
                       <MenuItem Header="-" Height="1"/>
                       <MenuItem Header="{DynamicResource menu.file.importtracks}" Click="OnMenuImportTracks"/>
                       <MenuItem Header="{DynamicResource menu.file.importaudio}" Click="OnMenuImportAudio"/>
+                      <MenuItem Header="{DynamicResource instrument.title}" Click="OnInstrumentClip"/>
                       <MenuItem Header="-" Height="1"/>
                       <MenuItem Header="{DynamicResource menu.file.exportaudio}">
                         <MenuItem Header="{DynamicResource menu.file.render}" InputGesture="Ctrl+Shift+R" Click="OnMenuRender"/>

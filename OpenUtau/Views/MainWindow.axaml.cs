@@ -477,6 +477,14 @@ namespace OpenUtau.App.Views {
             }
         }
 
+        async void OnInstrumentClip(object? sender, RoutedEventArgs args) {
+            var project = DocManager.Inst.Project;
+            var selection = viewModel.TracksViewModel.SelectedParts;
+            var wave = selection.Count == 1 && selection[0] is UWavePart { instrument: not null } part &&
+                project.parts.Contains(part) ? part : null;
+            await new InstrumentDialog(project,wave).ShowDialog(this);
+        }
+
         async void OnMenuUtvConvert(object sender, RoutedEventArgs args) {
             try {
                 var source = await FilePicker.OpenFileAboutProject(this,"menu.file.utvconvert",FilePicker.USTXP);

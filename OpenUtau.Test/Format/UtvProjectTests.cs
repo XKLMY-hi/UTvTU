@@ -13,6 +13,57 @@ namespace OpenUtau.Test.Format {
     [Collection("UtvDesktop")]
     public class UtvProjectTests {
         [Fact]
+        public void InstrumentFreezeKeepsStateAndPolyphonyAfterReplacementAndUndo() {
+            using var dispatcher = OpenUtau.Test.TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel:true,installScheduler:false);
+            var manager = DocManager.Inst;
+            var previous = manager.Project;
+            var folder = Directory.CreateTempSubdirectory("utv-instrument-");
+            try {
+                var source = Formats.ReadProject(new[] { Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp") })!;
+                source.parts.Clear();
+                string path = UtvProject.CreateCopy(Path.Combine(folder.FullName,"project"),source);
+                Formats.LoadProject(new[]{path});
+                string Wave(string name,byte value) {
+                    var file = Path.Combine(folder.FullName,name+".wav");
+                    using var writer = new NAudio.Wave.WaveFileWriter(file,new NAudio.Wave.WaveFormat(44100,16,1));
+                    writer.Write(Enumerable.Repeat(value,88200).ToArray(),0,88200);
+                    return file;
+                }
+                UWavePart Current() {
+                    var wave = manager.Project.parts.OfType<UWavePart>().Single();
+                    wave.Peaks?.GetAwaiter().GetResult();
+                    return wave;
+                }
+                var clip = new UInstrumentClip {
+                    PluginUid="missing",PluginName="Lead",StateBase64="AQID",
+                    Notes={ new UInstrumentNote(),new UInstrumentNote { Key=67,Channel=2 } }
+                };
+                OpenUtau.App.Views.InstrumentDialog.Publish(manager.Project,null,clip,Wave("one",1));
+                var original = Current();
+                var changed = clip.Copy(false);
+                changed.Notes[1].Key=72;
+                changed.StateBase64="BAUG";
+                OpenUtau.App.Views.InstrumentDialog.Publish(manager.Project,original,changed,Wave("two",2));
+                Current();
+                UtvProject.SaveExisting(path,manager.Project);
+                Formats.LoadProject(new[]{path});
+                Assert.Equal(72,Current().instrument.Notes[1].Key);
+                Assert.Equal("BAUG",Current().instrument.StateBase64);
+                manager.Undo();
+                Assert.Equal("AQID",Current().instrument.StateBase64);
+                Assert.Equal(clip.InstanceId,Current().instrument.InstanceId);
+                Assert.Equal(67,Current().instrument.Notes[1].Key);
+                Assert.Equal(2,Current().instrument.Notes[1].Channel);
+                Assert.True(File.Exists(Current().FilePath));
+                manager.Redo();
+                Assert.Equal(72,Current().instrument.Notes[1].Key);
+            } finally {
+                manager.ExecuteCmd(new LoadProjectNotification(previous));
+                folder.Delete(true);
+            }
+        }
+
+        [Fact]
         public void VoiceClipMembershipAndUnsupportedBranchArePersistent() {
             if (!OperatingSystem.IsWindows()) return;
             using var dispatcher = OpenUtau.Test.TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel:true,installScheduler:false);

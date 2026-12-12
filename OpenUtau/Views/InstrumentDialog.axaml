@@ -1,0 +1,35 @@
+<controls:WorkspaceToolView xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:OpenUtau.App.Controls"
+    x:Class="OpenUtau.App.Views.InstrumentDialog"
+    x:CompileBindings="False" Title="{DynamicResource instrument.title}"
+    Width="720" Height="500" Focusable="True">
+  <Grid Margin="18" RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="12">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+      <ComboBox Name="Plugins" HorizontalAlignment="Stretch" PlaceholderText="{DynamicResource instrument.choose}">
+        <ComboBox.ItemTemplate>
+          <DataTemplate><TextBlock Text="{Binding Name}"/></DataTemplate>
+        </ComboBox.ItemTemplate>
+      </ComboBox>
+      <Button Grid.Column="1" Click="ImportMidi" Content="{DynamicResource instrument.import}"/>
+    </Grid>
+    <TextBlock Grid.Row="1" Text="{DynamicResource instrument.help}" TextWrapping="Wrap"/>
+    <DataGrid Grid.Row="2" Name="Notes" AutoGenerateColumns="False" CanUserReorderColumns="False"
+        SelectionMode="Extended" CanUserSortColumns="False" RowHeight="32">
+      <DataGrid.Columns>
+        <DataGridTextColumn Header="{DynamicResource instrument.tick}" Width="*" Binding="{Binding Tick, Mode=TwoWay}"/>
+        <DataGridTextColumn Header="{DynamicResource instrument.duration}" Width="*" Binding="{Binding Length, Mode=TwoWay}"/>
+        <DataGridTextColumn Header="{DynamicResource instrument.key}" Width="*" Binding="{Binding Key, Mode=TwoWay}"/>
+        <DataGridTextColumn Header="{DynamicResource instrument.velocity}" Width="*" Binding="{Binding Velocity, Mode=TwoWay}"/>
+        <DataGridTextColumn Header="{DynamicResource instrument.channel}" Width="*" Binding="{Binding Channel, Mode=TwoWay}"/>
+      </DataGrid.Columns>
+    </DataGrid>
+    <TextBlock Grid.Row="3" Name="Status" TextWrapping="Wrap" Foreground="{DynamicResource md3.on-surface-variant}"/>
+    <Grid Grid.Row="4" ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="8">
+      <Button Name="Add" Click="AddNote" Content="{DynamicResource instrument.add}"/>
+      <Button Grid.Column="1" Name="Remove" Click="RemoveNotes" Content="{DynamicResource button.remove}"/>
+      <Button Grid.Column="3" Click="Cancel" Content="{DynamicResource button.cancel}"/>
+      <Button Grid.Column="4" Name="Freeze" Click="RenderClip" Content="{DynamicResource instrument.render}"/>
+    </Grid>
+  </Grid>
+</controls:WorkspaceToolView>
