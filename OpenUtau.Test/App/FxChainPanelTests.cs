@@ -184,6 +184,13 @@ namespace OpenUtau.Test.App {
                 Pump();
                 Assert.Same(rack.ViewModel.Rows[1], Assert.Single(Cards(rack)).DataContext);
                 Assert.Equal(mixer.MasterStripControl.FaderBox.Bounds.Height, strip.FaderBox.Bounds.Height, 1);
+                Assert.Equal(4, mixer.MasterScroll.Bounds.Left - strip.Bounds.Width, 1);
+                window.Width = 560;
+                Pump();
+                window.UpdateLayout();
+                Assert.False(mixer.RackHost.IsVisible);
+                Assert.True(mixer.ChainToggleBtn.IsEffectivelyVisible);
+                Assert.Equal(96, mixer.MasterStripControl.Bounds.Width);
                 Assert.Single(mixer.GetVisualDescendants().OfType<Button>().Where(b => b.Name == "EffectsButton"));
             } finally { window.Close(); mixer.Shutdown(); }
         }

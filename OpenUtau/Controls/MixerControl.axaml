@@ -4,50 +4,48 @@
              x:Class="OpenUtau.App.Controls.MixerControl"
              x:Name="MixerRoot">
   <Grid ColumnDefinitions="*,Auto" Background="{DynamicResource Next.StudioBase}">
-  <Border CornerRadius="12" Padding="10" Background="{DynamicResource Next.StudioCanvas}">
-  <Grid RowDefinitions="Auto,*"
-        Background="{DynamicResource Next.StudioCanvas}">
+      <Border CornerRadius="12" Padding="10" Background="{DynamicResource Next.StudioCanvas}">
+      <Grid RowDefinitions="Auto,*"
+            Background="{DynamicResource Next.StudioCanvas}">
 
-    <!-- 工具行：＋轨道（既有入口）+ 轨道数 + 链面板折叠键（折叠后仍可展开的唯一入口，必须常驻） -->
-    <Border Grid.Row="0" Padding="0,0,0,8">
-      <Grid ColumnDefinitions="Auto,*,Auto,Auto">
-        <!-- 28 高工具行（设计稿无此元素，spec-digest C-6 自定）：MinHeight 必须显式压到 28，
-             否则全局 Md3ButtonTheme 的 MinHeight=32 会把 Height 顶成 32；Margin 必须清零，
-             否则应用级 `Button { Margin: 0,4 }`（Styles.axaml:159）再撑 8px。 -->
-        <Button Grid.Column="0" Name="AddTrackBtn" Theme="{StaticResource DawTextButtonTheme}" Height="28" MinHeight="28" Margin="0" CornerRadius="6"
-                Padding="12,0" FontSize="{DynamicResource Md3TypeLabelSmall}" FontWeight="SemiBold"
-                Content="{DynamicResource mixer.addtrack}" Click="OnAddTrackClick"
-                Background="{DynamicResource Next.StudioTool}"
-                Foreground="{DynamicResource Next.StudioMuted}"
-                BorderThickness="0"/>
-        <TextBlock Grid.Column="2" Name="StatusText" FontSize="{DynamicResource Md3TypeLabelTiny}" VerticalAlignment="Center"
-                   Foreground="{DynamicResource Next.StudioMuted}"/>
-        <Button Grid.Column="3" Name="ChainToggleBtn" CornerRadius="6" Theme="{StaticResource DawTextButtonTheme}" Margin="12,0,0,0" Height="28" MinHeight="28" Click="OnToggleChainPanel" Content="{DynamicResource rack.open}"/>
+        <Border Grid.Row="0" Padding="0,0,0,8">
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+            <TextBlock Text="{DynamicResource mixer.channels}" FontWeight="Bold" FontSize="13" VerticalAlignment="Center"
+                       Foreground="{DynamicResource Next.StudioText}"/>
+            <Button Grid.Column="2" Name="AddTrackBtn" Theme="{StaticResource DawTextButtonTheme}" Height="28" MinHeight="28" Margin="0" CornerRadius="6"
+                    Padding="12,0" FontSize="{DynamicResource Md3TypeLabelSmall}" FontWeight="SemiBold"
+                    Content="{DynamicResource mixer.addtrack}" Click="OnAddTrackClick"
+                    Background="{DynamicResource Next.StudioTool}"
+                    Foreground="{DynamicResource Next.StudioMuted}"
+                    BorderThickness="0"/>
+            <TextBlock Grid.Column="1" Name="StatusText" Margin="14,0,0,0" TextTrimming="CharacterEllipsis" FontSize="{DynamicResource Md3TypeLabelTiny}" VerticalAlignment="Center"
+                       Foreground="{DynamicResource Next.StudioMuted}"/>
+            <Button Grid.Column="3" Name="ChainToggleBtn" CornerRadius="6" Theme="{StaticResource DawTextButtonTheme}" Margin="12,0,0,0" Height="28" MinHeight="28" Click="OnToggleChainPanel" Content="{DynamicResource rack.open}"/>
 
+          </Grid>
+        </Border>
+
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Name="MixerBody" HorizontalAlignment="Left">
+          <Border Grid.Column="0" Name="ChannelViewport" Margin="0">
+            <ScrollViewer Grid.Column="0" Name="StripsScroll"
+                          HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+              <StackPanel Name="TrackStripsPanel" Orientation="Horizontal" Spacing="4"
+                          Margin="0,0,4,0" HorizontalAlignment="Left">
+                <!-- 通道条按轨道动态生成 -->
+              </StackPanel>
+            </ScrollViewer>
+          </Border>
+
+          <!-- 主输出独立于通道横向滚动。 -->
+          <ScrollViewer Name="MasterScroll" Grid.Column="1" Margin="0"
+                        HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <c:MasterStrip Grid.Column="1" x:Name="MasterStripControl" Margin="0"
+                           Height="{Binding #MasterScroll.Viewport.Height}"/>
+          </ScrollViewer>
+
+        </Grid>
       </Grid>
-    </Border>
-
-    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Name="MixerBody">
-      <Border Grid.Column="0" Name="ChannelViewport" Margin="0">
-        <ScrollViewer Grid.Column="0" Name="StripsScroll"
-                      HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-          <StackPanel Name="TrackStripsPanel" Orientation="Horizontal" Spacing="4"
-                      Margin="0,0,4,0" HorizontalAlignment="Left">
-            <!-- 通道条按轨道动态生成 -->
-          </StackPanel>
-        </ScrollViewer>
       </Border>
-
-      <!-- 主输出独立于通道横向滚动。 -->
-      <ScrollViewer Name="MasterScroll" Grid.Column="1" Margin="0"
-                    HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-        <c:MasterStrip Grid.Column="1" x:Name="MasterStripControl" Margin="0"
-                       Height="{Binding #MasterScroll.Viewport.Height}"/>
-      </ScrollViewer>
-
-    </Grid>
-  </Grid>
-  </Border>
   <Border Name="RackHost" Grid.Column="1" Margin="12,0,0,0" CornerRadius="12" ClipToBounds="True"
           Background="{DynamicResource Next.StudioPanel}" Padding="4,8" Width="384">
     <c:FxChainPanel Name="MixerRackPanel"/>

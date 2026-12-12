@@ -1080,6 +1080,7 @@ General
   <system:String x:Key="frontend.lyrics.hint">Edit lyrics in note order. Apply keeps your changes; Cancel restores the original lyrics.</system:String>
   <system:String x:Key="mixer.master.title">Master output</system:String>
   <system:String x:Key="mixer.effects.title">Effects chain</system:String>
+  <system:String x:Key="mixer.channels">Channels</system:String>
   <system:String x:Key="mixer.tracks">Tracks: {0}</system:String>
   <system:String x:Key="mixer.addtrack">+ Track</system:String>
   <system:String x:Key="mixer.master">Master</system:String>
