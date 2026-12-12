@@ -173,6 +173,11 @@ public class CustomTheme {
         SetN("PlusGlassPopover", yaml.GlassPopover);
         SetN("PlusGlassBackdrop", yaml.GlassBackdrop);
 
+        if (yaml.NextColorsV1 != null) {
+            foreach (var key in UTvTU.Next.Theming.NextPalette.ApplyOverrides(dict, yaml.NextColorsV1)) {
+                Log.Warning("Ignored invalid NEXT theme role or color {Role}", key);
+            }
+        }
         return dict;
     }
 
@@ -183,6 +188,7 @@ public class CustomTheme {
 
     [Serializable]
     public class ThemeYaml {
+        public Dictionary<string, string>? NextColorsV1;
         public string Name = "Custom YAML";
             
         public bool IsDarkMode = false;

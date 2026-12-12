@@ -8,7 +8,8 @@ using Avalonia.Platform.Storage;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Styling;
-using static UTvTU.Next.LaunchControls;
+using UTvTU.Next.Controls;
+using static UTvTU.Next.Controls.NextControls;
 
 namespace UTvTU.Next;
 
@@ -80,7 +81,7 @@ public partial class LaunchWindow : Window {
         UpdateFrame();
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DropEvent, OnDrop);
-        void StartDeck() => Albums.ShowProjects(model, (ControlTheme)Resources["AlbumTheme"]!, reduceMotion);
+        void StartDeck() => Albums.ShowProjects(model, reduceMotion);
         if (IsVisible) StartDeck();
         else Opened += (_, _) => StartDeck();
     }
@@ -158,15 +159,14 @@ public partial class LaunchWindow : Window {
 
     void BuildActions(StartPage p) {
         var t = p.Text;
-        var theme = (ControlTheme)Resources["ActionTheme"]!;
-        Browser.Bind(p, theme);
+        Browser.Bind(p);
         Hints.Text = t("next.hints");
-        var version = ActionButton(theme, t("next.classic"), Label(p.Version, 11, FontWeight.SemiBold),
-            190, 30, p.More, plain: true);
+        var version = ActionButton(t("next.classic"), Label(p.Version, 11, FontWeight.SemiBold),
+            190, 30, p.More, kind: ButtonKind.Plain);
         ToolTip.SetTip(version, t("next.classic"));
         VersionArea.Children.Add(version);
         void CaptionButton(string name, string icon, int size, Action action) =>
-            Caption.Children.Add(ActionButton(theme, name, Glyph(icon, size, size), 38, 38, action, plain: true));
+            Caption.Children.Add(ActionButton(name, Glyph(icon, size, size), 38, 38, action, kind: ButtonKind.Plain));
         CaptionButton(t("next.min"), Artwork.Minus, 17, () => WindowState = WindowState.Minimized);
         CaptionButton(t("next.max"), Artwork.Square, 14, ToggleSize);
         CaptionButton(t("next.close"), Artwork.X, 18, Close);

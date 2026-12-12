@@ -10,7 +10,8 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
-using static UTvTU.Next.LaunchControls;
+using UTvTU.Next.Controls;
+using static UTvTU.Next.Controls.NextControls;
 
 namespace UTvTU.Next;
 
@@ -37,7 +38,7 @@ public sealed class AlbumDeck : Panel {
         return new((depth - .5) * .34, (.5 - depth) * .14, (depth - .35) * .39);
     }
 
-    internal void ShowProjects(StartPage page, ControlTheme theme, bool reduceMotion) {
+    internal void ShowProjects(StartPage page, bool reduceMotion) {
         reduced = reduceMotion;
         // A single demo gets a small stack of plain backing sleeves.
         spread = page.Projects.Count == 0 ? Spread.Stack : (Spread)Random.Shared.Next(3);
@@ -46,7 +47,7 @@ public sealed class AlbumDeck : Panel {
             var project = i < page.Projects.Count ? page.Projects[i] : null;
             bool demo = i == 0 && project == null;
             Action? open = project != null ? () => page.Load(project.Path) : demo ? page.Demo : null;
-            var card = new AlbumSleeve(project?.Name ?? (demo ? "UTvTU.utv" : ""), open, theme, reduceMotion);
+            var card = new AlbumSleeve(project?.Name ?? (demo ? "UTvTU.utv" : ""), open, reduceMotion);
             card.ZIndex = count - i;
             Children.Add(card);
         }
@@ -107,7 +108,7 @@ internal sealed class AlbumSleeve : Grid {
     int generation;
     internal double Extension => slide.X;
 
-    internal AlbumSleeve(string file, Action? open, ControlTheme theme, bool reduceMotion) {
+    internal AlbumSleeve(string file, Action? open, bool reduceMotion) {
         reduced = reduceMotion;
         RenderTransformOrigin = RelativePoint.Center;
         RenderTransform = pose;
@@ -154,7 +155,7 @@ internal sealed class AlbumSleeve : Grid {
         });
         jacket.Child = face;
         Children.Add(jacket);
-        var button = ActionButton(theme, file, new Panel(), 300, 300, open, radius: 0, plain: true);
+        var button = ActionButton(file, new Panel(), 300, 300, open, radius: 0, kind: ButtonKind.Album);
         Children.Add(button);
         var light = new RadialGradientBrush {
             RadiusX = new RelativeScalar(.62, RelativeUnit.Relative),

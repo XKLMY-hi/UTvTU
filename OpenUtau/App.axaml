@@ -34,6 +34,7 @@
       </ResourceDictionary.ThemeDictionaries>
       <ResourceDictionary.MergedDictionaries>
         <ResourceInclude Source="avares://UTvTU.Next/Palette.axaml"/>
+        <ResourceInclude Source="avares://UTvTU.Next/Controls/Buttons.axaml"/>
         <ResourceInclude Source="/Theming/Md3Tokens.axaml"/>
         <ResourceInclude Source="/Colors/Brushes.axaml"/>
         <ResourceInclude Source="/Themes/Plus.Resources.axaml"/>

@@ -16,6 +16,7 @@ namespace OpenUtau.App.ViewModels {
     public class ThemeEditorViewModel : ViewModelBase {
 
         private readonly string customThemePath;
+        private readonly System.Collections.Generic.Dictionary<string, string>? nextColors;
 
         private readonly string Name;
         [Reactive] public bool IsDarkMode { get; set; }
@@ -70,6 +71,7 @@ namespace OpenUtau.App.ViewModels {
                 Log.Error(e, $"Failed to parse yaml in {customThemePath}");
             }
 
+            nextColors = themeYaml.NextColorsV1;
             Name = themeYaml.Name;
             IsDarkMode = themeYaml.IsDarkMode;
             BackgroundColor = Color.Parse(themeYaml.BackgroundColor);
@@ -231,6 +233,7 @@ namespace OpenUtau.App.ViewModels {
         public void Save() {
             var themeYaml = new CustomTheme.ThemeYaml {
                 Name = Name,
+                NextColorsV1 = nextColors,
                 IsDarkMode = IsDarkMode,
                 BackgroundColor = BackgroundColor.ToString(),
                 BackgroundColorPointerOver = BackgroundColorPointerOver.ToString(),

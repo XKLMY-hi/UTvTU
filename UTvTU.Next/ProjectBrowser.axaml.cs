@@ -7,20 +7,19 @@ using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
-using static UTvTU.Next.LaunchControls;
+using UTvTU.Next.Controls;
+using static UTvTU.Next.Controls.NextControls;
 
 namespace UTvTU.Next;
 
 public partial class ProjectBrowser : UserControl {
     StartPage? model;
-    ControlTheme theme = null!;
     internal Button SearchButton { get; private set; } = null!;
 
     public ProjectBrowser() => InitializeComponent();
 
-    internal void Bind(StartPage page, ControlTheme actionTheme) {
+    internal void Bind(StartPage page) {
         model = page;
-        theme = actionTheme;
         var t = page.Text;
         StartTitle.Text = t("welcome.start");
         SearchBox.PlaceholderText = t("welcome.search.placeholder");
@@ -28,7 +27,7 @@ public partial class ProjectBrowser : UserControl {
             var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
             panel.Children.Add(Glyph(icon, size, size, "Next.OnPrimary"));
             panel.Children.Add(Label(title, 17, FontWeight.Bold, "Next.OnPrimary"));
-            var button = ActionButton(theme, title, panel, double.NaN, 50, action, radius: 13, primary: true);
+            var button = ActionButton(title, panel, double.NaN, 50, action, radius: 13, kind: ButtonKind.Primary);
             Grid.SetColumn(button, Primary.Children.Count);
             Primary.Children.Add(button);
         }
@@ -36,13 +35,13 @@ public partial class ProjectBrowser : UserControl {
         Add(t("next.open"), Artwork.FolderOpen, 19, page.Open);
         if (page.Recovery is { } path) {
             var text = t("next.restore");
-            var button = ActionButton(theme, text, Label(text, 13, FontWeight.Bold), 176, 32, () => page.Load(path));
+            var button = ActionButton(text, Label(text, 13, FontWeight.Bold), 176, 32, () => page.Load(path));
             ToolTip.SetTip(button, path);
             RestoreSlot.Content = button;
         }
         bool empty = page.Projects.Count == 0;
         RecentTitle.Text = t(empty ? "next.demo" : "welcome.recent");
-        SearchButton = ActionButton(theme, t("welcome.search.placeholder"), Glyph(Artwork.Search, 17, 17, "Next.Muted"),
+        SearchButton = ActionButton(t("welcome.search.placeholder"), Glyph(Artwork.Search, 17, 17, "Next.Muted"),
             36, 36, () => { if (SearchBox.IsVisible) HideSearch(); else ShowSearch(); });
         Grid.SetColumn(SearchButton, 2);
         RecentHeader.Children.Add(SearchButton);
@@ -52,7 +51,7 @@ public partial class ProjectBrowser : UserControl {
             var entry = new StackPanel { Spacing = 5 };
             entry.Children.Add(Label("UTvTU.utv", 15, FontWeight.Bold));
             entry.Children.Add(Label(t("next.demoHint"), 12, ink: "Next.Muted"));
-            DemoSlot.Content = ActionButton(theme, "UTvTU.utv", entry, double.NaN, 78, page.Demo, radius: 15);
+            DemoSlot.Content = ActionButton("UTvTU.utv", entry, double.NaN, 78, page.Demo, radius: 15);
             return;
         }
         // Reserve only the available space below the fixed actions.
@@ -74,7 +73,7 @@ public partial class ProjectBrowser : UserControl {
             Grid.SetColumn(date, 1);
             label.Children.Add(date);
             var row = new Grid { Height = 65, ColumnDefinitions = new ColumnDefinitions("*,48") };
-            var open = ActionButton(theme, item.Name, label, double.NaN, 65, () => p.Load(item.Path), radius: 15, plain: true);
+            var open = ActionButton(item.Name, label, double.NaN, 65, () => p.Load(item.Path), radius: 15, kind: ButtonKind.Plain);
             open.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             ToolTip.SetTip(open, item.Path);
             row.Children.Add(open);
@@ -82,7 +81,7 @@ public partial class ProjectBrowser : UserControl {
             var copy = new MenuItem { Header = p.Text("next.copy") };
             copy.Click += async (_, _) => { if (TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard) await clipboard.SetTextAsync(item.Path); };
             menu.Items.Add(copy);
-            var more = ActionButton(theme, p.Text("welcome.quicklinks"), Glyph(Artwork.Ellipsis, 18, 18, "Next.Muted"),
+            var more = ActionButton(p.Text("welcome.quicklinks"), Glyph(Artwork.Ellipsis, 18, 18, "Next.Muted"),
                 36, 36, () => menu.Open(row));
             Grid.SetColumn(more, 1);
             row.Children.Add(more);

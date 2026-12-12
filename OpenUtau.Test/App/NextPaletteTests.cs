@@ -1,0 +1,114 @@
+using System;
+using System.IO;
+using System.Linq;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Media;
+using Avalonia.Styling;
+using OpenUtau.App.ViewModels;
+using OpenUtau.Colors;
+using OpenUtau.Core;
+using UTvTU.Next;
+using UTvTU.Next.Theming;
+using UTvTU.Next.Controls;
+using Avalonia.VisualTree;
+using Xunit;
+
+namespace OpenUtau.Test.App;
+
+[Collection("Theme")]
+public class NextPaletteTests {
+    [Fact]
+    public void NextDoesNotDependOnLegacyUiOrDocumentSingletons() {
+        var references = typeof(LaunchWindow).Assembly.GetReferencedAssemblies().Select(r => r.Name);
+        Assert.DoesNotContain(references, name => name is "OpenUtau" or "OpenUtau.Core" or "UTvTU.DawUI" or "SukiUI");
+    }
+
+    [AvaloniaFact]
+    public void ActionTemplateWorksOutsideLaunchWindow() {
+        var action = NextControls.ActionButton("Save", NextControls.Label("Save", 14), 100, 36, () => { },
+            kind: ButtonKind.Primary);
+        var window = new Window { Content = action, RequestedThemeVariant = ThemeVariant.Dark };
+        try {
+            window.Show();
+            window.UpdateLayout();
+            var panel = action.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "Panel");
+            Assert.Same(action.Brush(NextColor.Primary), panel.Background);
+            window.RequestedThemeVariant = ThemeVariant.Light;
+            Assert.Same(action.Brush(NextColor.Primary), panel.Background);
+        } finally {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void EveryRoleHasBothVariantsAndAllowsAnOverride() {
+        var roles = Enum.GetValues<NextColor>();
+        var colors = roles.ToDictionary(r => r.ToString(), _ => "#123456");
+        var dict = new ResourceDictionary();
+        Assert.Empty(NextPalette.ApplyOverrides(dict, colors));
+        foreach (var role in roles) {
+            var key = NextPalette.Key(role);
+            Assert.IsAssignableFrom<ISolidColorBrush>(dict[key]);
+            foreach (var variant in new[] { ThemeVariant.Light, ThemeVariant.Dark }) {
+                Assert.True(Application.Current!.Resources.TryGetResource(key, variant, out var brush), key);
+                Assert.IsAssignableFrom<ISolidColorBrush>(brush);
+            }
+        }
+    }
+
+    [AvaloniaFact]
+    public void WindowAndDrawingShareOverridesAndFallback() {
+        var yaml = Yaml.DefaultDeserializer.Deserialize<CustomTheme.ThemeYaml>("""
+            name: Test
+            is_dark_mode: true
+            next_colors_v1:
+              Surface: '#123456'
+              Ink: broken
+              IsDarkMode: '#ABABAB'
+              999: '#121212'
+            """);
+        var dict = CustomTheme.BuildPalette(yaml);
+        Assert.True((bool)dict["IsDarkMode"]!);
+        Assert.False(dict.ContainsKey("Next.999"));
+        Assert.False(dict.ContainsKey("Next.Ink"));
+        var variant = new ThemeVariant("Test.Next", ThemeVariant.Dark);
+        var root = Application.Current!.Resources;
+        root.ThemeDictionaries.Add(variant, dict);
+        var window = new LaunchWindow { RequestedThemeVariant = variant };
+        try {
+            window.Show();
+            Assert.Equal(Color.Parse("#123456"), ((ISolidColorBrush)window.Surface.Background!).Color);
+            Assert.Same(window.Surface.Background, window.Brush(NextColor.Surface));
+            Assert.Equal(Color.Parse("#F2F2F3"), ((ISolidColorBrush)window.Brush(NextColor.Ink)).Color);
+            window.RequestedThemeVariant = ThemeVariant.Light;
+            Assert.Equal(Color.Parse("#DFE0E1"), ((ISolidColorBrush)window.Surface.Background!).Color);
+        } finally {
+            window.Close();
+            root.ThemeDictionaries.Remove(variant);
+        }
+    }
+
+    [AvaloniaFact]
+    public void ExistingEditorPreservesOverridesIncludingFutureRoles() {
+        var path = Path.GetTempFileName();
+        var app = Application.Current!;
+        var previous = app.RequestedThemeVariant;
+        var resources = app.Resources.ToArray();
+        try {
+            File.WriteAllText(path, "name: Test\nnext_colors_v1:\n  FutureRole: '#123456'\n");
+            new ThemeEditorViewModel(path).Save();
+            var saved = Yaml.DefaultDeserializer.Deserialize<CustomTheme.ThemeYaml>(File.ReadAllText(path));
+            Assert.Equal("#123456", saved.NextColorsV1!["FutureRole"]);
+        } finally {
+            File.Delete(path);
+            foreach (var key in app.Resources.Keys.Except(resources.Select(r => r.Key)).ToArray()) {
+                app.Resources.Remove(key);
+            }
+            foreach (var item in resources) app.Resources[item.Key] = item.Value;
+            app.RequestedThemeVariant = previous;
+            OpenUtau.App.ThemeManager.RefreshProjection();
+        }
+    }
+}

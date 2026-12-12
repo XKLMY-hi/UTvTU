@@ -1,6 +1,8 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <ResourceDictionary.ThemeDictionaries>
     <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="Next.Selection" Color="#BCD2E1"/>
+      <SolidColorBrush x:Key="Next.Warning" Color="#A83C3C"/>
       <SolidColorBrush x:Key="Next.StudioBase" Color="#E7E7E7"/>
       <SolidColorBrush x:Key="Next.StudioPanel" Color="#F4F4F4"/>
       <SolidColorBrush x:Key="Next.StudioCanvas" Color="#EFEFEF"/>
@@ -26,6 +28,8 @@
       <SolidColorBrush x:Key="Next.Back" Color="#D7D7D4"/>
     </ResourceDictionary>
     <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="Next.Selection" Color="#AEBFCC"/>
+      <SolidColorBrush x:Key="Next.Warning" Color="#C77878"/>
       <SolidColorBrush x:Key="Next.StudioBase" Color="#242424"/>
       <SolidColorBrush x:Key="Next.StudioPanel" Color="#2D2D2D"/>
       <SolidColorBrush x:Key="Next.StudioCanvas" Color="#292929"/>

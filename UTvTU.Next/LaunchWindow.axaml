@@ -6,48 +6,7 @@
         FontFamily="avares://OpenUtau/Assets/Fonts/#HarmonyOS Sans SC">
   <Window.Resources>
     <ResourceDictionary>
-      <ResourceDictionary.MergedDictionaries>
-        <ResourceInclude Source="avares://UTvTU.Next/Palette.axaml"/>
-      </ResourceDictionary.MergedDictionaries>
       <SolidColorBrush x:Key="Next.Vinyl" Color="#232323"/>
-      <ControlTheme x:Key="ActionTheme" TargetType="Button">
-        <Setter Property="Template">
-          <ControlTemplate>
-            <Border Name="Panel" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"
-                    Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
-              <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Stretch"
-                                VerticalAlignment="Center" HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"/>
-            </Border>
-          </ControlTemplate>
-        </Setter>
-        <Style Selector="^:pointerover /template/ Border#Panel">
-          <Setter Property="Background" Value="{DynamicResource Next.Hover}"/>
-        </Style>
-        <Style Selector="^:pressed /template/ Border#Panel">
-          <Setter Property="Background" Value="{DynamicResource Next.Down}"/>
-        </Style>
-        <Style Selector="^.primary:pointerover /template/ Border#Panel">
-          <Setter Property="Background" Value="{DynamicResource Next.PrimaryHover}"/>
-        </Style>
-        <Style Selector="^.primary:pressed /template/ Border#Panel">
-          <Setter Property="Background" Value="{DynamicResource Next.PrimaryDown}"/>
-        </Style>
-        <Style Selector="^:focus-visible /template/ Border#Panel">
-          <Setter Property="BoxShadow" Value="0 0 0 2 #FFFFFF, 0 0 0 3 #171717"/>
-        </Style>
-      </ControlTheme>
-      <ControlTheme x:Key="AlbumTheme" TargetType="Button">
-        <Setter Property="Template">
-          <ControlTemplate>
-            <Border Name="Sleeve" Background="Transparent">
-              <ContentPresenter Content="{TemplateBinding Content}"/>
-            </Border>
-          </ControlTemplate>
-        </Setter>
-        <Style Selector="^:focus-visible /template/ Border#Sleeve">
-          <Setter Property="BoxShadow" Value="0 0 0 2 #FFFFFF, 0 0 0 3 #171717"/>
-        </Style>
-      </ControlTheme>
     </ResourceDictionary>
   </Window.Resources>
   <Border Name="Frame" CornerRadius="8">
