@@ -256,6 +256,8 @@ namespace OpenUtau.App.Views {
             var files = await FilePicker.OpenFilesAboutProject(
                 this, "menu.file.open",
                 FilePicker.ProjectFiles,
+                FilePicker.UTV,
+                FilePicker.USTXP,
                 FilePicker.USTX,
                 FilePicker.VSQX,
                 FilePicker.UST,
@@ -414,6 +416,8 @@ namespace OpenUtau.App.Views {
             var files = await FilePicker.OpenFilesAboutProject(
                 this, "menu.file.open",
                 FilePicker.ProjectFiles,
+                FilePicker.UTV,
+                FilePicker.USTXP,
                 FilePicker.USTX,
                 FilePicker.VSQX,
                 FilePicker.UST,
@@ -602,6 +606,8 @@ namespace OpenUtau.App.Views {
             var files = await FilePicker.OpenFilesAboutProject(
                 this, "menu.file.importtracks",
                 FilePicker.ProjectFiles,
+                FilePicker.UTV,
+                FilePicker.USTXP,
                 FilePicker.USTX,
                 FilePicker.VSQX,
                 FilePicker.UST,

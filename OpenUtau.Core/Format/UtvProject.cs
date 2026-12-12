@@ -134,6 +134,8 @@ namespace OpenUtau.Core.Format {
                 bool overwrite,Action? beforePublish = null) {
             path = Path.GetFullPath(path);
             if (File.Exists(path) && !overwrite) throw new IOException("Project already exists.");
+            if (File.Exists(path+"-journal") || File.Exists(path+"-wal"))
+                throw new IOException("This project has a pending SQLite transaction. Open it before replacing it.");
             var (body,audio) = files.TryGetValue(project,out var previous)
                 ? Snapshot(previous,project,allowPartialHistory)
                 : NewSnapshot(project,null,allowPartialHistory);
@@ -478,9 +480,9 @@ namespace OpenUtau.Core.Format {
 
         public static UProject OpenCopy(string file) {
             if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("UTV requires Windows SQLite.");
-            // SQLite may need to roll back an interrupted recovery transaction before reading.
-            bool interrupted = Path.GetFileName(file).StartsWith(".recovery-",StringComparison.OrdinalIgnoreCase)
-                && File.Exists(file+"-journal");
+            // Both named projects and recovery logs may have a hot rollback journal.
+            // Let SQLite decide whether rollback is required, without creating a missing file.
+            bool interrupted = File.Exists(file+"-journal");
             using var db = new Database(file, interrupted ? 2 : 1);
             db.Run("PRAGMA trusted_schema=OFF");
             db.Run("BEGIN");

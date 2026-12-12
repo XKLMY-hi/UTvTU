@@ -103,6 +103,32 @@ namespace OpenUtau.Test.App {
         }
 
         [Fact]
+        public void NamedUtvReopensAfterInterruptedSqliteWrite() {
+            var manager = DocManager.Inst;
+            var p = OpenUtau.Core.Format.Ustx.Create();
+            manager.ExecuteCmd(new LoadProjectNotification(p));
+            string path = Path.Combine(directory,"song.utv");
+            string interrupted = Path.Combine(directory,"interrupted.utv");
+            manager.ExecuteCmd(new SaveProjectNotification(path));
+            // Capture the on-disk state after dirty pages spill, before COMMIT.
+            // The working database itself rolls back on disposal.
+            using (var db = new UtvProject.Database(path,2)) {
+                db.Run("PRAGMA cache_size=1");
+                db.Run("BEGIN IMMEDIATE");
+                db.Run("UPDATE revision SET body=zeroblob(1048576)");
+                File.Copy(path,interrupted);
+                File.Copy(path+"-journal",interrupted+"-journal");
+            }
+            Assert.True(new FileInfo(interrupted).Length > new FileInfo(path).Length);
+            Assert.Throws<IOException>(() => UtvProject.SaveAs(interrupted,p,false,true));
+            var restored = UtvProject.OpenCopy(interrupted);
+            Assert.Equal(interrupted,restored.FilePath);
+            Assert.Single(restored.tracks);
+            Assert.False(File.Exists(interrupted+"-journal"));
+            Assert.Equal(new FileInfo(path).Length,new FileInfo(interrupted).Length);
+        }
+
+        [Fact]
         public void NamedUtvPublishesMediaBeforeManifestAndPreservesOldFilesOnFailure() {
             var manager = DocManager.Inst;
             var p = OpenUtau.Core.Format.Ustx.Create();
