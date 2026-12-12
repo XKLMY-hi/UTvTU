@@ -18,6 +18,43 @@ namespace OpenUtau.Test.App;
 [Collection("Theme")]
 public class NextLaunchTests {
     [AvaloniaFact]
+    public async System.Threading.Tasks.Task TokenStaysAtItsOwnSizeUntilWelcomeHasRendered() {
+        var token = new LaunchWindow();
+        var welcome = new LaunchWindow();
+        try {
+            token.Show();
+            double progress = 0;
+            foreach (int i in new[] { 0, 1, 2, 3 }) {
+                token.SetStage(i, "stage " + i);
+                Assert.True(token.Progress.Width > progress);
+                progress = token.Progress.Width;
+            }
+            welcome.Present(new StartPage(Array.Empty<RecentProject>(), "NEXT", null, k => k,
+                () => { }, () => { }, _ => { }, () => { }, _ => { }, () => { }), false, token);
+            Assert.False(welcome.IsVisible);
+            Assert.False(welcome.Loading.IsVisible);
+            Assert.True(welcome.Welcome.IsVisible);
+            Assert.True(welcome.Width > token.Width);
+            welcome.Show();
+            NextStartup.RetireAfterFirstFrame(token, welcome);
+            Assert.True(token.IsVisible);
+            Assert.Equal(444, token.Width);
+            Assert.Equal(175, token.Height);
+            for (int i = 0; i < 40 && token.IsVisible; i++) {
+                await System.Threading.Tasks.Task.Delay(25);
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                Dispatcher.UIThread.RunJobs();
+            }
+            Assert.False(token.IsVisible);
+            Assert.True(welcome.IsVisible);
+            Assert.NotEmpty(welcome.Albums.Children);
+        } finally {
+            welcome.Close();
+            if (token.IsVisible) token.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async System.Threading.Tasks.Task AnimatedWindowReachesTheSameFinalLayout() {
         var window = new LaunchWindow();
         try {

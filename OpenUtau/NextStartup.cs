@@ -12,6 +12,7 @@ using OpenUtau.App.Views;
 using OpenUtau.Classic;
 using OpenUtau.Core;
 using OpenUtau.Core.Util;
+using OpenUtau.Core.Vst;
 using Serilog;
 using UTvTU.Next;
 
@@ -20,7 +21,8 @@ namespace OpenUtau.App;
 // The only bridge between the new launch surface and the existing application.
 internal sealed class NextStartup {
     readonly IClassicDesktopStyleApplicationLifetime desktop;
-    readonly LaunchWindow window = new();
+    LaunchWindow window = new();
+    readonly CancellationTokenSource startup = new();
     bool busy;
 
     public NextStartup(IClassicDesktopStyleApplicationLifetime desktop) {
@@ -28,33 +30,59 @@ internal sealed class NextStartup {
         using var icon = AssetLoader.Open(new Uri("avares://OpenUtau/Assets/brand/utvtu.ico"));
         window.Icon = new WindowIcon(icon);
         window.Opened += Start;
+        window.Closed += (_, _) => startup.Cancel();
         desktop.MainWindow = window;
     }
 
-    internal static Task Initialize(Action<int>? stage = null) {
+    // Hold each visible stage only for the portion its work has not already consumed.
+    internal static async Task Initialize(Action<int>? stage = null, CancellationToken token = default) {
         var thread = Thread.CurrentThread;
         var scheduler = TaskScheduler.FromCurrentSynchronizationContext();
-        return Task.Run(() => {
-            ToolsManager.Inst.Initialize();
-            stage?.Invoke(1);
+        async Task Run(int index, int minimumMs, Func<Task> work) {
+            token.ThrowIfCancellationRequested();
+            stage?.Invoke(index);
+            var minimum = stage == null ? Task.CompletedTask : Task.Delay(minimumMs, token);
+            await Task.WhenAll(work(), minimum);
+        }
+
+        await Run(0, 450, () => Task.Run(() => ToolsManager.Inst.Initialize(), token));
+        await Run(1, 450, () => Task.Run(() => {
             SingerManager.Inst.Initialize();
             DocManager.Inst.Initialize(thread, scheduler, asyncPhraseBuilds: true);
             DocManager.Inst.PostOnUIThread = action => Dispatcher.UIThread.Post(action);
-            stage?.Invoke(2);
             InitAudio();
+        }, token));
+        await Run(2, 550, async () => {
+            try {
+                await VstPluginRegistry.Inst.RefreshAtStartupAsync(token);
+            } catch (Exception e) when (e is not OperationCanceledException) {
+                Log.Warning(e, "VST startup check failed; continuing with cached plugins.");
+            }
+        });
+        await Run(3, 300, () => Task.CompletedTask);
+    }
+
+    // Keep the last token frame behind the destination until its first render has completed.
+    internal static void RetireAfterFirstFrame(Window token, Window destination) {
+        void Retire(object? sender, EventArgs args) {
+            destination.Closed -= Retire;
+            if (token.IsVisible) token.Close();
+        }
+        destination.Closed += Retire;
+        destination.RequestAnimationFrame(_ => {
+            if (destination.IsVisible) destination.RequestAnimationFrame(_ => Retire(null, EventArgs.Empty));
+            else Retire(null, EventArgs.Empty);
         });
     }
 
     async void Start(object? sender, EventArgs args) {
         window.Opened -= Start;
         try {
-            void Stage(int index) => window.SetStage(index, ThemeManager.GetString("next.loading" + index));
-            Stage(0);
-            await Initialize(index => Dispatcher.UIThread.Post(() => Stage(index)));
+            await Initialize(index => window.SetStage(index, ThemeManager.GetString("next.loading" + index)), startup.Token);
             if (!window.IsVisible) return;
             var arguments = Environment.GetCommandLineArgs();
             if (arguments.Length == 2 && File.Exists(arguments[1])) {
-                Enter(new[] { arguments[1] });
+                Enter(new[] { arguments[1] }, fromToken: true);
                 return;
             }
             var prefs = Preferences.Default;
@@ -68,12 +96,19 @@ internal sealed class NextStartup {
                     ? ThemeManager.GetString(days == 0 ? "next.today" : "next.yesterday") + date.ToString(" HH:mm")
                     : date.ToString("yyyy-MM-dd");
             }
-            window.Present(new StartPage(recent.Select(i => new RecentProject(i.Name, i.PathName,
+            var token = window;
+            var welcome = new LaunchWindow { Icon = token.Icon };
+            welcome.Present(new StartPage(recent.Select(i => new RecentProject(i.Name, i.PathName,
                 DisplayDate(i.LastWriteTime))).ToArray(), PlusInfo.VersionString,
                 File.Exists(prefs.RecoveryPath) ? prefs.RecoveryPath : null,
                 ThemeManager.GetString, () => Enter(), Pick, path => Enter(new[] { path }),
                 () => Enter(legacyWelcome: true), paths => Enter(paths, drop: true),
-                () => Enter(demo: true)), prefs.ReduceMotion);
+                () => Enter(demo: true)), prefs.ReduceMotion, token);
+            welcome.Show();
+            desktop.MainWindow = window = welcome;
+            RetireAfterFirstFrame(token, welcome);
+        } catch (OperationCanceledException) when (startup.IsCancellationRequested) {
+            return;
         } catch (Exception error) {
             Log.Error(error, "NEXT startup failed");
             if (window.IsVisible) {
@@ -121,7 +156,7 @@ internal sealed class NextStartup {
         if (paths is { Length: > 0 }) Enter(paths);
     }
 
-    async void Enter(string[]? paths = null, bool legacyWelcome = false, bool drop = false, bool demo = false) {
+    async void Enter(string[]? paths = null, bool legacyWelcome = false, bool drop = false, bool demo = false, bool fromToken = false) {
         if (busy || !window.IsVisible) return;
         busy = true;
         try {
@@ -131,7 +166,8 @@ internal sealed class NextStartup {
             editor.Show();
             desktop.MainWindow = editor;
             LoadingWindow.InitializeLoadingWindow();
-            window.Close();
+            if (fromToken) RetireAfterFirstFrame(window, editor);
+            else window.Close();
             if (demo) {
                 var project = CreateDemo();
                 project.ValidateFull();

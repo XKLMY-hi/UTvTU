@@ -958,7 +958,8 @@ General
   <system:String x:Key="welcome.start">Start</system:String>
   <system:String x:Key="next.loading0">Starting…</system:String>
   <system:String x:Key="next.loading1">Loading singers…</system:String>
-  <system:String x:Key="next.loading2">Preparing workspace…</system:String>
+  <system:String x:Key="next.loading2">Checking VST plug-ins…</system:String>
+  <system:String x:Key="next.loading3">Preparing workspace…</system:String>
   <system:String x:Key="next.demo">Demo project</system:String>
   <system:String x:Key="next.demoHint">Open a melody and try editing notes</system:String>
   <system:String x:Key="next.open">Open project…</system:String>

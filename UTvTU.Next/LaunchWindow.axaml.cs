@@ -40,7 +40,7 @@ public partial class LaunchWindow : Window {
     public void SetStage(int index, string message) {
         if (page != null) return;
         Symbol.Data = Geometry.Parse(index switch { 0 => Artwork.Music, 1 => Artwork.Activity, _ => Artwork.Drum });
-        Progress.Width = index switch { 0 => 48, 1 => 100, _ => 200 };
+        Progress.Width = index switch { 0 => 48, 1 => 100, 2 => 154, _ => 200 };
         Status.Text = message;
     }
 
@@ -50,14 +50,18 @@ public partial class LaunchWindow : Window {
         if (scale != 1) item.RenderTransform = new ScaleTransform(scale, scale);
     }
 
-    public void Present(StartPage model, bool reduceMotion) {
+    public void Present(StartPage model, bool reduceMotion, LaunchWindow? token = null) {
         if (page != null) throw new InvalidOperationException("Launch already completed.");
         page = model;
         BuildActions(model);
-        var area = Screens.ScreenFromWindow(this)?.WorkingArea;
+        // Size the hidden destination on the token's monitor before its first native frame.
+        var source = token ?? this;
+        var area = source.Screens.ScreenFromWindow(source)?.WorkingArea;
+        var scaling = source.RenderScaling;
         double scale = area is { } screen
-            ? Math.Min(1, Math.Min(screen.Width / (1200 * RenderScaling), screen.Height / (750 * RenderScaling))) : 1;
-        var center = Position + PixelPoint.FromPoint(new Point(222, 87.5), RenderScaling);
+            ? Math.Min(1, Math.Min(screen.Width / (1200 * scaling), screen.Height / (750 * scaling))) : 1;
+        var center = source.Position + PixelPoint.FromPoint(new Point(222, 87.5), scaling);
+        WindowStartupLocation = WindowStartupLocation.Manual;
         Loading.IsVisible = false;
         Surface.Background = Brush.Parse("#D9D9D9");
         CanResize = true;
@@ -65,13 +69,15 @@ public partial class LaunchWindow : Window {
         MinHeight = Math.Min(540, 750 * scale);
         Width = 1200 * scale;
         Height = 750 * scale;
-        Position = new PixelPoint(center.X - (int)Math.Round(Width * RenderScaling / 2),
-            center.Y - (int)Math.Round(Height * RenderScaling / 2));
+        Position = new PixelPoint(center.X - (int)Math.Round(Width * scaling / 2),
+            center.Y - (int)Math.Round(Height * scaling / 2));
         Welcome.IsVisible = true;
         UpdateFrame();
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DropEvent, OnDrop);
-        Albums.ShowProjects(model, (ControlTheme)Resources["AlbumTheme"]!, reduceMotion);
+        void StartDeck() => Albums.ShowProjects(model, (ControlTheme)Resources["AlbumTheme"]!, reduceMotion);
+        if (IsVisible) StartDeck();
+        else Opened += (_, _) => StartDeck();
     }
 
     void BodyChanged(object? sender, SizeChangedEventArgs e) {
