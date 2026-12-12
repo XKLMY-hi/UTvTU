@@ -175,6 +175,29 @@ public class NextEditorTests : IDisposable {
         }
     }
 
+    [AvaloniaFact]
+    public async Task ToolsOpenInNextWindowsWithoutReplacingTheEditor() {
+        var host = new NextEditorHost(null, false);
+        var window = host.Window;
+        window.Show();
+        try {
+            foreach (var name in new[] { "render", "singers", "preferences" }) {
+                host.OpenTool(name);
+                Dispatcher.UIThread.RunJobs();
+                var tool = Assert.IsAssignableFrom<NextToolWindow>(Assert.Single(window.OwnedWindows));
+                Assert.Same(window, tool.Owner);
+                Assert.NotNull(tool.Content);
+                tool.Close();
+                await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+                Assert.Empty(window.OwnedWindows);
+                Assert.True(window.IsVisible);
+            }
+        } finally {
+            foreach (var dialog in window.OwnedWindows.ToArray()) dialog.Close();
+            window.Close();
+        }
+    }
+
     public void Dispose() {
         doc.ExecuteCmd(new LoadProjectNotification(before));
         doc.Recovered = recovered;

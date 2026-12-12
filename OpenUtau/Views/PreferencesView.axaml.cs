@@ -102,7 +102,8 @@ namespace OpenUtau.App.Views {
         }
 
         private PreferencesViewModel? ViewModel => DataContext as PreferencesViewModel;
-        private Window? HostWindow => Host as Window;
+        internal NextSettingsWindow? NextHost { get; set; }
+        private Window? HostWindow => (Window?)Host ?? NextHost;
 
         /// <summary>打开时定位到音频页（稿子的默认页）。</summary>
         public void ShowDefaultPage() {
@@ -183,7 +184,10 @@ namespace OpenUtau.App.Views {
         }
 
         // ── 底部操作条 ───────────────────────────────────────────
-        private void OnResetAll(object? sender, RoutedEventArgs e) => Host?.ResetAllPreferences();
+        private async void OnResetAll(object? sender, RoutedEventArgs e) {
+            if (NextHost != null) await NextHost.ResetAsync();
+            else Host?.ResetAllPreferences();
+        }
 
         /// <summary>关闭：落盘 + 重套主题/颜色池，然后退出偏好页。</summary>
         private void OnCloseClicked(object? sender, RoutedEventArgs e) {
@@ -193,7 +197,8 @@ namespace OpenUtau.App.Views {
                     new IOException("Preferences could not be persisted."))));
                 return;
             }
-            Host?.HidePreferences();
+            if (NextHost != null) NextHost.Close();
+            else Host?.HidePreferences();
         }
 
         private static bool ApplyPreferences() {
@@ -227,11 +232,11 @@ namespace OpenUtau.App.Views {
         private void OnResetSamplesPath(object? sender, RoutedEventArgs e) => ViewModel!.SetSamplesPath(string.Empty);
 
         private async void OnChangeSingerFolder(object? sender, RoutedEventArgs e) {
-            if (Host == null) {
+            if (HostWindow == null) {
                 return;
             }
             var session = ViewModel;
-            string? path = await Host.PickFolder(ThemeManager.GetString("prefs.paths.addlsinger"));
+            string? path = await FilePicker.OpenFolderAboutSinger(HostWindow, ThemeManager.GetString("prefs.paths.addlsinger"));
             if (!ReferenceEquals(session, ViewModel) || session?.IsDisposed != false) return;
             if (!string.IsNullOrEmpty(path) && Directory.Exists(path)) {
                 ViewModel!.SetAddlSingersPath(path!);
@@ -239,11 +244,11 @@ namespace OpenUtau.App.Views {
         }
 
         private async void OnChangeSamplesFolder(object? sender, RoutedEventArgs e) {
-            if (Host == null) {
+            if (HostWindow == null) {
                 return;
             }
             var session = ViewModel;
-            string? path = await Host.PickFolder(ThemeManager.GetString("prefs.paths.samples"));
+            string? path = await FilePicker.OpenFolderAboutSinger(HostWindow, ThemeManager.GetString("prefs.paths.samples"));
             if (!ReferenceEquals(session, ViewModel) || session?.IsDisposed != false) return;
             if (!string.IsNullOrEmpty(path) && Directory.Exists(path)) {
                 ViewModel!.SetSamplesPath(path!);
@@ -251,11 +256,11 @@ namespace OpenUtau.App.Views {
         }
 
         private async void OnReloadSingers(object? sender, RoutedEventArgs e) {
-            if (Host == null || LoadingWindow.IsLoading()) {
+            if (HostWindow == null || LoadingWindow.IsLoading()) {
                 return;
             }
             var session = ViewModel;
-            LoadingWindow.BeginLoading(Host);
+            LoadingWindow.BeginLoading(HostWindow);
             try {
                 await Task.Run(() => SingerManager.Inst.SearchAllSingers());
                 if (ReferenceEquals(session, ViewModel) && session?.IsDisposed == false) {

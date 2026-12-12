@@ -28,6 +28,17 @@ public partial class EditorWindow : Window {
     public Action<EditorPage, int?>? Navigate { get; set; }
     public Action<int, int>? CreatePart { get; set; }
     public Action? FinishInput { get; set; }
+    public Action? OpenSingers { get; set; }
+
+    public void AddTool(string key, Action open, bool primary = false) {
+        var title = text(key);
+        var label = Label(title, 13, FontWeight.SemiBold, primary ? "Next.OnPrimary" : "Next.Ink");
+        Tools.Children.Add(ActionButton(title, label, 90, 32, () => {
+            if (busy) return;
+            FinishInput?.Invoke();
+            open();
+        }, 9, primary ? ButtonKind.Primary : ButtonKind.Standard));
+    }
     string caption = "";
     double scale = .065;
 
@@ -40,6 +51,10 @@ public partial class EditorWindow : Window {
         parts = new ArrangementLayer(session, false);
         Ruler.Content = bars;
         Lanes.Children.Insert(0, parts);
+        AddHandler(KeyDownEvent, (_, e) => {
+            if (CurrentPage == EditorPage.Piano && e.Key == Key.Space)
+                Dispatcher.UIThread.Post(() => { if (IsVisible) Tick(); });
+        }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         Lanes.DoubleTapped += (_, e) => {
             if (busy || CurrentPage != EditorPage.Arrangement) return;
             var at = e.GetPosition(Lanes);

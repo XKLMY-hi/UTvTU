@@ -545,7 +545,9 @@ namespace OpenUtau.App.Controls {
         }
 
         async void OnMenuSingers(object sender, RoutedEventArgs args) {
-            if (MainWindow != null) {
+            if (RootWindow is UTvTU.Next.Editor.EditorWindow next) {
+                next.OpenSingers?.Invoke();
+            } else if (MainWindow != null) {
                 await MainWindow.OpenSingersWindowAsync();
             }
             RootWindow.Activate();
@@ -1577,7 +1579,9 @@ namespace OpenUtau.App.Controls {
                         if (Preferences.Default.OtoEditor == 1 && !string.IsNullOrEmpty(Preferences.Default.VLabelerPath)) {
                             Integrations.VLabelerClient.Inst.GotoOto(singer, hitAliasInfo.phoneme.oto);
                         } else {
-                            if (MainWindow != null) {
+                            if (RootWindow is UTvTU.Next.Editor.EditorWindow next) {
+                                next.OpenSingers?.Invoke();
+                            } else if (MainWindow != null) {
                                 await MainWindow.OpenSingersWindowAsync();
                             }
                             RootWindow.Activate();

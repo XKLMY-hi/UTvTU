@@ -4,6 +4,7 @@ using System.Linq;
 using OpenUtau.App.Controls;
 using OpenUtau.App.Editing;
 using OpenUtau.App.ViewModels;
+using OpenUtau.App.Views;
 using OpenUtau.Core.Ustx;
 using System.Threading.Tasks;
 using Avalonia.Threading;
@@ -31,6 +32,10 @@ internal sealed class NextEditorHost : ICmdSubscriber {
         previousRecovery = doc.EnableUtvRecovery;
         session.Load(paths, demo);
         Window = new EditorWindow(session, Handle, GetString);
+        Window.OpenSingers = () => OpenTool("singers");
+        Window.AddTool("menu.tools.singers", Window.OpenSingers);
+        Window.AddTool("prefs.caption", () => OpenTool("preferences"));
+        Window.AddTool("next.render", () => OpenTool("render"), true);
         Window.Navigate = Navigate;
         Window.CreatePart = CreatePart;
         Window.FinishInput = () => piano?.CancelActiveInput();
@@ -49,6 +54,22 @@ internal sealed class NextEditorHost : ICmdSubscriber {
             UtvProject.CloseRecovery(doc.Project);
             doc.EnableUtvRecovery = previousRecovery;
         };
+    }
+
+    internal async void OpenTool(string tool) {
+        try {
+            if (tool == "preferences") {
+                await new NextSettingsWindow(Window).ShowDialog(Window);
+            } else if (tool == "singers") {
+                await new SingersDialog { DataContext = new SingersViewModel() }.ShowDialog(Window);
+            } else {
+                PlaybackManager.Inst.StopPlayback();
+                await new RenderWindow().ShowDialog(Window);
+            }
+            if (Window.IsVisible) Window.UpdateSession();
+        } catch (Exception error) {
+            if (Window.IsVisible) await Report(error);
+        }
     }
 
     void DisposePages() {

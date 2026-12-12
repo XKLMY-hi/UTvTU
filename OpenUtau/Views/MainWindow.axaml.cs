@@ -823,9 +823,11 @@ namespace OpenUtau.App.Views {
             return Task.CompletedTask;
         }
 
-        async void OnMenuInstallSinger(object sender, RoutedEventArgs args) {
+        async void OnMenuInstallSinger(object sender, RoutedEventArgs args) => await InstallSingerAsync(this);
+
+        internal static async Task InstallSingerAsync(Window parent) {
             var file = await FilePicker.OpenFileAboutSinger(
-                this, "menu.tools.singer.install", FilePicker.ArchiveFiles);
+                parent, "menu.tools.singer.install", FilePicker.ArchiveFiles);
             if (file == null) {
                 return;
             }
@@ -844,10 +846,10 @@ namespace OpenUtau.App.Views {
                         ArchiveFilePath = file,
                     },
                 };
-                _ = setup.ShowDialog(this);
+                _ = setup.ShowDialog(parent);
             } catch (Exception e) {
                 Log.Error(e, $"Failed to install singer {file}");
-                _ = await MessageBox.ShowError(this, new MessageCustomizableException($"Failed to install singer {file}", $"<translate:errors.failed.installsinger>: {file}", e));
+                _ = await MessageBox.ShowError(parent, new MessageCustomizableException($"Failed to install singer {file}", $"<translate:errors.failed.installsinger>: {file}", e));
             }
         }
 

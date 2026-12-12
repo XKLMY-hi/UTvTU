@@ -53,8 +53,13 @@ public class WorkspaceToolView : UserControl {
             double width = double.IsNaN(Width) ? 900 : Width;
             double height = double.IsNaN(Height) ? 640 : Height;
             Width = Height = double.NaN;
-            fallback = new WindowEx { Content = this, Width = width, Height = height, Title = Title,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner };
+            bool next = shell is UTvTU.Next.Editor.EditorWindow;
+            fallback = next ? new NextToolWindow(window!) : new WindowEx();
+            fallback.Content = this;
+            fallback.Width = next && this is RenderWindow or SingersDialog ? 1120 : width;
+            fallback.Height = next && this is RenderWindow or SingersDialog ? 760 : height;
+            fallback.Title = Title;
+            fallback.WindowStartupLocation = WindowStartupLocation.CenterOwner;
             owner = fallback;
             fallback.Opened += (_, _) => Opened?.Invoke(this, EventArgs.Empty);
             fallback.Closed += (_, _) => CompleteClose();
