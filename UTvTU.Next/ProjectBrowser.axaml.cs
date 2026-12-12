@@ -54,8 +54,8 @@ public partial class ProjectBrowser : UserControl {
             DemoSlot.Content = ActionButton(theme, "UTvTU.utv", entry, double.NaN, 78, page.Demo);
             return;
         }
-        // Keep the search field still as the result count changes.
-        Scroller.Height = Math.Min(357, page.Projects.Count * 71 + 2);
+        // Reserve only the available space below the fixed actions.
+        Scroller.MaxHeight = Math.Min(357, page.Projects.Count * 71 + 2);
         Populate();
     }
 

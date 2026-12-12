@@ -47,8 +47,9 @@ public class NextLaunchTests {
             window.Show();
             Assert.False(window.CanResize);
             var projects = Enumerable.Range(0, 10).Select(i => new RecentProject($"Part{i}", $"C:/Part{i}", "12:00")).ToArray();
+            int created = 0;
             window.Present(new StartPage(projects, "NEXT", "recovery.utv", k => k,
-                () => { }, () => { }, _ => { }, () => { }, _ => { }, () => { }), true);
+                () => created++, () => { }, _ => throw new Exception("Unexpected project selection"), () => { }, _ => { }, () => { }), true);
             Assert.True(window.CanResize);
             Assert.Equal(8, window.Edges.Children.Count);
             foreach (var (w, h) in new[] { (1200, 750), (480, 540), (810, 560), (1440, 900) }) {
@@ -56,6 +57,8 @@ public class NextLaunchTests {
                 window.Height = h;
                 Dispatcher.UIThread.RunJobs();
                 window.UpdateLayout();
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                Dispatcher.UIThread.RunJobs();
                 var browser = window.Browser;
                 Assert.Equal(w < 808 ? 1 : 0, Grid.GetRow(browser));
                 Assert.Equal(50, browser.Primary.Children[0].Bounds.Height);
@@ -64,6 +67,27 @@ public class NextLaunchTests {
                 Assert.False(browser.Bounds.Intersects(window.Albums.Bounds));
                 Assert.True(browser.Primary.Children[0].Bounds.Width >= 120);
                 Assert.True(window.Edges.IsVisible);
+                double width = window.ClientSize.Width, height = window.ClientSize.Height;
+                var grips = new[] {
+                    new Point(12, 12), new Point(width / 2, 4), new Point(width - 12, 12),
+                    new Point(4, height / 2), new Point(width - 4, height / 2),
+                    new Point(12, height - 12), new Point(width / 2, height - 4), new Point(width - 12, height - 12)
+                };
+                for (int i = 0; i < grips.Length; i++) {
+                    window.MouseMove(grips[i]);
+                    var grip = window.Edges.Children[i];
+                    var actual = window.InputHitTest(grips[i]);
+                    Assert.True(actual == grip, $"window {window.ClientSize}, edge {i} bounds {grip.Bounds}, pointer {grips[i]}, hit {actual}");
+                }
+                var newButton = browser.Primary.Children[0];
+                var center = newButton.TranslatePoint(new Point(newButton.Bounds.Width / 2, 25), window)!.Value;
+                window.MouseMove(center);
+                var hit = Assert.IsAssignableFrom<Visual>(window.InputHitTest(center));
+                Assert.True(hit == newButton || hit.GetVisualAncestors().Contains(newButton), $"window {w}x{h}, {center}, {hit}, {string.Join(",", hit.GetVisualAncestors().OfType<Control>().Select(c => c.Name ?? c.GetType().Name))}");
+                int previous = created;
+                window.MouseDown(center, MouseButton.Left);
+                window.MouseUp(center, MouseButton.Left);
+                Assert.Equal(previous + 1, created);
             }
         } finally { window.Close(); }
     }

@@ -13,7 +13,7 @@
       <TextBlock Name="RecentTitle" Grid.Column="1" Foreground="Black" FontSize="17" FontWeight="Bold" VerticalAlignment="Center"/>
     </Grid>
     <ContentControl Name="DemoSlot" Grid.Row="3" HorizontalContentAlignment="Stretch" IsVisible="False"/>
-    <ScrollViewer Name="Scroller" Grid.Row="4" Margin="-4,-10,-4,0" Padding="4" MaxHeight="357"
+    <ScrollViewer Name="Scroller" Grid.Row="4" Margin="-4,0,-4,0" Padding="4" MaxHeight="357"
                   HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
       <StackPanel Name="Rows" Spacing="6"/>
     </ScrollViewer>
