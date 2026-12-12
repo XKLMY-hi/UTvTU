@@ -78,6 +78,7 @@ namespace OpenUtau.Core.Ustx {
                     // Nullable modeled fields must not be resurrected by unknown-key passthrough
                     // after a user removes the last graph or resets a track override.
                     if (type == typeof(UProject)) set.UnionWith(new[] { "expression_graphs", "default_expression_graphs" });
+                    if (type == typeof(UWavePart)) set.Add("instrument");
                     if (type == typeof(UTrack)) set.UnionWith(new[] { "expression_graph", "mix_fx", "effect_rack" });
                     KnownKeys[type] = set;
                 }

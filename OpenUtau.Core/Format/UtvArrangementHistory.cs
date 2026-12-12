@@ -156,7 +156,7 @@ namespace OpenUtau.Core.Format {
             }
         }
 
-        internal sealed record Dormant(Guid Id,string Hash,string Name,string Comment,double Milliseconds,WaveValue Value,string? ExtraYaml = null) {
+        internal sealed record Dormant(Guid Id,string Hash,string Name,string Comment,double Milliseconds,WaveValue Value,string? ExtraYaml = null,UInstrumentClip? Instrument = null) {
             internal static Dormant Capture(Guid id,string hash,UWavePart wave) {
                 string? extras = null;
                 if (wave.Unknown is { IsEmpty:false } unknown) {
@@ -164,7 +164,7 @@ namespace OpenUtau.Core.Format {
                     foreach (var entry in unknown.Entries) mapping.Add(entry.Key,entry.Value);
                     extras = UstxYaml.SerializeTree(mapping);
                 }
-                return new Dormant(id,hash,wave.name,wave.comment,wave.fileDurationMs,WaveValue.Of(wave),extras);
+                return new Dormant(id,hash,wave.name,wave.comment,wave.fileDurationMs,WaveValue.Of(wave),extras,wave.instrument);
             }
         }
         internal IEnumerable<(Guid Id,UWavePart Wave)> Retained(UProject p, Document doc) {
@@ -184,7 +184,7 @@ namespace OpenUtau.Core.Format {
                     || r.Value.Track < -1 || r.Value.Track >= trackIds.Count)
                     throw new InvalidDataException("Invalid retained audio reference.");
                 string relative = "media/" + r.Hash;
-                var wave = new UWavePart { relativePath=relative, fileDurationMs=r.Milliseconds, comment=r.Comment };
+                var wave = new UWavePart { relativePath=relative, instrument=r.Instrument, fileDurationMs=r.Milliseconds, comment=r.Comment };
                 if (r.ExtraYaml != null) {
                     wave.Unknown = new UnknownYaml();
                     foreach (var entry in UstxYaml.ParseTree(r.ExtraYaml).Children)

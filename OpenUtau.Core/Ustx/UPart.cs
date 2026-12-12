@@ -413,6 +413,7 @@ namespace OpenUtau.Core.Ustx {
         [YamlMember(Order = 103)] public int trim;
         [YamlMember(Order = 104)] public int fadein;
         [YamlMember(Order = 105)] public int fadeout;
+        [YamlMember(Order = 106)] public UInstrumentClip? instrument;
 
         [YamlIgnore]
         public override string DisplayName => Missing ? $"[Missing] {name}" : name;
@@ -450,6 +451,7 @@ namespace OpenUtau.Core.Ustx {
         public override UPart Clone() {
             var part = new UWavePart() {
                 _filePath = _filePath,
+                instrument = instrument?.Copy(true),
                 relativePath = relativePath,
                 skip = skip,
                 trim = trim,

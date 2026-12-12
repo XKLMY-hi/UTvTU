@@ -1,9 +1,35 @@
 using System;
 using System.Linq;
 using Xunit;
+using System.Threading;
+using System.Threading.Tasks;
+using System.IO;
 
 namespace OpenUtau.Core.Vst {
     public class InstrumentBridgeTests {
+        [Fact]
+        public async Task WorkerRendersInIsolationAndRejectsWrongClass() {
+            string path = Environment.GetEnvironmentVariable("UTVTU_TEST_SYNTH");
+            if (string.IsNullOrWhiteSpace(path)) Assert.Skip("No test synth configured.");
+            string uid = Environment.GetEnvironmentVariable("UTVTU_TEST_SYNTH_UID")!;
+            var dir = Directory.CreateTempSubdirectory("instrument-worker-");
+            try {
+                var request = new InstrumentRender.Request(path,uid,null,new[] {
+                    new InstrumentNote(0,0,22050,60,0.8f),new InstrumentNote(1,0,22050,67,0.8f)
+                });
+                var result = await InstrumentRender.RunWorker(request,dir.FullName,CancellationToken.None);
+                Assert.True(result.Stats.Peak > 0.001);
+                Assert.NotEmpty(result.Stats.State);
+                using (var reader = new NAudio.Wave.WaveFileReader(result.Wave)) {
+                    Assert.Equal(2,reader.WaveFormat.Channels);
+                    Assert.Equal(2.5,reader.TotalTime.TotalSeconds,3);
+                }
+                await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                    InstrumentRender.RunWorker(request with { Uid="vst3:"+new string('0',32) },dir.FullName,CancellationToken.None));
+                Assert.Single(dir.GetDirectories());
+            } finally { dir.Delete(true); }
+        }
+
         [Fact]
         public void BundleEnumeratesInstrumentsAndEffectsIndependently() {
             const string json = """

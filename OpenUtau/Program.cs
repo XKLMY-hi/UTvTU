@@ -27,6 +27,10 @@ namespace OpenUtau.App {
         // yet and stuff might break.
         [STAThread]
         public static void Main(string[] args) {
+            if (args.Length == 1 && args[0] == "--instrument-worker" && Console.IsInputRedirected) {
+                Environment.ExitCode = Core.Vst.InstrumentRender.WorkerMain();
+                return;
+            }
             Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
             // 音频格式事实来源：当前固定 44100/2/4096（行为零变化，未来可接 Preferences）
             Core.SignalChain.AudioSettings.Configure(44100, 2);
