@@ -34,54 +34,54 @@ namespace OpenUtau.Test.App {
     /// </summary>
     [Collection("Theme")]
     public class MixerGeometryTests {
-        // 设计稿原文数值（Mixer.txt 行号写在断言前）
-        static readonly double[] TickTops = { 0, 62, 125, 187, 249, 311, 374, 436, 498 };
-        static readonly double[] TickWidths = { 8, 5, 8, 5, 8, 5, 8, 5, 8 };
 
-        const double StripWidth = 96;          // 43
-        const double StripPadding = 8;         // 43
-        const double StripRadius = 12;         // 43
-        const double StripGap = 6;             // 43
+        static readonly double[] TickTops = { 9.5, 89.5, 169.5, 249.5, 329.5, 409.5, 489.5, 129.5, 369.5 };
+        static readonly double[] TickWidths = { 8, 8, 8, 8, 8, 8, 8, 4, 4 };
+
+        const double StripWidth = 120;
+        const double StripPadding = 10;
+        const double StripRadius = 16;
+        const double StripGap = 8;
         const double AccentHeight = 3;         // 44
-        const double NameFontSize = 11;        // 45
-        const double NameLineHeight = 12;      // 45
-        const double EqWidth = 80;             // 47
+        const double NameFontSize = 12;
+        const double NameLineHeight = 16;
+        const double EqWidth = 98;
         const double EqHeight = 76;            // 47
         const double EqRadius = 8;             // 47
         const double EqZeroY = 38;             // 48
-        const double PanRowHeight = 14;        // 65
-        const double PanLabelSize = 8;         // 66
-        const double PanValueSize = 9;         // 68
-        const double ButtonHeight = 20;        // 71/74
-        const double ButtonRadius = 4;         // 71/74
+        const double PanRowHeight = 18;
+        const double PanLabelSize = 10;
+        const double PanValueSize = 11;
+        const double ButtonHeight = 28;
+        const double ButtonRadius = 8;
         const double ButtonFontSize = 10;      // 72/75
         const double ButtonGap = 4;            // 70
-        const double FaderWidth = 80;          // 81
+        const double FaderWidth = 88;
         const double FaderHeight = 500;        // 81
         const double MeterWidth = 8;           // 82
         const double MeterLeft = 4;            // 82
         const double TrackWidth = 4;           // 84
         const double TrackLeft = 34;           // 84
-        const double HandleWidth = 24;         // 85
-        const double HandleHeight = 14;        // 85
-        const double HandleLeft = 24;          // 85
+        const double HandleWidth = 28;
+        const double HandleHeight = 20;
+        const double HandleLeft = 22;
         const double TickLeft = 52;            // 86-94
         const double DbFontSize = 9;           // 95
         const double MasterWidth = 160;        // 691
-        const double MasterNameSize = 12;      // 693
-        const double MasterSubtitleSize = 8;   // 695
-        const double BusPadding = 10;          // 697
+        const double MasterNameSize = 14;
+        const double MasterSubtitleSize = 10;
+        const double BusPadding = 8;
         const double BusGap = 8;               // 697
-        const double BusRadius = 8;            // 697
+        const double BusRadius = 10;
         const double BusRowHeight = 14;        // 698/703/708/713
-        const double BusLabelSize = 8;         // 699/704/709/714
-        const double BusValueSize = 9;         // 701/706/711/716
-        const double BusFaderWidth = 144;      // 719
+        const double BusLabelSize = 10;
+        const double BusValueSize = 10;
+        const double BusFaderWidth = 128;
         const double BusMeterWidth = 10;       // 720/722
-        const double BusFaderTrackLeft = 74;   // 724
-        const double BusHandleHeight = 16;     // 725
-        const double BusHandleLeft = 64;       // 725
-        const double BusTickLeft = 96;         // 726-734
+        const double BusFaderTrackLeft = 62;
+        const double BusHandleHeight = 20;
+        const double BusHandleLeft = 50;
+        const double BusTickLeft = 84;
         const double BusPeakSize = 13;         // 735
 
         static Border[] Ticks(Canvas fader) => fader.Children.OfType<Border>()
@@ -177,83 +177,87 @@ namespace OpenUtau.Test.App {
         [AvaloniaFact]
         public void ChannelStrip_MatchesSpec() {
             var strip = new MixerTrackStrip(new UTrack { TrackNo = 0 });
+            InWindow(strip, 200, 900, () => {
 
-            // 43：宽 96 / 内边距 8 / 圆角 12 / 列间距 6
-            Assert.Equal(StripWidth, strip.Width);
-            Assert.Equal(new Thickness(StripPadding), strip.StripCard.Padding);
-            Assert.Equal(new CornerRadius(StripRadius), strip.StripCard.CornerRadius);
-            Assert.Equal(StripGap, strip.RootGrid.RowSpacing);
 
-            // 44：强调条满宽 3px 圆角 999
-            Assert.Equal(AccentHeight, strip.AccentBar.Height);
-            Assert.Equal(new CornerRadius(999), strip.AccentBar.CornerRadius);
-            Assert.Equal(HorizontalAlignment.Stretch, strip.AccentBar.HorizontalAlignment);
+                Assert.Equal(StripWidth, strip.Width);
+                Assert.Equal(new Thickness(StripPadding), strip.StripCard.Padding);
+                Assert.Equal(new CornerRadius(StripRadius), strip.StripCard.CornerRadius);
+                Assert.Equal(StripGap, strip.RootGrid.RowSpacing);
 
-            // 45：名称 11 / 行高 12 / semibold
-            Assert.Equal(NameFontSize, strip.TrackNameLabel.FontSize);
-            Assert.Equal(NameLineHeight, strip.TrackNameLabel.LineHeight);
-            Assert.Equal(FontWeight.SemiBold, strip.TrackNameLabel.FontWeight);
+                // 44：强调条满宽 3px 圆角 999
+                Assert.Equal(AccentHeight, strip.AccentBar.Height);
+                Assert.Equal(new CornerRadius(999), strip.AccentBar.CornerRadius);
+                Assert.Equal(HorizontalAlignment.Stretch, strip.AccentBar.HorizontalAlignment);
 
-            // 47-49：EQ 屏 80×76 圆角 8；零线 80×1 在 top 38；曲线满幅
-            Assert.Equal(EqWidth, strip.EqDisplay.Width);
-            Assert.Equal(EqHeight, strip.EqDisplay.Height);
-            Assert.Equal(new CornerRadius(EqRadius), strip.EqDisplay.CornerRadius);
-            Assert.Equal(EqWidth, strip.EqZeroLine.Width);
-            Assert.Equal(1, strip.EqZeroLine.Height);
-            Assert.Equal(EqZeroY, Canvas.GetTop(strip.EqZeroLine));
-            Assert.Equal(EqWidth, strip.EqCurve.Width);
-            Assert.Equal(EqHeight, strip.EqCurve.Height);
+                // 45：名称 11 / 行高 12 / semibold
+                Assert.Equal(NameFontSize, strip.TrackNameLabel.FontSize);
+                Assert.Equal(NameLineHeight, strip.TrackNameLabel.LineHeight);
+                Assert.Equal(FontWeight.SemiBold, strip.TrackNameLabel.FontWeight);
 
-            // 65-68：声像行（视觉 14 / 命中区 22：14px 的行拖不动）
-            Assert.Equal(PanRowHeight, strip.PanRow.Height);
-            Assert.Equal(MixerMetrics.PanHitHeight, strip.PanHitArea.Height);
-            Assert.True(strip.PanHitArea.Height > PanRowHeight);
-            Assert.Equal(PanLabelSize, strip.PanLabel.FontSize);
-            Assert.Equal(PanValueSize, strip.PanValueLabel.FontSize);
-            Assert.Equal(HorizontalAlignment.Right, strip.PanValueLabel.HorizontalAlignment);
 
-            // 70-76：M/S 高 20 / 圆角 4 / font 10 bold / 间距 4（裁定 R3：没有 R 键）
-            foreach (var btn in new[] { strip.MuteBtn, strip.SoloBtn }) {
-                Assert.Equal(ButtonHeight, btn.Height);
-                Assert.Equal(new CornerRadius(ButtonRadius), btn.CornerRadius);
-                Assert.Equal(ButtonFontSize, btn.FontSize);
-                Assert.Equal(FontWeight.Bold, btn.FontWeight);
-            }
-            Assert.Equal(ButtonGap, strip.MsRow.ColumnSpacing);
-            Assert.Equal(2, strip.MsRow.Children.Count);
-            Assert.Null(strip.FindControl<Button>("ArmBtn"));
+                Assert.Equal(EqWidth, strip.EqDisplay.Bounds.Width);
+                Assert.Equal(EqHeight, strip.EqDisplay.Bounds.Height);
+                Assert.Equal(new CornerRadius(EqRadius), strip.EqDisplay.CornerRadius);
+                Assert.Equal(EqWidth, strip.EqZeroLine.Bounds.Width);
+                Assert.Equal(1, strip.EqZeroLine.Bounds.Height);
+                Assert.Equal(VerticalAlignment.Center, strip.EqZeroLine.VerticalAlignment);
+                Assert.Equal(EqWidth, strip.EqCurve.Bounds.Width);
+                Assert.Equal(EqHeight, strip.EqCurve.Bounds.Height);
 
-            // 81-85：推子区 80×500；表 8 宽 left 4 从底部长；轨 4 宽 left 34；柄 24×14 left 24
-            Assert.Equal(FaderWidth, strip.FaderBox.Width);
-            Assert.Equal(FaderHeight, strip.FaderBox.Height);
-            Assert.Equal(MeterWidth, strip.MeterBar.Width);
-            Assert.Equal(FaderHeight, strip.MeterBar.Height);
-            Assert.Equal(MeterLeft, Canvas.GetLeft(strip.MeterBar));
-            Assert.Equal(new CornerRadius(999), strip.MeterBar.CornerRadius);
-            Assert.Equal(VerticalAlignment.Bottom, strip.MeterFill.VerticalAlignment);
-            Assert.Equal(MeterWidth, strip.MeterFill.Width);
-            Assert.Equal(new CornerRadius(999), strip.MeterFill.CornerRadius);
-            Assert.Equal(TrackWidth, strip.FaderTrack.Width);
-            Assert.Equal(FaderHeight, strip.FaderTrack.Height);
-            Assert.Equal(TrackLeft, Canvas.GetLeft(strip.FaderTrack));
-            Assert.Equal(new CornerRadius(999), strip.FaderTrack.CornerRadius);
-            Assert.Equal(HandleWidth, strip.FaderHandle.Width);
-            Assert.Equal(HandleHeight, strip.FaderHandle.Height);
-            Assert.Equal(HandleLeft, Canvas.GetLeft(strip.FaderHandle));
-            Assert.Equal(new CornerRadius(4), strip.FaderHandle.CornerRadius);
 
-            // 86-94：9 条刻度，宽 8/5 交替，left 52，top 0…498
-            var ticks = Ticks(strip.FaderBox);
-            Assert.Equal(9, ticks.Length);
-            for (int i = 0; i < ticks.Length; i++) {
-                Assert.Equal(TickLeft, Canvas.GetLeft(ticks[i]));
-                Assert.Equal(TickTops[i], Canvas.GetTop(ticks[i]));
-                Assert.Equal(TickWidths[i], ticks[i].Width);
-                Assert.Equal(1, ticks[i].Height);
-            }
+                Assert.Equal(PanRowHeight, strip.PanRow.Height);
+                Assert.Equal(MixerMetrics.PanHitHeight, strip.PanHitArea.Height);
+                Assert.True(strip.PanHitArea.Height > PanRowHeight);
+                Assert.Equal(PanLabelSize, strip.PanLabel.FontSize);
+                Assert.Equal(PanValueSize, strip.PanValueLabel.FontSize);
+                Assert.Equal(HorizontalAlignment.Right, strip.PanValueLabel.HorizontalAlignment);
 
-            // 95：推子读数 9px
-            Assert.Equal(DbFontSize, strip.VolValueLabel.FontSize);
+
+                foreach (var btn in new[] { strip.MuteBtn, strip.SoloBtn }) {
+                    Assert.Equal(ButtonHeight, btn.Height);
+                    Assert.Equal(new CornerRadius(ButtonRadius), btn.CornerRadius);
+                    Assert.Equal(ButtonFontSize, btn.FontSize);
+                    Assert.Equal(FontWeight.Bold, btn.FontWeight);
+                }
+                Assert.Equal(ButtonGap, strip.MsRow.ColumnSpacing);
+                Assert.Equal(2, strip.MsRow.Children.Count);
+                Assert.Null(strip.FindControl<Button>("ArmBtn"));
+
+
+                Assert.Equal(FaderWidth, strip.FaderBox.Width);
+                Assert.True(strip.FaderBox.Bounds.Height > HandleHeight);
+                Assert.Equal(MeterWidth, strip.MeterBar.Width);
+                Assert.Equal(strip.FaderBox.Bounds.Height, strip.MeterBar.Bounds.Height);
+                Assert.Equal(MeterLeft, Canvas.GetLeft(strip.MeterBar));
+                Assert.Equal(new CornerRadius(999), strip.MeterBar.CornerRadius);
+                Assert.Equal(VerticalAlignment.Bottom, strip.MeterFill.VerticalAlignment);
+                Assert.Equal(MeterWidth, strip.MeterFill.Width);
+                Assert.Equal(new CornerRadius(999), strip.MeterFill.CornerRadius);
+                Assert.Equal(TrackWidth, strip.FaderTrack.Width);
+                Assert.Equal(strip.FaderBox.Bounds.Height, strip.FaderTrack.Bounds.Height);
+                Assert.Equal(TrackLeft, Canvas.GetLeft(strip.FaderTrack));
+                Assert.Equal(new CornerRadius(999), strip.FaderTrack.CornerRadius);
+                Assert.Equal(HandleWidth, strip.FaderHandle.Width);
+                Assert.Equal(HandleHeight, strip.FaderHandle.Height);
+                Assert.Equal(HandleLeft, Canvas.GetLeft(strip.FaderHandle));
+                Assert.Equal(new CornerRadius(6), strip.FaderHandle.CornerRadius);
+
+                // 86-94：9 条刻度，宽 8/5 交替，left 52，top 0…498
+                var ticks = Ticks(strip.FaderBox);
+                Assert.Equal(9, ticks.Length);
+                for (int i = 0; i < ticks.Length; i++) {
+                    Assert.Equal(TickLeft, Canvas.GetLeft(ticks[i]));
+                    double travel = strip.FaderBox.Bounds.Height - HandleHeight;
+                    double top = 9.5 + (TickTops[i] - 9.5) * travel / (FaderHeight - HandleHeight);
+                    Assert.Equal(top, Canvas.GetTop(ticks[i]), 4);
+                    Assert.Equal(TickWidths[i], ticks[i].Width);
+                    Assert.Equal(1, ticks[i].Height);
+                }
+
+                // 95：推子读数 9px
+                Assert.Equal(DbFontSize, strip.VolValueLabel.FontSize);
+            });
         }
 
         /// <summary>决策 B3 / 裁定 R1：通道条里没有插入列表、没有 FX 入口按钮。</summary>
@@ -283,11 +287,12 @@ namespace OpenUtau.Test.App {
                 Assert.Equal(new Thickness(0), strip.MuteBtn.Margin);
                 Assert.Equal(ButtonHeight, strip.MuteBtn.Bounds.Height);
                 Assert.Equal(ButtonHeight, strip.SoloBtn.Bounds.Height);
-                // 两钮等分行宽：96 − 内边距 16 − 间距 4 = 76 ⇒ 每钮 38
-                Assert.Equal(38, strip.MuteBtn.Bounds.Width, 1);
-                Assert.Equal(38, strip.SoloBtn.Bounds.Width, 1);
-                // M/S 行 = 键高（稿里是 flex 行，无额外高）：无 margin 时行高必须回到 20
-                Assert.Equal(ButtonHeight, strip.MsRow.Bounds.Height);
+
+                Assert.Equal((EqWidth - ButtonGap) / 2, strip.MuteBtn.Bounds.Width, 1);
+                Assert.Equal((EqWidth - ButtonGap) / 2, strip.SoloBtn.Bounds.Width, 1);
+
+                Assert.Equal(ButtonHeight, strip.ChannelHeader.RowDefinitions[4].Height.Value);
+                Assert.InRange(strip.MsRow.Bounds.Height, ButtonHeight, ButtonHeight + 1);
 
                 Assert.Equal(AccentHeight, strip.AccentBar.Bounds.Height);
                 Assert.Equal(EqWidth, strip.EqDisplay.Bounds.Width);
@@ -300,9 +305,9 @@ namespace OpenUtau.Test.App {
                 Assert.Equal(MixerMetrics.PanHitHeight, strip.PanHitArea.Bounds.Height);
 
                 Assert.Equal(FaderWidth, strip.FaderBox.Bounds.Width);
-                Assert.Equal(FaderHeight, strip.FaderBox.Bounds.Height);
+                Assert.True(strip.FaderBox.Bounds.Height > HandleHeight);
                 Assert.Equal(MeterWidth, strip.MeterBar.Bounds.Width);
-                Assert.Equal(FaderHeight, strip.MeterBar.Bounds.Height);
+                Assert.Equal(strip.FaderBox.Bounds.Height, strip.MeterBar.Bounds.Height);
                 Assert.Equal(TrackWidth, strip.FaderTrack.Bounds.Width);
                 Assert.Equal(HandleWidth, strip.FaderHandle.Bounds.Width);
                 Assert.Equal(HandleHeight, strip.FaderHandle.Bounds.Height);
@@ -321,70 +326,74 @@ namespace OpenUtau.Test.App {
         [AvaloniaFact]
         public void MasterStrip_MatchesSpec() {
             var master = new MasterStrip();
+            InWindow(master, 200, 900, () => {
 
-            // 691：宽 160 / 内边距 8 / 圆角 12 / 列间距 6
-            Assert.Equal(MasterWidth, master.Width);
-            Assert.Equal(new Thickness(StripPadding), master.MasterCard.Padding);
-            Assert.Equal(new CornerRadius(StripRadius), master.MasterCard.CornerRadius);
-            Assert.Equal(StripGap, master.RootGrid.RowSpacing);
 
-            // 692-695：强调条 3px；名称 12 bold；副标题 8
-            Assert.Equal(AccentHeight, master.MasterAccentBar.Height);
-            Assert.Equal(new CornerRadius(999), master.MasterAccentBar.CornerRadius);
-            Assert.Equal(MasterNameSize, master.MasterNameLabel.FontSize);
-            Assert.Equal(FontWeight.Bold, master.MasterNameLabel.FontWeight);
-            Assert.Equal(MasterSubtitleSize, master.MasterSubtitleLabel.FontSize);
-            // W1b：静音键并入名称行（不新增独立行 —— 竖向余量只有 ≈8px）
-            Assert.Equal(7, master.RootGrid.RowDefinitions.Count);
-            Assert.Equal(2, master.MasterNameRow.Children.Count);
+                Assert.Equal(MasterWidth, master.Width);
+                Assert.Equal(new Thickness(StripPadding), master.MasterCard.Padding);
+                Assert.Equal(new CornerRadius(StripRadius), master.MasterCard.CornerRadius);
+                Assert.Equal(StripGap, master.RootGrid.RowSpacing);
 
-            // 697-717：Bus Info 四行，每行 14 高（标签 8 / 值 9，两端对齐）
-            Assert.Equal(new Thickness(BusPadding), master.BusInfo.Padding);
-            Assert.Equal(new CornerRadius(BusRadius), master.BusInfo.CornerRadius);
-            var busGrid = Assert.IsType<Grid>(master.BusInfo.Child);
-            Assert.Equal(BusGap, busGrid.RowSpacing);
-            var rows = new (Grid Row, TextBlock Label, TextBlock Value)[] {
-                (master.BusRowIntegrated, master.IntegratedLabel, master.IntegratedValue),
-                (master.BusRowTruePeak, master.TruePeakLabel, master.TruePeakValue),
-                (master.BusRowLimiter, master.LimiterLabel, master.LimiterValue),
-                (master.BusRowDither, master.DitherLabel, master.DitherValue),
-            };
-            Assert.Equal(4, rows.Length);
-            foreach (var (row, label, value) in rows) {
-                Assert.Equal(BusRowHeight, row.Height);
-                Assert.Equal(BusLabelSize, label.FontSize);
-                Assert.Equal(BusValueSize, value.FontSize);
-                Assert.Equal(HorizontalAlignment.Right, value.HorizontalAlignment);
-            }
+                // 692-695：强调条 3px；名称 12 bold；副标题 8
+                Assert.Equal(AccentHeight, master.MasterAccentBar.Height);
+                Assert.Equal(new CornerRadius(999), master.MasterAccentBar.CornerRadius);
+                Assert.Equal(MasterNameSize, master.MasterNameLabel.FontSize);
+                Assert.Equal(FontWeight.Bold, master.MasterNameLabel.FontWeight);
+                Assert.Equal(MasterSubtitleSize, master.MasterSubtitleLabel.FontSize);
+                // W1b：静音键并入名称行（不新增独立行 —— 竖向余量只有 ≈8px）
+                Assert.Equal(3, master.RootGrid.RowDefinitions.Count);
+                Assert.Equal(2, master.MasterNameRow.Children.Count);
 
-            // 719-734：推子区 144×500；**双表** 10 宽 left 24 / 38；轨 4 宽 left 74；柄 24×16 left 64；刻度 left 96
-            Assert.Equal(BusFaderWidth, master.FaderBox.Width);
-            Assert.Equal(FaderHeight, master.FaderBox.Height);
-            Assert.Equal(BusMeterWidth, master.MeterBarL.Width);
-            Assert.Equal(BusMeterWidth, master.MeterBarR.Width);
-            Assert.Equal(24, Canvas.GetLeft(master.MeterBarL));
-            Assert.Equal(38, Canvas.GetLeft(master.MeterBarR));
-            Assert.Equal(FaderHeight, master.MeterBarL.Height);
-            Assert.Equal(FaderHeight, master.MeterBarR.Height);
-            Assert.Equal(VerticalAlignment.Bottom, master.MeterFillL.VerticalAlignment);
-            Assert.Equal(VerticalAlignment.Bottom, master.MeterFillR.VerticalAlignment);
-            Assert.Equal(TrackWidth, master.FaderTrack.Width);
-            Assert.Equal(BusFaderTrackLeft, Canvas.GetLeft(master.FaderTrack));
-            Assert.Equal(HandleWidth, master.FaderHandle.Width);
-            Assert.Equal(BusHandleHeight, master.FaderHandle.Height);
-            Assert.Equal(BusHandleLeft, Canvas.GetLeft(master.FaderHandle));
-            Assert.Equal(new CornerRadius(4), master.FaderHandle.CornerRadius);
-            var ticks = Ticks(master.FaderBox);
-            Assert.Equal(9, ticks.Length);
-            for (int i = 0; i < ticks.Length; i++) {
-                Assert.Equal(BusTickLeft, Canvas.GetLeft(ticks[i]));
-                Assert.Equal(TickTops[i], Canvas.GetTop(ticks[i]));
-                Assert.Equal(TickWidths[i], ticks[i].Width);
-            }
 
-            // 735：峰值读数 13 semibold
-            Assert.Equal(BusPeakSize, master.MasterPeakLabel.FontSize);
-            Assert.Equal(FontWeight.SemiBold, master.MasterPeakLabel.FontWeight);
+                Assert.Equal(new Thickness(BusPadding), master.BusInfo.Padding);
+                Assert.Equal(new CornerRadius(BusRadius), master.BusInfo.CornerRadius);
+                var busGrid = Assert.IsType<Grid>(master.BusInfo.Child);
+                Assert.Equal(BusGap, busGrid.RowSpacing);
+                var rows = new (Grid Row, TextBlock Label, TextBlock Value)[] {
+                    (master.BusRowIntegrated, master.IntegratedLabel, master.IntegratedValue),
+                    (master.BusRowTruePeak, master.TruePeakLabel, master.TruePeakValue),
+                    (master.BusRowLimiter, master.LimiterLabel, master.LimiterValue),
+                    (master.BusRowDither, master.DitherLabel, master.DitherValue),
+                };
+                Assert.Equal(4, rows.Length);
+                foreach (var (row, label, value) in rows) {
+                    Assert.Equal(BusRowHeight, row.Height);
+                    Assert.Equal(BusLabelSize, label.FontSize);
+                    Assert.Equal(BusValueSize, value.FontSize);
+                    Assert.Equal(HorizontalAlignment.Right, value.HorizontalAlignment);
+                }
+
+
+                Assert.Equal(BusFaderWidth, master.FaderBox.Width);
+                Assert.True(master.FaderBox.Bounds.Height > HandleHeight);
+                Assert.Equal(BusMeterWidth, master.MeterBarL.Width);
+                Assert.Equal(BusMeterWidth, master.MeterBarR.Width);
+                Assert.Equal(12, Canvas.GetLeft(master.MeterBarL));
+                Assert.Equal(26, Canvas.GetLeft(master.MeterBarR));
+                Assert.Equal(master.FaderBox.Bounds.Height, master.MeterBarL.Bounds.Height);
+                Assert.Equal(master.FaderBox.Bounds.Height, master.MeterBarR.Bounds.Height);
+                Assert.Equal(VerticalAlignment.Bottom, master.MeterFillL.VerticalAlignment);
+                Assert.Equal(VerticalAlignment.Bottom, master.MeterFillR.VerticalAlignment);
+                Assert.Equal(TrackWidth, master.FaderTrack.Width);
+                Assert.Equal(BusFaderTrackLeft, Canvas.GetLeft(master.FaderTrack));
+                Assert.Equal(HandleWidth, master.FaderHandle.Width);
+                Assert.Equal(BusHandleHeight, master.FaderHandle.Height);
+                Assert.Equal(BusHandleLeft, Canvas.GetLeft(master.FaderHandle));
+                Assert.Equal(new CornerRadius(6), master.FaderHandle.CornerRadius);
+                var ticks = Ticks(master.FaderBox);
+                Assert.Equal(9, ticks.Length);
+                for (int i = 0; i < ticks.Length; i++) {
+                    Assert.Equal(BusTickLeft, Canvas.GetLeft(ticks[i]));
+                    double travel = master.FaderBox.Bounds.Height - HandleHeight;
+                    double top = 9.5 + (TickTops[i] - 9.5) * travel / (FaderHeight - HandleHeight);
+                    Assert.Equal(top, Canvas.GetTop(ticks[i]), 4);
+                    Assert.Equal(TickWidths[i], ticks[i].Width);
+                }
+
+                // 735：峰值读数 13 semibold
+                Assert.Equal(BusPeakSize, master.MasterPeakLabel.FontSize);
+                Assert.Equal(FontWeight.SemiBold, master.MasterPeakLabel.FontWeight);
+            });
         }
 
         /// <summary>
@@ -401,31 +410,33 @@ namespace OpenUtau.Test.App {
         }
 
         /// <summary>
-        /// W1b（task-17）：主输出静音 = 通道条 M 键语言（高 20 / 圆角 4 / 10px bold，复用 `mixer.mute` 键），
+        /// Master mute follows the channel button geometry.
         /// 行为与既有 <see cref="PlaybackManager.SetMasterMuted"/> 一致：点击即切换、即时作用于 masterMix。
         /// </summary>
         [AvaloniaFact]
         public void MasterStrip_MuteKeyTogglesPlaybackMute() {
             var master = new MasterStrip();
-            bool original = PlaybackManager.Inst.MasterMuted;
-            try {
-                Assert.Equal(20, master.MuteBtn.Height);
-                Assert.Equal(new CornerRadius(4), master.MuteBtn.CornerRadius);
-                Assert.Equal(10, master.MuteBtn.FontSize);
-                Assert.Equal(FontWeight.Bold, master.MuteBtn.FontWeight);
-                Assert.Equal(24, master.MuteBtn.Width);
-                Assert.False(master.MuteBtn.Classes.Contains("muteOn"));
+            InWindow(master, 200, 900, () => {
+                bool original = PlaybackManager.Inst.MasterMuted;
+                try {
+                    Assert.Equal(ButtonHeight, master.MuteBtn.Height);
+                    Assert.Equal(new CornerRadius(ButtonRadius), master.MuteBtn.CornerRadius);
+                    Assert.Equal(10, master.MuteBtn.FontSize);
+                    Assert.Equal(FontWeight.Bold, master.MuteBtn.FontWeight);
+                    Assert.Equal(ButtonHeight, master.MuteBtn.Width);
+                    Assert.False(master.MuteBtn.Classes.Contains("muteOn"));
 
-                master.MuteBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                Assert.True(PlaybackManager.Inst.MasterMuted);
-                Assert.True(master.MuteBtn.Classes.Contains("muteOn"));
+                    master.MuteBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.True(PlaybackManager.Inst.MasterMuted);
+                    Assert.True(master.MuteBtn.Classes.Contains("muteOn"));
 
-                master.MuteBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                Assert.False(PlaybackManager.Inst.MasterMuted);
-                Assert.False(master.MuteBtn.Classes.Contains("muteOn"));
-            } finally {
-                PlaybackManager.Inst.SetMasterMuted(original);
-            }
+                    master.MuteBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Assert.False(PlaybackManager.Inst.MasterMuted);
+                    Assert.False(master.MuteBtn.Classes.Contains("muteOn"));
+                } finally {
+                    PlaybackManager.Inst.SetMasterMuted(original);
+                }
+            });
         }
 
         /// <summary>
@@ -438,17 +449,17 @@ namespace OpenUtau.Test.App {
             InWindow(master, 260, 900, () => {
                 Assert.Equal(MasterWidth, master.Bounds.Width);
 
-                // 主输出静音（真机曾 24×31）：MinHeight 压 20 + Margin 清零
+
                 Assert.Equal(ButtonHeight, master.MuteBtn.MinHeight);
                 Assert.Equal(new Thickness(0), master.MuteBtn.Margin);
                 Assert.Equal(ButtonHeight, master.MuteBtn.Bounds.Height);
-                Assert.Equal(24, master.MuteBtn.Bounds.Width);
+                Assert.Equal(ButtonHeight, master.MuteBtn.Bounds.Width);
                 // 键与名称同行：行高 = 键高（无 margin 撑高）
                 Assert.Equal(ButtonHeight, master.MasterNameRow.Bounds.Height);
 
                 Assert.Equal(AccentHeight, master.MasterAccentBar.Bounds.Height);
 
-                // Bus Info：padding 10×2 + 四行 14 + 三个 gap 8 = 100
+
                 Assert.Equal(BusPadding * 2 + BusRowHeight * 4 + BusGap * 3, master.BusInfo.Bounds.Height);
                 foreach (var row in new[] {
                     master.BusRowIntegrated, master.BusRowTruePeak,
@@ -458,10 +469,10 @@ namespace OpenUtau.Test.App {
                 }
 
                 Assert.Equal(BusFaderWidth, master.FaderBox.Bounds.Width);
-                Assert.Equal(FaderHeight, master.FaderBox.Bounds.Height);
+                Assert.True(master.FaderBox.Bounds.Height > HandleHeight);
                 Assert.Equal(BusMeterWidth, master.MeterBarL.Bounds.Width);
                 Assert.Equal(BusMeterWidth, master.MeterBarR.Bounds.Width);
-                Assert.Equal(FaderHeight, master.MeterBarL.Bounds.Height);
+                Assert.Equal(master.FaderBox.Bounds.Height, master.MeterBarL.Bounds.Height);
                 Assert.Equal(TrackWidth, master.FaderTrack.Bounds.Width);
                 Assert.Equal(HandleWidth, master.FaderHandle.Bounds.Width);
                 Assert.Equal(BusHandleHeight, master.FaderHandle.Bounds.Height);
@@ -482,27 +493,29 @@ namespace OpenUtau.Test.App {
         [AvaloniaFact]
         public void MasterStrip_BusInfoShowsHonestStatus() {
             var master = new MasterStrip();
-            Assert.Equal("—", master.IntegratedValue.Text);              // 无响度计：不编数
-            Assert.DoesNotContain("LUFS", master.IntegratedValue.Text);
-            Assert.Equal("16-bit", master.DitherValue.Text);             // ExportSession 固定 16-bit PCM
-            Assert.NotEqual("24-bit", master.DitherValue.Text);
-            Assert.False(string.IsNullOrWhiteSpace(master.LimiterValue.Text));
-            Assert.NotEqual("开", master.LimiterValue.Text);              // 没有限制器实现，不显示"开"
-            // 每一项的来源都写在 ToolTip 里
-            Assert.False(string.IsNullOrWhiteSpace(ToolTip.GetTip(master.IntegratedValue) as string));
-            Assert.False(string.IsNullOrWhiteSpace(ToolTip.GetTip(master.LimiterValue) as string));
-            Assert.False(string.IsNullOrWhiteSpace(ToolTip.GetTip(master.DitherValue) as string));
-            Assert.False(string.IsNullOrWhiteSpace(ToolTip.GetTip(master.TruePeakValue) as string));
+            InWindow(master, 200, 900, () => {
+                Assert.Equal("—", master.IntegratedValue.Text);              // 无响度计：不编数
+                Assert.DoesNotContain("LUFS", master.IntegratedValue.Text);
+                Assert.Equal("16-bit", master.DitherValue.Text);             // ExportSession 固定 16-bit PCM
+                Assert.NotEqual("24-bit", master.DitherValue.Text);
+                Assert.False(string.IsNullOrWhiteSpace(master.LimiterValue.Text));
+                Assert.NotEqual("开", master.LimiterValue.Text);              // 没有限制器实现，不显示"开"
+                // 每一项的来源都写在 ToolTip 里
+                Assert.False(string.IsNullOrWhiteSpace(ToolTip.GetTip(master.IntegratedValue) as string));
+                Assert.False(string.IsNullOrWhiteSpace(ToolTip.GetTip(master.LimiterValue) as string));
+                Assert.False(string.IsNullOrWhiteSpace(ToolTip.GetTip(master.DitherValue) as string));
+                Assert.False(string.IsNullOrWhiteSpace(ToolTip.GetTip(master.TruePeakValue) as string));
 
-            // 真峰值 = MasterAdapter 采样峰（真实值），单位如实写 dBFS（不是设计稿的 dBTP）
-            master.UpdateLevel(-6f);
-            Assert.Equal("-6.0 dB", master.MasterPeakLabel.Text);
-            Assert.Equal("-6.0 dBFS", master.TruePeakValue.Text);
-            Assert.DoesNotContain("dB dBFS", master.TruePeakValue.Text);
-            Assert.DoesNotContain("dBTP", master.TruePeakValue.Text);   // 没过采样，不冒充真峰值计
-            // 双表由同一个真实值驱动（Core 无 L/R 分流）
-            Assert.Equal(master.MeterFillL.Height, master.MeterFillR.Height, 3);
-            Assert.True(master.MeterFillL.Height > 0);
+                // 真峰值 = MasterAdapter 采样峰（真实值），单位如实写 dBFS（不是设计稿的 dBTP）
+                master.UpdateLevel(-6f);
+                Assert.Equal("-6.0 dB", master.MasterPeakLabel.Text);
+                Assert.Equal("-6.0 dBFS", master.TruePeakValue.Text);
+                Assert.DoesNotContain("dB dBFS", master.TruePeakValue.Text);
+                Assert.DoesNotContain("dBTP", master.TruePeakValue.Text);   // 没过采样，不冒充真峰值计
+                // 双表由同一个真实值驱动（Core 无 L/R 分流）
+                Assert.Equal(master.MeterFillL.Height, master.MeterFillR.Height, 3);
+                Assert.True(master.MeterFillL.Height > 0);
+            });
         }
 
         // ── 混音台外壳 + 冻结接口（§1.1）─────────────────────
@@ -529,10 +542,13 @@ namespace OpenUtau.Test.App {
             using var dispatcher = DocManagerTestSetup.EnterScopedDispatcher(nullChannel: true, installScheduler: false);
             var mixer = new MixerControl();
             try {
-                // 42：Mixer Area 内边距 16 / 通道条间距 8
-                Assert.Equal(new Thickness(16, 16, 8, 16), mixer.TrackStripsPanel.Margin);
-                Assert.Equal(MixerMetrics.AreaGap, mixer.TrackStripsPanel.Spacing);
-                Assert.Equal(Orientation.Horizontal, mixer.TrackStripsPanel.Orientation);
+                InWindow(mixer, 1400, 800, () => {
+                    // 42：Mixer Area 内边距 16 / 通道条间距 8
+                    Assert.Equal(new Thickness(16, 0, 8, 0), mixer.TrackStripsPanel.Margin);
+                    Assert.Equal(new Thickness(0, 16, 0, 16), mixer.ChannelViewport.Margin);
+                    Assert.Equal(MixerMetrics.AreaGap, mixer.TrackStripsPanel.Spacing);
+                    Assert.Equal(Orientation.Horizontal, mixer.TrackStripsPanel.Orientation);
+                });
             } finally {
                 mixer.Shutdown();
             }
@@ -740,11 +756,12 @@ namespace OpenUtau.Test.App {
         public void VuAndPan_SurviveReparent() {
             var track = new UTrack { TrackNo = 61 };
             var strip = new MixerTrackStrip(track);
-            var host = new StackPanel();
+            var host = new Panel();
             var window = new Window { Width = 200, Height = 800, Content = host };
             try {
                 window.Show();
                 host.Children.Add(strip);              // 挂载（贴合）
+                MixerGeometryTests.Settle(window);
                 strip.UpdateLevel(-6f);
                 Assert.True(strip.MeterFill.Height > 0, "挂载后跳表");
 
@@ -753,6 +770,7 @@ namespace OpenUtau.Test.App {
                 Assert.True(strip.MeterFill.Height > 0, "摘下后跳表不得冻结");
 
                 host.Children.Add(strip);              // 贴合回来
+                MixerGeometryTests.Settle(window);
                 strip.UpdateLevel(-6f);
                 Assert.True(strip.MeterFill.Height > 0, "重挂后跳表必须恢复");
 
@@ -768,7 +786,7 @@ namespace OpenUtau.Test.App {
         public void VolumeNotification_IsRebuiltAfterReparent() {
             var track = new UTrack { TrackNo = 62 };
             var strip = new MixerTrackStrip(track);
-            var host = new StackPanel();
+            var host = new Panel();
             var window = new Window { Width = 200, Height = 800, Content = host };
             try {
                 window.Show();

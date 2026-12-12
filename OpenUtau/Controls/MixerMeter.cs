@@ -8,14 +8,7 @@ using OpenUtau.Core.Theming;
 using OpenUtau.Theming;
 
 namespace OpenUtau.App.Controls {
-    /// <summary>
-    /// 混音台规格常数（**唯一事实来源**）：数值逐条对应设计交付包
-    /// `.opencode/design/spec/Mixer.txt`，注释里的行号就是设计稿行号。
-    ///
-    /// XAML 中的同名字面量（Width / Height / FontSize / Canvas.Left / Canvas.Top）由
-    /// `OpenUtau.Test/App/MixerGeometryTests.cs` 逐条与这里比对——两边任何一处漂移都会
-    /// 让契约测试变红，所以"规格抄两遍"是受约束的，不是自由发挥。
-    /// </summary>
+    /// <summary>Adaptive mixer geometry. FaderHeight and TickTops describe a reference layout.</summary>
     public static class MixerMetrics {
         // ── Mixer Area（Mixer.txt:42）──
         /// <summary>区域四周内边距 16。</summary>
@@ -31,70 +24,65 @@ namespace OpenUtau.App.Controls {
         public const double FxChainDividerWidth = 1;
 
         // ── 通道条（Mixer.txt:43-96）──
-        public const double StripWidth = 96;            // 43
-        public const double StripPadding = 8;           // 43
-        public const double StripCornerRadius = 12;     // 43
-        public const double StripGap = 6;               // 43
+        public const double StripWidth = 120;
+        public const double StripPadding = 10;
+        public const double StripCornerRadius = 16;
+        public const double StripGap = 8;
         public const double AccentHeight = 3;           // 44
-        public const double NameFontSize = 11;          // 45
-        public const double NameLineHeight = 12;        // 45
-        public const double EqWidth = 80;               // 47
+        public const double NameFontSize = 12;
+        public const double NameLineHeight = 16;
+        public const double EqWidth = 98;
         public const double EqHeight = 76;              // 47
         public const double EqCornerRadius = 8;         // 47
         /// <summary>EQ 零线纵坐标（= 76/2，Mixer.txt:48）。</summary>
         public const double EqZeroLineY = 38;           // 48
-        public const double PanRowHeight = 14;          // 65
-        public const double PanLabelFontSize = 8;       // 66
-        public const double PanValueFontSize = 9;       // 68
-        /// <summary>
-        /// 声像行命中区高度。视觉高度仍是 <see cref="PanRowHeight"/>=14（稿的值），
-        /// 但 14px 的行拖不动（规划 §11 第 8 条）——命中区用负 margin 外扩到 22，
-        /// 不占布局（行内 slot 仍是 14，行间距仍是 6）。
-        /// </summary>
-        public const double PanHitHeight = 22;
+        public const double PanRowHeight = 18;
+        public const double PanLabelFontSize = 10;
+        public const double PanValueFontSize = 11;
+        public const double PanHitHeight = 28;
         /// <summary>声像拖拽满程像素（-100 → +100）。</summary>
         public const double PanDragRange = 240;
-        public const double ButtonHeight = 20;          // 71/74
-        public const double ButtonCornerRadius = 4;     // 71/74
+        public const double ButtonHeight = 28;
+        public const double ButtonCornerRadius = 8;
         public const double ButtonFontSize = 10;        // 72/75
         public const double ButtonGap = 4;              // 70
-        public const double FaderWidth = 80;            // 81
+        public const double FaderWidth = 88;
         public const double FaderHeight = 500;          // 81
         public const double MeterWidth = 8;             // 82
         public const double MeterLeft = 4;              // 82
         public const double MeterCornerRadius = 999;    // 82
         public const double FaderTrackWidth = 4;        // 84
         public const double FaderTrackLeft = 34;        // 84
-        public const double FaderHandleWidth = 24;      // 85
-        public const double FaderHandleHeight = 14;     // 85
-        public const double FaderHandleLeft = 24;       // 85
-        public const double FaderHandleCornerRadius = 4; // 85
+        public const double FaderHandleWidth = 28;
+        public const double FaderHandleHeight = 20;
+        public const double FaderHandleLeft = 22;
+        public const double FaderHandleCornerRadius = 6;
         public const double TickLeft = 52;              // 86-94
-        /// <summary>9 条刻度宽度：8/5 交替（1/3/5/7/9 号是 8）。</summary>
-        public static readonly double[] TickWidths = { 8, 5, 8, 5, 8, 5, 8, 5, 8 };
-        /// <summary>9 条刻度 top：0…498，间距 ≈62.25（不是 500/9 等分）。</summary>
-        public static readonly double[] TickTops = { 0, 62, 125, 187, 249, 311, 374, 436, 498 };
+
+        public static readonly double[] TickWidths = { 8, 8, 8, 8, 8, 8, 8, 4, 4 };
+
+        public static readonly double[] TickTops = { 9.5, 89.5, 169.5, 249.5, 329.5, 409.5, 489.5, 129.5, 369.5 };
         public const double DbFontSize = 9;             // 95
 
         // ── 主输出条（Mixer.txt:691-736）──
         public const double MasterWidth = 160;          // 691
-        public const double MasterNameFontSize = 12;    // 693
-        public const double MasterSubtitleFontSize = 8; // 695
-        public const double BusInfoPadding = 10;        // 697
+        public const double MasterNameFontSize = 14;
+        public const double MasterSubtitleFontSize = 10;
+        public const double BusInfoPadding = 8;
         public const double BusInfoGap = 8;             // 697
-        public const double BusInfoCornerRadius = 8;    // 697
+        public const double BusInfoCornerRadius = 10;
         public const double BusRowHeight = 14;          // 698/703/708/713
-        public const double BusLabelFontSize = 8;       // 699…
-        public const double BusValueFontSize = 9;       // 701…
-        public const double MasterFaderWidth = 144;     // 719
+        public const double BusLabelFontSize = 10;
+        public const double BusValueFontSize = 10;
+        public const double MasterFaderWidth = 128;
         public const double MasterMeterWidth = 10;      // 720/722
-        public const double MasterMeterLeftL = 24;      // 720
-        public const double MasterMeterLeftR = 38;      // 722
-        public const double MasterFaderTrackLeft = 74;  // 724
-        public const double MasterHandleWidth = 24;     // 725
-        public const double MasterHandleHeight = 16;    // 725（比轨道条高 2px）
-        public const double MasterHandleLeft = 64;      // 725
-        public const double MasterTickLeft = 96;        // 726-734
+        public const double MasterMeterLeftL = 12;
+        public const double MasterMeterLeftR = 26;
+        public const double MasterFaderTrackLeft = 62;
+        public const double MasterHandleWidth = 28;
+        public const double MasterHandleHeight = 20;
+        public const double MasterHandleLeft = 50;
+        public const double MasterTickLeft = 84;
         public const double MasterPeakFontSize = 13;    // 735
 
         // ── 推子映射（沿用既有 -24..+12，与刻度无关：刻度只是装饰）──
