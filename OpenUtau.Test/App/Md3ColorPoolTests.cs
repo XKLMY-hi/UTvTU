@@ -90,15 +90,16 @@ namespace OpenUtau.Test.App {
 
         [AvaloniaFact]
         public void BaselineSeed_MatchesGoogleReference_ForSpotRoles() {
-            ColorPool.Initialize(ColorPool.DefaultSeed, Md3SchemeVariant.TonalSpot, false);
-            Md3SchemeColors light = ColorPool.Instance.Colors(false);
+            // Google 参照值固定使用原始基准色，独立于应用的默认配色。
+            var reference = new Md3ColorPool(0xFF6750A4, Md3SchemeVariant.TonalSpot, false);
+            Md3SchemeColors light = reference.Colors(false);
             Assert.Equal("#65558f", light.Hex(Md3Role.Primary));
             Assert.Equal("#fdf7ff", light.Hex(Md3Role.Surface));
             Assert.Equal("#1d1b20", light.Hex(Md3Role.OnSurface));
             Assert.Equal("#e6e0e9", light.Hex(Md3Role.SurfaceContainerHighest));
             Assert.Equal("#ba1a1a", light.Hex(Md3Role.Error));
 
-            Md3SchemeColors dark = ColorPool.Instance.Colors(true);
+            Md3SchemeColors dark = reference.Colors(true);
             Assert.Equal("#cfbdfe", dark.Hex(Md3Role.Primary));
             Assert.Equal("#141218", dark.Hex(Md3Role.Surface));
         }

@@ -22,7 +22,10 @@ public static class WorkspaceTheme {
             subscriptions.Add(host.GetResourceObservable(NextPalette.Key(role))
                 .DistinctUntilChanged().Subscribe(value => {
                     if (value is not IBrush brush) return;
-                    foreach (var alias in aliases) editor.Resources["md3." + alias] = brush;
+                    foreach (var alias in aliases) {
+                        editor.Resources["md3." + alias] = brush;
+                        if (brush is ISolidColorBrush solid) editor.Resources["md3.color." + alias] = solid.Color;
+                    }
                 }));
         }
         Map(NextColor.StudioBase, "surface", "background");

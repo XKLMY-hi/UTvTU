@@ -116,7 +116,7 @@ namespace OpenUtau.Theming {
     /// <summary>颜色池静态门面（与 ThemeManager 同风格），并提供 XAML 资源键。</summary>
     public static class ColorPool {
         /// <summary>默认种子：Material 3 基线紫（壁纸取色接入前的占位种子）。</summary>
-        public const uint DefaultSeed = 0xFF6750A4;
+        public const uint DefaultSeed = Md3SchemeColors.DefaultSeed;
 
         private static Md3ColorPool current =
             new Md3ColorPool(DefaultSeed, Md3SchemeVariant.TonalSpot, false);

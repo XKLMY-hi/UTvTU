@@ -41,6 +41,18 @@ public class NextPaletteTests {
     }
 
     [Fact]
+    public void OnlyLegacyDefaultPurpleMigratesToStudioBlue() {
+        const uint purple = 0xFF6750A4;
+        static uint Read(uint seed, string source, string version) =>
+            Newtonsoft.Json.JsonConvert.DeserializeObject<OpenUtau.Core.Util.Preferences.SerializablePreferences>(
+                $"{{'ThemeSeed':{seed},'ThemeColorSource':'{source}'{version}}}")!.ThemeSeed;
+        Assert.Equal(0xFFAEBFCCu, Read(purple, "Custom", ""));
+        Assert.Equal(purple, Read(purple, "Custom", ",'ThemeSeedVersion':1"));
+        Assert.Equal(purple, Read(purple, "Windows", ""));
+        Assert.Equal(0xFF334455u, Read(0xFF334455, "Custom", ""));
+    }
+
+    [Fact]
     public void NextDoesNotDependOnLegacyUiOrDocumentSingletons() {
         var references = typeof(LaunchWindow).Assembly.GetReferencedAssemblies().Select(r => r.Name);
         Assert.DoesNotContain(references, name => name is "OpenUtau" or "OpenUtau.Core" or "UTvTU.DawUI" or "SukiUI");
