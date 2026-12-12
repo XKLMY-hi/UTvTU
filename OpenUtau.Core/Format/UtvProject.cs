@@ -378,7 +378,7 @@ namespace OpenUtau.Core.Format {
                     note["lyric"] = n.Value.Lyric;
                 }
             }
-            if (history.Groups.SelectMany(g => g.Steps).Any(s => s.Import?.After != null)) {
+            if (session.ImportedTiming) {
                 body["tempos"] = JsonSerializer.SerializeToNode(project.tempos.Select(t => new double[] { t.position, t.bpm }));
                 body["meters"] = JsonSerializer.SerializeToNode(project.timeSignatures.Select(m =>
                     new[] { project.timeAxis.BarBeatToTickPos(m.barPosition, 0), m.beatPerBar, m.beatUnit }));

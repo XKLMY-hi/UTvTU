@@ -26,6 +26,9 @@ namespace OpenUtau.Core.Format {
         internal UCommandGroup[] Groups = Array.Empty<UCommandGroup>();
         internal int Cursor;
         bool unsupported;
+        // A changed tempo map also has to reach the portable projection after
+        // the corresponding gesture has aged out of the undo queue.
+        internal bool ImportedTiming { get; private set; }
         internal static UtvHistory? For(UProject p) => sessions.TryGetValue(p, out var session) ? session : null;
         static Guid Identity<T>(Dictionary<T, Guid> map, T item) where T : notnull {
             if (!map.TryGetValue(item, out var id)) map.Add(item, id = Guid.NewGuid());
@@ -36,6 +39,7 @@ namespace OpenUtau.Core.Format {
 
         internal void Execute(UCommand cmd) {
             if (cmd is ImportSettingsCommand import) {
+                ImportedTiming |= import.Edit.After != null;
                 cmd.Execute();
                 steps.Add(cmd,new Step(Guid.Empty,0,0,Array.Empty<Change>(),Import:import.Edit));
                 return;
@@ -318,6 +322,7 @@ namespace OpenUtau.Core.Format {
                 history.completed.Add(group,g);
                 return group;
             }).ToArray();
+            history.ImportedTiming = doc.Groups.SelectMany(g => g.Steps).Any(s => s.Import?.After != null);
             history.Cursor = doc.Cursor;
             return history;
         }
