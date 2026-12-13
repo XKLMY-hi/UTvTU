@@ -40,10 +40,13 @@
       </Border>
       <Grid Grid.Column="1">
         <ContentControl Name="RenderContent" IsVisible="False"/>
-        <Grid Name="ResourceContent" IsVisible="False" RowDefinitions="Auto,*" Margin="24" MaxWidth="1120">
-          <c:WorkspacePageHeader Name="ResourceHeader" Heading="{DynamicResource workspace.resources}"
-                                 Description="{DynamicResource workspace.resources.singers.hint}" ShapeKind="Arch"
-                                 Icon="{StaticResource icon-mic}" Margin="0,0,0,20"/>
+        <Grid Name="ResourceContent" IsVisible="False" RowDefinitions="Auto,*" Margin="16">
+          <Grid Name="ResourceHeader" ColumnDefinitions="Auto,*" ColumnSpacing="14" Margin="0,0,0,12" MinHeight="36">
+            <TextBlock Text="{DynamicResource workspace.resources}" FontSize="18" FontWeight="SemiBold"
+                       Foreground="{DynamicResource Next.StudioText}" VerticalAlignment="Center"/>
+            <TextBlock Name="ResourceHint" Grid.Column="1" FontSize="12" VerticalAlignment="Center" TextWrapping="Wrap"
+                       Foreground="{DynamicResource Next.StudioMuted}" Text="{DynamicResource workspace.resources.singers.hint}"/>
+          </Grid>
           <ContentControl Grid.Row="1" Name="SingersContent" IsVisible="False"/>
           <ContentControl Grid.Row="1" Name="PackagesContent" IsVisible="False"/>
         </Grid>

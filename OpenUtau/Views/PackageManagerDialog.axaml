@@ -53,7 +53,7 @@
               <DataTemplate>
                 <Grid ColumnDefinitions="36,12,*" Margin="0,4">
                   <Grid Width="36" Height="36" VerticalAlignment="Center">
-                    <controls:MaterialShape Kind="Square" Width="36" Height="36" Fill="{DynamicResource Next.StudioTab}"/>
+                    <Border CornerRadius="7" Width="36" Height="36" Background="{DynamicResource Next.StudioTab}"/>
                     <controls:DawIcon Data="{StaticResource icon-package}" Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center" Fill="{DynamicResource Next.StudioText}"/>
                   </Grid>
                   <TextBlock Grid.Column="2" Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="Medium" VerticalAlignment="Center"/>

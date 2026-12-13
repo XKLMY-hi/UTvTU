@@ -83,16 +83,16 @@
     <Setter Property="Background" Value="{DynamicResource Next.Selection}"/>
     <Setter Property="Foreground" Value="{DynamicResource Next.OnSelection}"/>
   </Style>
-  <Style Selector="Grid#ResourceContent TextBox.resourceField, Grid#ResourceContent ComboBox.resourceField">
-    <Setter Property="Background" Value="{DynamicResource Next.Insert}"/>
-    <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
+  <Style Selector="Border#WorkspaceNavigation Button.toolNav">
+    <Setter Property="Theme" Value="{StaticResource DawButtonTheme}"/>
     <Setter Property="CornerRadius" Value="7"/>
-    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Padding" Value="10,0"/>
+    <Setter Property="Height" Value="34"/>
+    <Setter Property="Foreground" Value="{DynamicResource Next.StudioMuted}"/>
   </Style>
-  <Style Selector="Grid#ResourceContent Border.resourceCard">
-    <Setter Property="Background" Value="{DynamicResource Next.StudioPanel}"/>
-    <Setter Property="CornerRadius" Value="10"/>
-    <Setter Property="BorderThickness" Value="0"/>
+  <Style Selector="Border#WorkspaceNavigation Button.toolNav.selected">
+    <Setter Property="Background" Value="{DynamicResource Next.StudioTab}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
   </Style>
   <Style Selector="ListBox#SingerList ListBoxItem:selected">
     <Setter Property="Background" Value="{DynamicResource Next.LibrarySelected}"/>
