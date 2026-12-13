@@ -150,7 +150,7 @@
     <Style Selector="Border.segmented">
       <Setter Property="Height" Value="{DynamicResource Md3WorkspaceControlHeight}"/>
       <Setter Property="Background" Value="{DynamicResource md3.surface-container-high}"/>
-      <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeFull}"/>
+      <Setter Property="CornerRadius" Value="6"/>
       <Setter Property="Padding" Value="3"/>
     </Style>
     <Style Selector="RadioButton.chip">
@@ -189,7 +189,7 @@
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="BorderBrush" Value="{DynamicResource md3.outline}"/>
-      <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeFull}"/>
+      <Setter Property="CornerRadius" Value="6"/>
       <Setter Property="FontSize" Value="{DynamicResource Md3TypeBodyMedium}"/>
       <Setter Property="FontWeight" Value="Medium"/>
       <Setter Property="Foreground" Value="{DynamicResource md3.primary}"/>
@@ -204,7 +204,7 @@
       <Setter Property="Margin" Value="0"/>
       <Setter Property="Background" Value="{DynamicResource md3.primary}"/>
       <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeFull}"/>
+      <Setter Property="CornerRadius" Value="6"/>
       <Setter Property="FontSize" Value="{DynamicResource Md3TypeBodyMedium}"/>
       <Setter Property="FontWeight" Value="Medium"/>
       <Setter Property="Foreground" Value="{DynamicResource md3.on-primary}"/>
@@ -221,7 +221,7 @@
       <Setter Property="Padding" Value="0"/>
       <Setter Property="Margin" Value="0"/>
       <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeFull}"/>
+      <Setter Property="CornerRadius" Value="6"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="HorizontalContentAlignment" Value="Center"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -297,11 +297,10 @@
         </Grid>
       </Grid>
     </Border>
-    <Grid Grid.Row="1" ColumnDefinitions="280,*">
-    <!-- ══════════ 左导航 232 ══════════ -->
-    <Border Grid.Column="0" Background="{DynamicResource md3.surface-container-low}"
-            BorderBrush="{DynamicResource md3.outline-variant}" BorderThickness="0,0,1,0">
-      <Grid RowDefinitions="*,Auto" Margin="12,20,12,16">
+    <Grid Grid.Row="1" ColumnDefinitions="218,*" ColumnSpacing="12" Margin="12">
+    <!-- ══════════ 左导航 218 ══════════ -->
+    <Border Grid.Column="0" Background="{DynamicResource md3.surface-container}" CornerRadius="12">
+      <Grid RowDefinitions="*,Auto" Margin="16">
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="{DynamicResource Md3Spacing4}">
           <!-- 分类导航 -->
@@ -390,9 +389,10 @@
     </Border>
 
     <!-- ══════════ 内容区（行 0 滚动内容 / 行 1 吸底操作条） ══════════ -->
-    <Grid Grid.Column="1" RowDefinitions="*,Auto">
+    <Border Grid.Column="1" Background="{DynamicResource md3.surface-container-lowest}" CornerRadius="12" ClipToBounds="True">
+    <Grid RowDefinitions="*,Auto">
     <ScrollViewer x:Name="SettingsScroll" Grid.Row="0" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-      <StackPanel x:Name="SettingsContent" Margin="32,24" Spacing="24" MaxWidth="1120" HorizontalAlignment="Stretch">
+      <StackPanel x:Name="SettingsContent" Margin="24" Spacing="20" MaxWidth="1120" HorizontalAlignment="Stretch">
         <!-- U4 plain heading; window chrome and destructive reset remain owned by the host. -->
         <Border x:Name="SettingsHeader" Background="Transparent" Padding="0,0,0,8">
           <StackPanel Spacing="4">
@@ -1208,6 +1208,7 @@
       </Grid>
     </Border>
     </Grid>
+    </Border>
   </Grid>
   </Grid>
 </UserControl>

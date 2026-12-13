@@ -105,7 +105,7 @@ public partial class MainWindow : IWorkspaceToolHost {
             case RenderWindow: EnsureToolPages(); toolPages!.SetContent("render", tool); EnterToolWorkspace("render"); break;
             case SingersDialog: EnsureToolPages(); toolPages!.SetContent("singers", tool); EnterToolWorkspace("singers"); break;
             case PackageManagerDialog: EnsureToolPages(); toolPages!.SetContent("packages", tool); EnterToolWorkspace("packages"); break;
-            case TrackSettingsDialog or MixFxDialog or LyricsDialog or ExpressionsDialog or TrackEffectRack:
+            case TrackSettingsDialog or MixFxDialog or ExpressionsDialog or TrackEffectRack:
                 FinishPartEdit();
                 pianoRoll?.CancelActiveInput();
                 HideToolWorkspace();

@@ -2,9 +2,9 @@
   <controls:WorkspaceToolView.Styles>
     <StyleInclude Source="/Controls/PianoRollStyles.axaml"/>
   </controls:WorkspaceToolView.Styles>
-  <DockPanel LastChildFill="True" Margin="16">
+  <DockPanel LastChildFill="True">
     <Border>
-      <Grid Margin="10" RowDefinitions="auto,10,Auto,10,Auto,10,*,10,Auto">
+      <Grid Margin="0" RowDefinitions="auto,10,Auto,10,Auto,10,*,10,Auto">
         <StackPanel Orientation="Horizontal" Grid.Row="0">
           <TextBlock Text="{DynamicResource lyricsreplace.before}"/>
           <TextBox Text="{Binding OldValue}" MinWidth="200" Margin="10,0" PlaceholderText="{DynamicResource lyricsreplace.regex}"/>
@@ -15,7 +15,7 @@
         </StackPanel>
         <StackPanel Grid.Row="4">
           <TextBlock Text="{DynamicResource lyricsreplace.preview}"/>
-          <TextBlock Text="{Binding Preview}" Margin="5" MinHeight="15"/>
+          <Border Classes="toolCard" Padding="12" MinHeight="70"><TextBlock Text="{Binding Preview}" TextWrapping="Wrap"/></Border>
         </StackPanel>
         <StackPanel Grid.Row="6">
           <TextBlock Text="{DynamicResource lyricsreplace.presets}"/>

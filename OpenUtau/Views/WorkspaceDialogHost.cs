@@ -20,9 +20,9 @@ namespace OpenUtau.App.Views;
 public sealed class WorkspaceDialogHost : UserControl {
     readonly List<(WorkspaceToolView Tool, IInputElement? Focus, double Width)> stack = new();
     public Action? DialogsChanged;
-    readonly Border card = new() { Padding = new Thickness(16),
+    readonly Border card = new() { Padding = new Thickness(20),
         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-        Margin = new Thickness(24), MaxWidth = 680 };
+        Margin = new Thickness(24), MaxWidth = 760 };
     readonly ContentControl body = new();
     readonly Border backdrop = new();
     readonly Button close = new() { Width = 32, Height = 32, Margin = new Thickness(0) };
@@ -45,7 +45,7 @@ public sealed class WorkspaceDialogHost : UserControl {
         VerticalAlignment = VerticalAlignment.Center };
     void ConstrainBody() {
         card.MaxHeight = Math.Max(100, Bounds.Height - 48);
-        if (HasDialogs) stack[^1].Tool.MaxHeight = Math.Max(100, Bounds.Height - 112);
+        if (HasDialogs) stack[^1].Tool.MaxHeight = Math.Max(100, Bounds.Height - 132);
     }
     public WorkspaceDialogHost() {
         Styles.Add(new StyleInclude(new Uri("avares://OpenUtau/")) {
@@ -54,8 +54,8 @@ public sealed class WorkspaceDialogHost : UserControl {
         IsVisible = false;
         backdrop.Classes.Add("md3-fade");
         card.Classes.Add("md3-pop");
-        card[!Border.BackgroundProperty] = new DynamicResourceExtension("md3.surface-container-high");
-        card[!Border.CornerRadiusProperty] = new DynamicResourceExtension("Md3ShapeExtraLarge");
+        card[!Border.BackgroundProperty] = new DynamicResourceExtension("md3.surface-container");
+        card.CornerRadius = new CornerRadius(12);
         card[!Border.BoxShadowProperty] = new DynamicResourceExtension("Md3ElevationLevel3");
         backdrop[!Border.BackgroundProperty] = new DynamicResourceExtension("Md3DialogScrim");
         title[!TextBlock.FontSizeProperty] = new DynamicResourceExtension("Md3TypeTitleMedium");
@@ -84,7 +84,7 @@ public sealed class WorkspaceDialogHost : UserControl {
         if (shuttingDown) { tool.Close(); return; }
         if (stack.Exists(s => ReferenceEquals(s.Tool, tool))) return;
         stack.Add((tool, (TopLevel.GetTopLevel(this) as Window)?.FocusManager?.GetFocusedElement(),
-            Math.Min(680, double.IsNaN(tool.Width) ? 420 : tool.Width + 32)));
+            Math.Min(760, double.IsNaN(tool.Width) ? 460 : tool.Width + 40)));
         tool.RemoveFromHost = Remove;
         Refresh(null);
     }

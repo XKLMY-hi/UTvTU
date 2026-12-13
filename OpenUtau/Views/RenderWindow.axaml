@@ -8,13 +8,13 @@
     <StyleInclude Source="/Styles/RenderWorkspace.axaml"/>
   </controls:WorkspaceToolView.Styles>
   <Grid RowDefinitions="Auto,*,Auto" HorizontalAlignment="Stretch">
-    <controls:WorkspacePageHeader Name="ExportHeader" Grid.Row="0" Margin="24,24,24,20" MaxWidth="1120"
+    <controls:WorkspacePageHeader Name="ExportHeader" Grid.Row="0" Margin="12,12,12,12" MaxWidth="1120"
                                   Heading="{DynamicResource render.page.title}" Description="{DynamicResource render.page.subtitle}"
                                   ShapeKind="Cookie7" Icon="{StaticResource icon-download}"/>
     <!-- One constrained viewport scrolls all settings; job actions stay visible. -->
     <ScrollViewer Name="ExportScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Name="InputPanel" Margin="24,0,24,20" Spacing="16" MaxWidth="1120">
-        <controls:AdaptiveColumns Name="ExportColumns">
+      <StackPanel Name="InputPanel" Margin="12,0,12,12" Spacing="12" MaxWidth="1120">
+        <controls:AdaptiveColumns Name="ExportColumns" Spacing="12">
           <StackPanel Spacing="16">
             <Border Name="DestinationCard" Classes="renderCard">
               <StackPanel>

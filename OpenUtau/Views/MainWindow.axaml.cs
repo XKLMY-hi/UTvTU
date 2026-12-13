@@ -101,6 +101,9 @@ namespace OpenUtau.App.Views {
             InitializeComponent();
             OpenUtau.Theming.WorkspaceTheme.Attach(this, MainGrid);
             OpenUtau.Theming.WorkspaceTheme.Attach(this, ToolWorkspaceHost);
+            OpenUtau.Theming.WorkspaceTheme.Attach(this, PreferencesHost);
+            OpenUtau.Theming.WorkspaceTheme.Attach(this, ToolDialogHost);
+            OpenUtau.Theming.WorkspaceTheme.Attach(this, OverlayLayer);
             InitializeToolHosting();
             Log.Information("Initialized main window component.");
             Closed += OnShellClosed;

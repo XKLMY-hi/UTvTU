@@ -696,7 +696,7 @@
       <!-- Overlay layer: in-window modal dialog host -->
       <Grid Name="OverlayLayer" IsVisible="False" ZIndex="1000" Background="Transparent">
         <Border Name="OverlayBackdrop" Background="{DynamicResource Md3DialogScrim}" PointerPressed="OnOverlayBackdropPressed"/>
-        <Border Name="OverlayCard" HorizontalAlignment="Center" VerticalAlignment="Center" MinWidth="340" ClipToBounds="True" Background="{DynamicResource md3.surface-container-high}" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="0" CornerRadius="{DynamicResource Md3ShapeExtraLarge}" BoxShadow="{DynamicResource Md3ElevationLevel3}">
+        <Border Name="OverlayCard" HorizontalAlignment="Center" VerticalAlignment="Center" MinWidth="340" ClipToBounds="True" Background="{DynamicResource md3.surface-container-high}" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="0" CornerRadius="12" BoxShadow="{DynamicResource Md3ElevationLevel3}">
           <Grid RowDefinitions="Auto,*">
             <!-- Optional dialog header (e.g. Preferences) -->
             <Border Name="OverlayHeader" Grid.Row="0" IsVisible="False" Padding="16,10" CornerRadius="11.5,11.5,0,0">
