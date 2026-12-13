@@ -3,14 +3,14 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:controls="clr-namespace:OpenUtau.App.Controls"
-        mc:Ignorable="d" MinWidth="325" Width="325" Height="500"
+        mc:Ignorable="d" MinWidth="360" Width="480" Height="600"
         x:Class="OpenUtau.App.Views.ThemeEditorWindow" WindowStartupLocation="CenterOwner"
         Icon="/Assets/brand/utvtu.ico"
         Title="{DynamicResource themeeditor.title}"
         Closing="WindowClosing" Topmost="True">
-  <Grid RowDefinitions="*,auto" Margin="0,10,0,10">
-    <ScrollViewer Grid.Row="0" Padding="10,0,10,0">
-      <StackPanel Spacing="5">
+  <Grid Name="ThemeForm" RowDefinitions="*,auto" Background="{DynamicResource Next.StudioPanel}" RowSpacing="14">
+    <ScrollViewer Grid.Row="0" Padding="20,12,20,0">
+      <StackPanel Spacing="8">
         <Panel>
           <TextBlock VerticalAlignment="Center" Text="IsDarkMode"/>
           <ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding IsDarkMode}"/>
@@ -150,9 +150,9 @@
         </Panel>
       </StackPanel>
     </ScrollViewer>
-    <Grid Grid.Row="1" HorizontalAlignment="Stretch" ColumnDefinitions="*,10,*" Margin="10,0,10,0">
-      <Button Classes="text" Grid.Column="0" Content="{DynamicResource button.cancel}" HorizontalAlignment="Stretch" Click="OnCancel" />
-      <Button Classes="primary" Grid.Column="2" Content="{DynamicResource button.save}" HorizontalAlignment="Stretch" Click="OnSave"/>
+    <Grid Grid.Row="1" HorizontalAlignment="Stretch" ColumnDefinitions="*,10,*" Margin="20,0,20,20">
+      <Button Classes="text dialogAction" Grid.Column="0" Content="{DynamicResource button.cancel}" HorizontalAlignment="Stretch" Click="OnCancel" />
+      <Button Classes="primary dialogAction" Grid.Column="2" Content="{DynamicResource button.save}" HorizontalAlignment="Stretch" Click="OnSave"/>
     </Grid>
   </Grid>
 </controls:WindowEx>

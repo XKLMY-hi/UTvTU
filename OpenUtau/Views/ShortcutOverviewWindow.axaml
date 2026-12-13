@@ -1,4 +1,4 @@
-<controls:WorkspaceToolView xmlns="https://github.com/avaloniaui"
+<controls:WorkspaceToolView Classes="refinedTool" xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
@@ -11,7 +11,6 @@
        数据全部来自 OpenUtau/Commands/CommandRegistry.cs（单一事实来源）：
        本页显示的"名称/手势"与键盘实际分发读的是同一张表 ⇒ 不会再有两套不一致。
        只读：搜索 + 按分组 + 自动冲突标记；改绑与命令面板属后续阶段。
-       MD3：实色、无玻璃、无动画（颜色一律 md3.* 色池键）。
        ═══════════════════════════════════════════════════════════════════════ -->
   <controls:WorkspaceToolView.Styles>
     <Style Selector="TextBlock.groupTitle">
@@ -41,12 +40,12 @@
     <Style Selector="Border.row">
       <Setter Property="Padding" Value="10,6"/>
       <Setter Property="Margin" Value="0,0,0,2"/>
-      <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeSmall}"/>
+      <Setter Property="CornerRadius" Value="6"/>
       <Setter Property="Background" Value="{DynamicResource md3.surface-container}"/>
     </Style>
     <Style Selector="Border.conflictBadge">
       <Setter Property="Padding" Value="6,2"/>
-      <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeFull}"/>
+      <Setter Property="CornerRadius" Value="6"/>
       <Setter Property="VerticalAlignment" Value="Center"/>
       <Setter Property="Background" Value="{DynamicResource md3.error-container}"/>
     </Style>
@@ -57,12 +56,12 @@
     </Style>
     <Style Selector="Border.summary">
       <Setter Property="Padding" Value="10,6"/>
-      <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeSmall}"/>
+      <Setter Property="CornerRadius" Value="6"/>
       <Setter Property="Background" Value="{DynamicResource md3.surface-container-high}"/>
     </Style>
   </controls:WorkspaceToolView.Styles>
 
-  <DockPanel Margin="16" LastChildFill="True">
+  <DockPanel Margin="0" LastChildFill="True">
     <!-- 顶部：标题 + 冲突摘要 -->
     <Border DockPanel.Dock="Top" Classes="summary" Margin="0,0,0,10">
       <Grid ColumnDefinitions="*,Auto">

@@ -14,9 +14,7 @@ public partial class ToolWorkspaceView : UserControl {
         InitializeComponent();
         SizeChanged += (_, _) => {
             var narrow = Bounds.Width <= 800;
-            WorkspaceColumns.ColumnDefinitions[0].Width = new GridLength(narrow ? 152 : Bounds.Width <= 1040 ? 180 : 232);
-            WorkspaceNavigation.Padding = new Thickness(12, 24);
-            ResourceContent.Margin = narrow ? new Thickness(12) : new Thickness(16);
+            ResourceContent.Margin = narrow ? new Thickness(8) : new Thickness(12);
         };
     }
     void OnNavigate(object? sender, RoutedEventArgs e) { if (sender is Button { Tag: string page }) Navigate?.Invoke(page); }

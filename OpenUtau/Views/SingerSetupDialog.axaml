@@ -1,4 +1,4 @@
-<controls:WorkspaceToolView xmlns="https://github.com/avaloniaui"
+<controls:WorkspaceToolView Classes="refinedTool" xmlns="https://github.com/avaloniaui"
         xmlns:controls="clr-namespace:OpenUtau.App.Controls"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -23,7 +23,7 @@
         <RowDefinition Height="1*"/>
         <RowDefinition Height="40"/>
       </Grid.RowDefinitions>
-      <StackPanel Grid.Row="0" Margin="10" Spacing="10" Orientation="Horizontal" HorizontalAlignment="Right">
+      <StackPanel Grid.Row="0" Margin="0" Spacing="10" Orientation="Horizontal" HorizontalAlignment="Right">
         <TextBlock Margin="0,1,0,0" Text="{DynamicResource singersetup.archivefileencoding}"/>
         <ComboBox Grid.Row="0" Width="240" Margin="0" ItemsSource="{Binding Encodings}" SelectedItem="{Binding ArchiveEncoding}">
           <ComboBox.ItemTemplate>

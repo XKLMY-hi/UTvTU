@@ -1,4 +1,4 @@
-<controls:WorkspaceToolView xmlns="https://github.com/avaloniaui"
+<controls:WorkspaceToolView Classes="refinedTool" xmlns="https://github.com/avaloniaui"
         xmlns:controls="clr-namespace:OpenUtau.App.Controls"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -9,7 +9,7 @@
 <DockPanel LastChildFill="True">
       <Border>
   <StackPanel VerticalAlignment="Center">
-    <StackPanel Orientation="Horizontal" Spacing="10" Margin="10" HorizontalAlignment="Center">
+    <StackPanel Orientation="Horizontal" Spacing="10" Margin="0" HorizontalAlignment="Center">
       <Slider Name="Slider" Width="150"
               Classes="fader" TickPlacement="BottomRight" IsSnapToTickEnabled="true"
               Value="50" Minimum="0" Maximum="100" TickFrequency="1"/>

@@ -16,6 +16,7 @@ namespace OpenUtau.App.Views {
 
         private ThemeEditorWindow(string customThemePath) {
             InitializeComponent();
+            OpenUtau.Theming.WorkspaceTheme.Attach(this, ThemeForm);
             DataContext = new ThemeEditorViewModel(customThemePath);
         }
 

@@ -1,5 +1,5 @@
 <controls:WorkspaceToolView xmlns="https://github.com/avaloniaui" xmlns:controls="clr-namespace:OpenUtau.App.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="http://schemas.microsoft.com/expression/blend/2008" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="d" x:Class="OpenUtau.App.Views.TimeSignatureDialog" Title="{DynamicResource dialogs.timesig.caption}" Focusable="True" Classes="refinedTool">
-  <DockPanel LastChildFill="True" Margin="16">
+  <DockPanel LastChildFill="True" Margin="0">
     <Border>
       <StackPanel VerticalAlignment="Center">
         <Grid ColumnDefinitions="1*,1*" Margin="4,0">

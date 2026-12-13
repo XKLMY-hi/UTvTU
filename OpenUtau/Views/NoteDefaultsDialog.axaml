@@ -2,7 +2,7 @@
   <controls:WorkspaceToolView.Resources>
     <vm:CultureNameConverter x:Key="cultureNameConverter"/>
   </controls:WorkspaceToolView.Resources>
-  <DockPanel LastChildFill="True" Margin="16">
+  <DockPanel LastChildFill="True" Margin="0">
     <Border>
       <Grid>
         <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Visible">

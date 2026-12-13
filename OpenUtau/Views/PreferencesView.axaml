@@ -657,7 +657,7 @@
                 <StackPanel DataContext="{Binding #SingerListHost.DataContext}" IsVisible="{Binding !HasSingers}"
                             Spacing="12" Margin="0,12,0,8" HorizontalAlignment="Center" MaxWidth="360">
                   <Grid Width="64" Height="64" HorizontalAlignment="Center">
-                    <c:MaterialShape Kind="Sunny" Fill="{DynamicResource md3.secondary-container}"/>
+                    <Border CornerRadius="8" Background="{DynamicResource md3.secondary-container}"/>
                     <c:DawIcon Data="{StaticResource icon-mic}" Width="24" Height="24"
                                HorizontalAlignment="Center" VerticalAlignment="Center" Fill="{DynamicResource md3.on-secondary-container}"/>
                   </Grid>
@@ -1183,7 +1183,7 @@
             <Border Classes="settingsSection">
               <StackPanel Spacing="0" Margin="0,12" MaxWidth="400" HorizontalAlignment="Center">
                 <Grid Width="64" Height="64" HorizontalAlignment="Center">
-                  <c:MaterialShape Kind="Square" Fill="{DynamicResource md3.secondary-container}"/>
+                  <Border CornerRadius="8" Background="{DynamicResource md3.secondary-container}"/>
                   <c:DawIcon Data="{StaticResource icon-music}" Width="24" Height="24"
                              HorizontalAlignment="Center" VerticalAlignment="Center" Fill="{DynamicResource md3.on-secondary-container}"/>
                 </Grid>

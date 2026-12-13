@@ -37,7 +37,7 @@
           <ListBox Name="SingerList" ItemsSource="{Binding FilteredSingers}" SelectedItem="{Binding Singer, Mode=OneWay}" SelectionChanged="OnSingerListChanged" Background="Transparent" BorderThickness="0">
             <ListBox.ItemTemplate><DataTemplate>
               <Grid ColumnDefinitions="36,12,*" Height="56">
-                <Border CornerRadius="{DynamicResource Md3ShapeSmall}" Height="36" ClipToBounds="True" Background="{DynamicResource Next.StudioKey}" VerticalAlignment="Center">
+                <Border CornerRadius="6" Height="36" ClipToBounds="True" Background="{DynamicResource Next.StudioKey}" VerticalAlignment="Center">
                   <c:SingerAvatar Singer="{Binding}" Revision="{Binding $parent[ListBox].DataContext.AvatarRevision}"/>
                 </Border>
                 <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2">
@@ -61,7 +61,7 @@
         </Grid>
         <Border Name="SingerDetailsSurface" Grid.Row="1" Classes="resourceCard" Margin="0,0,0,12">
         <Grid Name="SingerHeader" RowDefinitions="Auto,Auto" ColumnDefinitions="64,16,*,Auto" Margin="0">
-          <Border CornerRadius="{DynamicResource Md3ShapeMedium}" Width="64" Height="64" ClipToBounds="True" Background="{DynamicResource Next.StudioKey}" VerticalAlignment="Top">
+          <Border CornerRadius="8" Width="64" Height="64" ClipToBounds="True" Background="{DynamicResource Next.StudioKey}" VerticalAlignment="Top">
             <Grid><c:DawIcon Data="{StaticResource icon-mic}" Width="24" Height="24" Fill="{DynamicResource Next.ChannelAccent}"/>
               <Image Source="{Binding Avatar}" Stretch="UniformToFill"/>
             </Grid>
@@ -154,7 +154,7 @@
                 <TextBlock Classes="toolCaption" VerticalAlignment="Center" Text="{DynamicResource workspace.singers.waveform}"/>
                 <TextBlock Grid.Column="2" Classes="toolCaption" VerticalAlignment="Center" Text="{Binding SelectedOto.DisplayFile}" TextTrimming="CharacterEllipsis"/>
               </Grid>
-              <Border Grid.Row="1" CornerRadius="{DynamicResource Md3ShapeSmall}" BorderThickness="1" BorderBrush="{DynamicResource Next.Line}" ClipToBounds="True"><Grid>
+              <Border Grid.Row="1" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource Next.Line}" ClipToBounds="True"><Grid>
                   <c:OtoPlot Name="OtoPlot" ZoomInMel="{Binding ZoomInMel}"/>
                   <TextBlock Name="WaveformEmptyHint" IsHitTestVisible="False" Classes="toolHint" Text="{DynamicResource workspace.singers.waveform.hint}"
                              IsVisible="{Binding SelectedOto, Converter={x:Static conv:ObjectConverters.IsNull}}"
