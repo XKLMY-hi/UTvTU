@@ -179,6 +179,34 @@ namespace OpenUtau.Test.App {
         }
 
         [AvaloniaFact]
+        public void MixerVstUsesOneFullWidthRowWithAWorkingEditorButton() {
+            Track.VstSlots.Add(new(0) { PluginUid = "rack:test:missing", StateData = new byte[] { 4, 5 } });
+            var mixer = new MixerControl();
+            var launcher = new Launcher();
+            mixer.MixerRackPanel.ViewModel.Launcher = launcher;
+            var window = Host(mixer, 1200, 760);
+            try {
+                var rack = mixer.MixerRackPanel;
+                Assert.Empty(Cards(rack));
+                var item = Assert.Single(rack.GetVisualDescendants().OfType<ListBoxItem>());
+                Assert.Equal(47, item.Bounds.Height);
+                Assert.True(item.Bounds.Width > 300);
+                Button Action(string name) => item.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name);
+                var power = Action("SlotPower");
+                Assert.NotNull(Assert.IsType<Avalonia.Controls.Shapes.Path>(power.Content).Data);
+                Assert.Equal(28, power.Bounds.Height);
+                var open = Action("OpenPlugin");
+                Assert.True(open.IsEffectivelyVisible);
+                Assert.Equal(28, open.Bounds.Height);
+                Assert.True(open.Bounds.Right <= Action("SlotMenu").Bounds.Left);
+                open.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.Equal(1, launcher.VstCalls);
+                Assert.Equal(0, launcher.Slot);
+                Assert.Equal(new byte[] { 4, 5 }, Track.VstSlots[0].StateData);
+            } finally { window.Close(); mixer.Shutdown(); }
+        }
+
+        [AvaloniaFact]
         public void MixerDevotesOnlyTwoColumnsToChannelsAndMaster() {
             Track.MixFx = new UMixFx { Enabled = true };
             var mixer = new MixerControl(); var window = Host(mixer, 1200, 760);
