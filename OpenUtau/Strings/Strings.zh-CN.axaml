@@ -1153,6 +1153,14 @@ Syntax: prefix,suffix</system:String>-->
   <!-- ============================================================
        Theme editor
        ============================================================ -->
+  <system:String x:Key="themeeditor.dark">暗色模式</system:String>
+  <system:String x:Key="themeeditor.legacy">旧版控件颜色</system:String>
+  <system:String x:Key="themeeditor.preview">已选中</system:String>
+  <system:String x:Key="themeeditor.StudioBase">背景</system:String>
+  <system:String x:Key="themeeditor.StudioPanel">面板</system:String>
+  <system:String x:Key="themeeditor.Selection">选中</system:String>
+  <system:String x:Key="themeeditor.StudioText">文本</system:String>
+  <system:String x:Key="themeeditor.Warning">告警</system:String>
   <system:String x:Key="themeeditor.title">主题编辑器</system:String>
 
   <!-- ============================================================

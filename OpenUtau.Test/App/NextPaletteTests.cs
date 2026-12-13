@@ -152,9 +152,27 @@ public class NextPaletteTests {
         var resources = app.Resources.ToArray();
         try {
             File.WriteAllText(path, "name: Test\nnext_colors_v1:\n  FutureRole: '#123456'\n");
-            new ThemeEditorViewModel(path).Save();
+            var window = new OpenUtau.App.Views.ThemeEditorWindow(path);
+            try {
+                window.Show();
+                var roles = window.FindControl<ComboBox>("RolePicker")!;
+                Assert.Equal(NextColor.Selection, roles.SelectedItem);
+                roles.SelectedItem = NextColor.StudioPanel;
+                var picker = window.FindControl<ColorPicker>("Picker")!;
+                picker.Color = Color.Parse("#314151");
+                Assert.Equal(picker.Color, ((ISolidColorBrush)window.FindControl<Border>("PanelPreview")!.Background!).Color);
+                Assert.DoesNotContain("314151", File.ReadAllText(path));
+            } finally { window.Close(); }
+            var model = new ThemeEditorViewModel(path);
+            model.SetColor(NextColor.StudioPanel, Color.Parse("#314151"));
+            model.SetColor(NextColor.Warning, Avalonia.Media.Colors.Red);
+            model.SetColor(NextColor.Warning, null);
+            Assert.Equal(Avalonia.Media.Colors.Black, model.ResolveColor(NextColor.Warning, Avalonia.Media.Colors.Black));
+            model.Save();
             var saved = Yaml.DefaultDeserializer.Deserialize<CustomTheme.ThemeYaml>(File.ReadAllText(path));
             Assert.Equal("#123456", saved.NextColorsV1!["FutureRole"]);
+            Assert.Equal(Color.Parse("#314151"), Color.Parse(saved.NextColorsV1["StudioPanel"]));
+            Assert.False(saved.NextColorsV1.ContainsKey("Warning"));
         } finally {
             File.Delete(path);
             foreach (var key in app.Resources.Keys.Except(resources.Select(r => r.Key)).ToArray()) {

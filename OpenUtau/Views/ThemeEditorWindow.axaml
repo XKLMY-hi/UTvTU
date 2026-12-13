@@ -3,19 +3,37 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:controls="clr-namespace:OpenUtau.App.Controls"
-        mc:Ignorable="d" MinWidth="360" Width="480" Height="600"
+        mc:Ignorable="d" MinWidth="430" Width="540" Height="600"
         x:Class="OpenUtau.App.Views.ThemeEditorWindow" WindowStartupLocation="CenterOwner"
         Icon="/Assets/brand/utvtu.ico"
         Title="{DynamicResource themeeditor.title}"
         Closing="WindowClosing" Topmost="True">
   <Grid Name="ThemeForm" RowDefinitions="*,auto" Background="{DynamicResource Next.StudioPanel}" RowSpacing="14">
     <ScrollViewer Grid.Row="0" Padding="20,12,20,0">
-      <StackPanel Spacing="8">
+      <StackPanel Spacing="14">
+        <TextBlock Text="{Binding Name}" FontSize="18" FontWeight="SemiBold"/>
         <Panel>
-          <TextBlock VerticalAlignment="Center" Text="IsDarkMode"/>
-          <ToggleSwitch HorizontalAlignment="Right" IsChecked="{Binding IsDarkMode}"/>
+          <TextBlock VerticalAlignment="Center" Text="{DynamicResource themeeditor.dark}"/>
+          <ToggleSwitch Name="DarkSwitch" HorizontalAlignment="Right" IsChecked="{Binding IsDarkMode}"/>
         </Panel>
-        <Separator Margin="0"/>
+        <UniformGrid Name="Swatches" Columns="5" Rows="1"/>
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+          <ComboBox Name="RolePicker" HorizontalAlignment="Stretch"/>
+          <ColorPicker Name="Picker" Grid.Column="1" ColorSpectrumShape="Ring"/>
+          <Button Grid.Column="2" Content="{DynamicResource button.reset}" Classes="dialogAction" Click="OnResetColor"/>
+        </Grid>
+        <Border Name="Preview" CornerRadius="8" Padding="16">
+          <Border Name="PanelPreview" CornerRadius="6" Padding="12">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+              <TextBlock Name="PreviewTitle" VerticalAlignment="Center" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+              <Border Name="SelectionPreview" Grid.Column="1" CornerRadius="6" Padding="12,7">
+                <TextBlock Name="SampleText" Text="{DynamicResource themeeditor.preview}"/>
+              </Border>
+            </Grid>
+          </Border>
+        </Border>
+        <Expander Header="{DynamicResource themeeditor.legacy}" HorizontalAlignment="Stretch">
+          <StackPanel Spacing="8">
         <Panel>
           <TextBlock VerticalAlignment="Center" Text="BackgroundColor"/>
           <ColorPicker Color="{Binding BackgroundColor}" ColorSpectrumShape="Ring" HorizontalAlignment="Right"/>
@@ -148,6 +166,8 @@
           <TextBlock VerticalAlignment="Center" Text="BlackKeyNameColor"/>
           <ColorPicker Color="{Binding BlackKeyNameColor}" ColorSpectrumShape="Ring" HorizontalAlignment="Right"/>
         </Panel>
+          </StackPanel>
+        </Expander>
       </StackPanel>
     </ScrollViewer>
     <Grid Grid.Row="1" HorizontalAlignment="Stretch" ColumnDefinitions="*,10,*" Margin="20,0,20,20">

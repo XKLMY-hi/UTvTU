@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using OpenUtau.Core;
 using ReactiveUI;
+using UTvTU.Next.Theming;
 using ReactiveUI.Fody.Helpers;
 using Serilog;
 using OpenUtau.Colors;
@@ -16,9 +17,21 @@ namespace OpenUtau.App.ViewModels {
     public class ThemeEditorViewModel : ViewModelBase {
 
         private readonly string customThemePath;
-        private readonly System.Collections.Generic.Dictionary<string, string>? nextColors;
+        private System.Collections.Generic.Dictionary<string, string>? nextColors;
 
-        private readonly string Name;
+        internal Color ResolveColor(NextColor role, Color fallback) =>
+            nextColors != null && nextColors.TryGetValue(role.ToString(), out string? raw) &&
+            Color.TryParse(raw, out var color) ? color : fallback;
+
+        internal void SetColor(NextColor role, Color? color) {
+            if (color is { } value) {
+                (nextColors ??= new())[role.ToString()] = value.ToString();
+            } else {
+                nextColors?.Remove(role.ToString());
+            }
+        }
+
+        public string Name { get; }
         [Reactive] public bool IsDarkMode { get; set; }
         [Reactive] public Color BackgroundColor { get; set; }
         [Reactive] public Color BackgroundColorPointerOver { get; set; }
