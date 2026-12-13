@@ -174,9 +174,16 @@ public partial class LaunchWindow : Window {
         CaptionButton(t("next.close"), Artwork.X, 18, Close);
     }
 
+    protected void MountDialogs(Control host) {
+        DialogSlot.Content = host;
+        DialogSlot.IsVisible = true;
+    }
+
+    protected Control StartSurface => Welcome;
+
     protected override void OnKeyDown(KeyEventArgs e) {
         base.OnKeyDown(e);
-        if (e.Handled || page == null) return;
+        if (!Welcome.IsEnabled || e.Handled || page == null) return;
         if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.N) page.New();
         else if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.O) page.Open();
         else if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.F) {
@@ -187,6 +194,7 @@ public partial class LaunchWindow : Window {
     }
 
     void OnDrop(object? sender, DragEventArgs e) {
+        if (!Welcome.IsEnabled) return;
         var paths = e.DataTransfer.TryGetFiles()?.Select(f => f.TryGetLocalPath())
             .OfType<string>().Where(System.IO.File.Exists).ToArray();
         if (paths is not { Length: > 0 }) return;

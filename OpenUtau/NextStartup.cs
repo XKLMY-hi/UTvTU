@@ -9,6 +9,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using OpenUtau.App.Views;
+using OpenUtau.App.Controls;
 using OpenUtau.Classic;
 using OpenUtau.Core;
 using OpenUtau.Core.Util;
@@ -17,6 +18,24 @@ using Serilog;
 using UTvTU.Next;
 
 namespace OpenUtau.App;
+
+internal sealed class WorkspaceLaunchWindow : LaunchWindow, IWorkspaceToolHost {
+    readonly WorkspaceDialogHost dialogs = new();
+
+    public WorkspaceLaunchWindow() {
+        MountDialogs(dialogs);
+        dialogs.BackgroundSurface = StartSurface;
+        OpenUtau.Theming.WorkspaceTheme.Attach(this, dialogs);
+        Closing += (_, e) => {
+            if (!dialogs.HasDialogs) return;
+            e.Cancel = true;
+            dialogs.CloseTop();
+        };
+        Closed += (_, _) => dialogs.Shutdown();
+    }
+
+    void IWorkspaceToolHost.PresentTool(WorkspaceToolView tool) => dialogs.Push(tool);
+}
 
 // The only bridge between the new launch surface and the existing application.
 internal sealed class NextStartup {
@@ -98,7 +117,7 @@ internal sealed class NextStartup {
                     : date.ToString("yyyy-MM-dd");
             }
             var token = window;
-            var welcome = new LaunchWindow { Icon = token.Icon };
+            var welcome = new WorkspaceLaunchWindow { Icon = token.Icon };
             welcome.Present(new StartPage(recent.Select((i, index) => new RecentProject(i.Name, i.PathName,
                 DisplayDate(i.LastWriteTime)) { Album = albums.ElementAtOrDefault(index) }).ToArray(), PlusInfo.VersionString,
                 File.Exists(prefs.RecoveryPath) ? prefs.RecoveryPath : null,

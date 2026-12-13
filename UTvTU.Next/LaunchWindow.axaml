@@ -33,6 +33,7 @@
           <StackPanel Name="VersionArea" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right"/>
         </Grid>
       </Grid>
+      <ContentControl Name="DialogSlot" IsVisible="False"/>
       <Grid Name="Edges" IsVisible="False" ColumnDefinitions="7,*,7" RowDefinitions="7,*,7"/>
     </Grid>
   </Border>

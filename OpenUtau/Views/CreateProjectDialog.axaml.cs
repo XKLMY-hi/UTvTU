@@ -41,13 +41,7 @@ public partial class CreateProjectDialog : WorkspaceToolView {
             Grid.SetRow(Details, narrow ? 1 : 0);
             Fields.RowSpacing = narrow ? 20 : 0;
         };
-        Opened += (_, _) => {
-            if (WindowHost.Content == this) {
-                Form.Margin = new Thickness(28);
-                OpenUtau.Theming.WorkspaceTheme.Attach(WindowHost, this);
-            }
-            ProjectName.Focus();
-        };
+        Opened += (_, _) => ProjectName.Focus();
         Sleeve.AddHandler(DragDrop.DragOverEvent, (_, e) => {
             e.DragEffects = e.DataTransfer.TryGetFiles()?.Any() == true ? DragDropEffects.Copy : DragDropEffects.None;
             e.Handled = true;

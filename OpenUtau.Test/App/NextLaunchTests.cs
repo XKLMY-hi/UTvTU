@@ -43,13 +43,15 @@ public class NextLaunchTests {
 
     [AvaloniaFact]
     public async System.Threading.Tasks.Task DismissCreationLeavesLaunchWindowOpen() {
-        var launch = new LaunchWindow();
+        var launch = new WorkspaceLaunchWindow();
         var dialog = new OpenUtau.App.Views.CreateProjectDialog();
         try {
             launch.Show();
             var task = dialog.ShowDialog(launch);
             Dispatcher.UIThread.RunJobs();
-            Assert.True(dialog.WindowHost.IsVisible);
+            Assert.Same(launch, dialog.WindowHost);
+            Assert.True(dialog.IsAttachedToVisualTree());
+            Assert.False(launch.Welcome.IsEnabled);
             dialog.Close();
             await task;
             Assert.Null(dialog.Result);
