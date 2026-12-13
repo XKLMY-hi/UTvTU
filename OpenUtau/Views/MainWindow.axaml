@@ -417,7 +417,7 @@
                         <Grid x:Name="SingersPanel" RowDefinitions="Auto,*">
                           <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
                             <TextBox Classes="studioSearch" Text="{Binding SingerQuery, Mode=TwoWay}" PlaceholderText="{DynamicResource next.searchSinger}" AutomationProperties.Name="{DynamicResource next.searchSinger}"/>
-                            <Button Grid.Column="1" Classes="iconBtn" Width="24" Height="24" MinHeight="24" Click="OnRefreshSingers" AutomationProperties.Name="{DynamicResource sidebar.refresh}" ToolTip.Tip="{DynamicResource sidebar.refresh}">
+                            <Button Grid.Column="1" Classes="iconBtn" Width="32" Height="32" MinHeight="32" Margin="6,0,0,0" CornerRadius="7" Background="{DynamicResource Next.StudioTool}" Click="OnRefreshSingers" AutomationProperties.Name="{DynamicResource sidebar.refresh}" ToolTip.Tip="{DynamicResource sidebar.refresh}">
                               <c:DawIcon Data="{StaticResource icon-refresh-cw}" Width="12" Height="12" Fill="{Binding $parent[Button].Foreground}"/>
                             </Button>
                           </Grid>
@@ -455,11 +455,11 @@
                           <TextBlock Grid.Row="1" IsVisible="{Binding NoSingerMatches}" Margin="4,14" Text="{DynamicResource welcome.search.noresult}" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioMuted}"/>
                         <Grid Grid.Row="1" IsVisible="{Binding !HasSingers}">
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                              <Border Classes="sideCard libraryEmpty">
+                              <Border Classes="libraryEmpty">
                                 <StackPanel Spacing="10">
-                                  <Grid Width="44" Height="44" HorizontalAlignment="Left">
-                                    <Border CornerRadius="8" Width="44" Height="44" Background="{DynamicResource Next.StudioKey}" HorizontalAlignment="Stretch" IsHitTestVisible="False"/>
-                                    <c:DawIcon Data="{StaticResource icon-mic}" Width="20" Height="20" Fill="{DynamicResource Next.StudioMuted}" HorizontalAlignment="Center" Margin="0" VerticalAlignment="Center"/>
+                                  <Grid Width="32" Height="32" HorizontalAlignment="Left">
+                                    <Border CornerRadius="8" Width="32" Height="32" Background="{DynamicResource Next.StudioKey}" HorizontalAlignment="Stretch" IsHitTestVisible="False"/>
+                                    <c:DawIcon Data="{StaticResource icon-mic}" Width="16" Height="16" Fill="{DynamicResource Next.StudioMuted}" HorizontalAlignment="Center" Margin="0" VerticalAlignment="Center"/>
                                   </Grid>
                                   <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioText}" Text="{DynamicResource sidebar.singers.empty}" FontWeight="SemiBold"/>
                                   <TextBlock Text="{DynamicResource frontend.library.hint}" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource Next.StudioMuted}"/>
@@ -473,7 +473,7 @@
                         <Grid x:Name="SamplesPanel" IsVisible="False" RowDefinitions="Auto,*">
                           <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
                             <TextBox Classes="studioSearch" Text="{Binding SampleQuery, Mode=TwoWay}" PlaceholderText="{DynamicResource next.searchSample}" AutomationProperties.Name="{DynamicResource next.searchSample}"/>
-                            <Button Grid.Column="1" Classes="iconBtn" Width="24" Height="24" MinHeight="24" Click="OnRefreshSamples" AutomationProperties.Name="{DynamicResource sidebar.refresh}" ToolTip.Tip="{DynamicResource sidebar.refresh}">
+                            <Button Grid.Column="1" Classes="iconBtn" Width="32" Height="32" MinHeight="32" Margin="6,0,0,0" CornerRadius="7" Background="{DynamicResource Next.StudioTool}" Click="OnRefreshSamples" AutomationProperties.Name="{DynamicResource sidebar.refresh}" ToolTip.Tip="{DynamicResource sidebar.refresh}">
                               <c:DawIcon Data="{StaticResource icon-refresh-cw}" Width="12" Height="12" Fill="{Binding $parent[Button].Foreground}"/>
                             </Button>
                           </Grid>
@@ -503,11 +503,11 @@
                           <TextBlock Grid.Row="1" IsVisible="{Binding NoSampleMatches}" Margin="4,14" Text="{DynamicResource welcome.search.noresult}" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioMuted}"/>
                         <Grid Grid.Row="1" IsVisible="{Binding !HasSamples}">
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                              <Border Classes="sideCard libraryEmpty">
+                              <Border Classes="libraryEmpty">
                                 <StackPanel Spacing="10">
-                                  <Grid Width="44" Height="44" HorizontalAlignment="Left">
-                                    <Border CornerRadius="8" Width="44" Height="44" Background="{DynamicResource Next.StudioKey}" HorizontalAlignment="Stretch" IsHitTestVisible="False"/>
-                                    <c:DawIcon Data="{StaticResource icon-music}" Width="20" Height="20" Fill="{DynamicResource Next.StudioMuted}" HorizontalAlignment="Center" Margin="0" VerticalAlignment="Center"/>
+                                  <Grid Width="32" Height="32" HorizontalAlignment="Left">
+                                    <Border CornerRadius="8" Width="32" Height="32" Background="{DynamicResource Next.StudioKey}" HorizontalAlignment="Stretch" IsHitTestVisible="False"/>
+                                    <c:DawIcon Data="{StaticResource icon-music}" Width="16" Height="16" Fill="{DynamicResource Next.StudioMuted}" HorizontalAlignment="Center" Margin="0" VerticalAlignment="Center"/>
                                   </Grid>
                                   <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioText}" Text="{DynamicResource sidebar.samples.empty}" FontWeight="SemiBold"/>
                                   <TextBlock Text="{DynamicResource frontend.library.hint}" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource Next.StudioMuted}"/>
@@ -520,11 +520,11 @@
                         <!-- MIDI（占位：本页尚未实现） -->
                         <Grid x:Name="MidiPanel" IsVisible="False">
                           <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                            <Border Classes="sideCard libraryEmpty">
+                            <Border Classes="libraryEmpty">
                               <StackPanel Spacing="10">
-                                <Grid Width="44" Height="44" HorizontalAlignment="Left">
-                                  <Border CornerRadius="8" Width="44" Height="44" Background="{DynamicResource Next.StudioKey}" HorizontalAlignment="Stretch" IsHitTestVisible="False"/>
-                                  <c:DawIcon Data="{StaticResource icon-music}" Width="20" Height="20" Fill="{DynamicResource Next.StudioMuted}" HorizontalAlignment="Center" Margin="0" VerticalAlignment="Center"/>
+                                <Grid Width="32" Height="32" HorizontalAlignment="Left">
+                                  <Border CornerRadius="8" Width="32" Height="32" Background="{DynamicResource Next.StudioKey}" HorizontalAlignment="Stretch" IsHitTestVisible="False"/>
+                                  <c:DawIcon Data="{StaticResource icon-music}" Width="16" Height="16" Fill="{DynamicResource Next.StudioMuted}" HorizontalAlignment="Center" Margin="0" VerticalAlignment="Center"/>
                                 </Grid>
                                 <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioText}" Text="{DynamicResource sidebar.library.empty}" FontWeight="SemiBold"/>
                                 <TextBlock Text="{DynamicResource frontend.library.hint}" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource Next.StudioMuted}"/>
@@ -553,12 +553,12 @@
                               <TextBlock Classes="sideHeading" Text="{DynamicResource sidebar.effects.countlabel}"/>
                             </StackPanel>
                             <TextBlock Grid.Column="0" Classes="sideHeading" IsVisible="{Binding IsScanning}" Text="{DynamicResource sidebar.effects.scanning}"/>
-                            <Button Grid.Column="1" Classes="iconBtn" Width="24" Height="24" MinHeight="24" Click="OnToggleVstPathManager" AutomationProperties.Name="{DynamicResource sidebar.effects.paths.manage}" ToolTip.Tip="{DynamicResource sidebar.effects.paths.manage}">
+                            <Button Grid.Column="1" Classes="iconBtn" Width="32" Height="32" MinHeight="32" Margin="6,0,0,0" CornerRadius="7" Background="{DynamicResource Next.StudioTool}" Click="OnToggleVstPathManager" AutomationProperties.Name="{DynamicResource sidebar.effects.paths.manage}" ToolTip.Tip="{DynamicResource sidebar.effects.paths.manage}">
                               <c:DawIcon Data="{StaticResource icon-folder}" Width="12" Height="12" Fill="{Binding $parent[Button].Foreground}"/>
                             </Button>
                           </Grid>
                           <!-- 插件扫描路径（折叠面板；与偏好设置同一份数据） -->
-                          <Border Grid.Row="2" x:Name="VstPathManager" Classes="sideCard libraryEmpty" IsVisible="False" Margin="0,0,0,6">
+                          <Border Grid.Row="2" x:Name="VstPathManager" Classes="libraryEmpty" IsVisible="False" Margin="0,0,0,6">
                             <StackPanel Spacing="{DynamicResource Md3Spacing2}">
                               <TextBlock Classes="sideHeading" Margin="0" Text="{DynamicResource sidebar.effects.paths}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Next.StudioText}"/>
                               <ListBox x:Name="VstPathsList" Height="72" Background="Transparent" BorderThickness="0" ItemsSource="{Binding ScanPaths}"/>
@@ -599,7 +599,7 @@
                             <!-- 空态：一个效果器也没扫到（W11：给「添加标准路径并扫描」出口） -->
                             <Grid IsVisible="{Binding ShowNoPlugins}">
                               <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                <Border Classes="sideCard libraryEmpty">
+                                <Border Classes="libraryEmpty">
                                   <StackPanel Spacing="{DynamicResource Md3Spacing2}">
                                     <c:DawIcon Data="{StaticResource icon-sliders}" Width="14" Height="14" Fill="{DynamicResource Next.StudioMuted}" HorizontalAlignment="Left" Margin="0,0,0,8"/>
                                     <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioText}" Text="{DynamicResource sidebar.effects.empty}" FontWeight="SemiBold"/>
@@ -611,7 +611,7 @@
                             <!-- 未找到：有插件但没匹配上搜索词 -->
                             <Grid IsVisible="{Binding ShowNoMatch}">
                               <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                <Border Classes="sideCard libraryEmpty">
+                                <Border Classes="libraryEmpty">
                                   <StackPanel>
                                     <c:DawIcon Data="{StaticResource icon-search}" Width="14" Height="14" Fill="{DynamicResource Next.StudioMuted}" HorizontalAlignment="Left" Margin="0,0,0,6"/>
                                     <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioText}" Text="{DynamicResource sidebar.effects.nomatch}" FontWeight="SemiBold"/>

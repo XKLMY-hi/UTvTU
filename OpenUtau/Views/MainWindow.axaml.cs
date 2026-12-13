@@ -100,6 +100,7 @@ namespace OpenUtau.App.Views {
             Log.Information("Creating main window.");
             InitializeComponent();
             OpenUtau.Theming.WorkspaceTheme.Attach(this, MainGrid);
+            OpenUtau.Theming.WorkspaceTheme.Attach(this, ToolWorkspaceHost);
             InitializeToolHosting();
             Log.Information("Initialized main window component.");
             Closed += OnShellClosed;

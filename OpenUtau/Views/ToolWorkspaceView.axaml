@@ -1,9 +1,9 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:chrome="clr-namespace:Avalonia.Controls.Chrome;assembly=Avalonia.Controls"
              xmlns:c="clr-namespace:OpenUtau.App.Controls" x:Class="OpenUtau.App.Views.ToolWorkspaceView"
-             Background="{DynamicResource md3.surface}">
+             Background="{DynamicResource Next.StudioBase}">
   <UserControl.Styles><StyleInclude Source="/Styles/ToolWorkspace.axaml"/></UserControl.Styles>
   <Grid RowDefinitions="56,*">
-    <Border Background="Transparent" chrome:WindowDecorationProperties.ElementRole="TitleBar" BorderBrush="{DynamicResource md3.outline-variant}" BorderThickness="0,0,0,1" Padding="16,0">
+    <Border Background="Transparent" chrome:WindowDecorationProperties.ElementRole="TitleBar" BorderBrush="{DynamicResource Next.Line}" BorderThickness="0,0,0,1" Padding="16,0">
       <Grid ColumnDefinitions="Auto,12,*,Auto" Margin="{DynamicResource Md3WorkspaceCaptionInset}" Background="Transparent" chrome:WindowDecorationProperties.ElementRole="TitleBar">
         <Button Name="BackButton" chrome:WindowDecorationProperties.ElementRole="User" Classes="toolAction" Content="{DynamicResource workspace.return}" Click="OnBack"/>
         <TextBlock IsHitTestVisible="False" Grid.Column="2" FontSize="{DynamicResource Md3TypeTitleMedium}" FontWeight="Medium" VerticalAlignment="Center"
@@ -12,7 +12,7 @@
       </Grid>
     </Border>
     <Grid Name="WorkspaceColumns" Grid.Row="1" ColumnDefinitions="232,*">
-      <Border Name="WorkspaceNavigation" Background="{DynamicResource md3.surface-container-low}" BorderBrush="{DynamicResource md3.outline-variant}"
+      <Border Name="WorkspaceNavigation" Background="{DynamicResource Next.StudioPanel}" BorderBrush="{DynamicResource Next.Line}"
               BorderThickness="0,0,1,0" Padding="12,24">
         <StackPanel Spacing="{DynamicResource Md3Spacing2}">
           <TextBlock Classes="toolCaption" Text="{DynamicResource workspace.delivery}" Margin="12,0,0,4"/>

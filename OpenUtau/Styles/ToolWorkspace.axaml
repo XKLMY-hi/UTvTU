@@ -71,4 +71,31 @@
     <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeSmall}"/>
   </Style>
   <StyleInclude Source="/Styles/FrontendTools.axaml"/>
+  <Style Selector="Grid#ResourceContent Button.toolAction, Grid#ResourceContent Button.resourceAction">
+    <Setter Property="Theme" Value="{StaticResource DawButtonTheme}"/>
+    <Setter Property="Background" Value="{DynamicResource Next.StudioKey}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
+    <Setter Property="CornerRadius" Value="7"/>
+    <Setter Property="Padding" Value="12,0"/>
+    <Setter Property="MinHeight" Value="32"/>
+  </Style>
+  <Style Selector="Grid#ResourceContent Button.toolAction.primary">
+    <Setter Property="Background" Value="{DynamicResource Next.Selection}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Next.OnSelection}"/>
+  </Style>
+  <Style Selector="Grid#ResourceContent TextBox.resourceField, Grid#ResourceContent ComboBox.resourceField">
+    <Setter Property="Background" Value="{DynamicResource Next.Insert}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
+    <Setter Property="CornerRadius" Value="7"/>
+    <Setter Property="BorderThickness" Value="0"/>
+  </Style>
+  <Style Selector="Grid#ResourceContent Border.resourceCard">
+    <Setter Property="Background" Value="{DynamicResource Next.StudioPanel}"/>
+    <Setter Property="CornerRadius" Value="10"/>
+    <Setter Property="BorderThickness" Value="0"/>
+  </Style>
+  <Style Selector="ListBox#SingerList ListBoxItem:selected">
+    <Setter Property="Background" Value="{DynamicResource Next.LibrarySelected}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
+  </Style>
 </Styles>
