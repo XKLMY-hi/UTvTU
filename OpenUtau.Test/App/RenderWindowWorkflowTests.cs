@@ -36,6 +36,33 @@ namespace OpenUtau.Test.App {
             project.parts.Add(part);
             typeof(DocManager).GetProperty(nameof(DocManager.Project))!.SetValue(DocManager.Inst, project);
         }
+        [AvaloniaFact]
+        public void ExportOptionsAndJobReflowWithoutLosingInput() {
+            var render = new RenderWindow();
+            var pages = new ToolWorkspaceView();
+            pages.SetContent("render", render);
+            pages.ShowPage("render");
+            var host = new Window { Width = 1100, Height = 720, Content = pages };
+            try {
+                host.Show();
+                var input = Field<TextBox>(render, "TailSecondsBox");
+                input.Text = "2";
+                var job = Field<StackPanel>(render, "JobColumn");
+                foreach (int width in new[] { 1100, 670, 1100 }) {
+                    host.Width = width;
+                    Dispatcher.UIThread.RunJobs();
+                    host.UpdateLayout();
+                    Assert.Equal(width == 670 ? 1 : 0, Grid.GetRow(job));
+                    if (width == 1100) Assert.Equal(340, Field<Border>(render, "DestinationCard").Bounds.Width);
+                    Assert.Equal("2", input.Text);
+                }
+            } finally {
+                pages.ReleaseContents();
+                render.Close();
+                host.Close();
+            }
+        }
+
         static T Field<T>(RenderWindow window, string name) where T : Control => window.FindControl<T>(name)!;
         static ExportDeliveryPlan Plan(RenderWindow window) {
             object?[] arguments = { null, null };

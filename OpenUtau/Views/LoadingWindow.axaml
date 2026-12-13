@@ -7,17 +7,12 @@
         x:Class="OpenUtau.App.Views.LoadingWindow"
         Title="UTvTU">
 
-    <StackPanel Margin="24,20,24,28" Spacing="20" MinWidth="240" MaxWidth="520"
+    <StackPanel Margin="12,8,12,20" Spacing="14" MinWidth="240" MaxWidth="520"
                 HorizontalAlignment="Center" VerticalAlignment="Center">
-        <Grid Width="112" Height="112" HorizontalAlignment="Center" IsHitTestVisible="False">
-            <controls:MaterialMorph x:Name="BusyShape" Kind="Cookie7" IsIndeterminate="True"
-                                    Fill="{DynamicResource md3.primary-container}"/>
-            <!-- Original brand stroke stays fixed while its decorative container morphs. -->
-            <Viewbox Width="38" Height="38" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center">
-                <Path Data="{StaticResource brand-mark}" Stroke="{DynamicResource md3.on-primary-container}"
-                      StrokeThickness="8" StrokeLineCap="Round" StrokeJoin="Round" Width="64" Height="64"/>
-            </Viewbox>
-        </Grid>
+        <Viewbox Width="36" Height="36" HorizontalAlignment="Center">
+            <Path Data="{StaticResource brand-mark}" Stroke="{DynamicResource Next.StudioText}"
+                  StrokeThickness="8" StrokeLineCap="Round" StrokeJoin="Round" Width="64" Height="64"/>
+        </Viewbox>
         <TextBlock Name="Text" Text="{DynamicResource loading.wait}" TextWrapping="Wrap"
                    TextAlignment="Center" HorizontalAlignment="Center" FontSize="{DynamicResource Md3TypeTitleMedium}"
                    Foreground="{DynamicResource md3.on-surface}"/>
