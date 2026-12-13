@@ -38,8 +38,12 @@ internal static class NextControls {
         return button;
     }
 
-    internal static TextBlock Label(string text, double size, FontWeight weight = FontWeight.Normal, string ink = "Next.Ink") =>
-        new() { Text = text, FontSize = size, FontWeight = weight, [!TextBlock.ForegroundProperty] = new DynamicResourceExtension(ink),
+    internal static TextBlock Label(string text, double size, FontWeight weight = FontWeight.Normal, string ink = "Next.Ink", IBrush? fixedInk = null) {
+        var label = new TextBlock { Text = text, FontSize = size, FontWeight = weight,
             VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        if (fixedInk != null) label.Foreground = fixedInk;
+        else label[!TextBlock.ForegroundProperty] = new DynamicResourceExtension(ink);
+        return label;
+    }
 
 }

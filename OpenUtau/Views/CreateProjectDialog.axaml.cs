@@ -48,6 +48,10 @@ public partial class CreateProjectDialog : WorkspaceToolView {
             }
             ProjectName.Focus();
         };
+        Sleeve.AddHandler(DragDrop.DragOverEvent, (_, e) => {
+            e.DragEffects = e.DataTransfer.TryGetFiles()?.Any() == true ? DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+        });
         Sleeve.AddHandler(DragDrop.DropEvent, OnDrop);
         UpdateTitle();
         SelectTemplate(0);
@@ -55,7 +59,7 @@ public partial class CreateProjectDialog : WorkspaceToolView {
 
     void UpdateTitle() {
         string title = ProjectName.Text?.Trim() ?? "";
-        Confirm.IsEnabled = title.Length > 0;
+        Confirm.IsEnabled = Details.IsEnabled && title.Length > 0;
         Initial.Text = title.Length == 0 ? "U" : StringInfo.GetNextTextElement(title).ToUpperInvariant();
         foreach (Button button in Templates.Children) button.Content = Initial.Text;
     }
@@ -64,6 +68,9 @@ public partial class CreateProjectDialog : WorkspaceToolView {
         template = index;
         Sleeve.Background = AlbumColors.Paper(index);
         Initial.Foreground = AlbumColors.Ink(index);
+        for (int i = 0; i < Templates.Children.Count; i++) {
+            Templates.Children[i].Opacity = i == index ? 1 : .65;
+        }
         ShowUpload(false);
     }
 
@@ -84,12 +91,17 @@ public partial class CreateProjectDialog : WorkspaceToolView {
     async void OnUpload(object? sender, RoutedEventArgs e) {
         ShowUpload(true);
         int version = request;
-        var files = await WindowHost.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions {
-            FileTypeFilter = new[] { new FilePickerFileType("JPG / PNG / WebP") {
-                Patterns = new[] { "*.jpg", "*.jpeg", "*.png", "*.webp" } } }
-        });
-        if (!IsClosed && version == request && files.FirstOrDefault()?.TryGetLocalPath() is string path)
-            await LoadCover(path);
+        try {
+            var files = await WindowHost.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions {
+                FileTypeFilter = new[] { new FilePickerFileType("JPG / PNG / WebP") {
+                    Patterns = new[] { "*.jpg", "*.jpeg", "*.png", "*.webp" } } }
+            });
+            if (!IsClosed && version == request && files.FirstOrDefault()?.TryGetLocalPath() is string path)
+                await LoadCover(path);
+        } catch (Exception ex) {
+            Serilog.Log.Warning(ex, "Cannot open project cover picker");
+            if (!IsClosed && version == request) ErrorHint.IsVisible = true;
+        }
     }
 
     async void OnDrop(object? sender, DragEventArgs e) {

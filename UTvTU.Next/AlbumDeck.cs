@@ -119,11 +119,12 @@ internal sealed class AlbumSleeve : Grid {
         RenderTransformOrigin = RelativePoint.Center;
         RenderTransform = pose;
         var jacket = new Border {
-            [!Border.BackgroundProperty] = new DynamicResourceExtension(open == null ? "Next.Back" : "Next.Paper"),
             [!Border.BorderBrushProperty] = new DynamicResourceExtension("Next.Line"),
             BorderThickness = new(1),
             BoxShadow = BoxShadows.Parse("2 6 13 #31000000, 0 1 2 #40000000")
         };
+        if (album == null || open == null)
+            jacket[!Border.BackgroundProperty] = new DynamicResourceExtension(open == null ? "Next.Back" : "Next.Paper");
         if (open == null) {
             IsHitTestVisible = false;
             Children.Add(jacket);
@@ -140,34 +141,48 @@ internal sealed class AlbumSleeve : Grid {
         };
         Children.Add(disc);
         var face = new Grid();
-        var letter = Label(initial, 150, FontWeight.SemiBold);
+        IBrush? ink = album is { } cover ? AlbumColors.Ink(cover.Template) : null;
+        var letter = Label(initial, 150, FontWeight.SemiBold, fixedInk: ink);
         letter.HorizontalAlignment = HorizontalAlignment.Center;
         letter.Margin = new Thickness(12, 0, 12, 18);
         if (album is { } art) {
             jacket.Background = AlbumColors.Paper(art.Template);
-            letter.Foreground = AlbumColors.Ink(art.Template);
             if (art.Jpeg.Length > 0) {
                 try {
                     using var input = new MemoryStream(Convert.FromBase64String(art.Jpeg));
                     var bitmap = Avalonia.Media.Imaging.Bitmap.DecodeToWidth(input, 512);
                     face.Children.Add(new Image { Source = bitmap, Stretch = Stretch.UniformToFill });
+                    face.Children.Add(new Border {
+                        Background = new LinearGradientBrush {
+                            StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
+                            EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative),
+                            GradientStops = {
+                                new GradientStop(Color.Parse("#99000000"), 0),
+                                new GradientStop(Colors.Transparent, .2),
+                                new GradientStop(Colors.Transparent, .74),
+                                new GradientStop(Color.Parse("#BD000000"), 1)
+                            }
+                        }
+                    });
                     DetachedFromVisualTree += (_, _) => bitmap.Dispose();
                     letter.IsVisible = false;
+                    ink = Brushes.White;
                 } catch (Exception e) when (e is FormatException or ArgumentException or InvalidOperationException or IOException) {
                     // Old or damaged previews fall back to the project initial.
                 }
             }
         }
         face.Children.Add(letter);
-        var imprint = Label("UTvTU   /   NEXT", 10, FontWeight.SemiBold, "Next.Muted");
+        var imprint = Label("UTvTU   /   NEXT", 10, FontWeight.SemiBold, "Next.Muted", ink);
         imprint.VerticalAlignment = VerticalAlignment.Top;
         imprint.Margin = new Thickness(18, 15);
         face.Children.Add(imprint);
         var band = new Grid {
             ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12, Height = 40
         };
-        band.Children.Add(Label(title, 15, FontWeight.Medium));
-        var format = Label(Path.GetExtension(file).TrimStart('.').ToUpperInvariant(), 11, FontWeight.Bold, "Next.Muted");
+        var caption = Label(title, 15, FontWeight.Medium, fixedInk: ink);
+        band.Children.Add(caption);
+        var format = Label(Path.GetExtension(file).TrimStart('.').ToUpperInvariant(), 11, FontWeight.Bold, "Next.Muted", ink);
         Grid.SetColumn(format, 1);
         band.Children.Add(format);
         face.Children.Add(new Border {

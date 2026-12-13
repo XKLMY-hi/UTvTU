@@ -41,6 +41,36 @@ public class NextLaunchTests {
         } finally { host.Close(); }
     }
 
+    [AvaloniaFact]
+    public async System.Threading.Tasks.Task DismissCreationLeavesLaunchWindowOpen() {
+        var launch = new LaunchWindow();
+        var dialog = new OpenUtau.App.Views.CreateProjectDialog();
+        try {
+            launch.Show();
+            var task = dialog.ShowDialog(launch);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(dialog.WindowHost.IsVisible);
+            dialog.Close();
+            await task;
+            Assert.Null(dialog.Result);
+            Assert.True(launch.IsVisible);
+        } finally { dialog.Close(); launch.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void SleeveCaptionUsesTemplateContrastAndDamagedImageFallsBackToInitial() {
+        foreach (int template in new[] { 0, 1 }) {
+            var card = new AlbumSleeve("file.utv", () => { }, true, ("Music", template, "invalid"));
+            var host = new Window { Content = card };
+            try {
+                host.Show();
+                var labels = card.GetVisualDescendants().OfType<TextBlock>().ToArray();
+                Assert.Contains(labels, t => t.IsVisible && t.Text == "M" && t.FontSize == 150);
+                Assert.Equal(AlbumColors.Ink(template), labels.Single(t => t.Text == "Music").Foreground);
+            } finally { host.Close(); }
+        }
+    }
+
     [Fact]
     public void UploadedCoverIsAnIndependentSquareJpeg() {
         var source = Path.GetTempFileName();
