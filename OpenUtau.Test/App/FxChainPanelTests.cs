@@ -165,6 +165,20 @@ namespace OpenUtau.Test.App {
             Assert.Empty(Track.EffectRack!); Assert.False(model.Edits!.IsCurrent);
         }
         [AvaloniaFact]
+        public void EmptyMixerRackDoesNotCreateAnEditor() {
+            var mixer = new MixerControl();
+            var window = Host(mixer, 1200, 760);
+            try {
+                var rack = mixer.MixerRackPanel;
+                Assert.Empty(rack.ViewModel.Rows);
+                Assert.True(rack.EmptyChain.IsEffectivelyVisible);
+                Assert.False(rack.RackScroll.IsVisible);
+                Assert.Empty(Cards(rack));
+                Assert.True(rack.AddButton.IsEnabled);
+            } finally { window.Close(); mixer.Shutdown(); }
+        }
+
+        [AvaloniaFact]
         public void MixerDevotesOnlyTwoColumnsToChannelsAndMaster() {
             Track.MixFx = new UMixFx { Enabled = true };
             var mixer = new MixerControl(); var window = Host(mixer, 1200, 760);
