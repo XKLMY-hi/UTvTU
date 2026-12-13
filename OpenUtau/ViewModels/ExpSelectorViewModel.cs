@@ -49,8 +49,8 @@ namespace OpenUtau.App.ViewModels {
                 });
             themeSub = MessageBus.Current.Listen<ThemeChangedEvent>()
                 .Subscribe(_ => RefreshBrushes());
-            TagBrush = ThemeManager.ExpNameBrush;
-            Background = ThemeManager.ExpBrush;
+            TagBrush = ArrangementVisuals.Brush("Next.StudioMuted", ThemeManager.ExpNameBrush);
+            Background = ArrangementVisuals.Brush("Next.StudioPanel", ThemeManager.ExpBrush);
             OnListChange();
         }
 
@@ -152,15 +152,15 @@ namespace OpenUtau.App.ViewModels {
 
         private void RefreshBrushes() {
             TagBrush = DisplayMode == ExpDisMode.Visible
-                    ? ThemeManager.ExpActiveNameBrush
+                    ? ArrangementVisuals.Brush("Next.OnSelection", ThemeManager.ExpActiveNameBrush)
                     : DisplayMode == ExpDisMode.Shadow
-                    ? ThemeManager.ExpShadowNameBrush
-                    : ThemeManager.ExpNameBrush;
+                    ? ArrangementVisuals.Brush("Next.StudioText", ThemeManager.ExpShadowNameBrush)
+                    : ArrangementVisuals.Brush("Next.StudioMuted", ThemeManager.ExpNameBrush);
             Background = DisplayMode == ExpDisMode.Visible
-                    ? ThemeManager.ExpActiveBrush
+                    ? ArrangementVisuals.Brush("Next.Selection", ThemeManager.ExpActiveBrush)
                     : DisplayMode == ExpDisMode.Shadow
-                    ? ThemeManager.ExpShadowBrush
-                    : ThemeManager.ExpBrush;
+                    ? ArrangementVisuals.Brush("Next.StudioTab", ThemeManager.ExpShadowBrush)
+                    : ArrangementVisuals.Brush("Next.StudioPanel", ThemeManager.ExpBrush);
         }
     }
 }

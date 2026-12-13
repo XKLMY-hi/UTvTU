@@ -115,6 +115,10 @@ namespace OpenUtau.App.Controls {
                 return;
             }
             DrawBackgroundForHitTest(context);
+            var expression = ArrangementVisuals.Brush("Next.ExpressionLine", ThemeManager.AccentBrush1);
+            var active = ArrangementVisuals.Brush("Next.ChannelAccent", ThemeManager.AccentBrush2);
+            var regularLine = new Pen(expression, 2);
+            var selectedLine = new Pen(active, 2);
             double leftTick = TickOffset - 480;
             double rightTick = TickOffset + Bounds.Width / TickWidth + 480;
             double optionHeight = descriptor.type == UExpressionType.Options
@@ -127,12 +131,12 @@ namespace OpenUtau.App.Controls {
             if (descriptor.type == UExpressionType.Curve) {
                 var curve = Part.curves.FirstOrDefault(c => c.descriptor == descriptor);
                 double defaultHeight = Math.Round(Bounds.Height - Bounds.Height * (descriptor.defaultValue - descriptor.min) / (descriptor.max - descriptor.min));
-                var lPen = ThemeManager.AccentPen1;
-                var lPen2 = ThemeManager.AccentPen1Thickness2;
-                var lPenSelected = ThemeManager.AccentPen2;
-                var lPen2Selected = ThemeManager.AccentPen2Thickness2;
+                var lPen = new Pen(expression, 1);
+                var lPen2 = regularLine;
+                var lPenSelected = new Pen(active, 1);
+                var lPen2Selected = selectedLine;
                 var lPen3 = new Pen(ThemeManager.NeutralAccentBrush, 1, new DashStyle(new double[] { 4, 4 }, 0));
-                var brush = ThemeManager.AccentBrush1;
+                var brush = expression;
                 double x3 = Math.Round(viewModel.TickToneToPoint(leftTick, 0).X);
                 double x4 = Math.Round(viewModel.TickToneToPoint(rightTick, 0).X);
                 context.DrawLine(lPen3, new Point(x3, defaultHeight), new Point(x4, defaultHeight));
@@ -247,6 +251,8 @@ namespace OpenUtau.App.Controls {
                 DrawDrivenCurve(context, viewModel, descriptor, leftTick, rightTick);
                 return;
             }
+            var normalStem = new Pen(expression, 3);
+            var selectedStem = new Pen(active, 3);
             foreach (var phoneme in Part.phonemes) {
                 if (phoneme.Error || phoneme.Parent == null) {
                     continue;
@@ -257,9 +263,9 @@ namespace OpenUtau.App.Controls {
                     continue;
                 }
                 var note = phoneme.Parent;
-                var hPen = selectedNotes.Contains(note) ? ThemeManager.AccentPen2Thickness2 : ThemeManager.AccentPen1Thickness2;
-                var vPen = selectedNotes.Contains(note) ? ThemeManager.AccentPen2Thickness3 : ThemeManager.AccentPen1Thickness3;
-                var brush = selectedNotes.Contains(note) ? ThemeManager.AccentBrush2 : ThemeManager.AccentBrush1;
+                var hPen = selectedNotes.Contains(note) ? selectedLine : regularLine;
+                var vPen = selectedNotes.Contains(note) ? selectedStem : normalStem;
+                var brush = selectedNotes.Contains(note) ? active : expression;
                 var (value, overriden) = phoneme.GetExpression(project, track, Key);
                 double x1 = Math.Round(viewModel.TickToneToPoint(phoneme.position, 0).X);
                 double x2 = Math.Round(viewModel.TickToneToPoint(phoneme.End, 0).X);
@@ -323,7 +329,7 @@ namespace OpenUtau.App.Controls {
             if (curve == null) {
                 return;
             }
-            var pen = ThemeManager.AccentPen1Thickness2;
+            var pen = new Pen(ArrangementVisuals.Brush("Next.ExpressionLine", ThemeManager.AccentBrush1), 2);
             foreach (var run in curve.runs) {
                 if (run.End < leftTick || run.x > rightTick) {
                     continue;

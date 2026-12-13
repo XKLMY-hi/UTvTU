@@ -52,6 +52,27 @@ public class NextPaletteTests {
         Assert.Equal(0xFF334455u, Read(0xFF334455, "Custom", ""));
     }
 
+    [AvaloniaFact]
+    public void EditorDrawingResolvesNeutralSurfacesAndDistinctClipStates() {
+        string original = OpenUtau.App.ThemeManager.IsDarkMode ? "Dark" : "Light";
+        try {
+            OpenUtau.App.ThemeManager.Apply("Dark");
+            Color Resolve(string key) => OpenUtau.App.Controls.ArrangementVisuals.ColorOf("Next." + key, Brushes.Magenta);
+            Assert.Equal(Color.Parse("#292929"), Resolve("StudioCanvas"));
+            Assert.Equal(Color.Parse("#272727"), Resolve("GridAlt"));
+            Assert.Equal(Color.Parse("#C7C7C7"), Resolve("PianoWhite"));
+            Assert.Equal(Color.Parse("#222222"), Resolve("PianoBlack"));
+            Assert.Equal(Color.Parse("#AEBFCC"), OpenUtau.App.Controls.ArrangementVisuals.For(null, false).Body.Color);
+            Assert.Equal(Color.Parse("#BBCDDC"), OpenUtau.App.Controls.ArrangementVisuals.For(null, true).Body.Color);
+            Assert.Equal(Color.Parse("#E0EDF5"), Resolve("NoteSelected"));
+            OpenUtau.App.ThemeManager.Apply("Light");
+            Assert.Equal(Color.Parse("#EFEFEF"), Resolve("StudioCanvas"));
+            Assert.NotEqual(Resolve("Selection"), Resolve("ClipSelected"));
+        } finally {
+            OpenUtau.App.ThemeManager.Apply(original);
+        }
+    }
+
     [Fact]
     public void NextDoesNotDependOnLegacyUiOrDocumentSingletons() {
         var references = typeof(LaunchWindow).Assembly.GetReferencedAssemblies().Select(r => r.Name);

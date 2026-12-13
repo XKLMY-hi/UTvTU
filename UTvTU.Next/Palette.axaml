@@ -1,6 +1,18 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <ResourceDictionary.ThemeDictionaries>
     <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="Next.Ruler" Color="#F5F5F5"/>
+      <SolidColorBrush x:Key="Next.GridAlt" Color="#E9E9E9"/>
+      <SolidColorBrush x:Key="Next.GridMajor" Color="#C0C0C0"/>
+      <SolidColorBrush x:Key="Next.GridMinor" Color="#DADADA"/>
+      <SolidColorBrush x:Key="Next.PianoWhite" Color="#FAFAFA"/>
+      <SolidColorBrush x:Key="Next.PianoBlack" Color="#303030"/>
+      <SolidColorBrush x:Key="Next.PianoEdge" Color="#B0B0B0"/>
+      <SolidColorBrush x:Key="Next.ClipSelected" Color="#BCCFDC"/>
+      <SolidColorBrush x:Key="Next.ClipInk" Color="#26353E"/>
+      <SolidColorBrush x:Key="Next.NoteSelected" Color="#DDEBF4"/>
+      <SolidColorBrush x:Key="Next.ExpressionBase" Color="#EAEAEA"/>
+      <SolidColorBrush x:Key="Next.ExpressionLine" Color="#577484"/>
       <SolidColorBrush x:Key="Next.LibrarySelected" Color="#DCE6EB"/>
       <SolidColorBrush x:Key="Next.Channel" Color="#E4E4E4"/>
       <SolidColorBrush x:Key="Next.ChannelSelected" Color="#F4F4F4"/>
@@ -44,6 +56,18 @@
       <SolidColorBrush x:Key="Next.Back" Color="#D7D7D4"/>
     </ResourceDictionary>
     <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="Next.Ruler" Color="#303030"/>
+      <SolidColorBrush x:Key="Next.GridAlt" Color="#272727"/>
+      <SolidColorBrush x:Key="Next.GridMajor" Color="#484848"/>
+      <SolidColorBrush x:Key="Next.GridMinor" Color="#353535"/>
+      <SolidColorBrush x:Key="Next.PianoWhite" Color="#C7C7C7"/>
+      <SolidColorBrush x:Key="Next.PianoBlack" Color="#222222"/>
+      <SolidColorBrush x:Key="Next.PianoEdge" Color="#929292"/>
+      <SolidColorBrush x:Key="Next.ClipSelected" Color="#BBCDDC"/>
+      <SolidColorBrush x:Key="Next.ClipInk" Color="#343D43"/>
+      <SolidColorBrush x:Key="Next.NoteSelected" Color="#E0EDF5"/>
+      <SolidColorBrush x:Key="Next.ExpressionBase" Color="#262626"/>
+      <SolidColorBrush x:Key="Next.ExpressionLine" Color="#8198A6"/>
       <SolidColorBrush x:Key="Next.LibrarySelected" Color="#434A4E"/>
       <SolidColorBrush x:Key="Next.Channel" Color="#303030"/>
       <SolidColorBrush x:Key="Next.ChannelSelected" Color="#3B3B3B"/>

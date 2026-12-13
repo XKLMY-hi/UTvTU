@@ -461,7 +461,14 @@ namespace OpenUtau.App.Controls {
         static Rect Inflate(Point leftTop, Size size, double d) =>
             new Rect(leftTop.X - d, leftTop.Y - d, size.Width + d * 2, size.Height + d * 2);
 
+        private IBrush noteBody = Brushes.LightGray;
+        private IBrush noteSelected = Brushes.White;
+        private IBrush noteInk = Brushes.Black;
+
         public override void Render(DrawingContext context) {
+            noteBody = ArrangementVisuals.Brush("Next.Selection", ThemeManager.AccentBrush1);
+            noteSelected = ArrangementVisuals.Brush("Next.NoteSelected", ThemeManager.AccentBrush2);
+            noteInk = ArrangementVisuals.Brush("Next.OnSelection", Brushes.Black);
             base.Render(context);
             if (Part == null) {
                 return;
@@ -705,15 +712,16 @@ namespace OpenUtau.App.Controls {
             Size size = bodyRect.Size;
             leftTop += GetPlaybackBounceOffset(note);
             Point rightBottom = new Point(leftTop.X + size.Width, leftTop.Y + size.Height);
+            var ink = note.Error ? Brushes.White : noteInk;
             var brush = selectedNotes.Contains(note)
-                ? (note.Error ? ThemeManager.AccentBrush2Semi : ThemeManager.AccentBrush2)
-                : (note.Error ? ThemeManager.AccentBrush1Semi : ThemeManager.AccentBrush1);
+                ? (note.Error ? ThemeManager.AccentBrush2Semi : noteSelected)
+                : (note.Error ? ThemeManager.AccentBrush1Semi : noteBody);
             if (!selectedNotes.Contains(note)) {
                 float highlight = ShowPlaybackNoteHighlight
                     ? (note == activePlaybackNote ? activeHighlight : note == fadingPlaybackNote ? fadingHighlight : 0)
                     : 0;
                 if (highlight > 0.001f) {
-                    brush = BlendBrush(brush, note.Error ? ThemeManager.AccentBrush2Semi : ThemeManager.AccentBrush2, highlight);
+                    brush = BlendBrush(brush, note.Error ? ThemeManager.AccentBrush2Semi : noteSelected, highlight);
                 }
             }
             context.DrawRectangle(brush, null, new Rect(leftTop, rightBottom), NotesGeometry.NoteBodyCornerRadius, NotesGeometry.NoteBodyCornerRadius);
@@ -737,9 +745,7 @@ namespace OpenUtau.App.Controls {
                 bool isTransition = !isContinuation && ((note.Prev == null && !isCurrentDefault) || (note.Prev != null && currentPh != prevPh));
                 
                 if (isTransition) {
-                    var badgeBrush = selectedNotes.Contains(note)
-                        ? (note.Error ? ThemeManager.AccentBrush2Semi : ThemeManager.AccentBrush2)
-                        : (note.Error ? ThemeManager.AccentBrush1Semi : ThemeManager.AccentBrush1);
+                    var badgeBrush = brush;
 
                     if (isCurrentDefault) {
                         // Due to the limitation, we'll display a dot to inndicate
@@ -758,7 +764,7 @@ namespace OpenUtau.App.Controls {
                             boxRect.Y + boxHeight / 2
                         );
                         context.DrawRectangle(badgeBrush, null, boxRect, 3, 3);
-                        context.DrawEllipse(Brushes.White, null, center, dotRadius, dotRadius);
+                        context.DrawEllipse(ink, null, center, dotRadius, dotRadius);
                         
                     } else {
                         var factory = OpenUtau.Api.PhonemizerFactory.Get(currentPh) ?? OpenUtau.Api.PhonemizerFactory.GetAll().FirstOrDefault(f => f.name == currentPh || (currentPh.Length > 0 && f.name.EndsWith(currentPh)));
@@ -774,7 +780,7 @@ namespace OpenUtau.App.Controls {
                             }
                         }
                         if (!string.IsNullOrEmpty(displayLang)) {
-                            var langLayout = TextLayoutCache.Get(displayLang, Avalonia.Media.Brushes.White, 10,
+                            var langLayout = TextLayoutCache.Get(displayLang, ink, 10,
                                 useUiFont: Preferences.Default.UseUiFontForNotes);
                             double paddingX = 3;
                             double paddingY = 1.5;
@@ -795,19 +801,19 @@ namespace OpenUtau.App.Controls {
             }
             string displayLyric = note.lyric;
             int txtsize = 12;
-            var textLayout = TextLayoutCache.Get(displayLyric, Brushes.White, txtsize,
+            var textLayout = TextLayoutCache.Get(displayLyric, ink, txtsize,
                 useUiFont: Preferences.Default.UseUiFontForNotes);
             if (txtsize > size.Height) {
                 return;
             }
             if (textLayout.Height + 5 < size.Height) {
                 txtsize = (int)(12 * (size.Height / textLayout.Height));
-                textLayout = TextLayoutCache.Get(displayLyric, Brushes.White, txtsize,
+                textLayout = TextLayoutCache.Get(displayLyric, ink, txtsize,
                     useUiFont: Preferences.Default.UseUiFontForNotes);
             }
             if (textLayout.Width + 5 > size.Width) {
                 displayLyric = displayLyric[0] + "..";
-                textLayout = TextLayoutCache.Get(displayLyric, Brushes.White, txtsize,
+                textLayout = TextLayoutCache.Get(displayLyric, ink, txtsize,
                     useUiFont: Preferences.Default.UseUiFontForNotes);
                 if (textLayout.Width + 5 > size.Width) {
                     return;

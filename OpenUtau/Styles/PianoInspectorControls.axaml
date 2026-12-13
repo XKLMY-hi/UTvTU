@@ -3,7 +3,7 @@
     <ControlTheme x:Key="PianoPropertyGroupTheme" TargetType="Expander">
       <Setter Property="Template">
         <ControlTemplate>
-          <Border Background="{DynamicResource md3.surface-container}" CornerRadius="12">
+          <Border Background="{DynamicResource Next.StudioCanvas}" CornerRadius="12">
             <StackPanel>
               <ToggleButton Name="ExpanderHeader" Theme="{StaticResource DawButtonTheme}" Height="36" MinHeight="0"
                             IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}" Padding="12,0" CornerRadius="12"
@@ -26,7 +26,7 @@
       <Setter Property="MinWidth" Value="0"/>
       <Setter Property="MinHeight" Value="0"/>
       <Setter Property="Height" Value="28"/>
-      <Setter Property="Foreground" Value="{DynamicResource md3.primary}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.Selection}"/>
       <Setter Property="Background" Value="{DynamicResource md3.outline-variant}"/>
       <Setter Property="Template">
         <ControlTemplate>
@@ -51,7 +51,7 @@
                   <Thumb.Template><ControlTemplate><Border Background="{TemplateBinding Background}" CornerRadius="2"/></ControlTemplate></Thumb.Template>
                 </Thumb>
               </Track>
-              <Border Name="FocusRing" BorderBrush="{DynamicResource md3.primary}" BorderThickness="1" CornerRadius="6" Opacity="0" IsHitTestVisible="False"/>
+              <Border Name="FocusRing" BorderBrush="{DynamicResource Next.Selection}" BorderThickness="1" CornerRadius="6" Opacity="0" IsHitTestVisible="False"/>
             </Grid>
           </DataValidationErrors>
         </ControlTemplate>
@@ -83,7 +83,7 @@
     <Setter Property="Height" Value="28"/>
     <Setter Property="Padding" Value="8,0"/>
     <Setter Property="CornerRadius" Value="6"/>
-    <Setter Property="Background" Value="{DynamicResource md3.surface-container-highest}"/>
+    <Setter Property="Background" Value="{DynamicResource Next.StudioKey}"/>
     <Setter Property="BorderThickness" Value="0,0,0,1"/>
     <Setter Property="BorderBrush" Value="{DynamicResource md3.outline-variant}"/>
     <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -93,7 +93,7 @@
     <Setter Property="Height" Value="28"/>
     <Setter Property="Padding" Value="8,0"/>
     <Setter Property="CornerRadius" Value="6"/>
-    <Setter Property="Background" Value="{DynamicResource md3.surface-container-highest}"/>
+    <Setter Property="Background" Value="{DynamicResource Next.StudioKey}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource md3.outline-variant}"/>
     <Setter Property="HorizontalAlignment" Value="Stretch"/>
   </Style>
