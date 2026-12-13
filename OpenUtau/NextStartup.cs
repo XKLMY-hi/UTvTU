@@ -88,6 +88,7 @@ internal sealed class NextStartup {
             var prefs = Preferences.Default;
             var recent = await Task.Run(() => AvailableProjects(prefs.RecentFiles)
                 .Select(path => new ViewModels.RecentFileInfo(path)).ToArray());
+            var albums = await Task.Run(() => recent.Take(5).Select(i => Core.Format.UtvProject.ReadAlbum(i.PathName)).ToArray());
             if (!window.IsVisible) return;
             string DisplayDate(DateTime date) {
                 int days = (DateTime.Today - date.Date).Days;
@@ -98,10 +99,10 @@ internal sealed class NextStartup {
             }
             var token = window;
             var welcome = new LaunchWindow { Icon = token.Icon };
-            welcome.Present(new StartPage(recent.Select(i => new RecentProject(i.Name, i.PathName,
-                DisplayDate(i.LastWriteTime))).ToArray(), PlusInfo.VersionString,
+            welcome.Present(new StartPage(recent.Select((i, index) => new RecentProject(i.Name, i.PathName,
+                DisplayDate(i.LastWriteTime)) { Album = albums.ElementAtOrDefault(index) }).ToArray(), PlusInfo.VersionString,
                 File.Exists(prefs.RecoveryPath) ? prefs.RecoveryPath : null,
-                ThemeManager.GetString, () => Enter(), Pick, path => Enter(new[] { path }),
+                ThemeManager.GetString, Create, Pick, path => Enter(new[] { path }),
                 () => Enter(legacyWelcome: true), paths => Enter(paths, drop: true),
                 () => Enter(demo: true)), prefs.ReduceMotion, token);
             welcome.Show();
@@ -140,6 +141,16 @@ internal sealed class NextStartup {
         return project;
     }
 
+    async void Create() {
+        if (busy) return;
+        busy = true;
+        var dialog = new CreateProjectDialog();
+        try {
+            await dialog.ShowDialog(window);
+        } finally { busy = false; }
+        if (dialog.Result is { } creation) Enter(creation: creation);
+    }
+
     async void Pick() {
         if (busy) return;
         busy = true;
@@ -156,7 +167,8 @@ internal sealed class NextStartup {
         if (paths is { Length: > 0 }) Enter(paths);
     }
 
-    async void Enter(string[]? paths = null, bool legacyWelcome = false, bool drop = false, bool demo = false, bool fromToken = false) {
+    async void Enter(string[]? paths = null, bool legacyWelcome = false, bool drop = false, bool demo = false, bool fromToken = false,
+        (string Name, Core.Ustx.ProjectAlbum Album)? creation = null) {
         if (busy || !window.IsVisible) return;
         busy = true;
         try {
@@ -170,7 +182,7 @@ internal sealed class NextStartup {
                 RetireAfterFirstFrame(window, next.Window);
                 return;
             }
-            var editor = new MainWindow(skipWelcome: !legacyWelcome);
+            var editor = new MainWindow(skipWelcome: !legacyWelcome, creation: creation);
             editor.Show();
             desktop.MainWindow = editor;
             LoadingWindow.InitializeLoadingWindow();

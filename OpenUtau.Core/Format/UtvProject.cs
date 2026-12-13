@@ -67,7 +67,7 @@ namespace OpenUtau.Core.Format {
             try {
                 Directory.CreateDirectory(Path.Combine(stage, "media"));
                 audio.Publish(stage);
-                WriteDatabase(Path.Combine(stage,"project.utv"),Id(),body);
+                WriteDatabase(Path.Combine(stage,"project.utv"),Id(),body,project);
                 Directory.Move(stage, directory);
             } finally {
                 if (Directory.Exists(stage)) Directory.Delete(stage, true);
@@ -75,11 +75,32 @@ namespace OpenUtau.Core.Format {
             return Path.Combine(directory, "project.utv");
         }
 
-        static void WriteDatabase(string path,string revision,string body) {
+        // The launch screen reads only this small, optional index, never the history or media.
+        public static (string Name, int Template, string Jpeg)? ReadAlbum(string path) {
+            if (!path.EndsWith(".utv", StringComparison.OrdinalIgnoreCase)) return null;
+            try {
+                using var db = new Database(path, 1);
+                var json = db.Read("SELECT data FROM album_preview WHERE length(data) <= 524288 LIMIT 1");
+                using var doc = JsonDocument.Parse(json);
+                var value = doc.RootElement;
+                return (value.GetProperty("name").GetString() ?? "",
+                    value.GetProperty("template").GetInt32(), value.GetProperty("coverJpeg").GetString() ?? "");
+            } catch (Exception e) when (e is IOException or InvalidDataException or JsonException or
+                InvalidOperationException or KeyNotFoundException or FormatException) {
+                return null;
+            }
+        }
+
+        static void WriteDatabase(string path,string revision,string body,UProject project) {
             using (var db = new Database(path, 6)) {
                 db.Run($"PRAGMA application_id={Magic};");
                 db.Run("PRAGMA user_version=3");
                 db.Run("BEGIN IMMEDIATE");
+                if (project.album is { } album) {
+                    db.Run("CREATE TABLE album_preview(data TEXT)");
+                    db.Run("INSERT INTO album_preview VALUES(?1)",
+                        JsonSerializer.Serialize(new { project.name, album.template, album.coverJpeg }));
+                }
                 db.Run("CREATE TABLE revision(id TEXT PRIMARY KEY,label TEXT,ops TEXT,body TEXT)");
                 db.Run("CREATE TABLE timeline(pos INTEGER PRIMARY KEY,id TEXT UNIQUE)");
                 db.Run("CREATE TABLE head(cursor INTEGER,saved TEXT)");
@@ -142,7 +163,7 @@ namespace OpenUtau.Core.Format {
             var next = new EditingFile { Path=path, Body=body, Revision=Id() };
             audio.Publish(Path.GetDirectoryName(path)!);
             Util.AtomicFile.Write(path,temp => {
-                WriteDatabase(temp,next.Revision,body);
+                WriteDatabase(temp,next.Revision,body,project);
                 beforePublish?.Invoke();
             },overwrite);
             CloseRecovery(project);

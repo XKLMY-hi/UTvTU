@@ -13,7 +13,9 @@ using static UTvTU.Next.Controls.NextControls;
 
 namespace UTvTU.Next;
 
-public record RecentProject(string Name, string Path, string Date);
+public record RecentProject(string Name, string Path, string Date) {
+    public (string Name, int Template, string Jpeg)? Album { get; init; }
+}
 public record StartPage(IReadOnlyList<RecentProject> Projects, string Version, string? Recovery,
     Func<string, string> Text, Action New, Action Open, Action<string> Load, Action More, Action<string[]> Drop, Action Demo);
 

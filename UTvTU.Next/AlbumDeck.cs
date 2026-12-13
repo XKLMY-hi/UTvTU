@@ -47,7 +47,7 @@ public sealed class AlbumDeck : Panel {
             var project = i < page.Projects.Count ? page.Projects[i] : null;
             bool demo = i == 0 && project == null;
             Action? open = project != null ? () => page.Load(project.Path) : demo ? page.Demo : null;
-            var card = new AlbumSleeve(project?.Name ?? (demo ? "UTvTU.utv" : ""), open, reduceMotion);
+            var card = new AlbumSleeve(project?.Name ?? (demo ? "UTvTU.utv" : ""), open, reduceMotion, project?.Album);
             card.ZIndex = count - i;
             Children.Add(card);
         }
@@ -101,6 +101,12 @@ public sealed class AlbumDeck : Panel {
     }
 }
 
+public static class AlbumColors {
+    static readonly IBrush[] colors = { Brushes.White, Brush.Parse("#333333"), Brush.Parse("#B5B7A0"), Brush.Parse("#C7C7C7") };
+    public static IBrush Paper(int index) => colors[Math.Clamp(index, 0, colors.Length - 1)];
+    public static IBrush Ink(int index) => index == 1 ? Brushes.White : Brushes.Black;
+}
+
 internal sealed class AlbumSleeve : Grid {
     readonly MatrixTransform pose = new();
     readonly TranslateTransform slide = new();
@@ -108,7 +114,7 @@ internal sealed class AlbumSleeve : Grid {
     int generation;
     internal double Extension => slide.X;
 
-    internal AlbumSleeve(string file, Action? open, bool reduceMotion) {
+    internal AlbumSleeve(string file, Action? open, bool reduceMotion, (string Name, int Template, string Jpeg)? album = null) {
         reduced = reduceMotion;
         RenderTransformOrigin = RelativePoint.Center;
         RenderTransform = pose;
@@ -125,6 +131,7 @@ internal sealed class AlbumSleeve : Grid {
         }
 
         var title = Path.GetFileNameWithoutExtension(file).Trim();
+        if (album is { Name.Length: > 0 } saved) title = saved.Name;
         string initial = title.Length == 0 ? "♪" : StringInfo.GetNextTextElement(title).ToUpperInvariant();
         var disc = Vinyl(initial);
         disc.RenderTransform = slide;
@@ -136,6 +143,21 @@ internal sealed class AlbumSleeve : Grid {
         var letter = Label(initial, 150, FontWeight.SemiBold);
         letter.HorizontalAlignment = HorizontalAlignment.Center;
         letter.Margin = new Thickness(12, 0, 12, 18);
+        if (album is { } art) {
+            jacket.Background = AlbumColors.Paper(art.Template);
+            letter.Foreground = AlbumColors.Ink(art.Template);
+            if (art.Jpeg.Length > 0) {
+                try {
+                    using var input = new MemoryStream(Convert.FromBase64String(art.Jpeg));
+                    var bitmap = Avalonia.Media.Imaging.Bitmap.DecodeToWidth(input, 512);
+                    face.Children.Add(new Image { Source = bitmap, Stretch = Stretch.UniformToFill });
+                    DetachedFromVisualTree += (_, _) => bitmap.Dispose();
+                    letter.IsVisible = false;
+                } catch (Exception e) when (e is FormatException or ArgumentException or InvalidOperationException or IOException) {
+                    // Old or damaged previews fall back to the project initial.
+                }
+            }
+        }
         face.Children.Add(letter);
         var imprint = Label("UTvTU   /   NEXT", 10, FontWeight.SemiBold, "Next.Muted");
         imprint.VerticalAlignment = VerticalAlignment.Top;

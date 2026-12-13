@@ -1,0 +1,65 @@
+<c:WorkspaceToolView xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="clr-namespace:OpenUtau.App.Controls"
+    x:Class="OpenUtau.App.Views.CreateProjectDialog" Title="{DynamicResource create.title}"
+    Width="760" Height="680" Classes="refinedTool" Background="{DynamicResource Next.StudioPanel}">
+  <Grid RowDefinitions="*,Auto" RowSpacing="18" Name="Form">
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <Grid ColumnDefinitions="248,*" ColumnSpacing="28" Name="Fields" RowDefinitions="Auto,Auto">
+        <StackPanel Spacing="12" Name="Art">
+          <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
+            <Button Name="BuiltIn" Height="30" Click="OnBuiltIn" Content="{DynamicResource create.builtin}" HorizontalAlignment="Stretch"/>
+            <Button Name="Upload" Grid.Column="1" Height="30" Click="OnUpload" Content="{DynamicResource create.upload}" HorizontalAlignment="Stretch"/>
+          </Grid>
+          <Border Name="Sleeve" Width="248" Height="248" DragDrop.AllowDrop="True" ClipToBounds="True">
+            <Grid>
+              <TextBlock Name="Initial" FontSize="132" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              <Image Name="Photo" Stretch="UniformToFill"/>
+            </Grid>
+          </Border>
+          <UniformGrid Name="Templates" Columns="4" Rows="1"/>
+          <Button Name="Pick" IsVisible="False" HorizontalAlignment="Stretch" Click="OnUpload">
+            <TextBlock Text="{DynamicResource create.pick}" TextWrapping="Wrap"/>
+          </Button>
+          <TextBlock Name="ErrorHint" Text="{DynamicResource create.invalid}" TextWrapping="Wrap" IsVisible="False"/>
+        </StackPanel>
+        <StackPanel Grid.Column="1" Name="Details" Spacing="12">
+          <TextBlock Text="{DynamicResource create.name}" FontWeight="SemiBold"/>
+          <TextBox Name="ProjectName" Height="43" MaxLength="128" CornerRadius="8"/>
+          <TextBlock Text="{DynamicResource create.author}" FontWeight="SemiBold"/>
+          <TextBox Name="Author" Height="43" MaxLength="256" CornerRadius="8"/>
+          <CheckBox Name="ByRole" Content="{DynamicResource create.roles}"/>
+          <StackPanel Spacing="8" IsVisible="{Binding #ByRole.IsChecked}">
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+              <TextBlock Text="{DynamicResource create.Composer}" VerticalAlignment="Center" MinWidth="68"/>
+              <TextBox Grid.Column="1" Name="Composer" MaxLength="256" Height="34"/>
+            </Grid>
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+              <TextBlock Text="{DynamicResource create.Lyricist}" VerticalAlignment="Center" MinWidth="68"/>
+              <TextBox Grid.Column="1" Name="Lyricist" MaxLength="256" Height="34"/>
+            </Grid>
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+              <TextBlock Text="{DynamicResource create.Arranger}" VerticalAlignment="Center" MinWidth="68"/>
+              <TextBox Grid.Column="1" Name="Arranger" MaxLength="256" Height="34"/>
+            </Grid>
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+              <TextBlock Text="{DynamicResource create.Tuning}" VerticalAlignment="Center" MinWidth="68"/>
+              <TextBox Grid.Column="1" Name="Tuning" MaxLength="256" Height="34"/>
+            </Grid>
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+              <TextBlock Text="{DynamicResource create.Mixing}" VerticalAlignment="Center" MinWidth="68"/>
+              <TextBox Grid.Column="1" Name="Mixing" MaxLength="256" Height="34"/>
+            </Grid>
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+              <TextBlock Text="{DynamicResource create.Vocals}" VerticalAlignment="Center" MinWidth="68"/>
+              <TextBox Grid.Column="1" Name="Vocals" MaxLength="256" Height="34"/>
+            </Grid>
+          </StackPanel>
+        </StackPanel>
+      </Grid>
+    </ScrollViewer>
+    <StackPanel Grid.Row="1" Classes="dialogActions" Spacing="10">
+      <Button Classes="dialogAction" Width="94" Height="40" CornerRadius="9" Content="{DynamicResource button.cancel}" Click="OnCancel"/>
+      <Button Name="Confirm" Classes="primary dialogAction" Width="94" Height="40" CornerRadius="9" Content="{DynamicResource create.confirm}" Click="OnConfirm"/>
+    </StackPanel>
+  </Grid>
+</c:WorkspaceToolView>

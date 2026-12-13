@@ -124,6 +124,8 @@ public sealed class WorkspaceDialogHost : UserControl {
         close.IsVisible = tool is not LoadingWindow;
         titleBinding = title.Bind(TextBlock.TextProperty, tool.GetObservable(WorkspaceToolView.TitleProperty));
         card.Width = stack[^1].Width;
+        card.Padding = new Thickness(tool is CreateProjectDialog ? 28 : 20);
+        card.CornerRadius = new CornerRadius(tool is CreateProjectDialog ? 22 : 12);
         card.MaxHeight = Math.Max(100, Bounds.Height - 48);
         tool.Width = tool.Height = double.NaN;
         ConstrainBody();

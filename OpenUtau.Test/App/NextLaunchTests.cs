@@ -20,6 +20,45 @@ namespace OpenUtau.Test.App;
 [Collection("Theme")]
 public class NextLaunchTests {
     [AvaloniaFact]
+    public void CreateProjectKeepsCreditsOptionalAndRejectsEmptyNames() {
+        var dialog = new OpenUtau.App.Views.CreateProjectDialog();
+        var host = new Window { Content = dialog, Width = 760, Height = 680 };
+        try {
+            host.Show();
+            var confirm = dialog.FindControl<Button>("Confirm")!;
+            Assert.False(confirm.IsEnabled);
+            dialog.FindControl<TextBox>("ProjectName")!.Text = "  雨后的房间  ";
+            dialog.FindControl<TextBox>("Author")!.Text = " 作 者 ";
+            dialog.FindControl<CheckBox>("ByRole")!.IsChecked = true;
+            dialog.FindControl<TextBox>("Composer")!.Text = "Composer";
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal("雨", dialog.FindControl<TextBlock>("Initial")!.Text);
+            Assert.True(confirm.IsEnabled);
+            confirm.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal("雨后的房间", dialog.Result!.Value.Name);
+            Assert.Equal("作 者", dialog.Result.Value.Album.author);
+            Assert.Equal("Composer", dialog.Result.Value.Album.composer);
+        } finally { host.Close(); }
+    }
+
+    [Fact]
+    public void UploadedCoverIsAnIndependentSquareJpeg() {
+        var source = Path.GetTempFileName();
+        byte[] cover;
+        try {
+            using var bitmap = new SkiaSharp.SKBitmap(300, 120);
+            bitmap.Erase(SkiaSharp.SKColors.Green);
+            using var data = bitmap.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100);
+            File.WriteAllBytes(source, data.ToArray());
+            cover = OpenUtau.App.Views.CreateProjectDialog.MakeCover(source);
+        } finally { File.Delete(source); }
+        using var image = SkiaSharp.SKBitmap.Decode(cover);
+        Assert.Equal(512, image.Width);
+        Assert.Equal(512, image.Height);
+        Assert.True(image.GetPixel(32, 32).Green > 100);
+    }
+
+    [AvaloniaFact]
     public async System.Threading.Tasks.Task TokenStaysAtItsOwnSizeUntilWelcomeHasRendered() {
         var token = new LaunchWindow();
         var welcome = new LaunchWindow();
@@ -286,11 +325,16 @@ public class NextLaunchProjectTests {
         var previous = manager.Project;
         try {
             var demo = NextStartup.CreateDemo();
+            demo.album = new OpenUtau.Core.Ustx.ProjectAlbum { template = 2, author = "测试", composer = "A", coverJpeg = "YWJj" };
             demo.ValidateFull();
             manager.ExecuteCmd(new OpenUtau.Core.LoadProjectNotification(demo));
             string path = OpenUtau.Core.Format.UtvProject.CreateCopy(Path.Combine(temp.FullName, "demo"), demo);
             var copy = OpenUtau.Core.Format.UtvProject.OpenCopy(path);
             Assert.Equal("UTvTU", copy.name);
+            Assert.Equal("测试", copy.album!.author);
+            Assert.Equal("A", copy.album.composer);
+            Assert.Equal("YWJj", copy.album.coverJpeg);
+            Assert.Equal(("UTvTU", 2, "YWJj"), OpenUtau.Core.Format.UtvProject.ReadAlbum(path)!.Value);
             Assert.Equal(16, Assert.IsType<OpenUtau.Core.Ustx.UVoicePart>(Assert.Single(copy.parts)).notes.Count);
             var other = Path.Combine(temp.FullName, "other.utv");
             File.WriteAllText(other, "");

@@ -96,7 +96,7 @@ namespace OpenUtau.App.Views {
 
         public MainWindow() : this(false) { }
 
-        internal MainWindow(bool skipWelcome) {
+        internal MainWindow(bool skipWelcome, (string Name, ProjectAlbum Album)? creation = null) {
             Log.Information("Creating main window.");
             InitializeComponent();
             OpenUtau.Theming.WorkspaceTheme.Attach(this, MainGrid);
@@ -138,7 +138,7 @@ namespace OpenUtau.App.Views {
                 EffectsTab.IsVisible = false;
             }
 
-            viewModel.NewProject();
+            viewModel.NewProject(creation);
             viewModel.AddTempoChangeCmd = ReactiveCommand.Create<int>(tick => AddTempoChange(tick));
             viewModel.DelTempoChangeCmd = ReactiveCommand.Create<int>(tick => DelTempoChange(tick));
             viewModel.AddTimeSigChangeCmd = ReactiveCommand.Create<int>(bar => AddTimeSigChange(bar));
@@ -246,10 +246,7 @@ namespace OpenUtau.App.Views {
         }
 
         /// <summary>欢迎视图：新建工程。</summary>
-        public void WelcomeNewProject() {
-            HideWelcome();
-            viewModel.NewProject();           // 已存在默认工程时为重置：直接进入编辑器
-        }
+        public void WelcomeNewProject() => NewProject();
 
         /// <summary>欢迎视图：打开工程（文件选择）。</summary>
         public async Task WelcomeOpenProject() {
@@ -402,10 +399,12 @@ namespace OpenUtau.App.Views {
 
         void OnMenuNew(object sender, RoutedEventArgs args) => NewProject();
         internal async void NewProject() {
-            if (!DocManager.Inst.ChangesSaved && !await AskIfSaveAndContinue()) {
-                return;
-            }
-            viewModel.NewProject();
+            var dialog = new CreateProjectDialog();
+            await dialog.ShowDialog(this);
+            if (dialog.Result is not { } creation || shellDisposed) return;
+            if (!IsWelcomeVisible && !DocManager.Inst.ChangesSaved && !await AskIfSaveAndContinue()) return;
+            HideWelcome();
+            viewModel.NewProject(creation);
         }
 
         void OnMenuOpen(object sender, RoutedEventArgs args) => Open();

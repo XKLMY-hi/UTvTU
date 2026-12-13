@@ -405,7 +405,12 @@ namespace OpenUtau.App.ViewModels {
             }
         }
 
-        public void NewProject() {
+        public void NewProject((string Name, ProjectAlbum Album)? creation = null) {
+            void ApplyAlbum(UProject project) {
+                if (creation is not { } data) return;
+                project.name = data.Name;
+                project.album = data.Album;
+            }
             var defaultTemplate = Path.Combine(PathManager.Inst.TemplatesPath, "default.ustxp");
             if (!File.Exists(defaultTemplate)) {
                 defaultTemplate = Path.Combine(PathManager.Inst.TemplatesPath, "default.ustx");
@@ -413,6 +418,7 @@ namespace OpenUtau.App.ViewModels {
             if (File.Exists(defaultTemplate)) {
                 try {
                     OpenProject(new[] { defaultTemplate });
+                    ApplyAlbum(DocManager.Inst.Project);
                     DocManager.Inst.Project.Saved = false;
                     DocManager.Inst.Project.FilePath = string.Empty;
                     this.RaisePropertyChanged(nameof(Title));
@@ -423,7 +429,9 @@ namespace OpenUtau.App.ViewModels {
                     DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(customEx));
                 }
             }
-            DocManager.Inst.ExecuteCmd(new LoadProjectNotification(Core.Format.Ustx.Create()));
+            var blank = Core.Format.Ustx.Create();
+            ApplyAlbum(blank);
+            DocManager.Inst.ExecuteCmd(new LoadProjectNotification(blank));
             DocManager.Inst.Recovered = false;
         }
 
