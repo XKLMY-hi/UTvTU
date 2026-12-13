@@ -1,4 +1,4 @@
-<controls:WindowEx xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:chrome="clr-namespace:Avalonia.Controls.Chrome;assembly=Avalonia.Controls" xmlns:d="http://schemas.microsoft.com/expression/blend/2008" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:vm="using:OpenUtau.App.ViewModels" xmlns:c="clr-namespace:OpenUtau.App.Controls" xmlns:controls="clr-namespace:OpenUtau.App.Controls" xmlns:views="using:OpenUtau.App.Views" xmlns:motion="using:OpenUtau.Theming" mc:Ignorable="d" d:DesignWidth="1440" d:DesignHeight="900" x:Class="OpenUtau.App.Views.MainWindow" UseWorkspaceChrome="True" Win32Properties.WindowCornerPreference="RoundSmall" Icon="/Assets/brand/utvtu.ico" Title="{Binding Title}" MinWidth="800" MinHeight="200" Width="{Binding Width}" Height="{Binding Height}" Focusable="True" KeyDown="OnKeyDown" PointerPressed="OnPointerPressed" Closing="WindowClosing" SizeChanged="OnWindowSizeChanged" DragDrop.AllowDrop="True">
+<controls:WindowEx xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:chrome="clr-namespace:Avalonia.Controls.Chrome;assembly=Avalonia.Controls" xmlns:d="http://schemas.microsoft.com/expression/blend/2008" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:vm="using:OpenUtau.App.ViewModels" xmlns:c="clr-namespace:OpenUtau.App.Controls" xmlns:controls="clr-namespace:OpenUtau.App.Controls" xmlns:views="using:OpenUtau.App.Views" xmlns:motion="using:OpenUtau.Theming" mc:Ignorable="d" d:DesignWidth="1440" d:DesignHeight="900" x:Class="OpenUtau.App.Views.MainWindow" UseWorkspaceChrome="True" Win32Properties.WindowCornerPreference="Round" Icon="/Assets/brand/utvtu.ico" Title="{Binding Title}" MinWidth="800" MinHeight="200" Width="{Binding Width}" Height="{Binding Height}" Focusable="True" KeyDown="OnKeyDown" PointerPressed="OnPointerPressed" Closing="WindowClosing" SizeChanged="OnWindowSizeChanged" DragDrop.AllowDrop="True">
   <controls:WindowEx.Styles>
     <StyleInclude Source="/Styles/ToolWorkspace.axaml"/>
   </controls:WindowEx.Styles>
@@ -7,7 +7,7 @@
     <StyleInclude Source="/Styles/FrontendShell.axaml"/>
   </Window.Styles>
   <!-- Integrated app bar; WindowEx reserves only the drawn frame, not an extra title row. -->
-  <Border Padding="0">
+  <Border Name="MainFrame" CornerRadius="{DynamicResource Next.FrameRadius}" ClipToBounds="True">
     <Grid>
       <Grid Name="WorkspaceSurface" Background="{DynamicResource Next.StudioBase}">
         <!-- MainGrid：主内容（overlay 时模糊目标） -->
@@ -682,21 +682,16 @@
               <TextBlock Grid.Column="3" VerticalAlignment="Center" FontSize="{DynamicResource Md3TypeLabelTiny}" Foreground="{DynamicResource md3.on-surface-variant}" Text="{Binding AppVersion}"/>
             </Grid>
           </Border>
+          <views:PreferencesView x:Name="PreferencesHost" Grid.Row="1" Grid.RowSpan="2" IsVisible="False" ZIndex="990"/>
+          <ContentControl Name="ToolWorkspaceHost" Grid.Row="1" Grid.RowSpan="2" IsVisible="False" ZIndex="995" Focusable="True"/>
         </Grid>
-        <!-- ══════════ 欢迎视图（初始视图，内嵌于主窗口）══════════
-         打开 / 新建工程后隐藏；模态覆盖层（ZIndex 1000）仍位于其之上 -->
-        <!-- 欢迎视图：内嵌工作区行（与偏好视图同一层，靠 ZIndex 分先后） -->
         <views:WelcomeView x:Name="WelcomeHost" IsVisible="False" ZIndex="900"/>
-        <!-- 偏好设置：窗口级最上层（欢迎页之上；模态对话框层 1000 仍压在其上）。自带 56px 顶栏，故覆盖共享顶栏也没问题 -->
-        <views:PreferencesView x:Name="PreferencesHost" IsVisible="False" ZIndex="990"/>
-        <!-- 偏好设置（全屏视图；模态覆盖层仍在其上） -->
-        <ContentControl Name="ToolWorkspaceHost" IsVisible="False" ZIndex="995" Focusable="True"/>
       </Grid>
       <views:WorkspaceDialogHost Name="ToolDialogHost" ZIndex="1200"/>
       <!-- Overlay layer: in-window modal dialog host -->
       <Grid Name="OverlayLayer" IsVisible="False" ZIndex="1000" Background="Transparent">
-        <Border Name="OverlayBackdrop" Background="{DynamicResource Md3DialogScrim}" PointerPressed="OnOverlayBackdropPressed"/>
-        <Border Name="OverlayCard" HorizontalAlignment="Center" VerticalAlignment="Center" MinWidth="340" ClipToBounds="True" Background="{DynamicResource md3.surface-container-high}" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="0" CornerRadius="12" BoxShadow="{DynamicResource Md3ElevationLevel3}">
+        <Border Name="OverlayBackdrop" Background="{DynamicResource Md3DialogScrim}"/>
+        <Border Name="OverlayCard" HorizontalAlignment="Center" VerticalAlignment="Center" MinWidth="340" ClipToBounds="True" Background="{DynamicResource md3.surface-container-high}" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="0" CornerRadius="{x:Static controls:WindowEx.WorkspaceRadius}" BoxShadow="{DynamicResource Md3ElevationLevel3}">
           <Grid RowDefinitions="Auto,*">
             <!-- Optional dialog header (e.g. Preferences) -->
             <Border Name="OverlayHeader" Grid.Row="0" IsVisible="False" Padding="16,10" CornerRadius="11.5,11.5,0,0">

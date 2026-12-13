@@ -26,7 +26,12 @@ namespace OpenUtau.App.ViewModels {
         readonly IEnumerable<USinger>? singerSource;
         public IEnumerable<USinger> Singers => singerSource ?? SingerManager.Inst.SingerGroups.Values.SelectMany(l => l);
         [Reactive] public string SearchSinger { get; set; } = "";
-        public IEnumerable<USinger> FilteredSingers => Singers.Where(s => SingerSearch.Matches(s, SearchSinger));
+        [Reactive] public string? EngineFilter { get; set; }
+        public string[] Engines { get; } = new[] { ThemeManager.GetString("workspace.tab.engines") }
+            .Concat(Enum.GetNames<USingerType>()).ToArray();
+        public IEnumerable<USinger> FilteredSingers => Singers.Where(s =>
+            (string.IsNullOrEmpty(EngineFilter) || EngineFilter == Engines[0] || s.SingerType.ToString() == EngineFilter)
+            && SingerSearch.Matches(s, SearchSinger));
         public int SingerCount => FilteredSingers.Count();
         public bool NoSingerMatches => SingerCount == 0;
         public bool HasSinger => Singer != null;
@@ -86,7 +91,7 @@ namespace OpenUtau.App.ViewModels {
             setEncodingCommand = ReactiveCommand.Create<Encoding>(SetEncoding);
             setSingerTypeCommand = ReactiveCommand.Create<string>(SetSingerType);
             setDefaultPhonemizerCommand = ReactiveCommand.Create<Api.PhonemizerFactory>(SetDefaultPhonemizer);
-            subscriptions.Add(this.WhenAnyValue(vm => vm.SearchSinger).Subscribe(_ => RefreshSingerFilter()));
+            subscriptions.Add(this.WhenAnyValue(vm => vm.SearchSinger, vm => vm.EngineFilter).Subscribe(_ => RefreshSingerFilter()));
             subscriptions.Add(this.WhenAnyValue(vm => vm.Singer).Subscribe(singer => {
                 this.RaisePropertyChanged(nameof(HasSinger));
                 if (singer == null) {

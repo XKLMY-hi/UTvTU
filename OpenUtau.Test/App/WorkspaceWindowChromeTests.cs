@@ -24,6 +24,26 @@ namespace OpenUtau.Test.App {
         internal static void Settle(Window window) {
             for (int i = 0; i < 3; i++) { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
         }
+        sealed class RoundedShell : WindowEx {
+            protected override bool RoundedWorkspace => true;
+        }
+
+        [AvaloniaFact]
+        public void RestoredFrameAndDialogsShareRadiusAndMaximizedFrameIsSquare() {
+            var window = new RoundedShell { UseWorkspaceChrome = true };
+            try {
+                window.Show();
+                Settle(window);
+                Assert.Equal(WindowTransparencyLevel.Transparent, window.TransparencyLevelHint[0]);
+                Assert.Equal(Avalonia.Media.Colors.Transparent, ((ISolidColorBrush)window.Background!).Color);
+                Assert.Equal(WindowEx.WorkspaceRadius, window.Resources["Next.FrameRadius"]);
+                window.WindowState = WindowState.Maximized;
+                Assert.Equal(new CornerRadius(0), window.Resources["Next.FrameRadius"]);
+                window.WindowState = WindowState.Normal;
+                Assert.Equal(WindowEx.WorkspaceRadius, window.Resources["Next.FrameRadius"]);
+            } finally { window.Close(); }
+        }
+
         [AvaloniaFact]
         public void OptInIsScoped_AndOnlyInsetsTheFrame() {
             var plain = new WindowEx();

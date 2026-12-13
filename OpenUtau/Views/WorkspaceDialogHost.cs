@@ -55,7 +55,7 @@ public sealed class WorkspaceDialogHost : UserControl {
         backdrop.Classes.Add("md3-fade");
         card.Classes.Add("md3-pop");
         card[!Border.BackgroundProperty] = new DynamicResourceExtension("md3.surface-container");
-        card.CornerRadius = new CornerRadius(12);
+        card.CornerRadius = WindowEx.WorkspaceRadius;
         card[!Border.BoxShadowProperty] = new DynamicResourceExtension("Md3ElevationLevel3");
         backdrop[!Border.BackgroundProperty] = new DynamicResourceExtension("Md3DialogScrim");
         title[!TextBlock.FontSizeProperty] = new DynamicResourceExtension("Md3TypeTitleMedium");
@@ -125,7 +125,6 @@ public sealed class WorkspaceDialogHost : UserControl {
         titleBinding = title.Bind(TextBlock.TextProperty, tool.GetObservable(WorkspaceToolView.TitleProperty));
         card.Width = stack[^1].Width;
         card.Padding = new Thickness(tool is CreateProjectDialog ? 28 : 20);
-        card.CornerRadius = new CornerRadius(tool is CreateProjectDialog ? 22 : 12);
         card.MaxHeight = Math.Max(100, Bounds.Height - 48);
         tool.Width = tool.Height = double.NaN;
         ConstrainBody();

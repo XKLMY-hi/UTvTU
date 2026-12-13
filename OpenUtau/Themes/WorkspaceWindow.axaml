@@ -23,12 +23,12 @@
       <WindowDrawnDecorationsTemplate>
         <WindowDrawnDecorationsContent>
           <WindowDrawnDecorationsContent.Underlay>
-            <Border Background="{DynamicResource md3.surface}"/>
+            <Border CornerRadius="{DynamicResource Next.FrameRadius}" Background="{DynamicResource md3.surface}"/>
           </WindowDrawnDecorationsContent.Underlay>
           <WindowDrawnDecorationsContent.Overlay>
             <Grid>
             <!-- Draw above the opaque Window background; never intercept client input. -->
-            <Border Name="ChromeFrame" BorderBrush="{DynamicResource md3.outline-variant}"
+            <Border Name="ChromeFrame" CornerRadius="{DynamicResource Next.FrameRadius}" BorderBrush="{DynamicResource md3.outline-variant}"
                     BorderThickness="1" IsHitTestVisible="False"/>
             <Grid Name="PART_TitleBar" Width="128" Height="{DynamicResource Md3WorkspaceCaptionHeight}" HorizontalAlignment="Right" VerticalAlignment="Top"
                   Margin="{TemplateBinding FrameThickness}" ColumnDefinitions="32,8,32,8,32,16"

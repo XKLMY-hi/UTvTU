@@ -248,6 +248,21 @@ namespace OpenUtau.Test.App {
         }
 
         [AvaloniaFact]
+        public void ToolPagesKeepTheSameTitleAndPlaybackRows() {
+            using var f = new Fixture(1200, 800, ThemeVariant.Dark);
+            var header = (WorkspaceHeader)f.NamedControls["WorkspaceHeader"];
+            var title = f.InShell(f.NamedControls["TitleCommands"]);
+            var transport = f.InShell(f.NamedControls["TransportGroup"]);
+            header.PageMode = true;
+            f.NamedControls["ViewSwitcherGroup"].IsVisible = false;
+            f.NamedControls["WorkspaceUtilities"].IsVisible = false;
+            f.Window.UpdateLayout();
+            Assert.Equal(120, header.Bounds.Height);
+            Assert.Equal(title, f.InShell(f.NamedControls["TitleCommands"]));
+            Assert.Equal(transport, f.InShell(f.NamedControls["TransportGroup"]));
+        }
+
+        [AvaloniaFact]
         public void ResizingHeader_KeepsGroupIdentity_AndUsesNextButtons() {
             using var f = new Fixture(1800, 900, ThemeVariant.Dark);
             var header = f.NamedControls["WorkspaceHeader"];

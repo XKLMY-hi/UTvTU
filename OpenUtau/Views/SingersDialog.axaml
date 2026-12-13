@@ -23,6 +23,69 @@
         <ScrollViewer MaxHeight="120"><TextBlock Text="{Binding DuplicateDetails}" TextWrapping="Wrap" Foreground="{DynamicResource md3.on-tertiary-container}"/></ScrollViewer>
       </Expander>
     </Border>
+  <Border Grid.Row="1" Name="Catalogue" IsVisible="False" Background="{DynamicResource Next.StudioCanvas}" CornerRadius="12" Padding="22">
+    <Grid RowDefinitions="Auto,36,32,*" RowSpacing="12">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+        <TextBlock Text="{DynamicResource workspace.tab.singers}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        <Button Grid.Column="1" Classes="dialogAction" Click="ScanCatalogue" Content="{DynamicResource workspace.tab.scan}"/>
+        <Button Grid.Column="2" Classes="dialogAction primary" Click="OnInstallSinger" Content="{DynamicResource workspace.singers.install}"/>
+      </Grid>
+      <Grid Grid.Row="1" ColumnDefinitions="*,160,Auto" ColumnSpacing="16">
+        <TextBox Name="CatalogueSearch" Text="{Binding SearchSinger}" PlaceholderText="{DynamicResource workspace.singers.search}"
+                 Background="{DynamicResource Next.Insert}" CornerRadius="7" Height="36" MinHeight="36" Padding="12,0" VerticalContentAlignment="Center"/>
+        <ComboBox Name="CatalogueEngine" Grid.Column="1" ItemsSource="{Binding Engines}" SelectedItem="{Binding EngineFilter}"
+                  PlaceholderText="{DynamicResource workspace.tab.engines}" HorizontalAlignment="Stretch" Height="36" MinHeight="36" CornerRadius="6"/>
+        <TextBlock Grid.Column="2" Text="{Binding SingerCount}" Classes="toolCaption" VerticalAlignment="Center"/>
+      </Grid>
+      <Border Grid.Row="2" Background="{DynamicResource Next.StudioTool}" Padding="12,0" CornerRadius="6">
+        <Grid ColumnDefinitions="2*,*,*,92,88" ColumnSpacing="12">
+          <TextBlock Classes="toolCaption" VerticalAlignment="Center" Text="{DynamicResource workspace.tab.name}"/>
+          <TextBlock Grid.Column="1" Classes="toolCaption" VerticalAlignment="Center" Text="{DynamicResource workspace.tab.engine}"/>
+          <TextBlock Grid.Column="2" Classes="toolCaption" VerticalAlignment="Center" Text="{DynamicResource workspace.singers.author}"/>
+          <TextBlock Grid.Column="3" Classes="toolCaption" VerticalAlignment="Center" Text="{DynamicResource workspace.tab.status}"/>
+        </Grid>
+      </Border>
+      <ListBox Grid.Row="3" Name="CatalogueList" ItemsSource="{Binding FilteredSingers}" Background="Transparent"
+               BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" DoubleTapped="OpenCatalogueItem" KeyDown="CatalogueKey">
+        <ListBox.Styles>
+          <Style Selector="ListBoxItem">
+            <Setter Property="Height" Value="74"/>
+            <Setter Property="Padding" Value="12,8"/>
+            <Setter Property="CornerRadius" Value="7"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+          </Style>
+          <Style Selector="ListBoxItem:selected">
+            <Setter Property="Background" Value="{DynamicResource Next.LibrarySelected}"/>
+            <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
+          </Style>
+        </ListBox.Styles>
+        <ListBox.ItemTemplate>
+          <DataTemplate>
+            <Grid ColumnDefinitions="2*,*,*,92,88" ColumnSpacing="12">
+              <Grid ColumnDefinitions="48,*" ColumnSpacing="12">
+                <Border Height="48" CornerRadius="6" Background="{DynamicResource Next.StudioKey}" ClipToBounds="True" VerticalAlignment="Center">
+                  <c:SingerAvatar Singer="{Binding}" Revision="{Binding $parent[ListBox].DataContext.AvatarRevision}"/>
+                </Border>
+                <StackPanel Grid.Column="1" Spacing="4" VerticalAlignment="Center">
+                  <TextBlock Text="{Binding LocalizedName}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
+                  <TextBlock Text="{Binding Id}" TextTrimming="CharacterEllipsis" Classes="toolHint"/>
+                </StackPanel>
+              </Grid>
+              <TextBlock Grid.Column="1" Text="{Binding SingerType}" VerticalAlignment="Center"/>
+              <TextBlock Grid.Column="2" Text="{Binding Author}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+              <Grid Grid.Column="3" VerticalAlignment="Center">
+                <TextBlock IsVisible="{Binding Loaded}" Text="{DynamicResource workspace.tab.loaded}"/>
+                <TextBlock IsVisible="{Binding !Loaded}" Classes="toolHint" Text="{DynamicResource workspace.tab.available}"/>
+              </Grid>
+              <Button Grid.Column="4" Classes="dialogAction" Click="EditCatalogueItem" Content="{DynamicResource workspace.tab.edit}"/>
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <TextBlock Grid.Row="3" HorizontalAlignment="Center" VerticalAlignment="Center" Classes="toolHint" TextWrapping="Wrap"
+                 IsVisible="{Binding NoSingerMatches}" Text="{DynamicResource workspace.resources.nomatches}"/>
+    </Grid>
+  </Border>
   <ScrollViewer Grid.Row="1" Name="SingerScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
     <Grid Name="SingerLayout" MinWidth="440" Height="620" ColumnDefinitions="232,16,*">
       <Border Name="SingerBrowserSurface" CornerRadius="12" ClipToBounds="True"
@@ -197,7 +260,7 @@
         <Border Grid.RowSpan="4" Background="{DynamicResource Next.StudioPanel}" CornerRadius="12" IsVisible="{Binding !HasSinger, FallbackValue=False}">
           <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="{DynamicResource Md3Spacing3}" Margin="24" MaxWidth="360">
             <Grid Width="64" Height="64" HorizontalAlignment="Center">
-              <c:MaterialMorph Kind="Sunny" Width="64" Height="64" Fill="{DynamicResource Next.StudioTab}"/>
+              <Border Width="48" Height="48" CornerRadius="8" Background="{DynamicResource Next.StudioTab}"/>
               <c:DawIcon Data="{StaticResource icon-mic}" Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center" Fill="{DynamicResource Next.StudioText}"/>
             </Grid>
             <TextBlock Text="{DynamicResource workspace.singers.empty.title}" FontSize="{DynamicResource Md3TypeTitleMedium}" FontWeight="Medium" TextAlignment="Center"/>

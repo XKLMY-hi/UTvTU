@@ -38,6 +38,34 @@ namespace OpenUtau.App.Views {
             };
         }
 
+        internal void ShowCatalogue() {
+            SingerScroll.IsVisible = false;
+            Catalogue.IsVisible = true;
+        }
+
+        void ScanCatalogue(object? sender, RoutedEventArgs e) {
+            if (WindowHost is MainWindow main) main.OnRefreshSingers(sender, e);
+        }
+
+        void EditCatalogueItem(object? sender, RoutedEventArgs e) =>
+            OpenSinger((sender as Button)?.DataContext);
+
+        void OpenCatalogueItem(object? sender, TappedEventArgs e) =>
+            OpenSinger((e.Source as Control)?.DataContext);
+
+        void CatalogueKey(object? sender, KeyEventArgs e) {
+            if (e.Key != Key.Enter) return;
+            OpenSinger(CatalogueList.SelectedItem);
+            e.Handled = true;
+        }
+
+        void OpenSinger(object? item) {
+            if (item is not OpenUtau.Core.Ustx.USinger singer || DataContext is not SingersViewModel vm) return;
+            vm.Singer = singer;
+            Catalogue.IsVisible = false;
+            SingerScroll.IsVisible = true;
+        }
+
         void OnSingerListChanged(object? sender, SelectionChangedEventArgs e) {
             // Filtering must not replace the current voicebank or load a different one.
             if (DataContext is SingersViewModel vm && e.AddedItems.Count > 0 &&

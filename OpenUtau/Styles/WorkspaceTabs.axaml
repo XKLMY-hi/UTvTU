@@ -1,0 +1,20 @@
+<Styles xmlns="https://github.com/avaloniaui">
+  <Style Selector="Button.workspaceTab">
+    <Setter Property="Theme" Value="{StaticResource DawButtonTheme}"/>
+    <Setter Property="Width" Value="116"/>
+    <Setter Property="Height" Value="34"/>
+    <Setter Property="Margin" Value="0"/>
+    <Setter Property="Padding" Value="8,0"/>
+    <Setter Property="CornerRadius" Value="8"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Foreground" Value="{DynamicResource Next.StudioMuted}"/>
+    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    <Setter Property="VerticalContentAlignment" Value="Center"/>
+    <Setter Property="FontSize" Value="13"/>
+  </Style>
+  <Style Selector="Button.workspaceTab.selected">
+    <Setter Property="Background" Value="{DynamicResource Next.StudioTab}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
+    <Setter Property="FontWeight" Value="SemiBold"/>
+  </Style>
+</Styles>

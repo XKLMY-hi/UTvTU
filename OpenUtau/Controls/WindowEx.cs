@@ -24,6 +24,9 @@ public class WindowEx : Window {
 
     /// <summary>Detached editors route auxiliary tools here without changing native window ownership.</summary>
     public Window? WorkspaceOwner { get; set; }
+    public static readonly CornerRadius WorkspaceRadius = new(12);
+    protected virtual bool RoundedWorkspace => false;
+
     public WindowEx() {
         ApplyWindowChrome();
         ApplyMd3Background();
@@ -42,6 +45,8 @@ public class WindowEx : Window {
         base.OnPropertyChanged(change);
         if (change.Property == UseWorkspaceChromeProperty) ApplyWindowChrome();
         if (change.Property == UseWorkspaceChromeProperty || change.Property == WindowStateProperty) {
+            Resources["Next.FrameRadius"] = RoundedWorkspace && WindowState == WindowState.Normal
+                ? WorkspaceRadius : new CornerRadius(0);
             double width = UseWorkspaceChrome && WindowState != WindowState.FullScreen ? 128 : 0;
             Resources["Md3WorkspaceCaptionWidth"] = width;
             Resources["Md3WorkspaceCaptionInset"] = new Thickness(0, 0, width, 0);
@@ -54,7 +59,7 @@ public class WindowEx : Window {
         ExtendClientAreaToDecorationsHint = UseWorkspaceChrome;
         // The page's app bar IS the title bar. Only the frame gets a content inset.
         ExtendClientAreaTitleBarHeightHint = UseWorkspaceChrome ? 0 : -1;
-        TransparencyLevelHint = new[] { WindowTransparencyLevel.None };
+        TransparencyLevelHint = RoundedWorkspace ? new[] { WindowTransparencyLevel.Transparent, WindowTransparencyLevel.None } : new[] { WindowTransparencyLevel.None };
         if (UseWorkspaceChrome) {
             this[!WindowDecorationsThemeProperty] = new DynamicResourceExtension("WorkspaceWindowDecorationsTheme");
         } else {
@@ -68,6 +73,7 @@ public class WindowEx : Window {
 
     /// <summary>背景改为 MD3 颜色池：一层 md3.surface。</summary>
     private void ApplyMd3Background() {
+        if (RoundedWorkspace) { Background = Avalonia.Media.Brushes.Transparent; return; }
         this[!BackgroundProperty] = new DynamicResourceExtension("md3.surface");
     }
 }

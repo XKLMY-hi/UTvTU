@@ -280,37 +280,33 @@
     </Style>
   </UserControl.Styles>
 
-  <Grid RowDefinitions="56,*" Background="{DynamicResource md3.surface}">
-    <Border Background="{DynamicResource md3.surface-container-low}" chrome:WindowDecorationProperties.ElementRole="TitleBar" Padding="16,0" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource md3.outline-variant}">
-      <Grid ColumnDefinitions="Auto,*,Auto" Margin="{DynamicResource Md3WorkspaceCaptionInset}" Background="Transparent" chrome:WindowDecorationProperties.ElementRole="TitleBar">
+  <Grid RowDefinitions="56,*" Background="{DynamicResource Next.StudioBase}">
+    <Grid ColumnDefinitions="*,Auto" Margin="16,10">
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <Button Name="SettingsTab" Classes="workspaceTab selected" Tag="audio" Click="OnPageTab" Content="{DynamicResource workspace.tab.settings}"/>
+        <Button Name="KeysTab" Classes="workspaceTab" Tag="shortcuts" Click="OnPageTab" Content="{DynamicResource workspace.tab.shortcuts}"/>
+        <Button Name="ThemeTab" Classes="workspaceTab" Tag="appearance" Click="OnPageTab" Content="{DynamicResource workspace.tab.theme}"/>
+      </StackPanel>
+      <StackPanel Grid.Column="1" Orientation="Horizontal">
         <Button x:Name="SettingsBack" chrome:WindowDecorationProperties.ElementRole="User" Theme="{StaticResource DawButtonTheme}" Background="Transparent" Width="32" Height="32" Padding="0" Click="OnCloseClicked" AutomationProperties.Name="{DynamicResource prefs.close}">
           <!-- Native HTML arrow path and SVG viewBox, preserved verbatim. -->
           <Viewbox Width="16" Height="16">
             <Canvas Width="13.99993896484375" Height="14"><Path Data="M6.90088 2.35156q-0.0957 0.01367-0.16748 0.05127-0.06836 0.03418-2.17725 2.13623-2.10547 2.09863-2.14648 2.16699-0.11279 0.18115-0.07178 0.40674 0.02734 0.0957 0.06836 0.17432 0.04443 0.0752 2.15674 2.17725l1.68164 1.67822q0.37598 0.36572 0.51611 0.46484 0.08545 0.05469 0.19824 0.05469l0.04102 0q0.23926 0 0.42041-0.18115 0.11279-0.11279 0.14697-0.28028 0.03418-0.16748-0.02051-0.32128-0.02734-0.08545-0.25976-0.3213-0.23242-0.23926-1.36377-1.37402-1.58252-1.58252-1.58252-1.59619 0-0.01367 3.42822-0.01367l3.01123 0q0.44775 0 0.52979-0.03418 0.08545-0.0376 0.16748-0.11963 0.08545-0.08545 0.1333-0.18799 0.05127-0.10596 0.05127-0.23242 0-0.12646-0.04102-0.23926-0.09912-0.19482-0.29394-0.29394l-0.08545-0.04102-3.44531 0q-3.45557 0-3.45557-0.01367 0-0.01367 1.58252-1.59619 1.13135-1.13477 1.36377-1.37061 0.23242-0.23926 0.25976-0.3247 0.06836-0.2085-0.00341-0.40332-0.06836-0.19824-0.24268-0.30079-0.17432-0.10596-0.3999-0.06494z" Fill="{DynamicResource md3.on-surface-variant}"/></Canvas>
           </Viewbox>
         </Button>
-        <TextBlock Grid.Column="1" IsHitTestVisible="False" Text="{DynamicResource prefs.caption}" Margin="12,0" VerticalAlignment="Center" FontWeight="Medium"/>
-        <Grid Grid.Column="2" Width="240">
-          <TextBox x:Name="SettingsSearch" chrome:WindowDecorationProperties.ElementRole="User" Height="32" MinHeight="32" Padding="36,0,12,0" CornerRadius="16"
-                   PlaceholderText="{DynamicResource prefs.search.placeholder}"/>
-          <c:DawIcon Data="{StaticResource icon-search}" Width="16" Height="16" Margin="12,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False" Fill="{DynamicResource md3.on-surface-variant}"/>
-        </Grid>
-      </Grid>
-    </Border>
-    <Grid Grid.Row="1" ColumnDefinitions="218,*" ColumnSpacing="12" Margin="12">
+      </StackPanel>
+    </Grid>
+    <Grid Grid.Row="1" ColumnDefinitions="218,*" ColumnSpacing="12" Margin="16,0,16,16">
     <!-- ══════════ 左导航 218 ══════════ -->
     <Border Grid.Column="0" Background="{DynamicResource md3.surface-container}" CornerRadius="12">
       <Grid RowDefinitions="*,Auto" Margin="16">
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="{DynamicResource Md3Spacing4}">
-          <!-- 分类导航 -->
-          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Md3Spacing2}" Margin="12,0">
-            <c:DawIcon Data="{StaticResource icon-settings}" Width="16" Height="16"
-                  VerticalAlignment="Center" Fill="{DynamicResource md3.on-surface-variant}"/>
-            <TextBlock Text="{DynamicResource prefs.caption}" FontSize="{DynamicResource Md3TypeBodySmall}" FontWeight="Medium"
-                       VerticalAlignment="Center"
-                       Foreground="{DynamicResource md3.on-surface-variant}"/>
-          </StackPanel>
+          <Grid Height="33">
+          <TextBox x:Name="SettingsSearch" chrome:WindowDecorationProperties.ElementRole="User" Height="33" MinHeight="33" VerticalAlignment="Center" Background="{DynamicResource Next.StudioBase}" Padding="36,0,12,0" CornerRadius="6"
+                   PlaceholderText="{DynamicResource prefs.search.placeholder}"/>
+          <c:DawIcon Data="{StaticResource icon-search}" Width="16" Height="16" Margin="12,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False" Fill="{DynamicResource md3.on-surface-variant}"/>
+        </Grid>
           <!-- 导航项 -->
           <StackPanel Spacing="{DynamicResource Md3Spacing1}">
             <Button x:Name="NavAudio" Classes="navItem selected" Click="OnNavClicked" Tag="audio">
@@ -392,11 +388,11 @@
     <Border Grid.Column="1" Background="{DynamicResource md3.surface-container-lowest}" CornerRadius="12" ClipToBounds="True">
     <Grid RowDefinitions="*,Auto">
     <ScrollViewer x:Name="SettingsScroll" Grid.Row="0" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-      <StackPanel x:Name="SettingsContent" Margin="24" Spacing="20" MaxWidth="1120" HorizontalAlignment="Stretch">
+      <StackPanel x:Name="SettingsContent" Margin="24" Spacing="16" MaxWidth="1120" HorizontalAlignment="Stretch">
         <!-- U4 plain heading; window chrome and destructive reset remain owned by the host. -->
         <Border x:Name="SettingsHeader" Background="Transparent" Padding="0,0,0,8">
           <StackPanel Spacing="4">
-            <TextBlock x:Name="PageHeading" Text="{DynamicResource prefs.nav.audio}" FontSize="{DynamicResource Md3TypeDisplaySmall}"
+            <TextBlock x:Name="PageHeading" Text="{DynamicResource prefs.nav.audio}" FontSize="20"
                        FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource md3.on-surface}"/>
             <TextBlock x:Name="PageDescription" Text="{DynamicResource prefs.description.audio}" FontSize="{DynamicResource Md3TypeBodyMedium}"
                        TextWrapping="Wrap" Foreground="{DynamicResource md3.on-surface-variant}"/>
@@ -405,16 +401,37 @@
         <TextBlock x:Name="SettingsNoResults" IsVisible="False" Classes="sectionDescription" Text="{DynamicResource prefs.search.empty}"/>
 
         <!-- ══ 音频页 ══ -->
-        <c:AdaptiveColumns x:Name="PageAudio" MaximumColumns="1" MaxWidth="880" HorizontalAlignment="Left" Spacing="0">
+        <c:AdaptiveColumns x:Name="PageAudio" MaximumColumns="1" HorizontalAlignment="Stretch" Spacing="0">
           <StackPanel Spacing="0">
             <Border Classes="settingsSection">
               <StackPanel Spacing="0">
-                <StackPanel Spacing="{DynamicResource Md3Spacing1}" Classes="sectionHeading" Margin="0,0,0,12">
-                  <TextBlock Classes="sectionTitle" Text="{DynamicResource prefs.card.audioout}"/>
-                  <TextBlock Classes="sectionDescription" Text="{DynamicResource prefs.card.audioout.sub}"/>
-                </StackPanel>
+                <c:SettingsRow EditorWidth="300">
+                  <StackPanel Spacing="4" VerticalAlignment="Center">
+                    <TextBlock Classes="fieldLabel" Text="{DynamicResource prefs.playback.backend}"/>
+                    <TextBlock Classes="helpText" TextWrapping="Wrap" Text="{DynamicResource prefs.card.backend.sub}"/>
+                  </StackPanel>
+                  <Border Classes="segmented">
+                    <UniformGrid Columns="2">
+                      <RadioButton Classes="chip" Content="{DynamicResource prefs.playback.backend.auto}"
+                                   IsChecked="{Binding PreferPortAudio, Converter={x:Static vm:ValueEqualsConverter.Instance}, ConverterParameter=0}"/>
+                      <RadioButton Classes="chip" Content="{DynamicResource prefs.playback.backend.mini}"
+                                   IsChecked="{Binding PreferPortAudio, Converter={x:Static vm:ValueEqualsConverter.Instance}, ConverterParameter=1}"/>
+                    </UniformGrid>
+                  </Border>
+                </c:SettingsRow>
+                <Border Classes="rowSeparator"/>
+
+              </StackPanel>
+            </Border>
+          </StackPanel>
+          <StackPanel Spacing="0">
+            <Border Classes="settingsSection">
+              <StackPanel Spacing="0">
                 <c:SettingsRow>
-                  <TextBlock Classes="fieldLabel" Text="{DynamicResource prefs.playback.device}"/>
+                  <StackPanel Spacing="4" VerticalAlignment="Center">
+                    <TextBlock Classes="fieldLabel" Text="{DynamicResource prefs.playback.device}"/>
+                    <TextBlock Classes="helpText" TextWrapping="Wrap" Text="{DynamicResource prefs.card.audioout.sub}"/>
+                  </StackPanel>
                   <ComboBox Classes="selectField" ItemsSource="{Binding AudioOutputDevices}"
                             SelectedItem="{Binding AudioOutputDevice}"
                             IsEnabled="{Binding !UseSystemDefaultDevice}"/>
@@ -429,31 +446,9 @@
               </StackPanel>
             </Border>
           </StackPanel>
-          <StackPanel Spacing="0">
-            <Border Classes="settingsSection">
-              <StackPanel Spacing="0">
-                <StackPanel Spacing="{DynamicResource Md3Spacing1}" Classes="sectionHeading" Margin="0,0,0,12">
-                  <TextBlock Classes="sectionTitle" Text="{DynamicResource prefs.card.backend}"/>
-                  <TextBlock Classes="sectionDescription" Text="{DynamicResource prefs.card.backend.sub}"/>
-                </StackPanel>
-                <c:SettingsRow EditorWidth="300">
-                  <TextBlock Classes="fieldLabel" Text="{DynamicResource prefs.playback.backend}"/>
-                  <Border Classes="segmented">
-                    <UniformGrid Columns="2">
-                      <RadioButton Classes="chip" Content="{DynamicResource prefs.playback.backend.auto}"
-                                   IsChecked="{Binding PreferPortAudio, Converter={x:Static vm:ValueEqualsConverter.Instance}, ConverterParameter=0}"/>
-                      <RadioButton Classes="chip" Content="{DynamicResource prefs.playback.backend.mini}"
-                                   IsChecked="{Binding PreferPortAudio, Converter={x:Static vm:ValueEqualsConverter.Instance}, ConverterParameter=1}"/>
-                    </UniformGrid>
-                  </Border>
-                </c:SettingsRow>
-                <Border Classes="rowSeparator"/>
-                <Button Classes="filledPill" HorizontalAlignment="Right" MinWidth="112"
+          <Button Classes="filledPill" Margin="0,14,0,0" HorizontalAlignment="Right" MinWidth="112"
                         Content="{DynamicResource prefs.playback.test}"
                         Command="{Binding TestAudioOutputDevice}"/>
-              </StackPanel>
-            </Border>
-          </StackPanel>
         </c:AdaptiveColumns>
 
         <!-- ══ 播放页 ══ -->

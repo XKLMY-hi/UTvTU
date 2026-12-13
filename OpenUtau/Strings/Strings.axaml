@@ -880,6 +880,22 @@ The voicebank may not work on another OS.</system:String>
   <system:String x:Key="themeeditor.Selection">Selection</system:String>
   <system:String x:Key="themeeditor.StudioText">Text</system:String>
   <system:String x:Key="themeeditor.Warning">Warning</system:String>
+  <system:String x:Key="workspace.tab.settings">Settings</system:String>
+  <system:String x:Key="workspace.tab.shortcuts">Shortcuts</system:String>
+  <system:String x:Key="workspace.tab.theme">Theme</system:String>
+  <system:String x:Key="workspace.tab.singers">Voicebanks</system:String>
+  <system:String x:Key="workspace.tab.install">Install</system:String>
+  <system:String x:Key="workspace.tab.packages">Packages</system:String>
+  <system:String x:Key="workspace.tab.render">Render</system:String>
+  <system:String x:Key="workspace.tab.ds">Export DS</system:String>
+  <system:String x:Key="workspace.tab.engine">Engine</system:String>
+  <system:String x:Key="workspace.tab.name">Name</system:String>
+  <system:String x:Key="workspace.tab.edit">Edit</system:String>
+  <system:String x:Key="workspace.tab.scan">Rescan</system:String>
+  <system:String x:Key="workspace.tab.engines">All engines</system:String>
+  <system:String x:Key="workspace.tab.status">Status</system:String>
+  <system:String x:Key="workspace.tab.loaded">Loaded</system:String>
+  <system:String x:Key="workspace.tab.available">Available</system:String>
   <system:String x:Key="themeeditor.title">Theme Editor</system:String>
 
   <system:String x:Key="tip.aliasbox">Override Alias</system:String>

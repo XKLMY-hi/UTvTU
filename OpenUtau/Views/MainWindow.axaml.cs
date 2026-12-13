@@ -73,7 +73,8 @@ namespace OpenUtau.App.Views {
 
         private readonly DispatcherTimer timer;
         private readonly DispatcherTimer autosaveTimer;
-        private bool forceClose;
+        protected override bool RoundedWorkspace => true;
+        private bool forceClose, exitPending;
 
         private bool shouldOpenPartsContextMenu;
 
@@ -877,20 +878,26 @@ namespace OpenUtau.App.Views {
         private void SetChromeForView(ViewChrome chrome) {
             UpdateCaptionHeight();
             // ProjectTitle stays visible across workspace views; the selected view tab supplies context.
-            TransportGroup.IsVisible = chrome.ShowTransport;
-            ViewSwitcherGroup.IsVisible = chrome.ShowViewSwitcher;
-            TopRightCluster.IsVisible = chrome.ShowRightCluster;
-            WorkspaceUtilities.IsVisible = chrome.ShowRightCluster;
-            TransportSurface.IsVisible = chrome.ShowTransport || chrome.ShowRightCluster;
-            ViewSwitcher.IsVisible = chrome.ShowViewSwitcher;
+            bool page = PreferencesHost.IsVisible || ToolWorkspaceHost.IsVisible;
+            WelcomeHost.Opacity = page ? 0 : 1;
+            WelcomeHost.IsEnabled = !page;
+            WelcomeHost.IsHitTestVisible = !page;
+            WorkspaceHeader.PageMode = page;
+            EditorToolsLayout.IsVisible = ShellStatusRow.IsVisible = !page;
+            TransportGroup.IsVisible = page || chrome.ShowTransport;
+            ViewSwitcherGroup.IsVisible = !page && chrome.ShowViewSwitcher;
+            TopRightCluster.IsVisible = page || chrome.ShowRightCluster;
+            WorkspaceUtilities.IsVisible = !page && chrome.ShowRightCluster;
+            TransportSurface.IsVisible = page || chrome.ShowTransport || chrome.ShowRightCluster;
+            ViewSwitcher.IsVisible = !page && chrome.ShowViewSwitcher;
             DetachViewButton.IsVisible = chrome.ShowDetachButton;
         }
 
         private void UpdateCaptionHeight() {
             // Welcome's 24 DIP top inset puts its 40 DIP search field at center Y=44.
-            // Other pages use a 56 DIP app bar with center Y=28.
+            // The shared 36 DIP title row starts at Y=16.
             Resources["Md3WorkspaceCaptionHeight"] = WelcomeHost.IsVisible &&
-                !PreferencesHost.IsVisible && !ToolWorkspaceHost.IsVisible ? 88d : 56d;
+                !PreferencesHost.IsVisible && !ToolWorkspaceHost.IsVisible ? 88d : 68d;
         }
 
         // ── S5 视图切换（工作台 / 钢琴卷帘 / 混音台）────────────────────────
@@ -1247,11 +1254,16 @@ namespace OpenUtau.App.Views {
         }
 
         /// <summary>刷新歌手列表（重扫歌手库 → 通知侧栏刷新）。</summary>
-        private async void OnRefreshSingers(object? sender, RoutedEventArgs e) {
+        internal async void OnRefreshSingers(object? sender, RoutedEventArgs e) {
             LoadingWindow.BeginLoading(this);
-            await Task.Run(() => SingerManager.Inst.SearchAllSingers());
-            DocManager.Inst.ExecuteCmd(new SingersRefreshedNotification());
-            LoadingWindow.EndLoading();
+            try {
+                await Task.Run(() => SingerManager.Inst.SearchAllSingers());
+                DocManager.Inst.ExecuteCmd(new SingersRefreshedNotification());
+            } catch (Exception error) {
+                DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(error));
+            } finally {
+                LoadingWindow.EndLoading();
+            }
         }
 
         /// <summary>双击伴奏卡片 → 新建轨道添加音频。</summary>
@@ -1647,9 +1659,7 @@ namespace OpenUtau.App.Views {
         }
 
         /// <summary>退出应用（原 Alt+F4 分支，语义不变）。</summary>
-        internal void QuitApplication() {
-            (Application.Current?.ApplicationLifetime as IControlledApplicationLifetime)?.Shutdown();
-        }
+        internal void QuitApplication() => Close();
 
         void OnKeyDown(object sender, KeyEventArgs args) {
             if (ToolDialogHost.IsBlocking) return;
@@ -2798,6 +2808,11 @@ namespace OpenUtau.App.Views {
         }
 
         public void WindowClosing(object? sender, WindowClosingEventArgs e) {
+            if (!forceClose && (exitPending || ToolDialogHost.HasDialogs)) {
+                e.Cancel = true;
+                if (!exitPending) ToolDialogHost.CloseTop();
+                return;
+            }
             if (forceClose || DocManager.Inst.ChangesSaved) {
                 if (Preferences.Default.ClearCacheOnQuit) {
                     Log.Information("Clearing cache...");
@@ -2815,8 +2830,10 @@ namespace OpenUtau.App.Views {
                 return;
             }
             e.Cancel = true;
+            exitPending = true;
             AskIfSaveAndContinue().ContinueWith(t => {
-                if (!t.Result) {
+                exitPending = false;
+                if (!t.IsCompletedSuccessfully || !t.Result) {
                     return;
                 }
                 // 分离窗口的收尾统一在 ShutdownDetachedViews（forceClose 分支）里做
@@ -2881,10 +2898,6 @@ namespace OpenUtau.App.Views {
         }
 
         // ── In-window modal overlay host ─────────────────────────
-        // Shows arbitrary content (exit-save confirm, Preferences, Updater)
-        // inside a rounded card, instead of a separate window.
-        private TaskCompletionSource<MessageBox.MessageBoxResult>? overlayTcs;
-
         private void ShowOverlayContent(Control content, bool closable = true, double sizeFraction = 0, string? headerTitle = null) {
             FinishPartEdit();
             OverlayContent.Content = content;
@@ -2910,8 +2923,6 @@ namespace OpenUtau.App.Views {
             if (OverlayContent.Content is UpdaterDialog updater) {
                 updater.OnClosed();
             }
-            overlayTcs?.TrySetResult(MessageBox.MessageBoxResult.Cancel);
-            overlayTcs = null;
             HideOverlayNow();
         }
 
@@ -2949,66 +2960,10 @@ namespace OpenUtau.App.Views {
             }
         }
 
-        private Task<MessageBox.MessageBoxResult> ShowExitConfirmOverlayAsync() {
-            var title = new TextBlock {
-                Text = ThemeManager.GetString("dialogs.exitsave.caption"),
-                FontSize = 15,
-                FontWeight = FontWeight.SemiBold,
-            };
-            var message = new TextBlock {
-                Text = ThemeManager.GetString("dialogs.exitsave.message"),
-                TextWrapping = TextWrapping.Wrap,
-                FontSize = 13,
-                Opacity = 0.85,
-                LineHeight = 20,
-                MaxWidth = 400,
-            };
-            var buttons = new StackPanel {
-                Classes = { "dialogActions" },
-                Margin = new Thickness(0, 12, 0, 0),
-            };
-
-            void AddButton(string caption, MessageBox.MessageBoxResult result, string role) {
-                var btn = new Button { Content = caption, Classes = { "dialogAction", role } };
-                btn.Click += (_, _) => CompleteOverlay(result);
-                buttons.Children.Add(btn);
-            }
-
-            AddButton(ThemeManager.GetString("button.cancel"), MessageBox.MessageBoxResult.Cancel, "text");
-            AddButton(ThemeManager.GetString("button.no"), MessageBox.MessageBoxResult.No, "tonal");
-            AddButton(ThemeManager.GetString("button.yes"), MessageBox.MessageBoxResult.Yes, "primary");
-
-            // 内容自适应卡片（不写死 20% 窗口比例——窗口缩放时自动重排）
-            var panel = new StackPanel {
-                Spacing = 14,
-                Margin = new Thickness(28, 24),
-            };
-            panel.Children.Add(title);
-            panel.Children.Add(message);
-            panel.Children.Add(buttons);
-
-            overlayTcs = new TaskCompletionSource<MessageBox.MessageBoxResult>();
-            ShowOverlayContent(panel, closable: false, sizeFraction: 0);
-            return overlayTcs.Task;
-        }
-
-        private void CompleteOverlay(MessageBox.MessageBoxResult result) {
-            if (!OverlayLayer.IsVisible) {
-                return;
-            }
-            OverlayLayer.IsVisible = false;
-            ToolDialogHost.SetExternalModalVisible(false);
-            OverlayContent.Content = null;
-            overlayTcs?.TrySetResult(result);
-            overlayTcs = null;
-        }
-
-        private void OnOverlayBackdropPressed(object? sender, PointerPressedEventArgs e) {
-            // Only the exit-save confirm is dismissed by clicking the backdrop.
-            // Hosted dialogs (Preferences/Updater) close via their own buttons.
-            if (OverlayContent.Content is StackPanel) {
-                CompleteOverlay(MessageBox.MessageBoxResult.Cancel);
-            }
+        private async Task<MessageBox.MessageBoxResult> ShowExitConfirmOverlayAsync() {
+            var dialog = new ExitConfirmDialog();
+            await dialog.ShowDialog(this);
+            return dialog.Result;
         }
 
         public void OnNext(UCommand cmd, bool isUndo) {

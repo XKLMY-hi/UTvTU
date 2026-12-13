@@ -35,7 +35,7 @@ namespace OpenUtau.Test.App {
             string xaml = ReadXaml();
             Assert.Contains("ColumnDefinitions=\"218,*\"", xaml);   // 左导航 218
             Assert.Contains("Margin=\"24\"", xaml);                 // 内容内边距 24
-            Assert.Contains("FontSize=\"{DynamicResource Md3TypeDisplaySmall}\"", xaml);
+            Assert.Contains("FontSize=\"20\"", xaml);
             Assert.Contains("Selector=\"Border.settingsSection\"", xaml);
             Assert.DoesNotContain("supportCard", xaml);
             Assert.DoesNotContain("Classes=\"card\"", xaml);
@@ -87,7 +87,7 @@ namespace OpenUtau.Test.App {
             string xaml = ReadXaml();
             var missing = new List<string>();
             foreach (string key in KeysOf(xaml, "DynamicResource")) {
-                if (!app.TryFindResource(key, out _)) {
+                if (!app.TryFindResource(key, app.ActualThemeVariant, out _)) {
                     missing.Add(key);
                 }
             }

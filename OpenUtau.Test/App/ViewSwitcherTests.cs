@@ -195,9 +195,9 @@ namespace OpenUtau.Test.App {
             }
             string code = WindowCode();
             Assert.Contains("private void SetChromeForView(ViewChrome chrome)", code);
-            Assert.Contains("TransportGroup.IsVisible = chrome.ShowTransport;", code);
-            Assert.Contains("TopRightCluster.IsVisible = chrome.ShowRightCluster;", code);
-            Assert.Contains("ViewSwitcher.IsVisible = chrome.ShowViewSwitcher;", code);
+            Assert.Contains("TransportGroup.IsVisible = page || chrome.ShowTransport;", code);
+            Assert.Contains("TopRightCluster.IsVisible = page || chrome.ShowRightCluster;", code);
+            Assert.Contains("ViewSwitcher.IsVisible = !page && chrome.ShowViewSwitcher;", code);
             Assert.Contains("DetachViewButton.IsVisible = chrome.ShowDetachButton;", code);
         }
 

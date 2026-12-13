@@ -120,7 +120,17 @@ namespace OpenUtau.App.Views {
             }
         }
 
+        private void OnPageTab(object? sender, RoutedEventArgs e) {
+            SettingsSearch.Text = "";
+            if (sender == KeysTab) ShowShortcuts();
+            else if (sender == ThemeTab) ShowPage("appearance", NavAppearance);
+            else ShowDefaultPage();
+        }
+
         private void ShowPage(string tag, Button selected) {
+            SettingsTab.Classes.Set("selected", tag is not ("appearance" or "shortcuts"));
+            ThemeTab.Classes.Set("selected", tag == "appearance");
+            KeysTab.Classes.Set("selected", tag == "shortcuts");
             SettingsScroll.Offset = default;
             PageDescription[!TextBlock.TextProperty] = new DynamicResourceExtension("prefs.description." + tag);
             // The page heading describes the selected configuration area, rather

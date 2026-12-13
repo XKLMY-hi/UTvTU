@@ -66,6 +66,7 @@
     <StyleInclude Source="/Styles/Md3SelectionThemes.axaml"/>
     <StyleInclude Source="avares://UTvTU.DawUI/Themes/Foundation.axaml"/>
     <StyleInclude Source="/Styles/DialogActions.axaml"/>
+    <StyleInclude Source="/Styles/WorkspaceTabs.axaml"/>
     <StyleInclude Source="/Styles/WorkspacePages.axaml"/>
   </Application.Styles>
   <NativeMenu.Menu>

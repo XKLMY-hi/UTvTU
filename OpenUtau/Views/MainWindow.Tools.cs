@@ -57,8 +57,15 @@ public partial class MainWindow : IWorkspaceToolHost {
     void EnsureToolPages() {
         if (toolPages != null) return;
         toolPages = new ToolWorkspaceView {
-            Navigate = page => { if (page == "render") ShowRenderWorkspace(); else ShowResourceCenter(page == "packages"); },
-            ReturnToEditor = HideToolWorkspace, Preferences = ShowPreferences,
+            Navigate = page => {
+                switch (page) {
+                    case "render": ShowRenderWorkspace(); break;
+                    case "ds": OnMenuExportDsTo(this, new RoutedEventArgs()); break;
+                    case "install": InstallSinger(); break;
+                    default: ShowResourceCenter(page == "packages"); break;
+                }
+            },
+            ReturnToEditor = HideToolWorkspace,
         };
         ToolWorkspaceHost.Content = toolPages;
     }
@@ -71,7 +78,7 @@ public partial class MainWindow : IWorkspaceToolHost {
         EnsureToolPages();
         toolPages!.ShowPage(page);
         ToolWorkspaceHost.IsVisible = true;
-        UpdateCaptionHeight();
+        SetChromeForView(viewModel.ViewSwitcher.Chrome);
         ToolWorkspaceHost.Focus();
     }
     public void ShowRenderWorkspace() {
@@ -93,6 +100,7 @@ public partial class MainWindow : IWorkspaceToolHost {
                 singersTool = new SingersDialog { DataContext = new SingersViewModel() };
                 singersTool.Show(this);
             } else EnterToolWorkspace("singers");
+            singersTool.ShowCatalogue();
         }
     }
     internal void PresentTool(WorkspaceToolView tool) {

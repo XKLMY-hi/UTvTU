@@ -173,7 +173,9 @@ public sealed class WorkspaceToolHostingTests : IDisposable {
             Dispatcher.UIThread.RunJobs();
             Assert.InRange(table.Bounds.Height, 1, 650);
             Assert.InRange(table.GetVisualDescendants().OfType<DataGridRow>().Count(), 1, 100);
-            Assert.InRange(host.Pages.FindControl<Grid>("ResourceHeader")!.Bounds.Height, 36, 60);
+            Assert.Equal(34, host.Pages.FindControl<Button>("SingersTab")!.Bounds.Height);
+            Assert.True(host.Pages.FindControl<Button>("InstallTab")!.IsVisible);
+            Assert.False(host.Pages.FindControl<Button>("RenderTab")!.IsVisible);
             var tab = tool.FindControl<Button>("SubbanksTab")!;
             Assert.Equal(32, tab.Bounds.Height);
             Assert.Equal(new Avalonia.CornerRadius(7), tab.CornerRadius);

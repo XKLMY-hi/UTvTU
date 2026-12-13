@@ -19,6 +19,28 @@ namespace OpenUtau.Test.App;
 
 [Collection("WorkspaceSession")]
 public sealed class WorkspaceDialogPresentationTests : IDisposable {
+    [AvaloniaTheory]
+    [InlineData("primary", MessageBox.MessageBoxResult.Yes)]
+    [InlineData("tonal", MessageBox.MessageBoxResult.No)]
+    [InlineData("text", MessageBox.MessageBoxResult.Cancel)]
+    public async Task ExitPromptUsesEmbeddedHost(string role, MessageBox.MessageBoxResult expected) {
+        var host = new Host();
+        try {
+            host.Show();
+            var dialog = new ExitConfirmDialog();
+            var result = dialog.ShowDialog(host);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Same(host, dialog.WindowHost);
+            Assert.False(host.Surface.IsEnabled);
+            var card = host.Dialogs.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("md3-pop"));
+            Assert.Equal(WindowEx.WorkspaceRadius, card.CornerRadius);
+            dialog.GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains(role))
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await result;
+            Assert.Equal(expected, dialog.Result);
+        } finally { host.Dialogs.Shutdown(); host.Close(); }
+    }
+
     readonly bool previousMotion = Preferences.Default.ReduceMotion;
     readonly bool previousDark = ColorPool.Current.IsDark;
     sealed class Host : WindowEx, IWorkspaceToolHost {
