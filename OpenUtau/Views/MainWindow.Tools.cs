@@ -70,11 +70,10 @@ public partial class MainWindow : IWorkspaceToolHost {
         ToolWorkspaceHost.Content = toolPages;
     }
     void EnterToolWorkspace(string page) {
+        if (PreferencesHost.IsVisible && !PreferencesHost.TryLeavePage()) return;
         FinishPartEdit();
         pianoRoll?.CancelActiveInput();
         ++pianoRollOpenGeneration;
-        PreferencesHost.IsVisible = false;
-        PreferencesHost.ReleaseSession();
         EnsureToolPages();
         toolPages!.ShowPage(page);
         ToolWorkspaceHost.IsVisible = true;

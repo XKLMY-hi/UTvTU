@@ -196,14 +196,17 @@ namespace OpenUtau.App.Views {
         private void OnResetAll(object? sender, RoutedEventArgs e) => Host?.ResetAllPreferences();
 
         /// <summary>关闭：落盘 + 重套主题/颜色池，然后退出偏好页。</summary>
-        private void OnCloseClicked(object? sender, RoutedEventArgs e) {
+        private void OnCloseClicked(object? sender, RoutedEventArgs e) => TryLeavePage();
+
+        internal bool TryLeavePage() {
             if (!ApplyPreferences()) {
                 DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(new MessageCustomizableException(
                     "Failed to save preferences.", $"<translate:errors.failed.save>: {PathManager.Inst.PrefsFilePath}",
                     new IOException("Preferences could not be persisted."))));
-                return;
+                return false;
             }
             Host?.HidePreferences();
+            return true;
         }
 
         private static bool ApplyPreferences() {

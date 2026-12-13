@@ -906,6 +906,7 @@ namespace OpenUtau.App.Views {
 
         /// <summary>切到某个工作视图（卷帘 / 混音台的宿主控件由调用方保证已就绪）。</summary>
         private void SwitchToView(AppSurface view) {
+            if (PreferencesHost.IsVisible && !PreferencesHost.TryLeavePage()) return;
             HideToolWorkspace();
             FinishPartEdit();
             if (view != AppSurface.PianoRoll) pianoRoll?.CancelActiveInput();
@@ -1663,6 +1664,11 @@ namespace OpenUtau.App.Views {
 
         void OnKeyDown(object sender, KeyEventArgs args) {
             if (ToolDialogHost.IsBlocking) return;
+            if (PreferencesHost.IsVisible && !OverlayLayer.IsVisible && args.Key == Key.Escape && !args.Handled) {
+                args.Handled = true;
+                PreferencesHost.TryLeavePage();
+                return;
+            }
             if (ToolWorkspaceHost.IsVisible) {
                 if (args.Key == Key.Escape) { HideToolWorkspace(); args.Handled = true; }
                 return;
@@ -2968,6 +2974,7 @@ namespace OpenUtau.App.Views {
 
         public void OnNext(UCommand cmd, bool isUndo) {
             if (cmd is LoadProjectNotification) {
+                if (PreferencesHost.IsVisible) PreferencesHost.TryLeavePage();
                 ResetProjectTools();
                 FinishPartEdit();
             } else if (cmd is ErrorMessageNotification notif) {
