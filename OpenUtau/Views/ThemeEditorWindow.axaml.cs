@@ -37,6 +37,8 @@ namespace OpenUtau.App.Views {
                 Swatches.Children.Add(button);
                 samples.Add((role, swatch));
             }
+            RolePicker.ItemTemplate = new Avalonia.Controls.Templates.FuncDataTemplate<NextColor>(
+                (role, _) => new TextBlock { Text = ThemeManager.GetString("themeeditor." + role) });
             RolePicker.ItemsSource = featured.Concat(Enum.GetValues<NextColor>().Except(featured)).ToArray();
             RolePicker.SelectionChanged += (_, _) => UpdatePalette();
             DarkSwitch.IsCheckedChanged += (_, _) => UpdatePalette();

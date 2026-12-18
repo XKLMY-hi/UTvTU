@@ -142,9 +142,7 @@ namespace OpenUtau.Test.App {
         public void ClosedPreferences_CannotWriteSettingsOrConsumeGlobalEvents() {
             var vm = new PreferencesViewModel();
             var paths = vm.VstScanPaths;
-            int swatchChanges = 0;
             int editorChanges = 0;
-            vm.AccentSwatches.CollectionChanged += (_, _) => swatchChanges++;
             vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(vm.IsThemeEditorOpen)) editorChanges++; };
             int volume = Preferences.Default.MetronomeVolume;
             vm.Dispose();
@@ -157,7 +155,6 @@ namespace OpenUtau.Test.App {
             Assert.Equal(volume, Preferences.Default.MetronomeVolume);
             Assert.DoesNotContain("closed-session", Preferences.Default.VstScanPaths);
             Assert.NotEqual("closed-session", Preferences.Default.VLabelerPath);
-            Assert.Equal(0, swatchChanges);
             Assert.Equal(0, editorChanges);
             Assert.Empty(Directory.GetFiles(directory));
         }

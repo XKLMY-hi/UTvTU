@@ -120,28 +120,18 @@ namespace OpenUtau.App.Views {
             }
         }
 
-        private void OnPageTab(object? sender, RoutedEventArgs e) {
-            SettingsSearch.Text = "";
-            if (sender == KeysTab) ShowShortcuts();
-            else if (sender == ThemeTab) ShowPage("appearance", NavAppearance);
-            else ShowDefaultPage();
-        }
-
         private void ShowPage(string tag, Button selected) {
-            SettingsTab.Classes.Set("selected", tag is not ("appearance" or "shortcuts"));
-            ThemeTab.Classes.Set("selected", tag == "appearance");
-            KeysTab.Classes.Set("selected", tag == "shortcuts");
             SettingsScroll.Offset = default;
             PageDescription[!TextBlock.TextProperty] = new DynamicResourceExtension("prefs.description." + tag);
             // The page heading describes the selected configuration area, rather
             // than repeating the generic screen caption for every category.
             PageHeading[!TextBlock.TextProperty] = new DynamicResourceExtension(tag switch {
                 "audio" => "prefs.nav.audio",
-                "playback" => "prefs.playback",
+                "playback" => "prefs.next.playback",
                 "library" => "prefs.nav.library",
-                "appearance" => "prefs.appearance",
-                "editor" => "prefs.editing",
-                "general" => "prefs.general",
+                "appearance" => "prefs.next.appearance",
+                "editor" => "prefs.next.editor",
+                "general" => "prefs.next.general",
                 "midi" => "prefs.nav.midi",
                 "about" => "prefs.nav.about",
                 "shortcuts" => "shortcut.caption",
@@ -286,10 +276,12 @@ namespace OpenUtau.App.Views {
 
         // ── 自定义主题 ───────────────────────────────────────────
         private void OnEditCustomTheme(object? sender, RoutedEventArgs e) {
-            if (ViewModel == null || CustomTheme.IsPackageTheme(ViewModel.ThemeName)) {
-                return;
+            if (ViewModel is not { ThemeEditable: true } vm || !CustomTheme.Themes.TryGetValue(vm.ThemeName, out var path)) return;
+            try {
+                ThemeEditorWindow.Show(path);
+            } catch (Exception error) {
+                DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(error));
             }
-            ThemeEditorWindow.Show(CustomTheme.Themes[ViewModel.ThemeName]);
         }
 
         private void OnCreateCustomTheme(object? sender, RoutedEventArgs e) {
@@ -304,18 +296,25 @@ namespace OpenUtau.App.Views {
             dialog.SetPrompt(ThemeManager.GetString("prefs.appearance.customtheme.create.prompt"));
             dialog.onFinish = s => {
                 if (!ReferenceEquals(session, ViewModel) || session?.IsDisposed != false) return;
-                if (string.IsNullOrEmpty(s)) {
+                if (string.IsNullOrWhiteSpace(s)) {
                     MessageBox.ShowModal(owner,
                         ThemeManager.GetString("prefs.appearance.customtheme.create.empty"),
                         ThemeManager.GetString("prefs.appearance.customtheme.create.title"));
                     return;
                 }
-                string filename = string.Join("", s.Where(c => Char.IsLetterOrDigit(c) || c == ' '))
-                                        .Replace(" ", "-").ToLower() + ".yaml";
-                var themeYaml = new CustomTheme.ThemeYaml { Name = s };
-                File.WriteAllText(Path.Join(PathManager.Inst.ThemesPath, filename),
-                    Yaml.DefaultSerializer.Serialize(themeYaml));
-                ViewModel!.RefreshThemes();
+                try {
+                    var theme = new CustomTheme.ThemeYaml { Name = s.Trim(), IsDarkMode = ThemeManager.IsDarkMode };
+                    if (theme.Name is "Light" or "Dark") theme.Name += " (NEXT)";
+                    var path = Path.Combine(PathManager.Inst.ThemesPath, $"next-{Guid.NewGuid():N}.yaml");
+                    using (var writer = new StreamWriter(new FileStream(path, FileMode.CreateNew, FileAccess.Write))) {
+                        writer.Write(Yaml.DefaultSerializer.Serialize(theme));
+                    }
+                    session.RefreshThemes();
+                    session.ThemeName = CustomTheme.Themes.Single(pair => pair.Value == path).Key;
+                    OnEditCustomTheme(sender, e);
+                } catch (Exception error) {
+                    DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(error));
+                }
             };
             dialog.ShowDialog(owner);
         }

@@ -49,7 +49,7 @@ namespace OpenUtau.Test.App {
         public void SelectedPageTitlesFollowResourceChanges_WithoutRecreatingTheView(bool preferences) {
             UserControl view = preferences ? new PreferencesView() : new WelcomeView();
             var window = new Window { Width = 800, Height = 660, Content = view };
-            string key = preferences ? "prefs.playback" : "welcome.new";
+            string key = preferences ? "prefs.next.playback" : "welcome.new";
             string heading = preferences ? "PageHeading" : "PageTitle";
             try {
                 window.Resources[key] = "First title";
@@ -81,7 +81,7 @@ namespace OpenUtau.Test.App {
                 NavPresentation(view);
                 var nav = view.FindControl<Button>("NavPlayback")!;
                 Activate(nav); Settle(window);
-                Assert.Equal(ThemeManager.GetString("prefs.playback"), view.FindControl<TextBlock>("PageHeading")!.Text);
+                Assert.Equal(ThemeManager.GetString("prefs.next.playback"), view.FindControl<TextBlock>("PageHeading")!.Text);
                 var page = view.FindControl<AdaptiveColumns>("PagePlayback")!;
                 Assert.True(page.IsVisible);
                 var left = page.Children[0]; var right = page.Children[1];

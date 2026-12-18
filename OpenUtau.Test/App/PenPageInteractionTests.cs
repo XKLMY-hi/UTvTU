@@ -84,7 +84,8 @@ namespace OpenUtau.Test.App {
                 Assert.Equal(0, Assert.IsAssignableFrom<ISolidColorBrush>(preview.Background).Color.A);
                 var note = preview.GetVisualDescendants().OfType<TextBlock>()
                     .Single(t => t.Text == ThemeManager.GetString("prefs.preview.note"));
-                Assert.Equal(ColorPool.Current.Color(Md3Role.PrimaryContainer), Assert.IsAssignableFrom<ISolidColorBrush>(note.GetVisualAncestors().OfType<Border>().First().Background).Color);
+                Assert.True(preview.TryFindResource("Next.NoteSelected", preview.ActualThemeVariant, out var noteBrush));
+                Assert.Equal(Assert.IsAssignableFrom<ISolidColorBrush>(noteBrush).Color, Assert.IsAssignableFrom<ISolidColorBrush>(note.GetVisualAncestors().OfType<Border>().First().Background).Color);
                 window.Width = 800; Settle(window);
                 var first = page.Children[0]; var second = page.Children[1];
                 Assert.True(second.Bounds.Top >= first.Bounds.Bottom);
