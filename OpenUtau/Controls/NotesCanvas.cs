@@ -18,6 +18,7 @@ using System.Reactive.Linq;
 
 namespace OpenUtau.App.Controls {
     class NotesCanvas : Control {
+        static readonly IBrush UTVTagBrush = new ImmutableSolidColorBrush(Color.Parse("#19695D"));
         public static readonly DirectProperty<NotesCanvas, double> TickWidthProperty =
             AvaloniaProperty.RegisterDirect<NotesCanvas, double>(
                 nameof(TickWidth),
@@ -730,6 +731,18 @@ namespace OpenUtau.App.Controls {
             }
             if (TrackHeight < 10 || note.lyric.Length == 0) {
                 return;
+            }
+            if (Part != null && (uint)Part.trackNo < (uint)DocManager.Inst.Project.tracks.Count &&
+                DocManager.Inst.Project.tracks[Part.trackNo].Singer?.SingerType == USingerType.UTVocal &&
+                note.phonemeExpressions.FirstOrDefault(e=>e.abbr=="uvs") is { value: >=1 and <=5 } style) {
+                var label = ThemeManager.GetString("utvocal.tags").Split('|')[(int)style.value];
+                var tag = TextLayoutCache.Get(label, Brushes.White, 11, useUiFont: Preferences.Default.UseUiFontForNotes);
+                var rect = new Rect(leftTop.X+(ShowPhonemizerTags && TrackHeight>=20 ? 24 : 1),
+                    leftTop.Y-tag.Height-5,tag.Width+8,tag.Height+3);
+                context.DrawRectangle(UTVTagBrush,null,rect,4,4);
+                using (context.PushTransform(Matrix.CreateTranslation(rect.X+4,rect.Y+1))) {
+                    tag.Draw(context,new Point());
+                }
             }
             if (ShowPhonemizerTags && TrackHeight >= 20) {
                 string currentOver = note.PhonemizerOverride ?? "";

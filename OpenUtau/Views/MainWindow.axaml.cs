@@ -1214,6 +1214,11 @@ namespace OpenUtau.App.Views {
         }
 
         /// <summary>双击歌手卡片 → 新建轨道添加歌手。</summary>
+        private void ConvertSinger(object? sender, TappedEventArgs e) {
+            if (sender is Control {DataContext:SingerItem item} view)
+                OpenUtau.App.Controls.UTVConvertDialog.Menu(view,item.Singer,e);
+        }
+
         private void OnSingerDoubleTap(object? sender, TappedEventArgs e) {
             if (sender is Border { DataContext: SingerItem item }) {
                 viewModel.AddSingerTrack(item.Singer);

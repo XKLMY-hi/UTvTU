@@ -19,6 +19,7 @@ public sealed class SingerPickerRow {
     public int AvatarRevision { get; init; }
     public string FavoriteGlyph => IsFavorite ? "★" : "☆";
     public string Name => Singer.LocalizedName;
+    public bool IsUTV => Singer.SingerType == USingerType.UTVocal;
     public string Detail => $"{Section} · {Singer.SingerType}";
 }
 
@@ -45,6 +46,8 @@ public sealed class SingerPickerViewModel : ViewModelBase, ICmdSubscriber, IDisp
     [Reactive] public IReadOnlyList<SingerPickerRow> Rows { get; private set; } = Array.Empty<SingerPickerRow>();
     [Reactive] public SingerPickerRow? Selected { get; set; }
     public bool IsEmpty => Rows.Count == 0;
+    public string EmptyText => ThemeManager.GetString(TypeFilter==USingerType.UTVocal && string.IsNullOrWhiteSpace(Search)
+        ? "utvocal.empty":"singerpicker.empty");
     public bool HasCurrent => !string.IsNullOrEmpty(CurrentName);
     public bool CanClearSinger { get; }
     public bool HasTypeFilters => TypeFilters.Count > 1;
@@ -77,6 +80,7 @@ public sealed class SingerPickerViewModel : ViewModelBase, ICmdSubscriber, IDisp
         var foundSingers = source().Where(s => s.Found).DistinctBy(s => s.Id).ToArray();
         var availableTypes = foundSingers
             .Select(s => s.SingerType)
+            .Append(USingerType.UTVocal)
             .Distinct()
             .OrderBy(t => t)
             .ToArray();
@@ -96,6 +100,7 @@ public sealed class SingerPickerViewModel : ViewModelBase, ICmdSubscriber, IDisp
             foreach (var type in availableTypes) {
                 string label = type switch {
                     USingerType.Classic => "UTAU",
+                    USingerType.UTVocal => "UTVocal",
                     USingerType.DiffSinger => "DiffSinger",
                     USingerType.Enunu => "ENUNU",
                     USingerType.Voicevox => "VOICEVOX",
@@ -126,6 +131,7 @@ public sealed class SingerPickerViewModel : ViewModelBase, ICmdSubscriber, IDisp
             }).ToArray();
         Selected = Rows.FirstOrDefault(r => r.Singer.Id == highlighted) ?? Rows.FirstOrDefault();
         this.RaisePropertyChanged(nameof(IsEmpty));
+        this.RaisePropertyChanged(nameof(EmptyText));
     }
     public void ToggleFavorite(SingerPickerRow row) {
         if (disposed) return;

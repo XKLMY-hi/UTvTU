@@ -133,6 +133,20 @@ namespace OpenUtau.App.Controls {
             try {
             ViewModel.LoadPart(part);
             ExpressionsPanel.Children.Clear();
+            bool utv=ViewModel.Expressions.Exists(x=>x.abbr=="uvs");
+            if (ExpressionGroup.Parent is StackPanel groups) {
+                int destination=utv?1:groups.Children.Count-1;
+                if (groups.Children.IndexOf(ExpressionGroup)!=destination) {
+                    groups.Children.Remove(ExpressionGroup);
+                    groups.Children.Insert(destination,ExpressionGroup);
+                }
+            }
+            if (utv) {
+                ExpressionGroup.IsExpanded=true;
+                ExpressionsPanel.Children.Add(new TextBlock { Text="UTVocal  ·  2.1", FontWeight=Avalonia.Media.FontWeight.Bold });
+                ExpressionsPanel.Children.Add(new TextBlock { Text=ThemeManager.GetString("utvocal.mark"),
+                    TextWrapping=Avalonia.Media.TextWrapping.Wrap, FontSize=11, Opacity=0.75, Margin=new Avalonia.Thickness(0,3,0,8) });
+            }
             foreach (NotePropertyExpViewModel expVM in ViewModel.Expressions) {
                 var control = new NotePropertyExpression() { DataContext = expVM };
                 ExpressionsPanel.Children.Add(control);
@@ -369,7 +383,8 @@ namespace OpenUtau.App.Controls {
             } else if (cmd is TrackCommand) {
                 if (cmd is RemoveTrackCommand removeTrack && ViewModel.Part != null && removeTrack.removedParts.Contains(ViewModel.Part)) {
                     LoadPart(null);
-                } else if (cmd is TrackChangeRenderSettingCommand changeRenderer && ViewModel.Part != null && changeRenderer.track.TrackNo == ViewModel.Part.trackNo) {
+                } else if (cmd is TrackCommand change && (cmd is TrackChangeRenderSettingCommand or TrackChangeSingerCommand)
+                        && ViewModel.Part != null && change.track.TrackNo == ViewModel.Part.trackNo) {
                     LoadPart(ViewModel.Part);
                 }
             } else if (cmd is ConfigureExpressionsCommand && ViewModel.Part != null) {

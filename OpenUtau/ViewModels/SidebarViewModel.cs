@@ -20,6 +20,7 @@ namespace OpenUtau.App.ViewModels {
         bool disposed;
         public USinger Singer { get; }
         public string Name => Singer.LocalizedName;
+        public bool IsUTV => Singer.SingerType == USingerType.UTVocal;
         public string SingerTypeText => Singer.SingerType switch {
             USingerType.Classic => "UTAU",
             USingerType.Enunu => "ENUNU",
@@ -115,6 +116,12 @@ namespace OpenUtau.App.ViewModels {
         [Reactive] public bool HasSingers { get; set; }
         [Reactive] public bool HasSamples { get; set; }
 
+        public string[] Engines { get; } = { ThemeManager.GetString("tracks.filtertype.all"), "UTAU", "DiffSinger", "UTVocal", "ENUNU", "Vogen", "VOICEVOX" };
+        int engine;
+        public int Engine {
+            get => engine;
+            set { this.RaiseAndSetIfChanged(ref engine, value); FilterSingers(); }
+        }
         string singerQuery = string.Empty;
         string sampleQuery = string.Empty;
         public string SingerQuery {
@@ -138,9 +145,11 @@ namespace OpenUtau.App.ViewModels {
 
         void FilterSingers() {
             string query = singerQuery.Trim();
-            VisibleSingers = query.Length == 0 ? Singers : Singers.Where(item =>
+            VisibleSingers = Singers.Where(item =>
+                (engine <= 0 || engine >= Engines.Length || item.SingerTypeText == Engines[engine]) &&
+                (query.Length == 0 ||
                 SingerSearch.Matches(item.Singer, query) ||
-                item.SingerTypeText.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+                item.SingerTypeText.Contains(query, StringComparison.OrdinalIgnoreCase))).ToArray();
             this.RaisePropertyChanged(nameof(VisibleSingers));
             this.RaisePropertyChanged(nameof(NoSingerMatches));
         }

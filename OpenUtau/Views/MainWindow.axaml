@@ -414,14 +414,15 @@
                       <!-- 内容：音源 / 音频 / MIDI / 效果器 -->
                       <Grid Grid.Row="2" Margin="12,0,12,0">
                         <!-- 音源（歌手） -->
-                        <Grid x:Name="SingersPanel" RowDefinitions="Auto,*">
+                        <Grid x:Name="SingersPanel" RowDefinitions="Auto,Auto,*">
+                          <ComboBox Grid.Row="1" HorizontalAlignment="Stretch" MinWidth="0" Margin="0,0,0,6" ItemsSource="{Binding Engines}" SelectedIndex="{Binding Engine,Mode=TwoWay}"/>
                           <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,8">
                             <TextBox Classes="studioSearch" Text="{Binding SingerQuery, Mode=TwoWay}" PlaceholderText="{DynamicResource next.searchSinger}" AutomationProperties.Name="{DynamicResource next.searchSinger}"/>
                             <Button Grid.Column="1" Classes="iconBtn" Width="32" Height="32" MinHeight="32" Margin="6,0,0,0" CornerRadius="7" Background="{DynamicResource Next.StudioTool}" Click="OnRefreshSingers" AutomationProperties.Name="{DynamicResource sidebar.refresh}" ToolTip.Tip="{DynamicResource sidebar.refresh}">
                               <c:DawIcon Data="{StaticResource icon-refresh-cw}" Width="12" Height="12" Fill="{Binding $parent[Button].Foreground}"/>
                             </Button>
                           </Grid>
-                          <ListBox Grid.Row="1" ItemsSource="{Binding VisibleSingers}" Background="Transparent" BorderThickness="0" IsVisible="{Binding HasSingers}">
+                          <ListBox Grid.Row="2" ItemsSource="{Binding VisibleSingers}" Background="Transparent" BorderThickness="0" IsVisible="{Binding HasSingers}">
                             <ListBox.Styles>
                               <Style Selector="ListBoxItem">
                                 <Setter Property="Padding" Value="0"/>
@@ -430,8 +431,8 @@
                             </ListBox.Styles>
                             <ListBox.ItemTemplate>
                               <DataTemplate x:DataType="vm:SingerItem">
-                                <Border Classes="sideItem singer" DoubleTapped="OnSingerDoubleTap" PointerPressed="OnSidebarPointerPressed" PointerMoved="OnSidebarPointerMoved">
-                                  <Grid ColumnDefinitions="28,*" ColumnSpacing="8">
+                                <Border Classes="sideItem singer" RightTapped="ConvertSinger" DoubleTapped="OnSingerDoubleTap" PointerPressed="OnSidebarPointerPressed" PointerMoved="OnSidebarPointerMoved">
+                                  <Grid ColumnDefinitions="34,*" ColumnSpacing="8">
                                     <Border Width="28" Height="30" CornerRadius="6" ClipToBounds="True"
                                             Background="{DynamicResource Next.StudioTab}" VerticalAlignment="Center">
                                       <Panel>
@@ -441,6 +442,9 @@
                                                    VerticalAlignment="Center" IsVisible="{Binding ShowAvatarFallback}"/>
                                       </Panel>
                                     </Border>
+                                    <Border IsVisible="{Binding IsUTV}" IsHitTestVisible="False" Background="{DynamicResource md3.primary}" HorizontalAlignment="Right" VerticalAlignment="Top" CornerRadius="4" Padding="3,1" Margin="0,0,-4,0">
+                    <TextBlock Text="UTV" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource md3.on-primary}"/>
+                  </Border>
                                     <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                                       <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Next.StudioText}"
                                                  Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
@@ -452,8 +456,8 @@
                               </DataTemplate>
                             </ListBox.ItemTemplate>
                           </ListBox>
-                          <TextBlock Grid.Row="1" IsVisible="{Binding NoSingerMatches}" Margin="4,14" Text="{DynamicResource welcome.search.noresult}" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioMuted}"/>
-                        <Grid Grid.Row="1" IsVisible="{Binding !HasSingers}">
+                          <TextBlock Grid.Row="2" IsVisible="{Binding NoSingerMatches}" Margin="4,14" Text="{DynamicResource welcome.search.noresult}" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioMuted}"/>
+                        <Grid Grid.Row="2" IsVisible="{Binding !HasSingers}">
                             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                               <Border Classes="libraryEmpty">
                                 <StackPanel Spacing="10">
