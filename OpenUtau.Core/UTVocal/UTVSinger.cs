@@ -20,7 +20,9 @@ public sealed class UTVSinger : USinger {
     public override USingerType SingerType => USingerType.UTVocal;
     public override string Id => "UTVocal/" + Path.GetFileName(Package);
     public string Package { get; }
-    public override string Location => Path.GetDirectoryName(Package);
+    public override string Location => Package;
+    public override string BasePath => Path.GetDirectoryName(Package);
+    public override string DefaultPhonemizer => typeof(DefaultPhonemizer).FullName;
     public override string Name => Info.Name;
     public override string Version => Info.Version;
     public override string OtherInfo => Info.Description;

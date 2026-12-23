@@ -9,6 +9,11 @@ using OpenUtau.Core.UTVocal;
 using OpenUtau.Core.Render;
 using OpenUtau.Core.Ustx;
 using Xunit;
+using OpenUtau.Core;
+using OpenUtau.Core.Format;
+using OpenUtau.App.Controls;
+using Avalonia.VisualTree;
+using Avalonia.Controls;
 
 namespace OpenUtau.Test.App;
 
@@ -95,6 +100,49 @@ public class UTVocalTests {
             Assert.Equal(3,UTVControls.From(note).Style);
             Assert.Equal(1,UTVControls.From(note).Voice);
         } finally { dir.Delete(true); }
+    }
+    [AvaloniaFact]
+    public void ConversionFormOffersSeparateImagesAndMapping() {
+        var dialog=new UTVConvertDialog(new ClassicStub());
+        try {
+            dialog.Show();
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Equal(2,dialog.GetVisualDescendants().OfType<Image>().Count());
+            Assert.Contains(dialog.GetVisualDescendants().OfType<ComboBox>(),x=>!x.IsEnabled && (string)x.SelectedItem=="UTVocal 2.1");
+            Assert.Contains(dialog.GetVisualDescendants().OfType<CheckBox>(),x=>x.IsChecked==false);
+        } finally { dialog.Close(); }
+    }
+
+    [Fact]
+    public void ReopenVoiceAndStyle() {
+        using var dispatcher=OpenUtau.Test.TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel:true,installScheduler:false);
+        var dir=Directory.CreateTempSubdirectory("UTV-project-");
+        var singer=new UTVSinger(UTVSinger.Save(dir.FullName,Guid.NewGuid().ToString(),"sample","",Pixel(),Pixel(),
+            [new ExtractedVoice("Soft",Parameter(1)),new ExtractedVoice("Cute",Parameter(2))],false));
+        SingerManager.Inst.Singers.Add(singer.Id,singer);
+        try {
+            var p=OpenUtau.Core.Format.Ustx.Create();
+            var track=p.tracks[0];
+            track.Singer=singer;
+            track.RendererSettings=new URenderSettings{renderer=Renderers.UTVOCAL};
+            track.RendererSettings.Validate(track);
+            var part=new UVoicePart{trackNo=0,Duration=1920};
+            var note=p.CreateNote(60,0,480);
+            note.phonemeExpressions.Add(new UExpression(UTVControls.ByName["uvs"]){value=2,index=0});
+            note.phonemeExpressions.Add(new UExpression(singer.VoiceSelector){value=1,index=0});
+            part.notes.Add(note);
+            p.parts.Add(part);
+            string path=Path.Combine(dir.FullName,"test.ustxp");
+            Ustxp.Save(path,p);
+            var restored=Ustxp.Load(path);
+            Assert.Equal(singer.Id,restored.tracks[0].Singer.Id);
+            var result=UTVControls.From(Assert.Single(Assert.Single(restored.parts.OfType<UVoicePart>()).notes));
+            Assert.Equal(2,result.Style);
+            Assert.Equal(1,result.Voice);
+        } finally {
+            SingerManager.Inst.Singers.Remove(singer.Id);
+            dir.Delete(true);
+        }
     }
     sealed class ClassicStub : USinger {
         public ClassicStub(){found=true;}

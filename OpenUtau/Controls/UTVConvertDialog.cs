@@ -67,7 +67,7 @@ internal sealed class UTVConvertDialog : Window {
         for(int i=0;i<items.Length;i++){Grid.SetColumn(items[i],i);grid.Children.Add(items[i]);}
         return grid;
     }
-    UTVConvertDialog(USinger source) {
+    internal UTVConvertDialog(USinger source) {
         singer=source;
         Title=T("convert");
         Width=690; Height=720; MinWidth=550; MinHeight=420;
@@ -85,6 +85,7 @@ internal sealed class UTVConvertDialog : Window {
         form.Children.Add(Row("*,Auto",Label(T("voices"),true),add));
         form.Children.Add(Label(T("tip")));
         form.Children.Add(status);
+        form.Children.Add(Row("1.2*,2*,*,*,34",Label(T("voice")),Label(T("folder")),Label(T("prefix")),Label(T("suffix"))));
         form.Children.Add(voices);
         form.Children.Add(protect);
         form.Children.Add(Label(T("protection")));
@@ -130,6 +131,11 @@ internal sealed class UTVConvertDialog : Window {
         ToolTip.SetTip(remove,T("remove"));
         ToolTip.SetTip(folder,T("folder"));
         var row=Row("1.2*,2*,*,*,Auto",label,folder,prefix,suffix,remove);
+        folder.SelectionChanged+=(_,_)=>{
+            if(folder.SelectedItem is string dir && dir!="." &&
+                (string.IsNullOrWhiteSpace(label.Text) || label.Text==T("default")))
+                label.Text=Path.GetFileName(dir);
+        };
         VoiceGroup Value()=>new(label.Text?.Trim()??"",folder.SelectedItem as string??".",prefix.Text??"",suffix.Text??"");
         read.Add(Value);
         voices.Children.Add(row);
