@@ -40,6 +40,7 @@ namespace OpenUtau.Core {
             var stopWatch = Stopwatch.StartNew();
             var singers = ClassicSingerLoader.FindAllSingers()
                 .Concat(Vogen.VogenSingerLoader.FindAllSingers())
+                .Concat(UTVocal.UTVSinger.Discover(PathManager.Inst.SingersPaths))
                 .ToArray();
             var catalogue = BuildCatalog(singers);
             Singers = catalogue.singers;

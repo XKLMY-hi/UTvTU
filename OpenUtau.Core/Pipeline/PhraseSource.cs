@@ -29,6 +29,7 @@ namespace OpenUtau.Core.Pipeline {
         public readonly int Extends;
         public readonly VibratoSource Vibrato;
         public readonly List<PitchPoint> PitchPoints;
+        public readonly UTVocal.UTVControls Vocal;
 
         internal NoteSource(
                 int index, UNote note, TimeAxis axis, int partPosition,
@@ -39,6 +40,7 @@ namespace OpenUtau.Core.Pipeline {
             End = note.End;
             ExtendedDuration = note.ExtendedDuration;
             Lyric = note.lyric;
+            Vocal = UTVocal.UTVControls.From(note);
             Tone = note.tone;
             Tuning = note.tuning;
             AdjustedTone = note.AdjustedTone;

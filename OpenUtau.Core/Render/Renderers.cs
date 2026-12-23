@@ -8,6 +8,7 @@ using OpenUtau.Core.Util;
 
 namespace OpenUtau.Core.Render {
     public static class Renderers {
+        public const string UTVOCAL = "UTVOCAL";
         public const string CLASSIC = "CLASSIC";
         public const string WORLDLINE_R = "WORLDLINE-R";
         public const string WORLDLINE_R2 = "WORLDLINE-R2";
@@ -26,6 +27,7 @@ namespace OpenUtau.Core.Render {
 
         public static string[] GetSupportedRenderers(USingerType singerType) {
             switch (singerType) {
+                case USingerType.UTVocal: return new[] { UTVOCAL };
                 case USingerType.Classic:
                     return classicRenderers;
                 case USingerType.Enunu:
@@ -64,6 +66,7 @@ namespace OpenUtau.Core.Render {
         public static string GetExpressionGraphSlot(string renderer) => GetOrCreate(renderer)?.ExpressionGraphSlot ?? renderer;
 
         public static IRenderer CreateRenderer(string renderer) {
+            if (renderer == UTVOCAL) return new UTVocal.UTVRenderer();
             if (renderer == CLASSIC) {
                 return new ClassicRenderer();
             } else if (renderer == WORLDLINE_R11) {

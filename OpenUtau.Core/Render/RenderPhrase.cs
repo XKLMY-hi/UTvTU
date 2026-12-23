@@ -10,6 +10,7 @@ using Serilog;
 
 namespace OpenUtau.Core.Render {
     public class RenderNote {
+        public readonly UTVocal.UTVControls vocal;
         public readonly string lyric;
         public readonly int tone;
         public readonly int tuning;
@@ -30,6 +31,7 @@ namespace OpenUtau.Core.Render {
 
         public RenderNote(Pipeline.NoteSource note, TimeAxis axis, int partPosition, int phrasePosition) {
             lyric = note.Lyric;
+            vocal = note.Vocal;
             tone = note.Tone;
             tuning = note.Tuning;
             adjustedTone = note.AdjustedTone;
@@ -569,6 +571,14 @@ namespace OpenUtau.Core.Render {
             using (var stream = new MemoryStream()) {
                 using (var writer = new BinaryWriter(stream)) {
                     writer.Write(singer?.Id ?? string.Empty);
+                    if (singer is UTVocal.UTVSinger bank) {
+                        writer.Write(bank.Digest);
+                        foreach (var n in notes) {
+                            writer.Write(n.lyric);
+                            writer.Write(n.tone);
+                            n.vocal.Write(writer);
+                        }
+                    }
                     writer.Write(renderer?.ToString() ?? "");
                     writer.Write(wavtool ?? "");
                     writer.Write(timeAxis.Timestamp);
