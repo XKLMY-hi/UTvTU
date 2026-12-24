@@ -218,6 +218,7 @@ namespace OpenUtau.Core.Pipeline {
         public float Modulation { get; private set; }
         public readonly bool Direct;
         public readonly int ToneShift;
+        public readonly bool AttackEdited, ReleaseEdited;
         public Vector2[] Envelope { get; private set; }
 
         // MOD+ inputs (raw values; the builder applies them).
@@ -298,6 +299,8 @@ namespace OpenUtau.Core.Pipeline {
             Direct = phoneme.GetExpression(project, track, Format.Ustx.DIR).Item1 == 1;
             ToneShift = (int)phoneme.GetExpression(project, track, Format.Ustx.SHFT).Item1;
             Envelope = phoneme.envelope.data.ToArray();
+            AttackEdited = (phoneme.attackTimeDelta ?? 0) != 0;
+            ReleaseEdited = (phoneme.releaseTimeDelta ?? 0) != 0;
             // mod+ is an optional descriptor; the original code only resolved
             // the value when the descriptor existed, so an absent one means
             // "off" (0) rather than an error.

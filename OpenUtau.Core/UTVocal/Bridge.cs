@@ -133,6 +133,29 @@ internal sealed class Bridge {
         return edits.Count==0 ? basis : worker.Plan(score, new {edits}, basis.Id("plan"));
     }
 
+    // The decoder already shapes unedited onsets and tails. Apply only
+    // user-drawn ramps, before resampling, on the native 48 kHz clock.
+    internal static void ApplyFades(float[] pcm, int origin, int stop,
+            System.Numerics.Vector2[] envelope, bool attack, bool release) {
+        if ((!attack && !release) || envelope.Length != 5) return;
+        int At(int point) => origin + (int)Math.Round(envelope[point].X * 48d);
+        int first=Math.Max(0,origin), last=Math.Min(stop,pcm.Length);
+        if (attack) {
+            int a=At(0), b=At(1);
+            if (b>a) {
+                for (int i=Math.Max(0,a);i<Math.Min(last,b);i++)
+                    pcm[i]*=(float)(i-a)/(b-a);
+            }
+        }
+        if (release) {
+            int a=At(3), b=At(4);
+            if (b>a) {
+                for (int i=Math.Max(first,a);i<last;i++)
+                    pcm[i]*=Math.Max(0f,(float)(b-i)/(b-a));
+            }
+        }
+    }
+
     public RenderResult Render(string[] voices, Reply? edited=null, CancellationToken cancel=default) {
         cancel.ThrowIfCancellationRequested();
         if (edited != null && edited.Header.GetProperty("trajectory").GetProperty("score").GetString()
@@ -142,6 +165,11 @@ internal sealed class Bridge {
         var raw = MemoryMarshal.Cast<byte,float>(result.Samples).ToArray();
         if (result.Header.GetProperty("lead").GetInt32()!=lead || raw.Length!=grid.Length+lead
             || raw.Any(x=>!float.IsFinite(x))) throw new InvalidDataException("PCM clock");
+        foreach (var phone in phrase.phones) {
+            int Sample(double ms) => checked((int)(Math.Round(ms*48)-grid.Origin+lead));
+            ApplyFades(raw,Sample(phone.positionMs),Sample(phone.endMs),
+                phone.envelope,phone.attackEdited,phone.releaseEdited);
+        }
         int rate = AudioSettings.SampleRate;
         long first = HostGrid.Output(grid.Origin-lead,rate);
         int length = checked((int)(HostGrid.Output(grid.Origin+grid.Length,rate)-first));

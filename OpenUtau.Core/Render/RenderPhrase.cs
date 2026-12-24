@@ -82,6 +82,7 @@ namespace OpenUtau.Core.Render {
         public readonly float modulation;
         public readonly bool direct;
         public readonly Vector2[] envelope;
+        internal readonly bool attackEdited, releaseEdited;
         /// <summary>The per-phoneme values the expression graph drove, for display. Not part of the hash.</summary>
         public readonly IReadOnlyDictionary<string, float>? drivenExpressions;
 
@@ -136,6 +137,8 @@ namespace OpenUtau.Core.Render {
             velocity = phoneme.Velocity;
             modulation = phoneme.Modulation;
             envelope = phoneme.Envelope;
+            attackEdited = phoneme.AttackEdited;
+            releaseEdited = phoneme.ReleaseEdited;
             direct = phoneme.Direct;
             toneShift = phoneme.ToneShift;
             drivenExpressions = phoneme.Driven;
@@ -574,6 +577,11 @@ namespace OpenUtau.Core.Render {
                     writer.Write(singer?.Id ?? string.Empty);
                     if (singer is UTVocal.UTVSinger bank) {
                         writer.Write(bank.Digest);
+                        foreach (var phone in phones) {
+                            writer.Write(phone.position);
+                            writer.Write(phone.attackEdited);
+                            writer.Write(phone.releaseEdited);
+                        }
                         foreach (var n in notes) {
                             writer.Write(n.lyric);
                             writer.Write(n.tone);

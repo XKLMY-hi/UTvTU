@@ -156,6 +156,47 @@ public class UTVocalTests {
         }
     }
 
+    [Theory]
+    [InlineData(-96)]
+    [InlineData(0)]
+    [InlineData(240)]
+    public void PhonemeOffsetsAndFadesReachTheRenderGrid(int offset) {
+        using var dispatcher=OpenUtau.Test.TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel:true,installScheduler:false);
+        var dir=Directory.CreateTempSubdirectory("UTV-grid-");
+        try {
+            var project=Ustx.Create();
+            var track=project.tracks[0];
+            track.Singer=new UTVSinger(UTVSinger.Save(dir.FullName,"test","test","",Pixel(),Pixel(),
+                [new ExtractedVoice("Default",Parameter(1))],false));
+            track.RendererSettings.Renderer=new UTVRenderer();
+            var part=new UVoicePart {trackNo=0,position=480,Duration=1920};
+            project.parts.Add(part);
+            var note=project.CreateNote(60,0,480);
+            note.lyric="a";
+            note.ExtendedDuration=480;
+            part.notes.Add(note);
+            var phone=new UPhoneme {position=offset,phoneme="a",Parent=note,
+                attackTimeDelta=45,releaseTimeDelta=15};
+            part.phonemes.Add(phone);
+            phone.Validate(new ValidateOptions(),project,track,part,note);
+            Assert.False(phone.Error);
+            var phrase=Assert.Single(OpenUtau.Core.Pipeline.PhraseSource.FromPart(project,track,part,0).BuildPhrases());
+            var grid=new HostGrid(phrase);
+            Assert.Equal((long)Math.Round(phone.PositionMs*48),grid.Origin);
+            Assert.Equal(0L,grid.Score["notes"][0]["start"].GetValue<long>());
+            Assert.Equal((long)Math.Round(phone.EndMs*48)-grid.Origin,grid.Score["notes"][0]["end"].GetValue<long>());
+            var p=Assert.Single(phrase.phones);
+            Assert.True(p.attackEdited && p.releaseEdited);
+            var samples=Enumerable.Repeat(1f,grid.Length).ToArray();
+            Bridge.ApplyFades(samples,0,samples.Length,p.envelope,false,false);
+            Assert.True(samples.All(x=>x==1f));
+            Bridge.ApplyFades(samples,0,samples.Length,p.envelope,p.attackEdited,p.releaseEdited);
+            Assert.Equal(.5f,samples[1200],3);
+            Assert.Equal(1f,samples[grid.Length/2]);
+            Assert.Equal(.5f,samples[^1200],3);
+        } finally { dir.Delete(true); }
+    }
+
     sealed class Shell : Window,IWorkspaceToolHost {
         public readonly OpenUtau.App.Views.WorkspaceDialogHost Host=new();
         public void PresentTool(WorkspaceToolView tool)=>Host.Push(tool);

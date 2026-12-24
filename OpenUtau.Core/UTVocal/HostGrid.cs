@@ -21,21 +21,23 @@ internal sealed class HostGrid {
 
     public HostGrid(RenderPhrase source) {
         phrase = source;
-        // Adjacent context notes may be present in phrase.notes but not owned by this render.
-        // For the prototype accept only complete note runs. Refuse split phones and slurs.
-        var ids = phrase.phones.Select(p => p.noteIndex).ToHashSet();
+        // Host layout follows the phones, including user offsets. Keep the
+        // owning note's pitch/lyric, but time each syllable on that same clock.
+        var groups = phrase.phones.GroupBy(p => p.noteIndex).ToArray();
+        var ids = groups.Select(g => g.Key).ToHashSet();
         var notes = phrase.notes.Where(n => ids.Contains(n.noteIndex)).ToArray();
-        if (notes.Length == 0 || notes.Length != ids.Count || ids.Contains(-1)
-            || notes.Any(n => n.extends >= 0 || n.lyric.StartsWith("+"))
-            || notes[0].position != 0 || notes[^1].end != phrase.duration)
-            throw new ArgumentException("Expected a self-contained run of complete notes");
+        if (notes.Length == 0 || notes.Length != groups.Length ||
+            notes.Where((n,i) => n.noteIndex < 0 || n.noteIndex != groups[i].Key ||
+                n.extends >= 0 || n.lyric.StartsWith("+")).Any())
+            throw new ArgumentException("UTVocal 2.1 requires ordered note groups without slurs");
         Origin = Native(phrase.positionMs);
         Length = checked((int)(Native(phrase.endMs) - Origin));
         Score = JsonSerializer.SerializeToNode(new {
             samples = Length,
-            notes = notes.Select(n => new {
+            notes = notes.Select((n,i) => new {
                 lyric = n.lyric, midi = n.tone,
-                start = Native(n.positionMs) - Origin, end = Native(n.endMs) - Origin
+                start = Native(groups[i].First().positionMs) - Origin,
+                end = Native(groups[i].Last().endMs) - Origin
             })
         }).AsObject();
     }
