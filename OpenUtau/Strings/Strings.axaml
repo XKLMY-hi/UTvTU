@@ -1767,7 +1767,7 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="utvocal.stop">Conversion cancelled</system:String>
   <system:String x:Key="utvocal.save">Packing voice parameters…</system:String>
   <system:String x:Key="utvocal.default">Default</system:String>
-  <system:String x:Key="utvocal.mark">* Stored as note markers only in 2.1.</system:String>
+  <system:String x:Key="utvocal.mark">Voice, intensity, belt, breathy and the sliders affect synthesis. Only options marked * are stored as markers.</system:String>
   <system:String x:Key="utvocal.uvc">Voice</system:String>
   <system:String x:Key="utvocal.uvs">Style</system:String>
   <system:String x:Key="utvocal.uvl">Intensity</system:String>

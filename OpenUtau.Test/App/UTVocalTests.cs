@@ -101,6 +101,84 @@ public class UTVocalTests {
             Assert.Equal(1,UTVControls.From(note).Voice);
         } finally { dir.Delete(true); }
     }
+    [Fact]
+    public void CurvesAddToNotesAndClampAtBothEnds() {
+        var renderer=new UTVRenderer();
+        foreach (var key in new[]{"dyn","pitd","tenc","genc","brec"})
+            Assert.True(renderer.SupportsExpression(new UExpressionDescriptor(key,key,-100,100,0)));
+        Assert.Equal(.55,Bridge.Blend(30,[0,50],.5),6);
+        Assert.Equal(1,Bridge.Blend(80,[0,50],12));
+        Assert.Equal(-1,Bridge.Blend(-80,[-50,0],-1));
+    }
+
+    [Theory]
+    [InlineData(44100)]
+    [InlineData(48000)]
+    public void DynamicsClipExcessPreutteranceOnTheOutputClock(int rate) {
+        var phrase=(RenderPhrase)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(RenderPhrase));
+        var project=Ustx.Create();
+        project.timeAxis.BuildSegments(project);
+        void Field(string name,object value)=>typeof(RenderPhrase).GetField(name)!.SetValue(phrase,value);
+        Field("timeAxis",project.timeAxis);
+        Field("leading",120);
+        Field("dynamics",Enumerable.Repeat(.5f,25).Concat(Enumerable.Repeat(1f,64)).ToArray());
+        var output=new RenderResult {leadingMs=10,samples=Enumerable.Repeat(1f,rate/10).ToArray()};
+        Renderers.ApplyDynamics(phrase,output,rate);
+        Assert.Equal(.5f,output.samples[0]);
+        Assert.Equal(.5f,output.samples[rate/100],2);
+        Assert.Equal(1f,output.samples[^1]);
+    }
+
+    [AvaloniaFact]
+    public void VocalLanesDoNotOverwriteProjectShortcuts() {
+        using var dispatcher=OpenUtau.Test.TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel:true,installScheduler:false);
+        var before=DocManager.Inst.Project;
+        var project=Ustx.Create();
+        var window=new Window();
+        try {
+            DocManager.Inst.ExecuteCmd(new LoadProjectNotification(project));
+            var selector=new ExpSelector {Index=2};
+            using var vm=(ExpSelectorViewModel)selector.DataContext!;
+            window.Content=selector;
+            window.Show();
+            var original=project.expSelectors.ToArray();
+            vm.SetVocalLayout(true,["dyn","pitd","tenc","genc","brec"]);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Equal("tenc",vm.Abbr);
+            Assert.Equal(5,vm.Descriptors.Count);
+            vm.SetVocalLayout(false,[]);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Equal(original[2],vm.Abbr);
+            Assert.Equal(original,project.expSelectors);
+        } finally {
+            window.Close();
+            DocManager.Inst.ExecuteCmd(new LoadProjectNotification(before));
+        }
+    }
+
+    sealed class Shell : Window,IWorkspaceToolHost {
+        public readonly OpenUtau.App.Views.WorkspaceDialogHost Host=new();
+        public void PresentTool(WorkspaceToolView tool)=>Host.Push(tool);
+    }
+
+    [AvaloniaFact]
+    public void ConverterUsesWorkspaceAndClosesWithHost() {
+        var shell=new Shell {Width=1000,Height=660};
+        shell.Content=shell.Host;
+        try {
+            shell.Show();
+            var converter=new UTVConvertDialog(new ClassicStub());
+            var session=converter.ShowDialog(shell);
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.True(shell.Host.IsBlocking);
+            Assert.Same(shell,converter.WindowHost);
+            Assert.Same(shell,TopLevel.GetTopLevel(converter));
+            Assert.Contains(converter.GetVisualDescendants().OfType<Button>(),b=>b.Classes.Contains("primary"));
+            shell.Host.CloseTop();
+            Assert.True(session.IsCompletedSuccessfully && converter.IsClosed);
+        } finally { shell.Close(); }
+    }
+
     [AvaloniaFact]
     public void ConversionFormOffersSeparateImagesAndMapping() {
         var dialog=new UTVConvertDialog(new ClassicStub());
@@ -128,6 +206,12 @@ public class UTVocalTests {
             track.RendererSettings.Validate(track);
             var part=new UVoicePart{trackNo=0,Duration=1920};
             var note=p.CreateNote(60,0,480);
+            var edit=new SetNotesSameExpressionCommand(p,track,part,[note],"uvt",65);
+            edit.Execute();
+            Assert.Equal(65,UTVControls.From(note).Tension);
+            edit.Unexecute();
+            Assert.Equal(0,UTVControls.From(note).Tension);
+            edit.Execute();
             note.phonemeExpressions.Add(new UExpression(UTVControls.ByName["uvs"]){value=2,index=0});
             note.phonemeExpressions.Add(new UExpression(singer.VoiceSelector){value=1,index=0});
             part.notes.Add(note);
@@ -137,6 +221,7 @@ public class UTVocalTests {
             var restored=Ustxp.Load(path);
             Assert.Equal(singer.Id,restored.tracks[0].Singer.Id);
             var result=UTVControls.From(Assert.Single(Assert.Single(restored.parts.OfType<UVoicePart>()).notes));
+            Assert.Equal(65,result.Tension);
             Assert.Equal(2,result.Style);
             Assert.Equal(1,result.Voice);
         } finally {

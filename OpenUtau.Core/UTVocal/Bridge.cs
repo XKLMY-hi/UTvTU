@@ -49,6 +49,11 @@ internal sealed class Bridge {
         var flags = new List<object>();
         var effort = new List<float>();
         var expressions = new Dictionary<string,List<double[]>>();
+        // Sample the host's five-tick lanes on the same clock as automatic pitch.
+        var lanes = new[] { phrase.tension, phrase.gender, phrase.breathiness };
+        for (int j=0;j<lanes.Length;j++)
+            if (lanes[j] != null && !lanes[j].Any(x=>x!=0)) lanes[j]=null;
+        int cursor=0;
         for(int i=0;i<notes.Length;i++) {
             var n=notes[i];
             var v=n.vocal;
@@ -58,13 +63,31 @@ internal sealed class Bridge {
             effort.Add(Math.Clamp(layer+v.Effort/100f,-1,1));
             double start=grid.Score["notes"][i]["start"].GetValue<long>()/48d;
             double end=grid.Score["notes"][i]["end"].GetValue<long>()/48d;
-            void Point(string key,float val) {
+            int first=cursor;
+            while(cursor<Preview.ticks.Length && FrameMs(cursor)<end) cursor++;
+            double FrameMs(int frame) => (frame+.5)*5 - lead/48d;
+            void Point(string key,float val,float[] lane=null) {
                 if(!expressions.TryGetValue(key,out var list)) expressions[key]=list=new();
-                list.Add([start,val/100d]);
-                list.Add([end-Math.Min(4,(end-start)/2),val/100d]);
+                // Keep a short ramp at note boundaries, even on very short notes.
+                double last=end-Math.Min(4,(end-start)/2);
+                if (lane==null) {
+                    list.Add([start,val/100d]);
+                    list.Add([last,val/100d]);
+                    return;
+                }
+                double Value(double ms) {
+                    double tick=phrase.timeAxis.MsPosToNonExactTickPos(grid.Origin/48d+ms)-phrase.position;
+                    return Blend(val,lane,(tick+phrase.leading)/5d);
+                }
+                list.Add([start,Value(start)]);
+                for(int j=first;j<cursor;j++) {
+                    double ms=FrameMs(j);
+                    if(ms>start && ms<last) list.Add([ms,Value(ms)]);
+                }
+                list.Add([last,Value(last)]);
             }
-            Point("pressure",v.Pressure); Point("gender",v.Gender);
-            Point("tension",v.Tension); Point("breath",v.Breath);
+            Point("pressure",v.Pressure); Point("gender",v.Gender,lanes[1]);
+            Point("tension",v.Tension,lanes[0]); Point("breath",v.Breath,lanes[2]);
         }
         var shares=notes.Select(n=>{
             if((uint)n.vocal.Voice>=count) throw new InvalidDataException("Unknown UTVocal voice");
@@ -76,11 +99,24 @@ internal sealed class Bridge {
             .ToDictionary(kv=>kv.Key,kv=>kv.Value)};
     }
 
+    internal static double Blend(float value,float[] lane,double position) {
+        position=Math.Clamp(position,0,lane.Length-1);
+        int lo=(int)position, hi=Math.Min(lo+1,lane.Length-1);
+        double offset=lane[lo]+(lane[hi]-lane[lo])*(position-lo);
+        return Math.Clamp((value+offset)/100d,-1,1);
+    }
+
     public Reply WithPitchEdits() {
+        // A flat note leaves the expert in control. Use absolute host pitch only
+        // where tuning, vibrato, a pitch bend, PITD or a graph changed it.
+        int note=0;
         bool Take(int i) {
             if(i>=Preview.ticks.Length || !Preview.voiced[i]) return false;
             int k=Math.Clamp((int)Math.Round((Preview.ticks[i]+phrase.leading)/5d),0,phrase.pitches.Length-1);
-            return Math.Abs(phrase.pitches[k]-phrase.pitchesBeforeDeviation[k])>0.01;
+            int tick=k*5-phrase.leading;
+            while(note+1<phrase.notes.Length && tick>=phrase.notes[note+1].position) note++;
+            return Math.Abs(phrase.pitches[k]-phrase.notes[note].tone*100)>0.01 ||
+                Math.Abs(phrase.pitches[k]-phrase.pitchesBeforeDeviation[k])>0.01;
         }
         return Edit(Take);
     }
@@ -117,8 +153,7 @@ internal sealed class Bridge {
             ["rate"]=rate, ["origin"]=first, ["lead"]=HostGrid.Output(grid.Origin,rate)-first,
             ["native_lead"]=lead, ["native_samples"]=raw.Length
         },pcm,rate,lead);
-        if (phrase.dynamics!=null && rate!=44100) throw new NotSupportedException("Host DYN clock");
-        Renderers.ApplyDynamics(phrase,audio);
+        Renderers.ApplyDynamics(phrase,audio,rate);
         cancel.ThrowIfCancellationRequested();
         return audio;
     }

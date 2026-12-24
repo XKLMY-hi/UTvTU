@@ -19,9 +19,11 @@ public readonly record struct UTVControls(int Voice, int Style, int Layer, float
         new("Tail breath *","uvx",false,new[]{"Off","On"}),
         new("Inhale *","uvi",false,new[]{"Off","On"})
     }.ToDictionary(x=>x.abbr);
+    internal static bool IsNoteControl(string key) => key=="uvc" || ByName.ContainsKey(key);
+
     public static UTVControls From(UNote n) {
         if(n.phonemeExpressions is not {Count: >0}) return default;
-        float Get(string id) => n.phonemeExpressions.FirstOrDefault(e=>e.abbr==id)?.value ?? 0;
+        float Get(string id) => n.phonemeExpressions.FirstOrDefault(e=>e.abbr==id && e.index is null or 0)?.value ?? 0;
         return new((int)Get("uvc"),(int)Get("uvs"),(int)Get("uvl"),Get("uvt"),Get("uve"),Get("uvp"),
             Get("uvg"),Get("uvb"),(int)Get("uvx"),(int)Get("uvi"));
     }

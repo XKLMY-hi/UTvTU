@@ -1895,7 +1895,7 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="utvocal.stop">转换已取消</system:String>
   <system:String x:Key="utvocal.save">正在打包声线参数…</system:String>
   <system:String x:Key="utvocal.default">默认</system:String>
-  <system:String x:Key="utvocal.mark">* 2.1 暂仅保存标记，不改变声音。</system:String>
+  <system:String x:Key="utvocal.mark">声线、发声档位、强声、气声和下方滑杆参与合成。带 * 的选项仅保存标记。</system:String>
   <system:String x:Key="utvocal.uvc">声线</system:String>
   <system:String x:Key="utvocal.uvs">唱法</system:String>
   <system:String x:Key="utvocal.uvl">发声档位</system:String>

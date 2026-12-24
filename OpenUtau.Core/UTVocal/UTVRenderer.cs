@@ -60,7 +60,7 @@ public sealed class UTVRenderer : IRenderer {
     public USingerType SingerType => USingerType.UTVocal;
     public bool SupportsRenderPitch => true;
     public bool SupportsExpression(UExpressionDescriptor d) =>
-        d.abbr is "uvc" or Format.Ustx.DYN or Format.Ustx.PITD || UTVControls.ByName.ContainsKey(d.abbr);
+        d.abbr is "uvc" or Format.Ustx.DYN or Format.Ustx.PITD or Format.Ustx.TENC or Format.Ustx.GENC or Format.Ustx.BREC || UTVControls.ByName.ContainsKey(d.abbr);
     public override string ToString() => Renderers.UTVOCAL;
     public UExpressionDescriptor[] GetSuggestedExpressions(USinger singer,URenderSettings settings) => [];
     public RenderResult Layout(RenderPhrase p) => new() {

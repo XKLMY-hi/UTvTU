@@ -532,6 +532,7 @@ namespace OpenUtau.Core.Render {
                 }
                 if (dynamics == null) {
                     dynamics = new float[(end - source.PartPosition - pitchStart) / pitchInterval + 1];
+                    if (singer is UTVocal.UTVSinger) Array.Fill(dynamics, 1f);
                 }
                 int startIndex = Math.Max(0, (int)Math.Ceiling((float)(note.Position - pitchStart) / pitchInterval));
                 int endIndex = Math.Min(pitches.Length, (note.End - pitchStart) / pitchInterval);
