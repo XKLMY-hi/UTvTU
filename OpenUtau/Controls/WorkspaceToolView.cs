@@ -70,6 +70,7 @@ public class WorkspaceToolView : UserControl {
         else fallback?.Activate();
         Focus();
     }
+    internal virtual void RequestClose() => Close();
     public void Close() {
         if (IsClosed) return;
         RemoveFromHost?.Invoke(this);

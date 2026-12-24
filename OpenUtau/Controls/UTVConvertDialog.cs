@@ -10,6 +10,7 @@ using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
@@ -19,7 +20,7 @@ using OpenUtau.Core.UTVocal;
 
 namespace OpenUtau.App.Controls;
 
-internal sealed class UTVConvertDialog : Window {
+internal sealed class UTVConvertDialog : WorkspaceToolView {
     static string T(string key)=>ThemeManager.GetString("utvocal."+key);
     public static void Menu(Control view,USinger singer,TappedEventArgs e) {
         if(singer.SingerType!=USingerType.Classic || !singer.Found) return;
@@ -29,6 +30,8 @@ internal sealed class UTVConvertDialog : Window {
         if(owner==null) return;
         var convert=new MenuItem {Header=T("convert")};
         var menu=new ContextMenu {Items={convert}};
+        menu[!BackgroundProperty]=new DynamicResourceExtension("md3.surface-container");
+        convert[!ForegroundProperty]=new DynamicResourceExtension("md3.on-surface");
         convert.Click+=async (_,_)=>{
             menu.Close();
             try { await new UTVConvertDialog(singer).ShowDialog(owner); }
@@ -69,9 +72,16 @@ internal sealed class UTVConvertDialog : Window {
     }
     internal UTVConvertDialog(USinger source) {
         singer=source;
-        Title=T("convert");
-        Width=690; Height=720; MinWidth=550; MinHeight=420;
-        WindowStartupLocation=WindowStartupLocation.CenterOwner;
+        Title=T("convert")+" · "+source.LocalizedName;
+        Width=700;
+        Classes.Add("refinedTool");
+        start.Classes.Add("dialogAction");
+        start.Classes.Add("primary");
+        cancel.Classes.Add("dialogAction");
+        Closed+=(_,_)=>{
+            if (!writing) busy?.Cancel();
+            images.ForEach(x=>x.Dispose());
+        };
         name.Text=source.LocalizedName;
         bio.Text=source.OtherInfo??"";
         var version=new ComboBox {ItemsSource=new[]{"UTVocal 2.1"},SelectedIndex=0,IsEnabled=false,
@@ -79,31 +89,31 @@ internal sealed class UTVConvertDialog : Window {
         var add=new Button {Content=T("add")};
         add.Click+=(_,_)=>AddVoice();
         var status=Label(T("scan"));
-        form.Children.Add(Row("*,175",Column(T("name"),name),Column(T("version"),version)));
-        form.Children.Add(Row("*,*",Picture(avatar,"avatar"),Picture(portrait,"portrait")));
-        form.Children.Add(Column(T("desc"),bio));
-        form.Children.Add(Row("*,Auto",Label(T("voices"),true),add));
-        form.Children.Add(Label(T("tip")));
-        form.Children.Add(status);
-        form.Children.Add(Row("1.2*,2*,*,*,34",Label(T("voice")),Label(T("folder")),Label(T("prefix")),Label(T("suffix"))));
-        form.Children.Add(voices);
-        form.Children.Add(protect);
-        form.Children.Add(Label(T("protection")));
+        add.Classes.Add("toolAction");
+        form.Children.Add(Section(
+            Row("*,175",Column(T("name"),name),Column(T("version"),version)),
+            Row("*,*",Picture(avatar,"avatar"),Picture(portrait,"portrait")),
+            Column(T("desc"),bio)));
+        form.Children.Add(Section(
+            Row("*,Auto",Label(T("voices"),true),add),
+            Hint(T("tip")),status,
+            Row("1.2*,2*,*,*,34",Label(T("voice")),Label(T("folder")),Label(T("prefix")),Label(T("suffix"))),
+            voices));
+        var warning=Hint(T("protection"));
+        warning.IsVisible=false;
+        protect.IsCheckedChanged+=(_,_)=>warning.IsVisible=protect.IsChecked==true;
+        form.Children.Add(Section(protect,warning));
+        log.VerticalContentAlignment=VerticalAlignment.Top;
         console.Children.Add(Label(T("logs"),true));
         console.Children.Add(progress);
         console.Children.Add(log);
-        var layout=new Grid {Margin=new Thickness(22,18),RowDefinitions=new RowDefinitions("Auto,*,Auto"),RowSpacing=14};
-        var title=Label("UTVocal   /   "+source.LocalizedName,true);
-        title.FontSize=20;
-        layout.Children.Add(title);
+        var layout=new Grid {RowDefinitions=new RowDefinitions("*,Auto"),RowSpacing=14};
         scroll.Content=new StackPanel {Spacing=12,Children={form,console}};
-        Grid.SetRow(scroll,1); layout.Children.Add(scroll);
-        var actions=Row("*,Auto,Auto",Label(source.Name+".utvocal"),cancel,start);
-        Grid.SetRow(actions,2);layout.Children.Add(actions);
+        layout.Children.Add(scroll);
+        var actions=Row("*,Auto,Auto",Hint(UTVSinger.Target("",source.Name)),cancel,start);
+        Grid.SetRow(actions,1);layout.Children.Add(actions);
         Content=layout;
-        cancel.Click+=(_,_)=>{if(busy==null) Close(); else busy.Cancel();};
-        Closing+=(_,e)=>{if(busy!=null){e.Cancel=true;if(!writing) busy.Cancel();}};
-        Closed+=(_,_)=>images.ForEach(x=>x.Dispose());
+        cancel.Click+=(_,_)=>RequestClose();
         start.Click+=async (_,_)=>{if(done) Close(); else await ConvertBank();};
         add.IsEnabled=false;
         Opened+=async (_,_)=>{
@@ -112,7 +122,7 @@ internal sealed class UTVConvertDialog : Window {
                     new EnumerationOptions{RecurseSubdirectories=true,AttributesToSkip=FileAttributes.ReparsePoint})
                     .Select(x=>Path.GetRelativePath(source.Location,Path.GetDirectoryName(x)!)))
                     .Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
-                if(!IsVisible) return;
+                if(IsClosed) return;
                 TryLoad(avatar,source.Avatar);
                 TryLoad(portrait,source.Portrait);
                 AddVoice();
@@ -121,13 +131,29 @@ internal sealed class UTVConvertDialog : Window {
             } catch(Exception ex){status.Text=ex.Message;}
         };
     }
+    internal override void RequestClose() {
+        if (busy == null) Close();
+        else if (!writing) busy.Cancel();
+    }
+    static TextBlock Hint(string text) {
+        var hint=Label(text);
+        hint.Classes.Add("toolHint");
+        return hint;
+    }
+    static Border Section(params Control[] controls) {
+        var stack=new StackPanel {Spacing=8};
+        foreach(var item in controls) stack.Children.Add(item);
+        var card=new Border {Child=stack,Padding=new Thickness(14,12),CornerRadius=new CornerRadius(10)};
+        card[!Border.BackgroundProperty]=new DynamicResourceExtension("md3.surface");
+        return card;
+    }
     void AddVoice() {
         if(read.Count>=32)return;
         var label=new TextBox {Text=read.Count==0?T("default"):"",PlaceholderText=T("voice"),MaxLength=80};
         var folder=new ComboBox {ItemsSource=paths,SelectedIndex=0,HorizontalAlignment=HorizontalAlignment.Stretch,MinWidth=0};
         var prefix=new TextBox {PlaceholderText=T("prefix")};
         var suffix=new TextBox {PlaceholderText=T("suffix")};
-        var remove=new Button {Content="−",IsEnabled=read.Count>0};
+        var remove=new Button {Content="−",Width=34,MinWidth=0,Padding=new Thickness(0),IsEnabled=read.Count>0};
         ToolTip.SetTip(remove,T("remove"));
         ToolTip.SetTip(folder,T("folder"));
         var row=Row("1.2*,2*,*,*,Auto",label,folder,prefix,suffix,remove);
@@ -156,11 +182,12 @@ internal sealed class UTVConvertDialog : Window {
     }
     Grid Picture(Image image,string key) {
         var choose=new Button {Content=T("pick")};
+        choose.Classes.Add("toolAction");
         choose.Click+=async (_,_)=>{
             try {
-                var items=await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions {
+                var items=await WindowHost.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions {
                     Title=T(key),AllowMultiple=false,FileTypeFilter=[FilePickerFileTypes.ImageAll]});
-                if(items.FirstOrDefault()?.TryGetLocalPath() is string path) Load(image,path);
+                if(!IsClosed && items.FirstOrDefault()?.TryGetLocalPath() is string path) Load(image,path);
             } catch(Exception ex){DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(ex));}
         };
         return Row("Auto,*",image,Column(T(key),choose));
@@ -222,7 +249,7 @@ internal sealed class UTVConvertDialog : Window {
             progress.IsVisible=false;
             form.IsVisible=!done;
             form.IsEnabled=cancel.IsEnabled=start.IsEnabled=true;
-            if(!done)Dispatcher.UIThread.Post(()=>scroll.ScrollToEnd());
+            if(!done && !IsClosed)Dispatcher.UIThread.Post(()=>scroll.ScrollToEnd());
         }
     }
 }

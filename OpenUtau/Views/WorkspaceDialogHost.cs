@@ -148,7 +148,7 @@ public sealed class WorkspaceDialogHost : UserControl {
         if (focus is InputElement input && input.IsEffectivelyEnabled && TopLevel.GetTopLevel(input) != null) input.Focus();
         else (TopLevel.GetTopLevel(this) as Window)?.Focus();
     }
-    public void CloseTop() { if (HasDialogs && stack[^1].Tool is not LoadingWindow) stack[^1].Tool.Close(); }
+    public void CloseTop() { if (HasDialogs && stack[^1].Tool is not LoadingWindow) stack[^1].Tool.RequestClose(); }
     public void Shutdown() {
         shuttingDown = true;
         externalModal = false;
