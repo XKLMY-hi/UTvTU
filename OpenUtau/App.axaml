@@ -33,10 +33,13 @@
         <ResourceInclude x:Key="Dark" Source="/Colors/DarkTheme.axaml"/>
       </ResourceDictionary.ThemeDictionaries>
       <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="avares://UTvTU.Next/Palette.axaml"/>
+        <ResourceInclude Source="avares://UTvTU.Next/Controls/Buttons.axaml"/>
         <ResourceInclude Source="/Theming/Md3Tokens.axaml"/>
         <ResourceInclude Source="/Colors/Brushes.axaml"/>
         <ResourceInclude Source="/Themes/Plus.Resources.axaml"/>
     <ResourceInclude Source="/Assets/Icons.axaml"/>
+        <ResourceInclude Source="/Assets/NextShell.axaml"/>
     <ResourceInclude Source="/Assets/WelcomeWaveform.axaml"/>
         <ResourceInclude Source="/Themes/WorkspaceWindow.axaml"/>
       </ResourceDictionary.MergedDictionaries>
@@ -63,6 +66,7 @@
     <StyleInclude Source="/Styles/Md3SelectionThemes.axaml"/>
     <StyleInclude Source="avares://UTvTU.DawUI/Themes/Foundation.axaml"/>
     <StyleInclude Source="/Styles/DialogActions.axaml"/>
+    <StyleInclude Source="/Styles/WorkspaceTabs.axaml"/>
     <StyleInclude Source="/Styles/WorkspacePages.axaml"/>
   </Application.Styles>
   <NativeMenu.Menu>

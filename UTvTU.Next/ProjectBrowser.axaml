@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="UTvTU.Next.ProjectBrowser" Foreground="{DynamicResource Next.Ink}">
+  <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" MaxHeight="620" RowSpacing="10">
+    <Grid ColumnDefinitions="*,Auto" Height="34">
+      <ContentControl Name="RestoreSlot" HorizontalAlignment="Left"/>
+      <TextBlock Name="StartTitle" Grid.Column="1" Foreground="{DynamicResource Next.Ink}" VerticalAlignment="Center" FontSize="17" FontWeight="Bold"/>
+    </Grid>
+    <Grid Name="Primary" Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="14"/>
+    <Grid Name="RecentHeader" Grid.Row="2" ColumnDefinitions="*,Auto,Auto" Height="36" Margin="0,8,0,0">
+      <TextBox Name="SearchBox" IsVisible="False" Margin="0,0,8,0" MinHeight="0" Height="36" FontSize="13"
+               Foreground="{DynamicResource Next.Ink}" Background="{DynamicResource Next.Row}" CaretBrush="{DynamicResource Next.Ink}" BorderThickness="0" CornerRadius="10"
+               TextChanged="OnSearch"/>
+      <TextBlock Name="RecentTitle" Grid.Column="1" Foreground="{DynamicResource Next.Ink}" FontSize="17" FontWeight="Bold" VerticalAlignment="Center"/>
+    </Grid>
+    <ContentControl Name="DemoSlot" Grid.Row="3" HorizontalContentAlignment="Stretch" IsVisible="False"/>
+    <ScrollViewer Name="Scroller" Grid.Row="4" Margin="-4,0,-4,0" Padding="4" MaxHeight="357"
+                  HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+      <StackPanel Name="Rows" Spacing="6"/>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

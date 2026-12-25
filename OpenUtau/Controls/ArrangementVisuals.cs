@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
+using Avalonia.Styling;
 using OpenUtau.Core.Util;
 using OpenUtau.Core.Theming;
 using OpenUtau.Theming;
@@ -12,7 +13,7 @@ namespace OpenUtau.App.Controls {
     // Presentation only. Stable brushes also keep TextLayoutCache keys bounded while scrolling.
     internal sealed class ArrangementVisuals {
         // Palette generation happens once per seed/theme/contrast, never per rendered frame.
-        static readonly Dictionary<(Color, Color, Color, Color, bool, bool), ArrangementVisuals> clips = new();
+        static readonly Dictionary<(Color, Color, Color, Color, Color, bool, bool), ArrangementVisuals> clips = new();
         internal readonly SolidColorBrush Body, Edge, Ink, Detail, Accent;
 
         ArrangementVisuals(Color accent, Color container, Color ink, Color detail, Color edge) {
@@ -43,13 +44,20 @@ namespace OpenUtau.App.Controls {
             var ink = Role(dark || selected ? Md3Role.OnPrimaryFixed : Md3Role.OnPrimaryContainer);
             var detail = Role(Md3Role.OnPrimaryFixedVariant);
             var edge = Role(Md3Role.OnPrimaryFixedVariant);
+            if (!Preferences.Default.UseTrackColor || track == null) {
+                accent = ColorOf("Next.Selection", ThemeManager.AccentBrush1);
+                container = selected ? ColorOf("Next.ClipSelected", ThemeManager.AccentBrush2) : accent;
+                ink = ColorOf("Next.OnSelection", ThemeManager.ForegroundBrush);
+                detail = ColorOf("Next.ClipInk", ThemeManager.NeutralAccentBrush);
+                edge = detail;
+            }
             if (muted) {
-                container = pool.Color(selected ? Md3Role.SurfaceContainerHighest : Md3Role.SurfaceContainerHigh);
-                ink = pool.Color(Md3Role.OnSurfaceVariant);
+                container = ColorOf(selected ? "Next.StudioTab" : "Next.StudioTool", ThemeManager.BackgroundBrush);
+                ink = ColorOf("Next.StudioMuted", ThemeManager.ForegroundBrush);
                 detail = Mix(container, ink, .55);
                 edge = ink;
             }
-            var cacheKey = (accent, container, ink, detail, selected, muted);
+            var cacheKey = (accent, container, ink, detail, edge, selected, muted);
             if (!clips.TryGetValue(cacheKey, out var result)) {
                 if (clips.Count > 256) clips.Clear();
                 clips[cacheKey] = result = new(accent, container, ink, detail, edge);
@@ -57,7 +65,8 @@ namespace OpenUtau.App.Controls {
             return result;
         }
         internal static IBrush Brush(string key, IBrush? fallback) =>
-            Application.Current?.TryFindResource(key, out var value) == true && value is IBrush brush ? brush : fallback ?? Brushes.Gray;
+            Application.Current?.FindResource(ThemeManager.IsDarkMode ? ThemeVariant.Dark : ThemeVariant.Light, key)
+                as IBrush ?? fallback ?? Brushes.Gray;
         internal static Color ColorOf(string key, IBrush? fallback) =>
             (Brush(key, fallback) as ISolidColorBrush)?.Color ?? Avalonia.Media.Colors.Gray;
         internal static Color Mix(Color background, Color foreground, double amount) => Color.FromRgb(

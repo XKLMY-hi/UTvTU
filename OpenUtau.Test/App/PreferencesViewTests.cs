@@ -33,9 +33,9 @@ namespace OpenUtau.Test.App {
         [AvaloniaFact]
         public void PreferencesView_UsesDesignGeometry() {
             string xaml = ReadXaml();
-            Assert.Contains("ColumnDefinitions=\"280,*\"", xaml);   // 左导航 232
-            Assert.Contains("Margin=\"32,24\"", xaml);                 // 内容内边距 24
-            Assert.Contains("FontSize=\"{DynamicResource Md3TypeDisplaySmall}\"", xaml);
+            Assert.Contains("ColumnDefinitions=\"218,*\"", xaml);   // 左导航 218
+            Assert.Contains("Margin=\"24\"", xaml);                 // 内容内边距 24
+            Assert.Contains("FontSize=\"20\"", xaml);
             Assert.Contains("Selector=\"Border.settingsSection\"", xaml);
             Assert.DoesNotContain("supportCard", xaml);
             Assert.DoesNotContain("Classes=\"card\"", xaml);
@@ -48,9 +48,8 @@ namespace OpenUtau.Test.App {
             Assert.Contains("RowDefinitions=\"56,*\"", xaml); // U4 settings app bar
             Assert.Contains("x:Name=\"SettingsSearch\"", xaml);
             Assert.Contains("md3.secondary-container", File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Styles", "WorkspacePages.axaml")));
-            // 色板：36 圆 + 选中打勾
-            Assert.Contains("Selector=\"Button.swatch\"", xaml);
-            Assert.Contains("SelectAccentCommand", xaml);
+            Assert.DoesNotContain("OnPageTab", xaml);
+            Assert.Contains("OnEditCustomTheme", xaml);
         }
 
         [AvaloniaFact]
@@ -87,7 +86,7 @@ namespace OpenUtau.Test.App {
             string xaml = ReadXaml();
             var missing = new List<string>();
             foreach (string key in KeysOf(xaml, "DynamicResource")) {
-                if (!app.TryFindResource(key, out _)) {
+                if (!app.TryFindResource(key, app.ActualThemeVariant, out _)) {
                     missing.Add(key);
                 }
             }
@@ -110,15 +109,14 @@ namespace OpenUtau.Test.App {
             Assert.Null(view.Host);
         }
 
-        [AvaloniaFact]
-        public void AccentSwatches_ShowGeneratedPrimary_AndTrackSelection() {
-            ColorPool.Initialize(ColorPool.DefaultSeed, Md3SchemeVariant.TonalSpot, false);
-            uint seed = 0xFF00897B;
-            var swatch = new AccentSwatchViewModel(seed, isDark: true, currentSeed: seed);
-            var expected = Md3SchemeColors.Create(seed, Md3SchemeVariant.TonalSpot, true).Get(Md3Role.Primary);
-            Assert.Equal(Md3ColorPool.ToColor(expected), Assert.IsAssignableFrom<Avalonia.Media.ISolidColorBrush>(swatch.Brush).Color);
-            Assert.True(swatch.IsSelected);
-            Assert.False(new AccentSwatchViewModel(seed, true, 0xFF6750A4).IsSelected);
+        [Fact]
+        public void AppearanceUsesNextPreviewWithoutLegacyColorControls() {
+            string xaml = ReadXaml();
+            Assert.Contains("Next.NoteSelected", xaml);
+            foreach (var old in new[] { "SettingsTab", "ThemeTab", "KeysTab", "Button.swatch", "AccentSwatches", "ThemeSchemeIndex", "ThemeContrastIndex",
+                "CustomThemeSeed", "ThemeSourceIndex", "prefs.color.", "md3.tertiary-container" }) {
+                Assert.DoesNotContain(old, xaml);
+            }
         }
     }
 }

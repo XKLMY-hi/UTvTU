@@ -1,22 +1,110 @@
-<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="using:OpenUtau.App.Controls" x:Class="OpenUtau.App.Controls.FxChainPanel" DragDrop.AllowDrop="True">
-  <Border Name="ChainRoot" Background="{DynamicResource md3.surface-container-lowest}" Padding="12,8,12,10" ClipToBounds="True">
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:c="using:OpenUtau.App.Controls" xmlns:vm="using:OpenUtau.App.ViewModels" x:Class="OpenUtau.App.Controls.FxChainPanel" DragDrop.AllowDrop="True">
+  <UserControl.Resources>
+    <!-- 03-暗色混音台 / Parametric EQ，原始填充路径，viewBox 0 0 14 14 -->
+    <StreamGeometry x:Key="MixerPowerIcon">M6.901 .602q-.096 .013-.174 .051-.076 .034-.154 .126-.075 .089-.12 .175l-.027 .095v6.118l.041 .086q.044 .068 .126 .154 .086 .082 .161 .126 .079 .041 .246 .041 .168 0 .243-.041 .078-.044 .16-.126 .086-.086 .13-.154l.041-.086v-5.458q0-.533-.027-.687-.014-.113-.058-.181l-.028-.028q-.099-.126-.246-.181-.147-.058-.314-.03zM10.527 3.305q-.095 .041-.188 .127-.092 .082-.133 .174-.041 .089-.041 .243 0 .153 .041 .239 .041 .085 .226 .28 .475 .533 .755 1.108 .362 .728 .475 1.565 .014 .185 .014 .55 0 .363-.028 .557-.126 .964-.604 1.778-.476 .813-1.258 1.387-.909 .684-2.113 .869-.239 .041-.632 .041-.39 0-.629-.028-1.682-.253-2.813-1.469-.506-.534-.813-1.21-.308-.681-.393-1.409-.028-.211-.028-.546 0-.335 .028-.547 .17-1.497 1.22-2.646 .126-.14 .181-.236 .055-.099 .068-.212 .017-.194-.082-.348-.099-.157-.28-.239-.085-.028-.226-.028-.136 0-.235 .048-.1 .048-.24 .188-.687 .714-1.1 1.627-.41 .909-.496 1.917-.014 .264-.007 .657 .007 .393 .052 .629 .181 1.206 .769 2.184 .447 .741 1.104 1.346 .659 .602 1.428 .951 .94 .42 1.918 .519 .198 .014 .547 .014 .348 0 .547-.014 .601-.058 1.21-.246 .608-.188 1.127-.482 .828-.478 1.47-1.189 .643-.715 1.009-1.597 .434-.994 .468-2.071 .034-1.08-.308-2.102-.342-1.022-1.029-1.849-.365-.434-.533-.516-.082-.045-.222-.045-.14 0-.226 .031z</StreamGeometry>
+    <StreamGeometry x:Key="MixerMoreIcon">M2.772 5.852q-.267 .013-.502 .181-.339 .225-.458 .598-.117 .369 .006 .742 .127 .369 .465 .608 .263 .181 .629 .181 .253 0 .441-.075 .188-.079 .376-.267 .191-.191 .267-.379 .078-.188 .078-.441 0-.253-.078-.441-.076-.188-.257-.372-.154-.154-.294-.223-.307-.153-.673-.112zM6.874 5.852q-.209 .013-.376 .099-.24 .112-.4 .314-.161 .202-.233 .441-.027 .113-.027 .294 0 .181 .027 .294 .086 .308 .308 .533 .225 .222 .533 .308 .113 .027 .294 .027 .181 0 .294-.027 .308-.086 .53-.308 .225-.225 .311-.533 .027-.113 .027-.294 0-.181-.027-.294-.072-.239-.233-.441-.16-.202-.4-.314-.263-.14-.628-.099zM10.948 5.852q-.393 .027-.701 .335-.167 .184-.246 .372-.075 .188-.075 .441 0 .253 .075 .448 .079 .195 .267 .379 .191 .181 .379 .26 .188 .075 .441 .075 .366 0 .629-.181 .338-.239 .461-.608 .127-.373 .007-.742-.116-.373-.461-.602-.342-.232-.776-.177z</StreamGeometry>
+    <DataTemplate x:Key="MixerRack">
+      <StackPanel Spacing="10">
+        <ListBox Name="EffectList" KeyDown="OnEffectListKeyDown" ItemsSource="{Binding Rows}" AutoScrollToSelectedItem="False"
+                 Background="Transparent" BorderThickness="0" SelectionMode="AlwaysSelected"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+          <ListBox.Styles>
+            <Style Selector="ListBoxItem">
+              <Setter Property="Height" Value="47"/>
+              <Setter Property="MinHeight" Value="47"/>
+              <Setter Property="MaxHeight" Value="47"/>
+              <Setter Property="Margin" Value="0,2"/>
+              <Setter Property="BorderBrush" Value="Transparent"/>
+              <Setter Property="Padding" Value="0"/>
+              <Setter Property="Background" Value="{DynamicResource Next.StudioTool}"/>
+              <Setter Property="Template">
+                <ControlTemplate>
+                  <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="7,0" BorderThickness="1" BorderBrush="{TemplateBinding BorderBrush}">
+                    <ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}" VerticalContentAlignment="Center"
+                                      HorizontalContentAlignment="Stretch"/>
+                  </Border>
+                </ControlTemplate>
+              </Setter>
+            </Style>
+            <Style Selector="ListBoxItem:selected">
+              <Setter Property="Background" Value="{DynamicResource Next.MixButton}"/>
+              <Setter Property="BorderBrush" Value="{DynamicResource Next.ExpressionLine}"/>
+            </Style>
+            <Style Selector="Button.slotIcon">
+              <Setter Property="Theme" Value="{StaticResource DawButtonTheme}"/>
+              <Setter Property="Height" Value="28"/>
+              <Setter Property="Width" Value="28"/>
+              <Setter Property="CornerRadius" Value="6"/>
+              <Setter Property="Background" Value="Transparent"/>
+              <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
+            </Style>
+            <Style Selector="Button.slotIcon:pointerover">
+              <Setter Property="Background" Value="{DynamicResource Next.StudioBase}"/>
+            </Style>
+            <Style Selector="Button.slotIcon.bypassed, StackPanel.bypassed">
+              <Setter Property="Opacity" Value="0.55"/>
+            </Style>
+          </ListBox.Styles>
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <Grid ColumnDefinitions="18,28,*,Auto,28" ColumnSpacing="4" Background="Transparent">
+                <TextBlock Text="{Binding Order, StringFormat={}{0:00}}" VerticalAlignment="Center"
+                           Foreground="{DynamicResource Next.StudioMuted}" FontSize="10"/>
+                <Button Grid.Column="1" Name="SlotPower" Classes="slotIcon" Classes.bypassed="{Binding !IsPowered}"
+                        Command="{Binding TogglePowerCommand}" AutomationProperties.Name="{DynamicResource fxchain.power.tip}"
+                        ToolTip.Tip="{DynamicResource fxchain.power.tip}">
+                  <Path Width="14" Height="14" Data="{StaticResource MixerPowerIcon}" Fill="{Binding $parent[Button].Foreground}"/>
+                </Button>
+                <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2" Classes.bypassed="{Binding !IsPowered}"
+                            Background="Transparent" DoubleTapped="OnSlotDoubleTapped" ToolTip.Tip="{Binding Name}">
+                  <TextBlock Text="{Binding Name}" Foreground="{DynamicResource Next.StudioText}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="12"/>
+                  <Grid ColumnDefinitions="Auto,*">
+                    <TextBlock IsVisible="{Binding !IsBuiltIn}" Text="{Binding Status}" FontSize="10" Margin="0,0,6,0"
+                               Foreground="{DynamicResource Next.StudioMuted}" MaxWidth="92" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Status}"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Detail}" Foreground="{DynamicResource Next.StudioMuted}" TextTrimming="CharacterEllipsis" FontSize="10" ToolTip.Tip="{Binding Detail}"/>
+                  </Grid>
+                </StackPanel>
+                <Button Grid.Column="3" Name="OpenPlugin" IsVisible="{Binding !IsBuiltIn}" Click="OnOpenPlugin"
+                        Theme="{StaticResource DawButtonTheme}" Content="{DynamicResource rack.open}"
+                        VerticalAlignment="Center" Height="28" Padding="8,0" CornerRadius="6" FontSize="11"
+                        Background="{DynamicResource Next.StudioAction}" Foreground="{DynamicResource Next.OnPrimary}"/>
+                <Button Grid.Column="4" Name="SlotMenu" Classes="slotIcon" Click="OnSlotMenu"
+                        AutomationProperties.Name="{DynamicResource tracks.more}" ToolTip.Tip="{DynamicResource tracks.more}">
+                  <Path Width="14" Height="14" Data="{StaticResource MixerMoreIcon}" Fill="{Binding $parent[Button].Foreground}"/>
+                </Button>
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <ContentControl Content="{Binding #EffectList.SelectedItem.InlineEditorRow}" HorizontalContentAlignment="Center">
+          <ContentControl.DataTemplates>
+            <DataTemplate DataType="vm:FxChainRowViewModel"><c:EffectRackCard Height="410"/></DataTemplate>
+          </ContentControl.DataTemplates>
+        </ContentControl>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+  <Border Name="ChainRoot" Background="{DynamicResource Next.StudioPanel}" Padding="12,8,12,10" ClipToBounds="True">
     <Grid RowDefinitions="Auto,*" RowSpacing="8">
       <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-        <TextBlock Text="{DynamicResource rack.signal}" VerticalAlignment="Center" FontSize="{DynamicResource Md3TypeLabelSmall}" Foreground="{DynamicResource md3.on-surface-variant}"/>
-        <TextBlock Name="HeaderName" Grid.Column="1" Text="{Binding HeaderText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource md3.on-surface}"/>
-        <Button Name="AddButton" Grid.Column="2" Theme="{StaticResource DawButtonTheme}" Content="{DynamicResource rack.add}" Click="OnAddClick" IsEnabled="{Binding HasTrack}" Height="30" MinHeight="30" Margin="0" Padding="12,0"/>
+        <TextBlock Text="{DynamicResource rack.signal}" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource Next.StudioMuted}"/>
+        <TextBlock Name="HeaderName" Grid.Column="1" Text="{Binding HeaderText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="16" Foreground="{DynamicResource Next.StudioText}"/>
+        <Button Name="AddButton" Background="{DynamicResource Next.StudioTab}" Foreground="{DynamicResource Next.StudioText}" CornerRadius="7" Grid.Column="2" Theme="{StaticResource DawButtonTheme}" Content="{DynamicResource rack.add}" Click="OnAddClick" IsEnabled="{Binding HasTrack}" Height="30" MinHeight="30" Margin="0" Padding="12,0"/>
       </Grid>
       <Grid Grid.Row="1">
-        <ScrollViewer Name="RackScroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+        <ScrollViewer Name="RackScroll" IsVisible="{Binding !IsEmpty}" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
           <ItemsControl Name="RowList" ItemsSource="{Binding Rows}">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="12"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate><DataTemplate><c:EffectRackCard Height="{Binding #RackScroll.Viewport.Height}"/></DataTemplate></ItemsControl.ItemTemplate>
           </ItemsControl>
         </ScrollViewer>
-        <StackPanel IsVisible="{Binding ShowEmptyHint}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8" IsHitTestVisible="False">
-          <TextBlock Text="{DynamicResource rack.empty}" FontSize="{DynamicResource Md3TypeTitleMedium}" Foreground="{DynamicResource md3.on-surface}" HorizontalAlignment="Center"/>
-          <TextBlock Text="{DynamicResource fxchain.empty}" Foreground="{DynamicResource md3.on-surface-variant}" HorizontalAlignment="Center"/>
-        </StackPanel>
+        <Border Name="EmptyChain" IsVisible="{Binding ShowEmptyHint}" VerticalAlignment="Top"
+                Background="{DynamicResource Next.StudioCanvas}" CornerRadius="8" Padding="16" IsHitTestVisible="False">
+          <StackPanel Spacing="6">
+            <TextBlock Text="{DynamicResource rack.empty}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Next.StudioText}" TextWrapping="Wrap"/>
+            <TextBlock Text="{DynamicResource fxchain.empty}" FontSize="11" Foreground="{DynamicResource Next.StudioMuted}" TextWrapping="Wrap"/>
+          </StackPanel>
+        </Border>
       </Grid>
     </Grid>
   </Border>

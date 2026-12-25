@@ -61,7 +61,6 @@ namespace OpenUtau.App.Views {
         private Task<PianoRoll>? pianoRollCreationTask;
         private bool shellDisposed;
         private int pianoRollOpenGeneration;
-        private int preferencesGeneration;
         private MixerControl? mixerControl;
         private MixerWindow? mixerWindow;
 
@@ -74,7 +73,8 @@ namespace OpenUtau.App.Views {
 
         private readonly DispatcherTimer timer;
         private readonly DispatcherTimer autosaveTimer;
-        private bool forceClose;
+        protected override bool RoundedWorkspace => true;
+        private bool forceClose, exitPending;
 
         private bool shouldOpenPartsContextMenu;
 
@@ -95,9 +95,16 @@ namespace OpenUtau.App.Views {
         private SingerItem? sidebarDragSinger;
         private SampleItem? sidebarDragSample;
 
-        public MainWindow() {
+        public MainWindow() : this(false) { }
+
+        internal MainWindow(bool skipWelcome, (string Name, ProjectAlbum Album)? creation = null) {
             Log.Information("Creating main window.");
             InitializeComponent();
+            OpenUtau.Theming.WorkspaceTheme.Attach(this, MainGrid);
+            OpenUtau.Theming.WorkspaceTheme.Attach(this, ToolWorkspaceHost);
+            OpenUtau.Theming.WorkspaceTheme.Attach(this, PreferencesHost);
+            OpenUtau.Theming.WorkspaceTheme.Attach(this, ToolDialogHost);
+            OpenUtau.Theming.WorkspaceTheme.Attach(this, OverlayLayer);
             InitializeToolHosting();
             Log.Information("Initialized main window component.");
             Closed += OnShellClosed;
@@ -122,6 +129,7 @@ namespace OpenUtau.App.Views {
                 height => viewModel.TracksViewModel.SetTrackHeight(height),
                 () => ViewConstants.TrackHeightMin,
                 () => ViewConstants.TrackHeightMax);
+            VScaler.ZoomRequested += step => trackHeight.By(step * ViewConstants.TrackHeightDelta, true);
 
             // W11：首次运行把平台标准 VST3 目录播种进扫描路径（幂等 + 只此一次；
             // 用户之后删掉不会被复活）。素材库「效果器」页签与偏好设置 VST 页共用这份数据。
@@ -131,7 +139,7 @@ namespace OpenUtau.App.Views {
                 EffectsTab.IsVisible = false;
             }
 
-            viewModel.NewProject();
+            viewModel.NewProject(creation);
             viewModel.AddTempoChangeCmd = ReactiveCommand.Create<int>(tick => AddTempoChange(tick));
             viewModel.DelTempoChangeCmd = ReactiveCommand.Create<int>(tick => DelTempoChange(tick));
             viewModel.AddTimeSigChangeCmd = ReactiveCommand.Create<int>(bar => AddTimeSigChange(bar));
@@ -178,7 +186,7 @@ namespace OpenUtau.App.Views {
 
             DocManager.Inst.AddSubscriber(this);
 
-            // 视图切换（S5）：三个视图同格叠放，切换只翻可见性 + 走一次淡入（不参与布局 ⇒ 无抖动）
+            // 视图切换（S5）：三个视图同格叠放，切换只翻可见性（不参与布局 ⇒ 无抖动）
             viewModel.ViewSwitcher.PropertyChanged += (_, args) => {
                 if (args.PropertyName == nameof(ViewSwitcherState.CurrentView)) {
                     OnCurrentViewChanged(viewModel.ViewSwitcher.CurrentView);
@@ -187,7 +195,9 @@ namespace OpenUtau.App.Views {
 
             // 欢迎视图：命令行带工程文件则直接打开，否则以欢迎页作为初始视图
             var cmdArgs = Environment.GetCommandLineArgs();
-            if (cmdArgs.Length == 2 && File.Exists(cmdArgs[1])) {
+            if (skipWelcome) {
+                SetChromeForView(viewModel.ViewSwitcher.Chrome);
+            } else if (cmdArgs.Length == 2 && File.Exists(cmdArgs[1])) {
                 string path = cmdArgs[1];
                 Opened += (_, _) => viewModel.OpenProject(new[] { path });
             } else {
@@ -214,12 +224,6 @@ namespace OpenUtau.App.Views {
         /// <summary>是否处于欢迎视图。</summary>
         public bool IsWelcomeVisible => WelcomeHost.IsVisible;
 
-        /// <summary>声明式过渡时长（与 Styles/Md3Transitions.axaml 的 0.2s 对齐；减少动效时为 0）。</summary>
-        private static int TransitionMs => Core.Util.Preferences.Default.ReduceMotion ? 0 : 200;
-
-        /// <summary>切换过渡状态类（.md3-fade / .md3-pop 的 shown 态由样式层插值，不手写动画）。</summary>
-        private static void SetShown(Control control, bool shown) => control.Classes.Set("shown", shown);
-
         private void ShowWelcome() {
             FinishPartEdit();
             pianoRoll?.CancelActiveInput();
@@ -229,16 +233,13 @@ namespace OpenUtau.App.Views {
             viewModel.InitProject();          // 恢复状态（HasRecovery/RecoveryString）
             WelcomeHost.IsVisible = true;
             SetChromeForView(ViewSwitcherPolicy.ChromeFor(AppSurface.Welcome));
-            SetShown(WelcomeHost, true);
         }
 
-        /// <summary>欢迎视图退场后隐藏，并让编辑器入场（页面级过渡）。</summary>
-        private async void HideWelcome() {
+        /// <summary>隐藏欢迎视图并返回编辑器。</summary>
+        private void HideWelcome() {
             if (!WelcomeHost.IsVisible) {
                 return;
             }
-            SetShown(WelcomeHost, false);
-            await Task.Delay(TransitionMs);
             WelcomeHost.IsVisible = false;
             // 进编辑器 = 回工作台视图（A6 启动流程不变；欢迎页期间可能已被快捷键切过视图）
             viewModel.ViewSwitcher.SwitchToWorkspace();
@@ -246,10 +247,7 @@ namespace OpenUtau.App.Views {
         }
 
         /// <summary>欢迎视图：新建工程。</summary>
-        public void WelcomeNewProject() {
-            HideWelcome();
-            viewModel.NewProject();           // 已存在默认工程时为重置：直接进入编辑器
-        }
+        public void WelcomeNewProject() => NewProject();
 
         /// <summary>欢迎视图：打开工程（文件选择）。</summary>
         public async Task WelcomeOpenProject() {
@@ -402,10 +400,12 @@ namespace OpenUtau.App.Views {
 
         void OnMenuNew(object sender, RoutedEventArgs args) => NewProject();
         internal async void NewProject() {
-            if (!DocManager.Inst.ChangesSaved && !await AskIfSaveAndContinue()) {
-                return;
-            }
-            viewModel.NewProject();
+            var dialog = new CreateProjectDialog();
+            await dialog.ShowDialog(this);
+            if (dialog.Result is not { } creation || shellDisposed) return;
+            if (!IsWelcomeVisible && !DocManager.Inst.ChangesSaved && !await AskIfSaveAndContinue()) return;
+            HideWelcome();
+            viewModel.NewProject(creation);
         }
 
         void OnMenuOpen(object sender, RoutedEventArgs args) => Open();
@@ -442,9 +442,9 @@ namespace OpenUtau.App.Views {
             viewModel.RefreshCacheSize();
         }
 
-        /// <summary>品牌按钮 = 应用菜单（MenuFlyout）：点开前刷新「最近打开 / 模板 / 缓存」列表。</summary>
         void OnAppMenuClicked(object? sender, RoutedEventArgs args) {
-            OnMainMenuOpened(sender!, args);
+            EditorMenu.Open();
+            FileMenu.Open();
         }
 
         void OnMenuOpenProjectLocation(object sender, RoutedEventArgs args) {
@@ -878,26 +878,35 @@ namespace OpenUtau.App.Views {
         private void SetChromeForView(ViewChrome chrome) {
             UpdateCaptionHeight();
             // ProjectTitle stays visible across workspace views; the selected view tab supplies context.
-            TransportGroup.IsVisible = chrome.ShowTransport;
-            ViewSwitcherGroup.IsVisible = chrome.ShowViewSwitcher;
-            TopRightCluster.IsVisible = chrome.ShowRightCluster;
-            ViewSwitcher.IsVisible = chrome.ShowViewSwitcher;
+            bool page = PreferencesHost.IsVisible || ToolWorkspaceHost.IsVisible;
+            WelcomeHost.Opacity = page ? 0 : 1;
+            WelcomeHost.IsEnabled = !page;
+            WelcomeHost.IsHitTestVisible = !page;
+            WorkspaceHeader.PageMode = page;
+            EditorToolsLayout.IsVisible = ShellStatusRow.IsVisible = !page;
+            TransportGroup.IsVisible = page || chrome.ShowTransport;
+            ViewSwitcherGroup.IsVisible = !page && chrome.ShowViewSwitcher;
+            TopRightCluster.IsVisible = page || chrome.ShowRightCluster;
+            WorkspaceUtilities.IsVisible = !page && chrome.ShowRightCluster;
+            TransportSurface.IsVisible = page || chrome.ShowTransport || chrome.ShowRightCluster;
+            ViewSwitcher.IsVisible = !page && chrome.ShowViewSwitcher;
             DetachViewButton.IsVisible = chrome.ShowDetachButton;
         }
 
         private void UpdateCaptionHeight() {
             // Welcome's 24 DIP top inset puts its 40 DIP search field at center Y=44.
-            // Other pages use a 56 DIP app bar with center Y=28.
+            // The shared 36 DIP title row starts at Y=16.
             Resources["Md3WorkspaceCaptionHeight"] = WelcomeHost.IsVisible &&
-                !PreferencesHost.IsVisible && !ToolWorkspaceHost.IsVisible ? 88d : 56d;
+                !PreferencesHost.IsVisible && !ToolWorkspaceHost.IsVisible ? 88d : 68d;
         }
 
         // ── S5 视图切换（工作台 / 钢琴卷帘 / 混音台）────────────────────────
         // 语义：工作台 = 工作区三列；卷帘 / 混音台 = 铺满整行的视图宿主（设计稿里两者都是整屏）。
-        // 切换 = 翻 IsVisible + 一次淡入 + 换顶栏 chrome；列宽与行高都不动 ⇒ 无布局抖动。
+        // 切换 = 翻 IsVisible + 换顶栏 chrome；列宽与行高都不动 ⇒ 无布局抖动。
 
         /// <summary>切到某个工作视图（卷帘 / 混音台的宿主控件由调用方保证已就绪）。</summary>
         private void SwitchToView(AppSurface view) {
+            if (PreferencesHost.IsVisible && !PreferencesHost.TryLeavePage()) return;
             HideToolWorkspace();
             FinishPartEdit();
             if (view != AppSurface.PianoRoll) pianoRoll?.CancelActiveInput();
@@ -905,11 +914,8 @@ namespace OpenUtau.App.Views {
             viewModel.ViewSwitcher.SwitchTo(view);   // 改变 → OnCurrentViewChanged
         }
 
-        /// <summary>视图变化后的副作用：淡入态、宿主控件就位、焦点、顶栏 chrome。</summary>
+        /// <summary>视图变化后的副作用：宿主控件就位、焦点、顶栏 chrome。</summary>
         private void OnCurrentViewChanged(AppSurface view) {
-            // 进入的视图淡入；离开的视图复位（下次再进来才有一次淡入）。工作台是三列，不做淡入。
-            SetShown(PianoRollContainer, view == AppSurface.PianoRoll);
-            SetShown(MixerContainer, view == AppSurface.Mixer);
             switch (view) {
                 case AppSurface.PianoRoll:
                     HostInView(PianoRollContainer, pianoRoll, pianoRollWindow != null);
@@ -1019,9 +1025,7 @@ namespace OpenUtau.App.Views {
             FinishPartEdit();
             pianoRoll?.CancelActiveInput();
             ++pianoRollOpenGeneration;
-            ++preferencesGeneration;
             if (PreferencesHost.IsVisible && PreferencesHost.DataContext is PreferencesViewModel active && !active.IsDisposed) {
-                SetShown(PreferencesHost, true);
                 SetChromeForView(ViewSwitcherPolicy.ChromeFor(AppSurface.Preferences));
                 return;
             }
@@ -1042,18 +1046,13 @@ namespace OpenUtau.App.Views {
             PreferencesHost.IsVisible = true;
             // 顶栏屏名切成「偏好设置」，并亮出「完成」按钮（顶栏在偏好视图之上，不被遮）
             SetChromeForView(ViewSwitcherPolicy.ChromeFor(AppSurface.Preferences));
-            SetShown(PreferencesHost, true);
         }
 
         /// <summary>退出偏好设置（淡出后隐藏）。</summary>
-        public async void HidePreferences() {
+        public void HidePreferences() {
             if (!PreferencesHost.IsVisible) {
                 return;
             }
-            SetShown(PreferencesHost, false);
-            int generation = ++preferencesGeneration;
-            await Task.Delay(TransitionMs);
-            if (generation != preferencesGeneration || shellDisposed) return;
             PreferencesHost.IsVisible = false;
             PreferencesHost.ReleaseSession();
             bool backToWelcome = WelcomeHost.IsVisible;
@@ -1215,6 +1214,11 @@ namespace OpenUtau.App.Views {
         }
 
         /// <summary>双击歌手卡片 → 新建轨道添加歌手。</summary>
+        private void ConvertSinger(object? sender, TappedEventArgs e) {
+            if (sender is Control {DataContext:SingerItem item} view)
+                OpenUtau.App.Controls.UTVConvertDialog.Menu(view,item.Singer,e);
+        }
+
         private void OnSingerDoubleTap(object? sender, TappedEventArgs e) {
             if (sender is Border { DataContext: SingerItem item }) {
                 viewModel.AddSingerTrack(item.Singer);
@@ -1256,11 +1260,16 @@ namespace OpenUtau.App.Views {
         }
 
         /// <summary>刷新歌手列表（重扫歌手库 → 通知侧栏刷新）。</summary>
-        private async void OnRefreshSingers(object? sender, RoutedEventArgs e) {
+        internal async void OnRefreshSingers(object? sender, RoutedEventArgs e) {
             LoadingWindow.BeginLoading(this);
-            await Task.Run(() => SingerManager.Inst.SearchAllSingers());
-            DocManager.Inst.ExecuteCmd(new SingersRefreshedNotification());
-            LoadingWindow.EndLoading();
+            try {
+                await Task.Run(() => SingerManager.Inst.SearchAllSingers());
+                DocManager.Inst.ExecuteCmd(new SingersRefreshedNotification());
+            } catch (Exception error) {
+                DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(error));
+            } finally {
+                LoadingWindow.EndLoading();
+            }
         }
 
         /// <summary>双击伴奏卡片 → 新建轨道添加音频。</summary>
@@ -1656,12 +1665,15 @@ namespace OpenUtau.App.Views {
         }
 
         /// <summary>退出应用（原 Alt+F4 分支，语义不变）。</summary>
-        internal void QuitApplication() {
-            (Application.Current?.ApplicationLifetime as IControlledApplicationLifetime)?.Shutdown();
-        }
+        internal void QuitApplication() => Close();
 
         void OnKeyDown(object sender, KeyEventArgs args) {
             if (ToolDialogHost.IsBlocking) return;
+            if (PreferencesHost.IsVisible && !OverlayLayer.IsVisible && args.Key == Key.Escape && !args.Handled) {
+                args.Handled = true;
+                PreferencesHost.TryLeavePage();
+                return;
+            }
             if (ToolWorkspaceHost.IsVisible) {
                 if (args.Key == Key.Escape) { HideToolWorkspace(); args.Handled = true; }
                 return;
@@ -1758,6 +1770,11 @@ namespace OpenUtau.App.Views {
                 }
                 return;
             }
+            var files = args.DataTransfer.TryGetFiles()?.Select(i => i.Path.LocalPath).ToArray() ?? Array.Empty<string>();
+            await OpenDroppedFiles(files, IsWelcomeVisible);
+        }
+
+        internal async Task OpenDroppedFiles(string[] files, bool fromWelcome) {
             string[] ProjectExts = { ".utv", ".ustxp", ".ustx", ".ust", ".vsqx", ".ufdata", ".musicxml", ".mid", ".midi", ".svp", ".sv2" };
             string[] ArchiveExts = { ".zip", ".rar", ".uar" };
             string[] AudioExts = { ".mp3", ".wav", ".ogg", ".flac" };
@@ -1769,7 +1786,6 @@ namespace OpenUtau.App.Views {
                 .Append(Core.Vogen.VogenSingerInstaller.FileExt)
                 .Append(PackageManager.OudepExt)
                 .ToArray();
-            var files = args.DataTransfer.TryGetFiles()?.Select(i => i.Path.LocalPath).ToArray() ?? new string[] { };
             if (files.Length == 0) {
                 return;
             }
@@ -1787,7 +1803,7 @@ namespace OpenUtau.App.Views {
                 var projectFiles = supportedFiles.Where(file => ProjectExts.Contains(Path.GetExtension(file).ToLowerInvariant())).ToArray();
                 if (projectFiles.Length > 0) {
                     try {
-                        bool open = IsWelcomeVisible;
+                        bool open = fromWelcome;
                         if (!open) {
                             var choice = await MessageBox.Show(this, ThemeManager.GetString("dialogs.drop.projects"),
                                 ThemeManager.GetString("dialogs.importtracks.caption"), MessageBox.MessageBoxButtons.YesNoCancel);
@@ -1952,7 +1968,30 @@ namespace OpenUtau.App.Views {
             DocManager.Inst.ExecuteCmd(new SetRangeSelectionNotification(left, right));
         }
 
-        public void PartsCanvasPointerPressed(object sender, PointerPressedEventArgs args) {
+        void OnArrangementTool(object? sender, RoutedEventArgs args) {
+            FinishPartEdit();
+            ArrangeSelect.Classes.Set("selected", sender == ArrangeSelect);
+            ArrangeDraw.Classes.Set("selected", sender == ArrangeDraw);
+            ArrangeSplit.Classes.Set("selected", sender == ArrangeSplit);
+        }
+
+        void OnArrangementSnap(object? sender, RoutedEventArgs args) {
+            if (sender is MenuItem { Tag: string tag } && int.TryParse(tag, out int div)) {
+                viewModel.TracksViewModel.SetArrangementSnap(div);
+            }
+        }
+
+        void OnArrangementZoom(object? sender, RoutedEventArgs args) {
+            var tracks = viewModel.TracksViewModel;
+            double factor = (sender as Button)?.Tag switch {
+                "in" => 1.25,
+                "out" => .8,
+                _ => ViewConstants.TickWidthDefault / tracks.TickWidth,
+            };
+            tracks.OnXZoomed(new Point(.5, 0), (factor - 1) / 2);
+        }
+
+        public async void PartsCanvasPointerPressed(object sender, PointerPressedEventArgs args) {
             var control = (Control)sender;
             var point = args.GetCurrentPoint(control);
             var hitControl = control.InputHitTest(point.Position);
@@ -1961,6 +2000,17 @@ namespace OpenUtau.App.Views {
             }
             if (point.Properties.IsLeftButtonPressed) {
                 if (args.KeyModifiers == cmdKey) {
+                    partEditState = new PartSelectionEditState(control, viewModel, SelectionBox);
+                    Cursor = ViewConstants.cursorCross;
+                } else if (ArrangeSplit.Classes.Contains("selected")) {
+                    args.Handled = true;
+                    if (hitControl is PartControl { part: UVoicePart voice }) {
+                        viewModel.TracksViewModel.PointToLineTick(point.Position, out int tick, out _);
+                        await SplitPart(voice, tick);
+                    }
+                    return;
+                } else if (hitControl == control && ArrangeSelect.Classes.Contains("selected")) {
+                    viewModel.TracksViewModel.DeselectParts();
                     partEditState = new PartSelectionEditState(control, viewModel, SelectionBox);
                     Cursor = ViewConstants.cursorCross;
                 } else if (hitControl == control) {
@@ -2102,6 +2152,7 @@ namespace OpenUtau.App.Views {
         }
 
         public async void PartsCanvasDoubleTapped(object sender, TappedEventArgs args) {
+            if (ArrangeSplit.Classes.Contains("selected")) return;
             if (sender is Canvas canvas && canvas.InputHitTest(args.GetPosition(canvas)) is
                 PartControl { part: UVoicePart part }) {
                 int tick = viewModel.TracksViewModel.PointToTick(args.GetPosition(canvas));
@@ -2610,8 +2661,8 @@ namespace OpenUtau.App.Views {
             DocManager.Inst.ExecuteCmd(new AddPartCommand(DocManager.Inst.Project, mergedPart));
             DocManager.Inst.EndUndoGroup();
         }
-        async Task SplitPart(UPart part) {
-            int tick = DocManager.Inst.playPosTick;
+        async Task SplitPart(UPart part, int? splitAt = null) {
+            int tick = splitAt ?? DocManager.Inst.playPosTick;
             if (part.position >= tick || part.End <= tick) return;
             if (part is not UVoicePart vp) return;
             var notesInTheWay = vp.notes.Where(n => (n.position < tick - vp.position) && (n.End > tick - vp.position));
@@ -2621,13 +2672,14 @@ namespace OpenUtau.App.Views {
                     ThemeManager.GetString("dialogs.splitpart.intheway"),
                     ThemeManager.GetString("dialogs.splitpart.caption"),
                     MessageBox.MessageBoxButtons.YesNo);
-                if (res == MessageBox.MessageBoxResult.No) { return; }
+                if (res != MessageBox.MessageBoxResult.Yes || !DocManager.Inst.Project.parts.Contains(vp)) return;
                 do {
                     tick = vp.position + notesInTheWay.Max(n => n.End);
                     notesInTheWay = vp.notes.Where(n => (n.position < tick - vp.position) && (n.End > tick - vp.position));
                 } while (notesInTheWay.Any());
             }
 
+            if (tick >= vp.End) return;
             static SortedSet<UNote> GetNotes(IEnumerable<UNote> notes, int relTick, bool after) => after
                 ? [.. notes.Where(n => n.position >= relTick).Select(n => { var m = n.Clone(); m.position -= relTick; return m; })]
                 : [.. notes.Where(n => n.position < relTick).Select(n => n.Clone())];
@@ -2767,6 +2819,11 @@ namespace OpenUtau.App.Views {
         }
 
         public void WindowClosing(object? sender, WindowClosingEventArgs e) {
+            if (!forceClose && (exitPending || ToolDialogHost.HasDialogs)) {
+                e.Cancel = true;
+                if (!exitPending) ToolDialogHost.CloseTop();
+                return;
+            }
             if (forceClose || DocManager.Inst.ChangesSaved) {
                 if (Preferences.Default.ClearCacheOnQuit) {
                     Log.Information("Clearing cache...");
@@ -2784,8 +2841,10 @@ namespace OpenUtau.App.Views {
                 return;
             }
             e.Cancel = true;
+            exitPending = true;
             AskIfSaveAndContinue().ContinueWith(t => {
-                if (!t.Result) {
+                exitPending = false;
+                if (!t.IsCompletedSuccessfully || !t.Result) {
                     return;
                 }
                 // 分离窗口的收尾统一在 ShutdownDetachedViews（forceClose 分支）里做
@@ -2838,7 +2897,6 @@ namespace OpenUtau.App.Views {
             if (shellDisposed) return;
             shellDisposed = true;
             FinishPartEdit();
-            ++preferencesGeneration;
             ++pianoRollOpenGeneration;
             timer.Stop();
             autosaveTimer.Stop();
@@ -2851,10 +2909,6 @@ namespace OpenUtau.App.Views {
         }
 
         // ── In-window modal overlay host ─────────────────────────
-        // Shows arbitrary content (exit-save confirm, Preferences, Updater)
-        // inside a rounded card, instead of a separate window.
-        private TaskCompletionSource<MessageBox.MessageBoxResult>? overlayTcs;
-
         private void ShowOverlayContent(Control content, bool closable = true, double sizeFraction = 0, string? headerTitle = null) {
             FinishPartEdit();
             OverlayContent.Content = content;
@@ -2870,11 +2924,7 @@ namespace OpenUtau.App.Views {
             }
             UpdateOverlayCardSize();
             OverlayLayer.IsVisible = true;
-            overlayGeneration++;
-            // 覆盖层：主内容模糊 + 卡片弹出（.md3-pop）+ 遮罩淡入（.md3-fade）
             ToolDialogHost.SetExternalModalVisible(true);
-            SetShown(OverlayCard, true);
-            SetShown(OverlayBackdrop, true);
         }
 
         internal void CloseOverlay() {
@@ -2884,31 +2934,13 @@ namespace OpenUtau.App.Views {
             if (OverlayContent.Content is UpdaterDialog updater) {
                 updater.OnClosed();
             }
-            overlayTcs?.TrySetResult(MessageBox.MessageBoxResult.Cancel);
-            overlayTcs = null;
-            // 卡片退场后再真正隐藏（代际号防止退场途中又开了新覆盖层被误关）
-            int generation = ++overlayGeneration;
-            // 过渡由样式层（Transitions）插值：先切 shown=false，等过渡走完再真正隐藏
-            SetShown(OverlayCard, false);
-            SetShown(OverlayBackdrop, false);
-            if (TransitionMs == 0) {
-                HideOverlayNow();
-                return;
-            }
-            DispatcherTimer.RunOnce(() => {
-                if (generation == overlayGeneration) {
-                    HideOverlayNow();
-                }
-            }, TimeSpan.FromMilliseconds(TransitionMs), DispatcherPriority.Background);
+            HideOverlayNow();
         }
 
         private void HideOverlayNow() {
             OverlayLayer.IsVisible = false;
             ToolDialogHost.SetExternalModalVisible(false);
             OverlayContent.Content = null;
-            // 复位过渡状态：下次打开时重新播放弹入（元素此刻不可见，复位不会造成闪烁）
-            SetShown(OverlayCard, false);
-            SetShown(OverlayBackdrop, false);
         }
 
         private void OnOverlayCloseClicked(object? sender, RoutedEventArgs e) {
@@ -2916,7 +2948,6 @@ namespace OpenUtau.App.Views {
         }
 
         private double overlaySizeFraction;
-        private int overlayGeneration;
 
         private void OnWindowSizeChanged(object? sender, SizeChangedEventArgs e) {
             if (OverlayLayer.IsVisible) {
@@ -2940,70 +2971,15 @@ namespace OpenUtau.App.Views {
             }
         }
 
-        private Task<MessageBox.MessageBoxResult> ShowExitConfirmOverlayAsync() {
-            var title = new TextBlock {
-                Text = ThemeManager.GetString("dialogs.exitsave.caption"),
-                FontSize = 15,
-                FontWeight = FontWeight.SemiBold,
-            };
-            var message = new TextBlock {
-                Text = ThemeManager.GetString("dialogs.exitsave.message"),
-                TextWrapping = TextWrapping.Wrap,
-                FontSize = 13,
-                Opacity = 0.85,
-                LineHeight = 20,
-                MaxWidth = 400,
-            };
-            var buttons = new StackPanel {
-                Classes = { "dialogActions" },
-                Margin = new Thickness(0, 12, 0, 0),
-            };
-
-            void AddButton(string caption, MessageBox.MessageBoxResult result, string role) {
-                var btn = new Button { Content = caption, Classes = { "dialogAction", role } };
-                btn.Click += (_, _) => CompleteOverlay(result);
-                buttons.Children.Add(btn);
-            }
-
-            AddButton(ThemeManager.GetString("button.cancel"), MessageBox.MessageBoxResult.Cancel, "text");
-            AddButton(ThemeManager.GetString("button.no"), MessageBox.MessageBoxResult.No, "tonal");
-            AddButton(ThemeManager.GetString("button.yes"), MessageBox.MessageBoxResult.Yes, "primary");
-
-            // 内容自适应卡片（不写死 20% 窗口比例——窗口缩放时自动重排）
-            var panel = new StackPanel {
-                Spacing = 14,
-                Margin = new Thickness(28, 24),
-            };
-            panel.Children.Add(title);
-            panel.Children.Add(message);
-            panel.Children.Add(buttons);
-
-            overlayTcs = new TaskCompletionSource<MessageBox.MessageBoxResult>();
-            ShowOverlayContent(panel, closable: false, sizeFraction: 0);
-            return overlayTcs.Task;
-        }
-
-        private void CompleteOverlay(MessageBox.MessageBoxResult result) {
-            if (!OverlayLayer.IsVisible) {
-                return;
-            }
-            OverlayLayer.IsVisible = false;
-            ToolDialogHost.SetExternalModalVisible(false);
-            OverlayContent.Content = null;
-            overlayTcs?.TrySetResult(result);
-            overlayTcs = null;
-        }
-
-        private void OnOverlayBackdropPressed(object? sender, PointerPressedEventArgs e) {
-            // Only the exit-save confirm is dismissed by clicking the backdrop.
-            // Hosted dialogs (Preferences/Updater) close via their own buttons.
-            if (OverlayContent.Content is StackPanel) {
-                CompleteOverlay(MessageBox.MessageBoxResult.Cancel);
-            }
+        private async Task<MessageBox.MessageBoxResult> ShowExitConfirmOverlayAsync() {
+            var dialog = new ExitConfirmDialog();
+            await dialog.ShowDialog(this);
+            return dialog.Result;
         }
 
         public void OnNext(UCommand cmd, bool isUndo) {
             if (cmd is LoadProjectNotification) {
+                if (PreferencesHost.IsVisible) PreferencesHost.TryLeavePage();
                 ResetProjectTools();
                 FinishPartEdit();
             } else if (cmd is ErrorMessageNotification notif) {

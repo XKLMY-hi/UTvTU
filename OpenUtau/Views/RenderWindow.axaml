@@ -8,13 +8,14 @@
     <StyleInclude Source="/Styles/RenderWorkspace.axaml"/>
   </controls:WorkspaceToolView.Styles>
   <Grid RowDefinitions="Auto,*,Auto" HorizontalAlignment="Stretch">
-    <controls:WorkspacePageHeader Name="ExportHeader" Grid.Row="0" Margin="24,24,24,20" MaxWidth="1120"
-                                  Heading="{DynamicResource render.page.title}" Description="{DynamicResource render.page.subtitle}"
-                                  ShapeKind="Cookie7" Icon="{StaticResource icon-download}"/>
+    <StackPanel Margin="16,14,16,12" Spacing="4">
+      <TextBlock FontSize="18" FontWeight="SemiBold" Text="{DynamicResource render.page.title}"/>
+      <TextBlock Classes="renderHint" Text="{DynamicResource render.page.subtitle}" TextWrapping="Wrap"/>
+    </StackPanel>
     <!-- One constrained viewport scrolls all settings; job actions stay visible. -->
     <ScrollViewer Name="ExportScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-      <StackPanel Name="InputPanel" Margin="24,0,24,20" Spacing="16" MaxWidth="1120">
-        <controls:AdaptiveColumns Name="ExportColumns">
+      <StackPanel Name="InputPanel" Margin="12,0,12,12" Spacing="12">
+        <Grid Name="ExportColumns" ColumnDefinitions="340,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
           <StackPanel Spacing="16">
             <Border Name="DestinationCard" Classes="renderCard">
               <StackPanel>
@@ -85,7 +86,7 @@
         </StackPanel>
             </Border>
           </StackPanel>
-          <StackPanel Spacing="16">
+          <StackPanel Name="JobColumn" Grid.Column="1" Spacing="12">
             <Border Name="TracksCard" Classes="renderCard">
           <StackPanel Spacing="{DynamicResource Md3Spacing2}">
             <TextBlock Classes="renderSectionTitle" Text="{DynamicResource render.tracks}"/>
@@ -123,16 +124,16 @@
             </StackPanel>
           </StackPanel>
             </Border>
+            <Border Name="SummaryCard" Classes="renderCard">
+            <StackPanel Spacing="10">
+              <TextBlock Classes="renderSectionTitle" Text="{DynamicResource render.section.summary}"/>
+              <Border Background="Transparent">
+                <TextBlock Name="OutputSummaryText" Classes="renderSummary" Text="{DynamicResource render.summary.placeholder}"/>
+              </Border>
+            </StackPanel>
+            </Border>
           </StackPanel>
-        </controls:AdaptiveColumns>
-        <Border Name="SummaryCard" Classes="renderCard">
-        <StackPanel Spacing="10">
-          <TextBlock Classes="renderSectionTitle" Text="{DynamicResource render.section.summary}"/>
-          <Border Background="Transparent">
-            <TextBlock Name="OutputSummaryText" Classes="renderSummary" Text="{DynamicResource render.summary.placeholder}"/>
-          </Border>
-        </StackPanel>
-        </Border>
+        </Grid>
       </StackPanel>
     </ScrollViewer>
     <Border Grid.Row="2" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource md3.outline-variant}"

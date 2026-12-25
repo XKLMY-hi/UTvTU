@@ -53,6 +53,7 @@
   </PropertyGroup>
   <ItemGroup>
     <AvaloniaResource Include="Assets\**" />
+    <None Update="NEXT-Preview.cmd" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
     <None Include="..\README.md" CopyToOutputDirectory="PreserveNewest" Link="README.md"/>
     <None Include="..\licenses\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Link="Licenses/%(Filename)%(Extension)"/>
     <None Include="..\OpenUtau.Core\Classic\Hifisampler\LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Link="Licenses/hifisampler-LICENSE.txt"/>
@@ -82,6 +83,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\OpenUtau.Core\OpenUtau.Core.csproj" />
+    <ProjectReference Include="..\UTvTU.Next\UTvTU.Next.csproj" />
     <ProjectReference Include="..\OpenUtau.Plugin.Builtin\OpenUtau.Plugin.Builtin.csproj" />
   </ItemGroup>
   <Target Name="CopyVstProbe" AfterTargets="Build" Condition="'$(OS)' == 'Windows_NT'">

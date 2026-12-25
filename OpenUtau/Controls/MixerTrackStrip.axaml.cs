@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 using OpenUtau.App.ViewModels;
 using OpenUtau.Core;
 using OpenUtau.Core.Ustx;
@@ -65,7 +66,14 @@ namespace OpenUtau.App.Controls {
             }
         }
 
-        public int TrackIndex { get; set; } = -1;
+        public int TrackIndex {
+            get => trackIndex;
+            set {
+                trackIndex = value;
+                ChannelNumber.Text = value < 0 ? "" : (value + 1).ToString("00");
+            }
+        }
+        private int trackIndex = -1;
 
         /// <summary>是否被选中（选中后通道名 / dB / 手柄三处同亮 primary）。</summary>
         public bool IsSelected {
@@ -77,6 +85,7 @@ namespace OpenUtau.App.Controls {
                 isSelected = value;
                 StripCard.Classes.Set("selected", value);
                 VolumeField.Classes.Set("selected", value);
+                BindReadout(value);
             }
         }
 
@@ -106,8 +115,14 @@ namespace OpenUtau.App.Controls {
             }
         }
 
+        void BindReadout(bool selected) {
+            VolumeField.Readout[!TextBlock.ForegroundProperty] = new DynamicResourceExtension(
+                selected ? "Next.ChannelAccent" : "Next.StudioText");
+        }
+
         public MixerTrackStrip() {
             InitializeComponent();
+            BindReadout(false);
             FaderBox.Handle = FaderHandle;
             FaderBox.SizeChanged += (_, _) => MixerFaderVisual.Arrange(FaderBox);
             FaderBox.GestureStarted += (_, _) => _vm?.Edits.BeginGesture();
@@ -199,8 +214,13 @@ namespace OpenUtau.App.Controls {
         }
 
         public void OnNext(UCommand cmd, bool isUndo) {
-            if (subscribed && cmd is TrackMixChangedNotification mix && track != null &&
-                mix.Tracks.Contains(track)) {
+            if (!subscribed || track == null) return;
+            if (cmd is VstSlotChangedNotification slot && slot.TrackNo == track.TrackNo) {
+                var target = track;
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => {
+                    if (subscribed && ReferenceEquals(target, track)) LoadTrackData();
+                });
+            } else if (cmd is TrackMixChangedNotification mix && mix.Tracks.Contains(track)) {
                 LoadTrackData();
             }
         }
@@ -212,11 +232,28 @@ namespace OpenUtau.App.Controls {
                 return;
             }
             _vm.Refresh();
-            EffectsButton.Content = $"FX · {TrackEffectRack.Read(track).Count}";
+            var effects = TrackEffectRack.Read(track);
+            Button[] slots = { EffectsButton, Insert2, Insert3 };
+            for (int i = 0; i < slots.Length; i++) {
+                var entry = i < effects.Count ? effects[i] : null;
+                string label = entry?.Kind switch {
+                    TrackEffectKind.Vst => track.VstSlots[entry.VstSlot].DisplayName,
+                    TrackEffectKind.Eq => "EQ",
+                    null => i == effects.Count ? "+" : "",
+                    _ => entry.Kind.ToString(),
+                };
+                if (i == 2 && effects.Count > 3) label = $"+ {effects.Count - 2} FX";
+                slots[i].Content = new TextBlock { Text = label, FontSize = 10,
+                    TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis };
+                slots[i].Opacity = entry == null || TrackEffectRack.IsPowered(track, entry) ? 1 : .55;
+                ToolTip.SetTip(slots[i], entry == null ? ThemeManager.GetString("rack.open") : label);
+            }
             TrackNameLabel.Text = _vm.TrackName;
-            var accent = _vm.TrackColor;
-            AccentBar.Background = accent;
-            MeterFill.Background = accent;
+            if (OpenUtau.Core.Util.Preferences.Default.UseTrackColor) {
+                AccentBar.Background = _vm.TrackColor;
+            } else {
+                AccentBar[!Border.BackgroundProperty] = new DynamicResourceExtension("Next.ChannelAccent");
+            }
             UpdateMuteSoloButtons();
             panValue = Math.Clamp(_vm.Pan, -100, 100);
             UpdatePanValueDisplay();
@@ -228,9 +265,15 @@ namespace OpenUtau.App.Controls {
         /// <summary>EQ 曲线屏跟随轨道 MixFx（内置效果编辑器是实时写模型的，故由电平定时器定期刷新）。</summary>
         public void RefreshEq() => UpdateFxCurve();
 
+        internal event Action<int>? SlotClicked;
+
         void OnOpenEffects(object? sender, RoutedEventArgs e) {
             if (track == null) return;
             Selected?.Invoke(this, EventArgs.Empty);
+            if (SlotClicked != null) {
+                SlotClicked(sender == Insert2 ? 1 : sender == Insert3 ? 2 : 0);
+                return;
+            }
             var owner = TopLevel.GetTopLevel(this) as Window;
             Views.TrackEffectRack.Open(owner, track);
         }
@@ -268,6 +311,7 @@ namespace OpenUtau.App.Controls {
         // ── 声像行（R2：行 + 拖拽/滚轮/键盘改值）───────────────
 
         private void UpdatePanValueDisplay() {
+            PanPointer.RenderTransform = new Avalonia.Media.RotateTransform(panValue * 1.35);
             PanValueLabel.Text = MixerTrackStripViewModel.FormatPan(panValue);
         }
 

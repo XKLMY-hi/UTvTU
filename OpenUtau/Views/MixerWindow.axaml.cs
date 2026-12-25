@@ -20,7 +20,10 @@ public partial class MixerWindow : WindowEx
     /// <summary>用户关闭分离窗口时的回调：宿主把控件放回视图区（控件继续存活）。</summary>
     public Action? ReturnToHost { get; set; }
 
-    public MixerWindow() { InitializeComponent(); }
+    public MixerWindow() {
+        InitializeComponent();
+        OpenUtau.Theming.WorkspaceTheme.Attach(this, MixerContainer);
+    }
 
     public MixerWindow(MixerControl mixerControl) : this()
     {

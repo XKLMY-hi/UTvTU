@@ -229,6 +229,8 @@ namespace OpenUtau.App.ViewModels {
         public string EffectId { get; internal set; } = string.Empty;
         public UTrack? OwnerTrack => Target?.Track;
         public bool IsBuiltIn => Kind == FxChainItemKind.BuiltIn;
+        // 只有内置效果器提供内嵌参数编辑器。VST 由插件自己的窗口承载。
+        public FxChainRowViewModel? InlineEditorRow => IsBuiltIn ? this : null;
         [Reactive] public string Status { get; set; } = string.Empty;
         /// <summary>行强调色角色（画布只取色池）。</summary>
         public Md3Role Accent => BuiltIn?.Accent ?? Md3Role.Primary;
@@ -474,6 +476,7 @@ namespace OpenUtau.App.ViewModels {
                 row.IsMuted = !row.IsPowered;
                 row.CanReorder = entries.Count > 1;
                 if (builtIn != null) {
+                    row.Name = ThemeManager.GetString(builtIn.NameKey);
                     row.Detail = builtIn.GetPreset(entry.Settings ?? new UMixFx());
                 } else {
                     var slot = track!.VstSlots[entry.VstSlot];

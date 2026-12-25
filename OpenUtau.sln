@@ -42,6 +42,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UTvTU.Setup.Tests", "instal
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UTvTU.Setup.Packager", "installer\UTvTU.Setup.Packager\UTvTU.Setup.Packager.csproj", "{CC3FE790-178C-4BEB-9B8D-055E4FDD1354}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UTvTU.Next", "UTvTU.Next\UTvTU.Next.csproj", "{A36F1E82-7CE5-47EA-8BE2-19BCC08760A2}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -184,6 +186,18 @@ Global
 		{CC3FE790-178C-4BEB-9B8D-055E4FDD1354}.Release|x64.Build.0 = Release|Any CPU
 		{CC3FE790-178C-4BEB-9B8D-055E4FDD1354}.Release|x86.ActiveCfg = Release|Any CPU
 		{CC3FE790-178C-4BEB-9B8D-055E4FDD1354}.Release|x86.Build.0 = Release|Any CPU
+		{A36F1E82-7CE5-47EA-8BE2-19BCC08760A2}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A36F1E82-7CE5-47EA-8BE2-19BCC08760A2}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A36F1E82-7CE5-47EA-8BE2-19BCC08760A2}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{A36F1E82-7CE5-47EA-8BE2-19BCC08760A2}.Debug|x64.Build.0 = Debug|Any CPU
+		{A36F1E82-7CE5-47EA-8BE2-19BCC08760A2}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{A36F1E82-7CE5-47EA-8BE2-19BCC08760A2}.Debug|x86.Build.0 = Debug|Any CPU
+		{A36F1E82-7CE5-47EA-8BE2-19BCC08760A2}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A36F1E82-7CE5-47EA-8BE2-19BCC08760A2}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A36F1E82-7CE5-47EA-8BE2-19BCC08760A2}.Release|x64.ActiveCfg = Release|Any CPU
+		{A36F1E82-7CE5-47EA-8BE2-19BCC08760A2}.Release|x64.Build.0 = Release|Any CPU
+		{A36F1E82-7CE5-47EA-8BE2-19BCC08760A2}.Release|x86.ActiveCfg = Release|Any CPU
+		{A36F1E82-7CE5-47EA-8BE2-19BCC08760A2}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

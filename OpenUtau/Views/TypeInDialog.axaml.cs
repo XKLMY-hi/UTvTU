@@ -8,6 +8,8 @@ namespace OpenUtau.App.Views {
     public partial class TypeInDialog : WorkspaceToolView {
         public Action<string>? onFinish;
 
+        void Dismiss(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => Close();
+
         public TypeInDialog() {
             InitializeComponent();
             Width = 360;

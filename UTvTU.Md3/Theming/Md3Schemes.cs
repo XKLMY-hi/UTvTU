@@ -130,6 +130,7 @@ namespace OpenUtau.Core.Theming {
 
     /// <summary>一次配色结果的完整角色值（颜色池的数据层）。</summary>
     public sealed class Md3SchemeColors {
+        public const uint DefaultSeed = 0xFFAEBFCC;
         private readonly uint[] values = new uint[Md3Roles.Count];
 
         public uint Seed { get; }

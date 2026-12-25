@@ -165,12 +165,74 @@ namespace OpenUtau.Test.App {
             Assert.Empty(Track.EffectRack!); Assert.False(model.Edits!.IsCurrent);
         }
         [AvaloniaFact]
+        public void EmptyMixerRackDoesNotCreateAnEditor() {
+            var mixer = new MixerControl();
+            var window = Host(mixer, 1200, 760);
+            try {
+                var rack = mixer.MixerRackPanel;
+                Assert.Empty(rack.ViewModel.Rows);
+                Assert.True(rack.EmptyChain.IsEffectivelyVisible);
+                Assert.False(rack.RackScroll.IsVisible);
+                Assert.Empty(Cards(rack));
+                Assert.True(rack.AddButton.IsEnabled);
+            } finally { window.Close(); mixer.Shutdown(); }
+        }
+
+        [AvaloniaFact]
+        public void MixerVstUsesOneFullWidthRowWithAWorkingEditorButton() {
+            Track.VstSlots.Add(new(0) { PluginUid = "rack:test:missing", StateData = new byte[] { 4, 5 } });
+            var mixer = new MixerControl();
+            var launcher = new Launcher();
+            mixer.MixerRackPanel.ViewModel.Launcher = launcher;
+            var window = Host(mixer, 1200, 760);
+            try {
+                var rack = mixer.MixerRackPanel;
+                Assert.Empty(Cards(rack));
+                var item = Assert.Single(rack.GetVisualDescendants().OfType<ListBoxItem>());
+                Assert.Equal(47, item.Bounds.Height);
+                Assert.True(item.Bounds.Width > 300);
+                Button Action(string name) => item.GetVisualDescendants().OfType<Button>().Single(b => b.Name == name);
+                var power = Action("SlotPower");
+                Assert.NotNull(Assert.IsType<Avalonia.Controls.Shapes.Path>(power.Content).Data);
+                Assert.Equal(28, power.Bounds.Height);
+                var open = Action("OpenPlugin");
+                Assert.True(open.IsEffectivelyVisible);
+                Assert.Equal(28, open.Bounds.Height);
+                Assert.True(open.Bounds.Right <= Action("SlotMenu").Bounds.Left);
+                open.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.Equal(1, launcher.VstCalls);
+                Assert.Equal(0, launcher.Slot);
+                Assert.Equal(new byte[] { 4, 5 }, Track.VstSlots[0].StateData);
+            } finally { window.Close(); mixer.Shutdown(); }
+        }
+
+        [AvaloniaFact]
         public void MixerDevotesOnlyTwoColumnsToChannelsAndMaster() {
-            var mixer = new MixerControl(); var window = Host(mixer, 800, 450);
+            Track.MixFx = new UMixFx { Enabled = true };
+            var mixer = new MixerControl(); var window = Host(mixer, 1200, 760);
             try {
                 var body = mixer.GetVisualDescendants().OfType<Grid>().First(g => g.Name == "MixerBody");
                 Assert.Equal(2, body.ColumnDefinitions.Count);
-                Assert.Empty(mixer.GetVisualDescendants().OfType<FxChainPanel>());
+                var rack = Assert.Single(mixer.GetVisualDescendants().OfType<FxChainPanel>());
+                Assert.Same(Track, rack.Track);
+                Assert.Equal(3, rack.ViewModel.Rows.Count);
+                Assert.All(rack.ViewModel.Rows, row => Assert.False(string.IsNullOrWhiteSpace(row.Name)));
+                Assert.Single(Cards(rack));
+                var strip = Assert.Single(mixer.GetVisualDescendants().OfType<MixerTrackStrip>());
+                Assert.Equal("EQ", ((TextBlock)strip.EffectsButton.Content!).Text);
+                Assert.Equal("Compressor", ((TextBlock)strip.Insert2.Content!).Text);
+                var list = rack.GetVisualDescendants().OfType<ListBox>().Single(x => x.Name == "EffectList");
+                list.SelectedIndex = 1;
+                Pump();
+                Assert.Same(rack.ViewModel.Rows[1], Assert.Single(Cards(rack)).DataContext);
+                Assert.Equal(mixer.MasterStripControl.FaderBox.Bounds.Height, strip.FaderBox.Bounds.Height, 1);
+                Assert.Equal(4, mixer.MasterScroll.Bounds.Left - strip.Bounds.Width, 1);
+                window.Width = 560;
+                Pump();
+                window.UpdateLayout();
+                Assert.False(mixer.RackHost.IsVisible);
+                Assert.True(mixer.ChainToggleBtn.IsEffectivelyVisible);
+                Assert.Equal(96, mixer.MasterStripControl.Bounds.Width);
                 Assert.Single(mixer.GetVisualDescendants().OfType<Button>().Where(b => b.Name == "EffectsButton"));
             } finally { window.Close(); mixer.Shutdown(); }
         }

@@ -4,24 +4,33 @@
        classes are deliberately absent: their application-level setters would override themes. -->
   <Styles.Resources>
     <ControlTheme x:Key="TrackHeaderTextButtonTheme" TargetType="Button" BasedOn="{StaticResource DawTextButtonTheme}">
-      <Setter Property="Foreground" Value="{DynamicResource md3.on-surface}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
       <Setter Property="HorizontalContentAlignment" Value="Left"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
-      <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeExtraSmall}"/>
+      <Setter Property="CornerRadius" Value="5"/>
     </ControlTheme>
     <ControlTheme x:Key="TrackHeaderActionTheme" TargetType="Button" BasedOn="{StaticResource DawButtonTheme}">
-      <Setter Property="Background" Value="{DynamicResource md3.surface-container-high}"/>
-      <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeExtraSmall}"/>
+      <Setter Property="Background" Value="{DynamicResource Next.TrackButton}"/>
+      <Setter Property="CornerRadius" Value="5"/>
     </ControlTheme>
     <ControlTheme x:Key="TrackHeaderEffectsTheme" TargetType="Button" BasedOn="{StaticResource DawTextButtonTheme}">
-      <Setter Property="Background" Value="{DynamicResource md3.surface-container-high}"/>
-      <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeExtraSmall}"/>
+      <Setter Property="Background" Value="{DynamicResource Next.TrackButton}"/>
+      <Setter Property="CornerRadius" Value="5"/>
       <Style Selector="^.fxOn">
-        <Setter Property="Background" Value="{DynamicResource md3.secondary-container}"/>
-        <Setter Property="Foreground" Value="{DynamicResource md3.on-secondary-container}"/>
+        <Setter Property="Background" Value="{DynamicResource Next.Primary}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Next.OnPrimary}"/>
       </Style>
     </ControlTheme>
-    <ControlTheme x:Key="TrackHeaderToggleTheme" TargetType="ToggleButton" BasedOn="{StaticResource DawMixToggleTheme}"/>
+    <ControlTheme x:Key="TrackHeaderToggleTheme" TargetType="ToggleButton" BasedOn="{StaticResource DawMixToggleTheme}">
+      <Setter Property="CornerRadius" Value="5"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Background" Value="{DynamicResource Next.TrackButton}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.Ink}"/>
+      <Style Selector="^:checked">
+        <Setter Property="Background" Value="{DynamicResource Next.Primary}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Next.OnPrimary}"/>
+      </Style>
+    </ControlTheme>
 
     <ControlTheme x:Key="TrackHeaderFaderTheme" TargetType="Slider">
       <Setter Property="Focusable" Value="True"/>
@@ -85,4 +94,10 @@
       </Style>
     </ControlTheme>
   </Styles.Resources>
+  <Style Selector="Border#MainCard">
+    <Setter Property="Background" Value="{DynamicResource Next.TrackHeader}"/>
+  </Style>
+  <Style Selector="Border#MainCard.selected">
+    <Setter Property="Background" Value="{DynamicResource Next.TrackSelected}"/>
+  </Style>
 </Styles>

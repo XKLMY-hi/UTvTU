@@ -33,6 +33,7 @@ namespace OpenUtau.App.Controls {
 
         public NotePropertiesControl() {
             InitializeComponent();
+            InspectorScroll.AddHandler(PointerWheelChangedEvent, ScrollInspector, RoutingStrategies.Tunnel);
             DataContext = ViewModel = new NotePropertiesViewModel();
 
             foreach (var box in this.GetLogicalDescendants().OfType<TextBox>()) {
@@ -132,6 +133,20 @@ namespace OpenUtau.App.Controls {
             try {
             ViewModel.LoadPart(part);
             ExpressionsPanel.Children.Clear();
+            bool utv=ViewModel.Expressions.Exists(x=>x.abbr=="uvs");
+            if (ExpressionGroup.Parent is StackPanel groups) {
+                int destination=utv?1:groups.Children.Count-1;
+                if (groups.Children.IndexOf(ExpressionGroup)!=destination) {
+                    groups.Children.Remove(ExpressionGroup);
+                    groups.Children.Insert(destination,ExpressionGroup);
+                }
+            }
+            if (utv) {
+                ExpressionGroup.IsExpanded=true;
+                ExpressionsPanel.Children.Add(new TextBlock { Text="UTVocal  ·  2.1", FontWeight=Avalonia.Media.FontWeight.Bold });
+                ExpressionsPanel.Children.Add(new TextBlock { Text=ThemeManager.GetString("utvocal.mark"),
+                    TextWrapping=Avalonia.Media.TextWrapping.Wrap, FontSize=11, Opacity=0.75, Margin=new Avalonia.Thickness(0,3,0,8) });
+            }
             foreach (NotePropertyExpViewModel expVM in ViewModel.Expressions) {
                 var control = new NotePropertyExpression() { DataContext = expVM };
                 ExpressionsPanel.Children.Add(control);
@@ -263,6 +278,17 @@ namespace OpenUtau.App.Controls {
             ApplySliderStep(slider, value);
             args.Handled = true;
         }
+        // 普通滚轮在整块属性区滚动，Shift+滚轮保留参数微调。
+        void ScrollInspector(object? sender, PointerWheelEventArgs args) {
+            if (args.KeyModifiers != KeyModifiers.None || args.Delta.Y == 0) {
+                return;
+            }
+            var scroll = InspectorScroll;
+            double max = Math.Max(0, scroll.Extent.Height - scroll.Viewport.Height);
+            scroll.Offset = new Vector(0, Math.Clamp(scroll.Offset.Y - args.Delta.Y * 48, 0, max));
+            args.Handled = true;
+        }
+
         void SliderWheel(object? sender, PointerWheelEventArgs args) {
             if (sender is not Slider slider || slider.Tag is not string || (args.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Alt | KeyModifiers.Meta)) != 0) return;
             double step = slider.TickFrequency > 0 ? slider.TickFrequency : 1;
@@ -357,7 +383,8 @@ namespace OpenUtau.App.Controls {
             } else if (cmd is TrackCommand) {
                 if (cmd is RemoveTrackCommand removeTrack && ViewModel.Part != null && removeTrack.removedParts.Contains(ViewModel.Part)) {
                     LoadPart(null);
-                } else if (cmd is TrackChangeRenderSettingCommand changeRenderer && ViewModel.Part != null && changeRenderer.track.TrackNo == ViewModel.Part.trackNo) {
+                } else if (cmd is TrackCommand change && (cmd is TrackChangeRenderSettingCommand or TrackChangeSingerCommand)
+                        && ViewModel.Part != null && change.track.TrackNo == ViewModel.Part.trackNo) {
                     LoadPart(ViewModel.Part);
                 }
             } else if (cmd is ConfigureExpressionsCommand && ViewModel.Part != null) {

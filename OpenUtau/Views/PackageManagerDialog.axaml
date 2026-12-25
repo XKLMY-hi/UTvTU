@@ -21,10 +21,10 @@
             <TextBlock Classes="resourceSectionTitle" Text="{DynamicResource workspace.packages.catalog}"/>
             <TextBlock Classes="toolHint" Text="{DynamicResource workspace.packages.catalog.hint}" TextWrapping="Wrap"/>
           </StackPanel>
-          <Border Grid.Column="1" Background="{DynamicResource md3.secondary-container}" CornerRadius="{DynamicResource Md3ShapeFull}" Padding="12,6" VerticalAlignment="Top">
+          <Border Grid.Column="1" Background="{DynamicResource Next.StudioTab}" CornerRadius="7" Padding="12,6" VerticalAlignment="Top">
             <StackPanel Orientation="Horizontal" Spacing="6">
-              <TextBlock Text="{Binding MatchCount}" Foreground="{DynamicResource md3.on-secondary-container}"/>
-              <TextBlock Text="{DynamicResource workspace.packages.count}" Foreground="{DynamicResource md3.on-secondary-container}"/>
+              <TextBlock Text="{Binding MatchCount}" Foreground="{DynamicResource Next.StudioText}"/>
+              <TextBlock Text="{DynamicResource workspace.packages.count}" Foreground="{DynamicResource Next.StudioText}"/>
             </StackPanel>
           </Border>
         </Grid>
@@ -53,8 +53,8 @@
               <DataTemplate>
                 <Grid ColumnDefinitions="36,12,*" Margin="0,4">
                   <Grid Width="36" Height="36" VerticalAlignment="Center">
-                    <controls:MaterialShape Kind="Square" Width="36" Height="36" Fill="{DynamicResource md3.secondary-container}"/>
-                    <controls:DawIcon Data="{StaticResource icon-package}" Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center" Fill="{DynamicResource md3.on-secondary-container}"/>
+                    <Border CornerRadius="7" Width="36" Height="36" Background="{DynamicResource Next.StudioTab}"/>
+                    <controls:DawIcon Data="{StaticResource icon-package}" Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center" Fill="{DynamicResource Next.StudioText}"/>
                   </Grid>
                   <TextBlock Grid.Column="2" Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="Medium" VerticalAlignment="Center"/>
                 </Grid>
@@ -78,8 +78,8 @@
       </DataGrid>
         <StackPanel IsVisible="{Binding NoMatches}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" Margin="24" MaxWidth="360">
           <Grid Width="64" Height="64" HorizontalAlignment="Center">
-            <controls:MaterialMorph Kind="Sunny" Width="64" Height="64" Fill="{DynamicResource md3.secondary-container}"/>
-            <controls:DawIcon Data="{StaticResource icon-package}" Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center" Fill="{DynamicResource md3.on-secondary-container}"/>
+            <controls:MaterialMorph Kind="Sunny" Width="64" Height="64" Fill="{DynamicResource Next.StudioTab}"/>
+            <controls:DawIcon Data="{StaticResource icon-package}" Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center" Fill="{DynamicResource Next.StudioText}"/>
           </Grid>
           <TextBlock Classes="toolHint" Text="{DynamicResource workspace.resources.nomatches}" TextWrapping="Wrap" TextAlignment="Center"/>
         </StackPanel>
@@ -87,7 +87,7 @@
     </Border>
     <Border Grid.Row="4" Classes="resourceCard" Padding="16">
       <Grid ColumnDefinitions="16,12,*">
-        <controls:DawIcon Data="{StaticResource icon-info}" Width="16" Height="16" VerticalAlignment="Center" Fill="{DynamicResource md3.on-surface-variant}"/>
+        <controls:DawIcon Data="{StaticResource icon-info}" Width="16" Height="16" VerticalAlignment="Center" Fill="{DynamicResource Next.StudioMuted}"/>
         <TextBlock Grid.Column="2" Classes="toolHint" TextWrapping="Wrap" Text="{Binding Status}"/>
       </Grid>
     </Border>

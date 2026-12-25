@@ -57,22 +57,27 @@ public partial class MainWindow : IWorkspaceToolHost {
     void EnsureToolPages() {
         if (toolPages != null) return;
         toolPages = new ToolWorkspaceView {
-            Navigate = page => { if (page == "render") ShowRenderWorkspace(); else ShowResourceCenter(page == "packages"); },
-            ReturnToEditor = HideToolWorkspace, Preferences = ShowPreferences,
+            Navigate = page => {
+                switch (page) {
+                    case "render": ShowRenderWorkspace(); break;
+                    case "ds": OnMenuExportDsTo(this, new RoutedEventArgs()); break;
+                    case "install": InstallSinger(); break;
+                    default: ShowResourceCenter(page == "packages"); break;
+                }
+            },
+            ReturnToEditor = HideToolWorkspace,
         };
         ToolWorkspaceHost.Content = toolPages;
     }
     void EnterToolWorkspace(string page) {
+        if (PreferencesHost.IsVisible && !PreferencesHost.TryLeavePage()) return;
         FinishPartEdit();
         pianoRoll?.CancelActiveInput();
         ++pianoRollOpenGeneration;
-        ++preferencesGeneration;
-        PreferencesHost.IsVisible = false;
-        PreferencesHost.ReleaseSession();
         EnsureToolPages();
         toolPages!.ShowPage(page);
         ToolWorkspaceHost.IsVisible = true;
-        UpdateCaptionHeight();
+        SetChromeForView(viewModel.ViewSwitcher.Chrome);
         ToolWorkspaceHost.Focus();
     }
     public void ShowRenderWorkspace() {
@@ -94,6 +99,7 @@ public partial class MainWindow : IWorkspaceToolHost {
                 singersTool = new SingersDialog { DataContext = new SingersViewModel() };
                 singersTool.Show(this);
             } else EnterToolWorkspace("singers");
+            singersTool.ShowCatalogue();
         }
     }
     internal void PresentTool(WorkspaceToolView tool) {
@@ -106,7 +112,7 @@ public partial class MainWindow : IWorkspaceToolHost {
             case RenderWindow: EnsureToolPages(); toolPages!.SetContent("render", tool); EnterToolWorkspace("render"); break;
             case SingersDialog: EnsureToolPages(); toolPages!.SetContent("singers", tool); EnterToolWorkspace("singers"); break;
             case PackageManagerDialog: EnsureToolPages(); toolPages!.SetContent("packages", tool); EnterToolWorkspace("packages"); break;
-            case TrackSettingsDialog or MixFxDialog or LyricsDialog or ExpressionsDialog or TrackEffectRack:
+            case TrackSettingsDialog or MixFxDialog or ExpressionsDialog or TrackEffectRack:
                 FinishPartEdit();
                 pianoRoll?.CancelActiveInput();
                 HideToolWorkspace();

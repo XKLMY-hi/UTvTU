@@ -1,13 +1,13 @@
-<controls:WorkspaceToolView xmlns="https://github.com/avaloniaui" xmlns:controls="clr-namespace:OpenUtau.App.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="http://schemas.microsoft.com/expression/blend/2008" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="d" x:Class="OpenUtau.App.Views.LyricsDialog" Title="{DynamicResource lyrics.caption}" Opened="OnOpened" Focusable="True" Classes="refinedTool">
+<controls:WorkspaceToolView xmlns="https://github.com/avaloniaui" xmlns:controls="clr-namespace:OpenUtau.App.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="http://schemas.microsoft.com/expression/blend/2008" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="d" x:Class="OpenUtau.App.Views.LyricsDialog" Width="640" Title="{DynamicResource lyrics.caption}" Opened="OnOpened" Focusable="True" Classes="refinedTool">
   <controls:WorkspaceToolView.Styles>
     <StyleInclude Source="/Controls/PianoRollStyles.axaml"/>
   </controls:WorkspaceToolView.Styles>
   <DockPanel LastChildFill="True">
     <Border>
-      <Grid Margin="16" RowDefinitions="Auto,*,Auto" RowSpacing="12">
+      <Grid Margin="0" RowDefinitions="Auto,*,Auto" RowSpacing="12">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Grid.Row="0">
           <TextBlock Text="{DynamicResource frontend.lyrics.hint}" Classes="toolHint" TextWrapping="Wrap" VerticalAlignment="Center"/>
-          <Border Classes="toolChip" Padding="10,6" Grid.Column="1">
+          <Border Classes="toolChip" Background="{DynamicResource Next.LibrarySelected}" Padding="10,6" Grid.Column="1">
             <TextBlock Margin="0" HorizontalAlignment="Right" FontSize="12">
               <TextBlock.Text>
                 <MultiBinding StringFormat="{}{0}/{1}">
@@ -18,7 +18,7 @@
             </TextBlock>
           </Border>
         </Grid>
-        <TextBox Name="DIALOG_Box" Grid.Row="1" VerticalAlignment="Stretch" HorizontalAlignment="Stretch" AcceptsReturn="True" AcceptsTab="False" TextWrapping="Wrap" Height="NaN" Text="{Binding Text}" Focusable="True" MinHeight="96" Padding="14" CornerRadius="12" Classes="lyricsEditor"/>
+        <TextBox Name="DIALOG_Box" Grid.Row="1" VerticalAlignment="Stretch" HorizontalAlignment="Stretch" AcceptsReturn="True" AcceptsTab="False" TextWrapping="Wrap" Height="NaN" Text="{Binding Text}" Focusable="True" MinHeight="106" MaxHeight="240" Padding="14" CornerRadius="8" Background="{DynamicResource Next.Insert}" Classes="lyricsEditor"/>
         <StackPanel Spacing="10" Grid.Row="2">
           <WrapPanel Orientation="Horizontal">
             <TextBlock Text="{StaticResource lyrics.separators}" Margin="0,2"/>

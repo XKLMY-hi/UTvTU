@@ -29,6 +29,7 @@ namespace OpenUtau.Core.Pipeline {
         public readonly int Extends;
         public readonly VibratoSource Vibrato;
         public readonly List<PitchPoint> PitchPoints;
+        public readonly UTVocal.UTVControls Vocal;
 
         internal NoteSource(
                 int index, UNote note, TimeAxis axis, int partPosition,
@@ -39,6 +40,7 @@ namespace OpenUtau.Core.Pipeline {
             End = note.End;
             ExtendedDuration = note.ExtendedDuration;
             Lyric = note.lyric;
+            Vocal = UTVocal.UTVControls.From(note);
             Tone = note.tone;
             Tuning = note.tuning;
             AdjustedTone = note.AdjustedTone;
@@ -216,6 +218,7 @@ namespace OpenUtau.Core.Pipeline {
         public float Modulation { get; private set; }
         public readonly bool Direct;
         public readonly int ToneShift;
+        public readonly bool AttackEdited, ReleaseEdited;
         public Vector2[] Envelope { get; private set; }
 
         // MOD+ inputs (raw values; the builder applies them).
@@ -296,6 +299,8 @@ namespace OpenUtau.Core.Pipeline {
             Direct = phoneme.GetExpression(project, track, Format.Ustx.DIR).Item1 == 1;
             ToneShift = (int)phoneme.GetExpression(project, track, Format.Ustx.SHFT).Item1;
             Envelope = phoneme.envelope.data.ToArray();
+            AttackEdited = (phoneme.attackTimeDelta ?? 0) != 0;
+            ReleaseEdited = (phoneme.releaseTimeDelta ?? 0) != 0;
             // mod+ is an optional descriptor; the original code only resolved
             // the value when the descriptor existed, so an absent one means
             // "off" (0) rather than an error.

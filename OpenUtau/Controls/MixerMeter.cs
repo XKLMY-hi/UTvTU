@@ -12,9 +12,9 @@ namespace OpenUtau.App.Controls {
     public static class MixerMetrics {
         // ── Mixer Area（Mixer.txt:42）──
         /// <summary>区域四周内边距 16。</summary>
-        public const double AreaPadding = 16;
+        public const double AreaPadding = 10;
         /// <summary>通道条之间 gap 8。</summary>
-        public const double AreaGap = 8;
+        public const double AreaGap = 4;
         /// <summary>
         /// 右侧效果链宿主宽度（规划 §1.1 冻结接口；设计稿里没有这个元素——13 条通道条
         /// 恰好填满 1440，链面板注定引入横向滚动）。
@@ -24,65 +24,65 @@ namespace OpenUtau.App.Controls {
         public const double FxChainDividerWidth = 1;
 
         // ── 通道条（Mixer.txt:43-96）──
-        public const double StripWidth = 120;
-        public const double StripPadding = 10;
-        public const double StripCornerRadius = 16;
-        public const double StripGap = 8;
+        public const double StripWidth = 96;
+        public const double StripPadding = 8;
+        public const double StripCornerRadius = 6;
+        public const double StripGap = 6;
         public const double AccentHeight = 3;           // 44
         public const double NameFontSize = 12;
-        public const double NameLineHeight = 16;
-        public const double EqWidth = 98;
-        public const double EqHeight = 76;              // 47
-        public const double EqCornerRadius = 8;         // 47
+        public const double NameLineHeight = 14;
+        public const double EqWidth = 80;
+        public const double EqHeight = 46;
+        public const double EqCornerRadius = 4;
         /// <summary>EQ 零线纵坐标（= 76/2，Mixer.txt:48）。</summary>
-        public const double EqZeroLineY = 38;           // 48
-        public const double PanRowHeight = 18;
+        public const double EqZeroLineY = 23;
+        public const double PanRowHeight = 54;
         public const double PanLabelFontSize = 10;
-        public const double PanValueFontSize = 11;
-        public const double PanHitHeight = 28;
+        public const double PanValueFontSize = 10;
+        public const double PanHitHeight = 54;
         /// <summary>声像拖拽满程像素（-100 → +100）。</summary>
         public const double PanDragRange = 240;
-        public const double ButtonHeight = 28;
-        public const double ButtonCornerRadius = 8;
+        public const double ButtonHeight = 27;
+        public const double ButtonCornerRadius = 5;
         public const double ButtonFontSize = 10;        // 72/75
-        public const double ButtonGap = 4;              // 70
-        public const double FaderWidth = 88;
-        public const double FaderHeight = 500;          // 81
-        public const double MeterWidth = 8;             // 82
-        public const double MeterLeft = 4;              // 82
-        public const double MeterCornerRadius = 999;    // 82
-        public const double FaderTrackWidth = 4;        // 84
-        public const double FaderTrackLeft = 34;        // 84
-        public const double FaderHandleWidth = 28;
-        public const double FaderHandleHeight = 20;
-        public const double FaderHandleLeft = 22;
-        public const double FaderHandleCornerRadius = 6;
-        public const double TickLeft = 52;              // 86-94
+        public const double ButtonGap = 6;
+        public const double FaderWidth = 80;
+        public const double FaderHeight = 495;
+        public const double MeterWidth = 5;
+        public const double MeterLeft = 55;
+        public const double MeterCornerRadius = 2;    // 82
+        public const double FaderTrackWidth = 3;
+        public const double FaderTrackLeft = 32;
+        public const double FaderHandleWidth = 30;
+        public const double FaderHandleHeight = 15;
+        public const double FaderHandleLeft = 18.5;
+        public const double FaderHandleCornerRadius = 4;
+        public const double TickLeft = 17;
 
         public static readonly double[] TickWidths = { 8, 8, 8, 8, 8, 8, 8, 4, 4 };
 
-        public static readonly double[] TickTops = { 9.5, 89.5, 169.5, 249.5, 329.5, 409.5, 489.5, 129.5, 369.5 };
+        public static readonly double[] TickTops = { 7, 87, 167, 247, 327, 407, 487, 127, 367 };
         public const double DbFontSize = 9;             // 95
 
         // ── 主输出条（Mixer.txt:691-736）──
-        public const double MasterWidth = 160;          // 691
-        public const double MasterNameFontSize = 14;
+        public const double MasterWidth = 96;
+        public const double MasterNameFontSize = 12;
         public const double MasterSubtitleFontSize = 10;
-        public const double BusInfoPadding = 8;
-        public const double BusInfoGap = 8;             // 697
-        public const double BusInfoCornerRadius = 10;
-        public const double BusRowHeight = 14;          // 698/703/708/713
+        public const double BusInfoPadding = 4;
+        public const double BusInfoGap = 6;
+        public const double BusInfoCornerRadius = 4;
+        public const double BusRowHeight = 30;
         public const double BusLabelFontSize = 10;
         public const double BusValueFontSize = 10;
-        public const double MasterFaderWidth = 128;
-        public const double MasterMeterWidth = 10;      // 720/722
-        public const double MasterMeterLeftL = 12;
-        public const double MasterMeterLeftR = 26;
-        public const double MasterFaderTrackLeft = 62;
-        public const double MasterHandleWidth = 28;
-        public const double MasterHandleHeight = 20;
-        public const double MasterHandleLeft = 50;
-        public const double MasterTickLeft = 84;
+        public const double MasterFaderWidth = 80;
+        public const double MasterMeterWidth = 5;
+        public const double MasterMeterLeftL = 55;
+        public const double MasterMeterLeftR = 61;
+        public const double MasterFaderTrackLeft = 32;
+        public const double MasterHandleWidth = 30;
+        public const double MasterHandleHeight = 15;
+        public const double MasterHandleLeft = 18.5;
+        public const double MasterTickLeft = 17;
         public const double MasterPeakFontSize = 13;    // 735
 
         // ── 推子映射（沿用既有 -24..+12，与刻度无关：刻度只是装饰）──

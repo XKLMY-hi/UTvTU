@@ -8,6 +8,7 @@ using OpenUtau.Core.Util;
 
 namespace OpenUtau.Core.Render {
     public static class Renderers {
+        public const string UTVOCAL = "UTVOCAL";
         public const string CLASSIC = "CLASSIC";
         public const string WORLDLINE_R = "WORLDLINE-R";
         public const string WORLDLINE_R2 = "WORLDLINE-R2";
@@ -26,6 +27,7 @@ namespace OpenUtau.Core.Render {
 
         public static string[] GetSupportedRenderers(USingerType singerType) {
             switch (singerType) {
+                case USingerType.UTVocal: return new[] { UTVOCAL };
                 case USingerType.Classic:
                     return classicRenderers;
                 case USingerType.Enunu:
@@ -64,6 +66,7 @@ namespace OpenUtau.Core.Render {
         public static string GetExpressionGraphSlot(string renderer) => GetOrCreate(renderer)?.ExpressionGraphSlot ?? renderer;
 
         public static IRenderer CreateRenderer(string renderer) {
+            if (renderer == UTVOCAL) return new UTVocal.UTVRenderer();
             if (renderer == CLASSIC) {
                 return new ClassicRenderer();
             } else if (renderer == WORLDLINE_R11) {
@@ -91,7 +94,10 @@ namespace OpenUtau.Core.Render {
             return cacheLockMap.GetOrAdd(key, _ => new object());
         }
 
-        public static void ApplyDynamics(RenderPhrase phrase, RenderResult result) {
+        public static void ApplyDynamics(RenderPhrase phrase, RenderResult result) =>
+            ApplyDynamics(phrase, result, 44100);
+
+        internal static void ApplyDynamics(RenderPhrase phrase, RenderResult result, int sampleRate) {
             const int interval = 5;
             if (phrase.dynamics == null) {
                 return;
@@ -102,10 +108,12 @@ namespace OpenUtau.Core.Render {
             for (int i = 0; i < phrase.dynamics.Length; ++i) {
                 int endTick = startTick + interval;
                 double endMs = phrase.timeAxis.TickPosToMsPos(endTick);
-                int endSample = Math.Min((int)((endMs - startMs) / 1000 * 44100), result.samples.Length);
+                int endSample = Math.Min((int)((endMs - startMs) / 1000 * sampleRate), result.samples.Length);
                 float a = phrase.dynamics[i];
                 float b = (i + 1) == phrase.dynamics.Length ? phrase.dynamics[i] : phrase.dynamics[i + 1];
-                for (int j = startSample; j < endSample; ++j) {
+                // The renderer's actual preutterance can be shorter than the
+                // score grid. Keep the ramp origin but clip writes to the buffer.
+                for (int j = Math.Max(0, startSample); j < endSample; ++j) {
                     result.samples[j] *= a + (b - a) * (j - startSample) / (endSample - startSample);
                 }
                 startTick = endTick;

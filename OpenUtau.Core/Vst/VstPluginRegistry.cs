@@ -21,10 +21,15 @@ namespace OpenUtau.Core.Vst {
     ///   Instrument VSTs (synth/sampler/etc.) are NOT offered in the effect rack —
     ///   actual bus layout and event support must be queried from the host.
     /// </summary>
-    public class VstPluginRegistry {
+    public partial class VstPluginRegistry {
+        // The singleton loads cached categories through ClassifyRole during construction.
+        static readonly HashSet<string> instrumentTags = new(StringComparer.OrdinalIgnoreCase) {
+            "Instrument", "Synth", "Sampler", "Drum Machine", "Arpeggiator", "Generator", "Tone Generator",
+        };
+
         public static VstPluginRegistry Inst { get; } = new();
 
-        private readonly Dictionary<string, VstPluginEntry> _entries = new();
+        private volatile Dictionary<string, VstPluginEntry> _entries = new();
         private bool _scanned;
 
         // ── W12：扫描统计（"为什么扫得少"必须可读，不能吞成空列表）──
@@ -43,6 +48,7 @@ namespace OpenUtau.Core.Vst {
         public static string ProbeExePath => VstProbeProcess.ExePath;
 
         private VstPluginRegistry() => LoadFromPreferences();
+        private VstPluginRegistry(Dictionary<string, VstPluginEntry> entries) => _entries = entries;
 
         public VstPluginEntry? TryGet(string? uid) {
             if (string.IsNullOrEmpty(uid)) return null;
@@ -443,10 +449,6 @@ namespace OpenUtau.Core.Vst {
             return result;
         }
 
-        static readonly HashSet<string> instrumentTags = new(StringComparer.OrdinalIgnoreCase) {
-            "Instrument", "Synth", "Sampler", "Drum Machine", "Arpeggiator", "Generator", "Tone Generator",
-        };
-
         internal static VstPluginRole ClassifyRole(IReadOnlyList<string> subs) {
             bool effect = false;
             foreach (var raw in subs) {
@@ -490,6 +492,7 @@ namespace OpenUtau.Core.Vst {
         }
 
         private void SaveToPreferences() {
+            Preferences.Default.VstScanStamps.Clear();
             Preferences.Default.VstCachedPlugins = _entries.Values.Select(ToCache).ToList();
             Preferences.Save();
         }

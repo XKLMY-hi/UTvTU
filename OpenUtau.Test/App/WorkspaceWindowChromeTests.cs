@@ -24,6 +24,26 @@ namespace OpenUtau.Test.App {
         internal static void Settle(Window window) {
             for (int i = 0; i < 3; i++) { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
         }
+        sealed class RoundedShell : WindowEx {
+            protected override bool RoundedWorkspace => true;
+        }
+
+        [AvaloniaFact]
+        public void RestoredFrameAndDialogsShareRadiusAndMaximizedFrameIsSquare() {
+            var window = new RoundedShell { UseWorkspaceChrome = true };
+            try {
+                window.Show();
+                Settle(window);
+                Assert.Equal(WindowTransparencyLevel.Transparent, window.TransparencyLevelHint[0]);
+                Assert.Equal(Avalonia.Media.Colors.Transparent, ((ISolidColorBrush)window.Background!).Color);
+                Assert.Equal(WindowEx.WorkspaceRadius, window.Resources["Next.FrameRadius"]);
+                window.WindowState = WindowState.Maximized;
+                Assert.Equal(new CornerRadius(0), window.Resources["Next.FrameRadius"]);
+                window.WindowState = WindowState.Normal;
+                Assert.Equal(WindowEx.WorkspaceRadius, window.Resources["Next.FrameRadius"]);
+            } finally { window.Close(); }
+        }
+
         [AvaloniaFact]
         public void OptInIsScoped_AndOnlyInsetsTheFrame() {
             var plain = new WindowEx();
@@ -89,7 +109,9 @@ namespace OpenUtau.Test.App {
 
         [AvaloniaFact]
         public void ProjectTitle_UsesFileNameAndUnsavedMarker() {
-            Assert.Equal("* Ballad", MainWindowViewModel.FormatProjectTitle(@"C:\Songs\Ballad.ustxp", "other", false));
+            Assert.Equal("雨后的房间.utv", MainWindowViewModel.FormatProjectTitle(@"C:\Songs\雨后的房间.utv\project.utv", "other", true));
+            Assert.Equal("project.utv", RecentFileInfo.DisplayName(@"C:\Songs\project.utv"));
+            Assert.Equal("* Ballad.ustxp", MainWindowViewModel.FormatProjectTitle(@"C:\Songs\Ballad.ustxp", "other", false));
             Assert.Equal("Imported song", MainWindowViewModel.FormatProjectTitle(null, "Imported song", true));
             Assert.Equal("* " + ThemeManager.GetString("window.untitled"), MainWindowViewModel.FormatProjectTitle(null, "New Project", false));
         }
@@ -100,17 +122,17 @@ namespace OpenUtau.Test.App {
         [InlineData(1440)]
         public void HeaderGroups_ReflowAroundCaptionAreaWithoutReparenting(double width) {
             var header = new WorkspaceHeader { CaptionInset = 128 };
-            foreach (double groupWidth in new double[] { 210, 470, 200, 310 }) header.Children.Add(new Border { Width = groupWidth, Height = 40 });
+            foreach (double groupWidth in new double[] { 300, 210, 470, 200, 366, 250, 0 }) header.Children.Add(new Border { Width = groupWidth, Height = 40 });
             var original = header.Children.ToArray();
             header.Measure(new Size(width, 300)); header.Arrange(new Rect(0, 0, width, header.DesiredSize.Height));
             foreach (var group in header.Children) {
                 Assert.InRange(group.Bounds.Right, 0, width);
                 if (group.Bounds.Top < 56) Assert.True(group.Bounds.Right <= width - 128);
             }
-            for (int i = 0; i < 4; i++) for (int j = i + 1; j < 4; j++) Assert.False(header.Children[i].Bounds.Intersects(header.Children[j].Bounds));
+            for (int i = 0; i < 6; i++) for (int j = i + 1; j < 6; j++) Assert.False(header.Children[i].Bounds.Intersects(header.Children[j].Bounds));
             header.CaptionInset = 0; header.Measure(new Size(1800, 300)); header.Arrange(new Rect(0, 0, 1800, header.DesiredSize.Height));
             Assert.Equal(original, header.Children);
-            Assert.Equal(56, header.Bounds.Height);
+            Assert.Equal(176, header.Bounds.Height);
         }
 
         [AvaloniaTheory]
@@ -123,7 +145,7 @@ namespace OpenUtau.Test.App {
             ((TextBlock)fixture.NamedControls["ScreenTitle"]).Text = new string('W', 60);
             Settle(fixture.Window);
             var caption = new Rect(width - 128, 0, 128, 56);
-            var groups = new[] { "AppMenuButton", "TransportGroup", "ViewSwitcherGroup", "TopRightCluster" }
+            var groups = new[] { "TitleCommands", "ScreenTitle", "TransportGroup", "ViewSwitcherGroup", "TopRightCluster", "WorkspaceUtilities" }
                 .Select(n => fixture.InShell(fixture.NamedControls[n])).ToArray();
             foreach (var bounds in groups) {
                 Assert.True(bounds.Right <= width);

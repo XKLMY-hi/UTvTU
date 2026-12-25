@@ -10,6 +10,7 @@ using Serilog;
 
 namespace OpenUtau.Core.Render {
     public class RenderNote {
+        public readonly UTVocal.UTVControls vocal;
         public readonly string lyric;
         public readonly int tone;
         public readonly int tuning;
@@ -30,6 +31,7 @@ namespace OpenUtau.Core.Render {
 
         public RenderNote(Pipeline.NoteSource note, TimeAxis axis, int partPosition, int phrasePosition) {
             lyric = note.Lyric;
+            vocal = note.Vocal;
             tone = note.Tone;
             tuning = note.Tuning;
             adjustedTone = note.AdjustedTone;
@@ -80,6 +82,7 @@ namespace OpenUtau.Core.Render {
         public readonly float modulation;
         public readonly bool direct;
         public readonly Vector2[] envelope;
+        internal readonly bool attackEdited, releaseEdited;
         /// <summary>The per-phoneme values the expression graph drove, for display. Not part of the hash.</summary>
         public readonly IReadOnlyDictionary<string, float>? drivenExpressions;
 
@@ -134,6 +137,8 @@ namespace OpenUtau.Core.Render {
             velocity = phoneme.Velocity;
             modulation = phoneme.Modulation;
             envelope = phoneme.Envelope;
+            attackEdited = phoneme.AttackEdited;
+            releaseEdited = phoneme.ReleaseEdited;
             direct = phoneme.Direct;
             toneShift = phoneme.ToneShift;
             drivenExpressions = phoneme.Driven;
@@ -530,6 +535,7 @@ namespace OpenUtau.Core.Render {
                 }
                 if (dynamics == null) {
                     dynamics = new float[(end - source.PartPosition - pitchStart) / pitchInterval + 1];
+                    if (singer is UTVocal.UTVSinger) Array.Fill(dynamics, 1f);
                 }
                 int startIndex = Math.Max(0, (int)Math.Ceiling((float)(note.Position - pitchStart) / pitchInterval));
                 int endIndex = Math.Min(pitches.Length, (note.End - pitchStart) / pitchInterval);
@@ -569,6 +575,19 @@ namespace OpenUtau.Core.Render {
             using (var stream = new MemoryStream()) {
                 using (var writer = new BinaryWriter(stream)) {
                     writer.Write(singer?.Id ?? string.Empty);
+                    if (singer is UTVocal.UTVSinger bank) {
+                        writer.Write(bank.Digest);
+                        foreach (var phone in phones) {
+                            writer.Write(phone.position);
+                            writer.Write(phone.attackEdited);
+                            writer.Write(phone.releaseEdited);
+                        }
+                        foreach (var n in notes) {
+                            writer.Write(n.lyric);
+                            writer.Write(n.tone);
+                            n.vocal.Write(writer);
+                        }
+                    }
                     writer.Write(renderer?.ToString() ?? "");
                     writer.Write(wavtool ?? "");
                     writer.Write(timeAxis.Timestamp);

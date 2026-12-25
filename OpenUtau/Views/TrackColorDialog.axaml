@@ -1,4 +1,4 @@
-<controls:WorkspaceToolView xmlns="https://github.com/avaloniaui"
+<controls:WorkspaceToolView Classes="refinedTool" xmlns="https://github.com/avaloniaui"
         xmlns:controls="clr-namespace:OpenUtau.App.Controls"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -9,9 +9,9 @@
         KeyDown="OnKeyDown" Focusable="True">
 <DockPanel LastChildFill="True">
       <Border>
-  <Grid RowDefinitions="*,50" >
+  <Grid RowDefinitions="Auto,Auto" RowSpacing="14" >
     <ListBox ItemsSource="{Binding TrackColors}" SelectedValue="{Binding SelectedColor}"
-             Grid.Row="0" VerticalAlignment="Center" Background="Transparent" Height="50" Margin="20,0">
+             Grid.Row="0" VerticalAlignment="Center" Background="Transparent" MinHeight="82" Margin="0">
       <ListBox.ItemTemplate>
         <DataTemplate>
           <Border Background="{Binding AccentColor}" CornerRadius="2" Width="25"/>
@@ -31,7 +31,7 @@
         </Style>
       </ListBox.Styles>
     </ListBox>
-    <StackPanel Grid.Row="1" Classes="dialogActions" Margin="16,0">
+    <StackPanel Grid.Row="1" Classes="dialogActions">
       <Button Classes="text dialogAction" Content="{DynamicResource button.cancel}" Click="OnCancel"/>
       <Button Classes="primary dialogAction" Content="{DynamicResource button.apply}" Click="OnFinish"/>
     </StackPanel>

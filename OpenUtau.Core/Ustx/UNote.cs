@@ -205,6 +205,10 @@ namespace OpenUtau.Core.Ustx {
         public float?[] GetExpressionNoteHas(UProject project, UTrack track, string abbr) {
             var list = new List<float?>();
 
+            if (track.Singer is UTVocal.UTVSinger && UTVocal.UTVControls.IsNoteControl(abbr)) {
+                // Note controls must be editable and undoable before phonemization.
+                return [phonemeExpressions.FirstOrDefault(e=>e.abbr == abbr && e.index is null or 0)?.value];
+            }
             if (phonemeIndexes != null && phonemeIndexes.Length > 0) {
                 int indexes = phonemeIndexes.LastOrDefault() + 1;
                 UExpression? phonemeExp = null;
@@ -231,6 +235,13 @@ namespace OpenUtau.Core.Ustx {
                 return;
             }
 
+            if (track.Singer is UTVocal.UTVSinger && UTVocal.UTVControls.IsNoteControl(abbr)) {
+                phonemeExpressions.RemoveAll(exp => exp.abbr == abbr);
+                if (values[0] is float value) {
+                    phonemeExpressions.Add(new UExpression(descriptor) { index=0, value=value });
+                }
+                return;
+            }
             phonemeExpressions.RemoveAll(exp => exp.descriptor?.abbr == abbr);
 
             int indexes = phonemeIndexes.LastOrDefault() + 1;

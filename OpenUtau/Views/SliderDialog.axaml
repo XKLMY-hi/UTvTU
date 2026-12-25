@@ -1,4 +1,4 @@
-<controls:WorkspaceToolView xmlns="https://github.com/avaloniaui"
+<controls:WorkspaceToolView Classes="refinedTool" xmlns="https://github.com/avaloniaui"
         xmlns:controls="clr-namespace:OpenUtau.App.Controls"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -6,18 +6,17 @@
         mc:Ignorable="d"
         x:Class="OpenUtau.App.Views.SliderDialog"
         Title="UTvTU" Focusable="True">
-<DockPanel LastChildFill="True">
-      <Border>
-  <StackPanel VerticalAlignment="Center">
-    <StackPanel Orientation="Horizontal" Spacing="10" Margin="10" HorizontalAlignment="Center">
-      <Slider Name="Slider" Width="150"
-              Classes="fader" TickPlacement="BottomRight" IsSnapToTickEnabled="true"
+  <StackPanel Spacing="14">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+      <Slider Name="Slider" Classes="fader" TickPlacement="BottomRight" IsSnapToTickEnabled="true"
               Value="50" Minimum="0" Maximum="100" TickFrequency="1"/>
-      <TextBlock Name="TextBlock" Width="20" />
-    </StackPanel>
-    <Button Classes="primary dialogAction" Name="OkButton" Content="{DynamicResource button.ok}" Click="OkButtonClick"
-            Margin="10" HorizontalAlignment="Right" />
-  </StackPanel>
+      <Border Grid.Column="1" Background="{DynamicResource Next.Insert}" CornerRadius="5" Padding="10,6">
+        <TextBlock Name="TextBlock" MinWidth="44" TextAlignment="Center" VerticalAlignment="Center"/>
       </Border>
-    </DockPanel>
+    </Grid>
+    <StackPanel Classes="dialogActions">
+      <Button Classes="text dialogAction" Content="{DynamicResource button.cancel}" Click="Dismiss"/>
+      <Button Classes="primary dialogAction" Content="{DynamicResource button.ok}" Name="OkButton" Click="OkButtonClick"/>
+    </StackPanel>
+  </StackPanel>
 </controls:WorkspaceToolView>

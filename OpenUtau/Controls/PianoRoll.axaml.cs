@@ -79,6 +79,11 @@ namespace OpenUtau.App.Controls {
 
         private bool syncingExpPanel;
 
+        // Leave room for numeric input and the slider while keeping the note canvas usable.
+        private void EditorSizeChanged(object? sender, SizeChangedEventArgs args) {
+            InspectorContent.Width = Math.Clamp(Math.Round(args.NewSize.Width * .24), 272, 344);
+        }
+
         public PianoRoll(PianoRollViewModel model) {
             InitializeComponent();
             DataContext = ViewModel = model;
@@ -87,6 +92,10 @@ namespace OpenUtau.App.Controls {
             vScroll = smoothViewport.Scroll(VScrollBar);
             xZoom = smoothViewport.Zoom((position, delta) => ViewModel.NotesViewModel.OnXZoomed(position, delta));
             yZoom = smoothViewport.Zoom((position, delta) => ViewModel.NotesViewModel.OnYZoomed(position, delta));
+            VScaler.ZoomRequested += step => {
+                yZoom.By(new Point(0, 0.5), 0.1 * step, true);
+                LyricBox?.EndEdit();
+            };
             // 编排区拖动卷帘视口指示条 ⇒ 同步卷帘滚动（上游 9caec1a6；只改视口，不入撤销栈）
             messageSubs.Add(MessageBus.Current.Listen<PianoRollViewportScrollEvent>()
                 .Subscribe(e => {
@@ -2373,6 +2382,22 @@ namespace OpenUtau.App.Controls {
                 return;
             }
             var exps = new ExpSelector[] { expSelector1, expSelector2, expSelector3, expSelector4, expSelector5, expSelector6, expSelector7, expSelector8, expSelector9, expSelector10 };
+            var project=DocManager.Inst.Project;
+            var part=ViewModel.NotesViewModel.Part;
+            bool vocal=part!=null && (uint)part.trackNo<project.tracks.Count &&
+                project.tracks[part.trackNo].Singer?.SingerType==USingerType.UTVocal;
+            string[] lanes=vocal ? new[]{"dyn","pitd","tenc","genc","brec"}
+                .Where(key=>project.expressions.TryGetValue(key,out var d) && d.type==UExpressionType.Curve).ToArray() : [];
+            for (int i=0;i<exps.Length;i++) {
+                exps[i].IsVisible=!vocal || i<lanes.Length;
+                if (exps[i].DataContext is ExpSelectorViewModel selector)
+                    selector.SetVocalLayout(vocal,lanes);
+            }
+            if (vocal) {
+                if (lanes.Length>1) exps[0].SelectExp();
+                if (lanes.Length>0) exps[Math.Min(1,lanes.Length-1)].SelectExp();
+                return;
+            }
             exps[DocManager.Inst.Project.expSecondary].SelectExp();
             exps[DocManager.Inst.Project.expPrimary].SelectExp();
         }
@@ -2387,6 +2412,13 @@ namespace OpenUtau.App.Controls {
             if (cmd is LoadProjectNotification || cmd is LoadPartNotification ||
                 (cmd is RemovePartCommand remove && ReferenceEquals(remove.part, ViewModel.NotesViewModel.Part))) {
                 CancelActiveInput();
+            }
+            if (cmd is TrackChangeSingerCommand or ConfigureExpressionsCommand &&
+                    ViewModel.NotesViewModel.Part is { } active &&
+                    (uint)active.trackNo < ViewModel.NotesViewModel.Project.tracks.Count &&
+                    (ViewModel.NotesViewModel.Project.tracks[active.trackNo].Singer?.SingerType==USingerType.UTVocal ||
+                    expSelector1?.DataContext is ExpSelectorViewModel { VocalMode:true })) {
+                Avalonia.Threading.Dispatcher.UIThread.Post(()=>{ if (!disposed) AttachExpressions(); });
             }
             if (cmd is LoadingNotification loadingNotif && loadingNotif.window == typeof(PianoRoll)) {
                 if (loadingNotif.startLoading) {

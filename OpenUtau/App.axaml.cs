@@ -37,7 +37,11 @@ namespace OpenUtau.App {
                 Log.Warning(e, "[Font] 打包字体注册失败，回退系统字体");
             }
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop) {
-                desktop.MainWindow = new SplashWindow();
+                if (Environment.GetCommandLineArgs().Contains("--classic")) {
+                    desktop.MainWindow = new SplashWindow();
+                } else {
+                    _ = new NextStartup(desktop);
+                }
             }
 
             base.OnFrameworkInitializationCompleted();

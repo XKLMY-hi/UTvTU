@@ -67,8 +67,8 @@ public class Md3DesignSystemTests {
                     Assert.Equal(ColorPool.Current.Color(Md3Role.Primary), Assert.IsAssignableFrom<ISolidColorBrush>(button.Background).Color);
                     Assert.Equal(40, button.Bounds.Height);
                     var card = host.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("md3-pop"));
-                    Assert.Equal(new CornerRadius(28), card.CornerRadius);
-                    Assert.Equal(ColorPool.Current.Color(Md3Role.SurfaceContainerHigh), Assert.IsAssignableFrom<ISolidColorBrush>(card.Background).Color);
+                    Assert.Equal(new CornerRadius(12), card.CornerRadius);
+                    Assert.Equal(ColorPool.Current.Color(Md3Role.SurfaceContainer), Assert.IsAssignableFrom<ISolidColorBrush>(card.Background).Color);
                     Assert.False(card.BoxShadow.Count == 0);
                 } finally { host.Shutdown(); window.Close(); }
             }

@@ -31,6 +31,14 @@ namespace OpenUtau.App.Views {
 
         public RenderWindow() {
             InitializeComponent();
+            ExportColumns.SizeChanged += (_, _) => {
+                bool stack = ExportColumns.Bounds.Width < 780;
+                ExportColumns.ColumnDefinitions[0].Width = stack ? GridLength.Star : new GridLength(340);
+                ExportColumns.ColumnDefinitions[1].Width = stack ? new GridLength(0) : GridLength.Star;
+                ExportColumns.ColumnSpacing = stack ? 0 : 12;
+                Grid.SetColumn(JobColumn, stack ? 0 : 1);
+                Grid.SetRow(JobColumn, stack ? 1 : 0);
+            };
             jobs = new RenderWindowJobOwner(ui.Post);
             project = DocManager.Inst.Project;
             string directory = string.IsNullOrWhiteSpace(project.FilePath) ? Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) : Path.GetDirectoryName(project.FilePath)!;

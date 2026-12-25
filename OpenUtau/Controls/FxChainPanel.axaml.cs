@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using System;
 using System.Threading;
 using System.Linq;
@@ -51,6 +52,66 @@ namespace OpenUtau.App.Controls {
 
         /// <summary>面板 ViewModel（测试与宿主都从这里读链行）。</summary>
         public FxChainViewModel ViewModel { get; }
+
+        internal void SelectSlot(int index) {
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => {
+                if (shutdown || !IsVisible) return;
+                if (index >= ViewModel.Rows.Count) {
+                    OnAddClick(AddButton, new RoutedEventArgs());
+                } else if (RackScroll.GetVisualDescendants().OfType<ListBox>().FirstOrDefault() is { } list) {
+                    list.SelectedIndex = index;
+                }
+            }, Avalonia.Threading.DispatcherPriority.Loaded);
+        }
+
+        void OnOpenPlugin(object? sender, RoutedEventArgs e) {
+            if (sender is Button { DataContext: FxChainRowViewModel { IsBuiltIn: false } row }) row.Activate();
+        }
+
+        void OnSlotDoubleTapped(object? sender, TappedEventArgs e) {
+            if (sender is Control { DataContext: FxChainRowViewModel { IsBuiltIn: false } row }) {
+                row.Activate();
+                e.Handled = true;
+            }
+        }
+
+        void OnEffectListKeyDown(object? sender, KeyEventArgs e) {
+            if (e.Handled || sender is not ListBox { SelectedItem: FxChainRowViewModel row } || e.Source is Button) return;
+            if (e.Key == Key.Enter && !row.IsBuiltIn) {
+                row.Activate();
+                e.Handled = true;
+            } else if (e.KeyModifiers.HasFlag(KeyModifiers.Alt) && e.Key is Key.Left or Key.Right) {
+                row.RequestMove(e.Key == Key.Left ? -1 : 1);
+                e.Handled = true;
+            }
+        }
+
+        void OnSlotMenu(object? sender, RoutedEventArgs e) {
+            if (sender is not Button { DataContext: FxChainRowViewModel row } button) return;
+            var menu = new MenuFlyout();
+            if (!row.IsBuiltIn) {
+                var replace = new MenuItem { Header = ThemeManager.GetString("rack.replace") };
+                replace.Click += (_, _) => row.RequestReplacement();
+                menu.Items.Add(replace);
+            }
+            menu.Items.Add(new MenuItem { Header = ThemeManager.GetString("rack.left"),
+                Command = row.MoveUpCommand, IsEnabled = row.Order > 1 });
+            menu.Items.Add(new MenuItem { Header = ThemeManager.GetString("rack.right"),
+                Command = row.MoveDownCommand, IsEnabled = row.Order < ViewModel.Rows.Count });
+            menu.Items.Add(new MenuItem { Header = ThemeManager.GetString("fxchain.remove.tip"), Command = row.RemoveCommand });
+            menu.ShowAt(button);
+        }
+
+        internal void UseMixerLayout() {
+            // 用同一个效果链模型和编辑器，仅实例化当前行的参数面板。
+            RackScroll.HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled;
+            RackScroll.VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto;
+            RackScroll.Content = new ContentControl {
+                ContentTemplate = (Avalonia.Controls.Templates.IDataTemplate)Resources["MixerRack"]!,
+                Content = ViewModel,
+                HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+            };
+        }
 
         /// <summary>当前选中轨道。</summary>
         public UTrack? Track {

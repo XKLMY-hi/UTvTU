@@ -137,6 +137,35 @@ public sealed class ResourceCenterTests {
     }
 
     [AvaloniaFact]
+    public void CatalogueFiltersThenOpensTheSelectedSingerInTheEditor() {
+        var alpha = new Singer("Alpha"); var beta = new Singer("Beta");
+        using var vm = new SingersViewModel(new[] { alpha, beta });
+        var page = new SingersDialog { DataContext = vm };
+        var window = new WindowEx { Width = 900, Height = 600, Content = page };
+        try {
+            page.ShowCatalogue();
+            window.Show();
+            vm.SearchSinger = "Beta";
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            var list = page.FindControl<ListBox>("CatalogueList")!;
+            Assert.True(list.IsEffectivelyVisible);
+            Assert.Single(list.Items.Cast<object>());
+            var edit = list.GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("dialogAction"));
+            edit.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+            Assert.Same(beta, vm.Singer);
+            Assert.False(list.IsEffectivelyVisible);
+            Assert.True(page.FindControl<ScrollViewer>("SingerScroll")!.IsVisible);
+            page.ShowCatalogue();
+            Assert.Equal("Beta", vm.SearchSinger);
+            vm.EngineFilter = vm.Engines.Skip(1).First(engine => engine != beta.SingerType.ToString());
+            Assert.True(vm.NoSingerMatches);
+            vm.EngineFilter = vm.Engines[0];
+            Assert.Same(beta, Assert.Single(vm.FilteredSingers));
+        } finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
     public void DetailsAndSearchSurviveResponsiveNavigationWithoutLosingOtoColumns() {
         var page = new SingersDialog();
         var window = new WindowEx { Width = 1200, Height = 800, Content = page }; window.Show();
@@ -145,7 +174,7 @@ public sealed class ResourceCenterTests {
             Assert.True(page.FindControl<Grid>("SingerBrowser")!.IsVisible);
             var surface = page.FindControl<Border>("SingerBrowserSurface")!;
             Assert.True(surface.IsVisible); Assert.True(surface.ClipToBounds);
-            Assert.Equal(new CornerRadius(28), surface.CornerRadius);
+            Assert.Equal(new CornerRadius(12), surface.CornerRadius);
             var options = page.FindControl<Button>("SingerOptions")!;
             Assert.Same(options.Content, Assert.Single(options.GetVisualDescendants().OfType<DawIcon>()));
             var search = page.FindControl<TextBox>("AliasSearch")!; search.Text = "retained";

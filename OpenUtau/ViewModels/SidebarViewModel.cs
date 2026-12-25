@@ -20,6 +20,7 @@ namespace OpenUtau.App.ViewModels {
         bool disposed;
         public USinger Singer { get; }
         public string Name => Singer.LocalizedName;
+        public bool IsUTV => Singer.SingerType == USingerType.UTVocal;
         public string SingerTypeText => Singer.SingerType switch {
             USingerType.Classic => "UTAU",
             USingerType.Enunu => "ENUNU",
@@ -115,6 +116,52 @@ namespace OpenUtau.App.ViewModels {
         [Reactive] public bool HasSingers { get; set; }
         [Reactive] public bool HasSamples { get; set; }
 
+        public string[] Engines { get; } = { ThemeManager.GetString("tracks.filtertype.all"), "UTAU", "DiffSinger", "UTVocal", "ENUNU", "Vogen", "VOICEVOX" };
+        int engine;
+        public int Engine {
+            get => engine;
+            set { this.RaiseAndSetIfChanged(ref engine, value); FilterSingers(); }
+        }
+        string singerQuery = string.Empty;
+        string sampleQuery = string.Empty;
+        public string SingerQuery {
+            get => singerQuery;
+            set {
+                this.RaiseAndSetIfChanged(ref singerQuery, value ?? string.Empty);
+                FilterSingers();
+            }
+        }
+        public string SampleQuery {
+            get => sampleQuery;
+            set {
+                this.RaiseAndSetIfChanged(ref sampleQuery, value ?? string.Empty);
+                FilterSamples();
+            }
+        }
+        public IReadOnlyList<SingerItem> VisibleSingers { get; private set; } = Array.Empty<SingerItem>();
+        public IReadOnlyList<SampleItem> VisibleSamples { get; private set; } = Array.Empty<SampleItem>();
+        public bool NoSingerMatches => HasSingers && VisibleSingers.Count == 0;
+        public bool NoSampleMatches => HasSamples && VisibleSamples.Count == 0;
+
+        void FilterSingers() {
+            string query = singerQuery.Trim();
+            VisibleSingers = Singers.Where(item =>
+                (engine <= 0 || engine >= Engines.Length || item.SingerTypeText == Engines[engine]) &&
+                (query.Length == 0 ||
+                SingerSearch.Matches(item.Singer, query) ||
+                item.SingerTypeText.Contains(query, StringComparison.OrdinalIgnoreCase))).ToArray();
+            this.RaisePropertyChanged(nameof(VisibleSingers));
+            this.RaisePropertyChanged(nameof(NoSingerMatches));
+        }
+
+        void FilterSamples() {
+            string query = sampleQuery.Trim();
+            VisibleSamples = query.Length == 0 ? Samples : Samples.Where(item =>
+                item.Path.Contains(query, StringComparison.OrdinalIgnoreCase)).ToArray();
+            this.RaisePropertyChanged(nameof(VisibleSamples));
+            this.RaisePropertyChanged(nameof(NoSampleMatches));
+        }
+
         public SidebarViewModel() {
             DocManager.Inst.AddSubscriber(this);
             // 试听状态变化 → 更新伴奏卡片播放状态（跨线程，回 UI 线程处理）
@@ -134,6 +181,7 @@ namespace OpenUtau.App.ViewModels {
                 Singers.Add(new SingerItem(singer));
             }
             HasSingers = Singers.Count > 0;
+            FilterSingers();
         }
 
         /// <summary>重扫伴奏目录：仅枚举文件名（性能：不读时长/元数据）。</summary>
@@ -158,6 +206,7 @@ namespace OpenUtau.App.ViewModels {
                 Samples.Add(new SampleItem(file));
             }
             HasSamples = Samples.Count > 0;
+            FilterSamples();
         }
 
         public void OnNext(UCommand cmd, bool isUndo) {

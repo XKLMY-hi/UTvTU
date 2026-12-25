@@ -1,4 +1,4 @@
-<controls:WorkspaceToolView xmlns="https://github.com/avaloniaui"
+<controls:WorkspaceToolView Classes="refinedTool" xmlns="https://github.com/avaloniaui"
         xmlns:controls="clr-namespace:OpenUtau.App.Controls"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -9,7 +9,7 @@
         Title="{DynamicResource singers.subbanks.edit}" Focusable="True">
 <DockPanel LastChildFill="True">
       <Border>
-  <Grid ColumnDefinitions="*,10,160" Margin="10">
+  <Grid ColumnDefinitions="*,10,160" Margin="0">
     <DataGrid Name="SuffixGrid" Grid.Column="0" SelectionMode="Extended" IsReadOnly="True"
               CanUserReorderColumns="False" CanUserSortColumns="False" AutoGenerateColumns="False"
               ItemsSource="{Binding Rows}" SelectionChanged="OnSelectionChanged">

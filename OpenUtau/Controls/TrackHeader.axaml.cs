@@ -129,13 +129,14 @@ namespace OpenUtau.App.Controls {
                 ViewModel.IsPhonemizerVisible = !compact;
                 ViewModel.IsRendererVisible = true;
                 ViewModel.IsRendererInline = compact;
-                MainCard.CornerRadius = new CornerRadius(4);
-                if (Content is Grid root) root.Margin = new Thickness(2, compact || trackHeight < 105 ? 0 : 2);
-                HeaderContent.Margin = new Thickness(compact ? 6 : 8, compact || trackHeight < 105 ? 2 : 4);
+                bool shortRow = trackHeight < 105;
+                HeaderContent.Margin = new Thickness(compact ? 8 : tightWidth ? 9 : 13, shortRow ? 2 : 5,
+                    compact ? 4 : tightWidth ? 6 : 10, shortRow ? 2 : 5);
                 ContentRows.RowDefinitions = new RowDefinitions(compact
                     ? (ViewModel.IsSingerVisible ? "18,18,0,18" : "18,0,0,18")
-                    : trackHeight < 105 ? "20,18,20,20" : "24,18,24,22");
-                TitleRow.ColumnDefinitions = new ColumnDefinitions(compact ? "14,*,74" : "22,*,24");
+                    : shortRow ? "20,18,20,20" : "24,20,26,22");
+                TitleRow.ColumnDefinitions = new ColumnDefinitions(compact ? "16,*,74" : tightWidth ? "20,*,20" : "26,*,24");
+                AvatarCard.Width = AvatarCard.Height = shortRow || tightWidth ? 20 : 24;
                 TrackNameButton.Height = compact ? 18 : trackHeight < 105 ? 20 : 24;
                 TrackNameButton.FontSize = compact ? 11 : 13;
                 AvatarCard.IsVisible = !compact;
@@ -146,12 +147,14 @@ namespace OpenUtau.App.Controls {
                     oldActions.Children.Remove(ActionRail);
                     (compact ? TitleRow : ActionsRow).Children.Add(ActionRail);
                 }
-                Grid.SetColumn(ActionRail, compact ? 2 : 0);
-                ActionRail.Width = compact ? 74 : 104;
+                Grid.SetColumn(ActionRail, compact ? 2 : 1);
+                double buttonWidth = compact ? 18 : tightWidth ? 20 : 22;
+                ActionRail.Spacing = compact ? 0 : tightWidth ? 2 : 4;
+                ActionRail.Width = compact ? 74 : buttonWidth * 4 + ActionRail.Spacing * 3;
                 foreach (var action in new Control[] { MuteButton, SoloButton, FxButton, OverflowButton, SettingsButton }) {
-                    action.Width = compact ? action == FxButton ? 20 : 18 : 24;
-                    action.Height = compact ? 18 : trackHeight < 105 ? 20 : 22;
-                    action.Margin = compact ? new Thickness(0) : new Thickness(0, 0, 2, 0);
+                    action.Width = compact && action == FxButton ? 20 : buttonWidth;
+                    action.Height = compact ? 18 : shortRow ? 20 : 23;
+                    action.Margin = default;
                 }
                 if (RendererButton.Parent is Panel oldRenderer && oldRenderer != (compact ? LevelsRow : RoutingRow)) {
                     oldRenderer.Children.Remove(RendererButton);

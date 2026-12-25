@@ -43,9 +43,20 @@ namespace OpenUtau.App.ViewModels {
         public string LastWriteTimeStr { get; }
         public string Format { get; }
 
+        internal static string DisplayName(string path) {
+            var file = Path.GetFileName(path);
+            if (string.Equals(file, "project.utv", StringComparison.OrdinalIgnoreCase)) {
+                var folder = Path.GetFileName(Path.GetDirectoryName(path));
+                if (string.Equals(Path.GetExtension(folder), ".utv", StringComparison.OrdinalIgnoreCase)) {
+                    return folder!;
+                }
+            }
+            return file;
+        }
+
         public RecentFileInfo(string path) {
             PathName = path;
-            Name = Path.GetFileName(path);
+            Name = DisplayName(path);
             Directory = Path.GetDirectoryName(path) ?? string.Empty;
             LastWriteTime = File.GetLastWriteTime(path);
             LastWriteTimeStr = LastWriteTime.ToString("MM-dd HH:mm");
@@ -114,7 +125,7 @@ namespace OpenUtau.App.ViewModels {
         public string ProjectTitle => FormatProjectTitle(DocManager.Inst.Project.FilePath,
             DocManager.Inst.Project.name, DocManager.Inst.ChangesSaved);
         internal static string FormatProjectTitle(string? filePath, string? projectName, bool saved) {
-            string name = !string.IsNullOrEmpty(filePath) ? Path.GetFileNameWithoutExtension(filePath)
+            string name = !string.IsNullOrEmpty(filePath) ? RecentFileInfo.DisplayName(filePath)
                 : !string.IsNullOrWhiteSpace(projectName) && projectName != "New Project" ? projectName
                 : ThemeManager.GetString("window.untitled");
             return (saved ? "" : "* ") + name;
@@ -394,7 +405,12 @@ namespace OpenUtau.App.ViewModels {
             }
         }
 
-        public void NewProject() {
+        public void NewProject((string Name, ProjectAlbum Album)? creation = null) {
+            void ApplyAlbum(UProject project) {
+                if (creation is not { } data) return;
+                project.name = data.Name;
+                project.album = data.Album;
+            }
             var defaultTemplate = Path.Combine(PathManager.Inst.TemplatesPath, "default.ustxp");
             if (!File.Exists(defaultTemplate)) {
                 defaultTemplate = Path.Combine(PathManager.Inst.TemplatesPath, "default.ustx");
@@ -402,6 +418,7 @@ namespace OpenUtau.App.ViewModels {
             if (File.Exists(defaultTemplate)) {
                 try {
                     OpenProject(new[] { defaultTemplate });
+                    ApplyAlbum(DocManager.Inst.Project);
                     DocManager.Inst.Project.Saved = false;
                     DocManager.Inst.Project.FilePath = string.Empty;
                     this.RaisePropertyChanged(nameof(Title));
@@ -412,7 +429,9 @@ namespace OpenUtau.App.ViewModels {
                     DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(customEx));
                 }
             }
-            DocManager.Inst.ExecuteCmd(new LoadProjectNotification(Core.Format.Ustx.Create()));
+            var blank = Core.Format.Ustx.Create();
+            ApplyAlbum(blank);
+            DocManager.Inst.ExecuteCmd(new LoadProjectNotification(blank));
             DocManager.Inst.Recovered = false;
         }
 

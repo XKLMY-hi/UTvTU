@@ -73,14 +73,13 @@
         </ControlTemplate>
       </Setter>
     </ControlTheme>
-    <!-- Fluent 开关的配色改走颜色池（MD3：开 = primary 轨道 + on-primary 圆钮） -->
+    <!-- Fluent 模板需要 Color，通过 WorkspaceTheme 的颜色别名跟随 NEXT。 -->
     <SolidColorBrush x:Key="ToggleSwitchFillOn" Color="{DynamicResource md3.color.primary}"/>
     <SolidColorBrush x:Key="ToggleSwitchFillOnPointerOver" Color="{DynamicResource md3.color.primary}"/>
     <SolidColorBrush x:Key="ToggleSwitchFillOff" Color="{DynamicResource md3.color.surface-container-highest}"/>
     <SolidColorBrush x:Key="ToggleSwitchStrokeOff" Color="{DynamicResource md3.color.outline}"/>
     <SolidColorBrush x:Key="ToggleSwitchKnobFillOn" Color="{DynamicResource md3.color.on-primary}"/>
     <SolidColorBrush x:Key="ToggleSwitchKnobFillOff" Color="{DynamicResource md3.color.outline}"/>
-    <!-- Fluent 滑条的配色改走颜色池（MD3：已选 primary，未选 surface-container-highest） -->
     <SolidColorBrush x:Key="SliderTrackValueFill" Color="{DynamicResource md3.color.primary}"/>
     <SolidColorBrush x:Key="SliderTrackValueFillPointerOver" Color="{DynamicResource md3.color.primary}"/>
     <SolidColorBrush x:Key="SliderTrackFill" Color="{DynamicResource md3.color.surface-container-highest}"/>
@@ -95,7 +94,7 @@
     <!-- Flat sections and label/editor rows; no enclosing card surfaces. -->
     <Style Selector="Border.settingsSection">
       <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource md3.outline-variant}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Next.Line}"/>
       <Setter Property="BorderThickness" Value="0"/>
       <Setter Property="CornerRadius" Value="0"/>
       <Setter Property="Padding" Value="0"/>
@@ -106,20 +105,20 @@
       <Setter Property="Margin" Value="0,0,0,12"/>
       <Setter Property="FontSize" Value="14"/>
       <Setter Property="FontWeight" Value="Medium"/>
-      <Setter Property="Foreground" Value="{DynamicResource md3.on-surface}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
       <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
     <Style Selector="StackPanel.sectionHeading TextBlock.sectionTitle"><Setter Property="Margin" Value="0"/></Style>
     <Style Selector="TextBlock.sectionDescription">
       <Setter Property="FontSize" Value="{DynamicResource Md3TypeBodyMedium}"/>
       <Setter Property="LineHeight" Value="18"/>
-      <Setter Property="Foreground" Value="{DynamicResource md3.on-surface-variant}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.StudioMuted}"/>
       <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
     <Style Selector="TextBlock.fieldLabel">
       <Setter Property="FontSize" Value="{DynamicResource Md3TypeBodyMedium}"/>
       <Setter Property="FontWeight" Value="Medium"/>
-      <Setter Property="Foreground" Value="{DynamicResource md3.on-surface-variant}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.StudioMuted}"/>
       <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
     <Style Selector="Grid.settingRow">
@@ -138,19 +137,19 @@
     <Style Selector="TextBlock.helpText">
       <Setter Property="Margin" Value="0,4,0,8"/>
       <Setter Property="FontSize" Value="{DynamicResource Md3TypeBodySmall}"/>
-      <Setter Property="Foreground" Value="{DynamicResource md3.on-surface-variant}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.StudioMuted}"/>
       <Setter Property="TextWrapping" Value="Wrap"/>
     </Style>
     <Style Selector="TextBlock.valueText">
       <Setter Property="FontSize" Value="{DynamicResource Md3TypeBodyMedium}"/>
       <Setter Property="FontWeight" Value="Medium"/>
-      <Setter Property="Foreground" Value="{DynamicResource md3.primary}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.StudioAction}"/>
     </Style>
 
     <Style Selector="Border.segmented">
       <Setter Property="Height" Value="{DynamicResource Md3WorkspaceControlHeight}"/>
-      <Setter Property="Background" Value="{DynamicResource md3.surface-container-high}"/>
-      <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeFull}"/>
+      <Setter Property="Background" Value="{DynamicResource Next.StudioTool}"/>
+      <Setter Property="CornerRadius" Value="6"/>
       <Setter Property="Padding" Value="3"/>
     </Style>
     <Style Selector="RadioButton.chip">
@@ -168,18 +167,18 @@
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="CornerRadius" Value="0"/>
       <Setter Property="Padding" Value="0,12"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource md3.outline-variant}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Next.Line}"/>
       <Setter Property="BorderThickness" Value="0,0,0,1"/>
     </Style>
     <Style Selector="Border.rowSeparator">
       <Setter Property="Height" Value="1"/>
-      <Setter Property="Background" Value="{DynamicResource md3.outline-variant}"/>
+      <Setter Property="Background" Value="{DynamicResource Next.Line}"/>
     </Style>
     <Style Selector="Border.folderIcon">
       <Setter Property="Width" Value="40"/>
       <Setter Property="Height" Value="40"/>
       <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeSmall}"/>
-      <Setter Property="Background" Value="{DynamicResource md3.tertiary-container}"/>
+      <Setter Property="Background" Value="{DynamicResource Next.StudioTool}"/>
     </Style>
     <Style Selector="Button.outlinePill">
       <Setter Property="Theme" Value="{StaticResource DawTextButtonTheme}"/>
@@ -188,11 +187,11 @@
       <Setter Property="Margin" Value="0"/>
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource md3.outline}"/>
-      <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeFull}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Next.StudioMuted}"/>
+      <Setter Property="CornerRadius" Value="6"/>
       <Setter Property="FontSize" Value="{DynamicResource Md3TypeBodyMedium}"/>
       <Setter Property="FontWeight" Value="Medium"/>
-      <Setter Property="Foreground" Value="{DynamicResource md3.primary}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.StudioAction}"/>
       <Setter Property="HorizontalContentAlignment" Value="Center"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
       <Setter Property="Cursor" Value="Hand"/>
@@ -202,31 +201,18 @@
       <Setter Property="Height" Value="{DynamicResource Md3WorkspaceControlHeight}"/>
       <Setter Property="Padding" Value="16,0"/>
       <Setter Property="Margin" Value="0"/>
-      <Setter Property="Background" Value="{DynamicResource md3.primary}"/>
+      <Setter Property="Background" Value="{DynamicResource Next.StudioAction}"/>
       <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeFull}"/>
+      <Setter Property="CornerRadius" Value="6"/>
       <Setter Property="FontSize" Value="{DynamicResource Md3TypeBodyMedium}"/>
       <Setter Property="FontWeight" Value="Medium"/>
-      <Setter Property="Foreground" Value="{DynamicResource md3.on-primary}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.OnPrimary}"/>
       <Setter Property="HorizontalContentAlignment" Value="Center"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
       <Setter Property="Cursor" Value="Hand"/>
     </Style>
 
     <!-- ══ 色板 ══ -->
-    <Style Selector="Button.swatch">
-      <Setter Property="Theme" Value="{StaticResource DawButtonTheme}"/>
-      <Setter Property="Width" Value="28"/>
-      <Setter Property="Height" Value="28"/>
-      <Setter Property="Padding" Value="0"/>
-      <Setter Property="Margin" Value="0"/>
-      <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeFull}"/>
-      <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="HorizontalContentAlignment" Value="Center"/>
-      <Setter Property="VerticalContentAlignment" Value="Center"/>
-    </Style>
-
     <!-- ══ 选择行（设备）与滑条：把 Fluent 控件收敛成稿子的样子 ══ -->
     <Style Selector="ComboBox.selectField">
       <Setter Property="Height" Value="{DynamicResource Md3WorkspaceControlHeight}"/>
@@ -235,8 +221,8 @@
       <Setter Property="Margin" Value="0"/>
       <Setter Property="FontSize" Value="{DynamicResource Md3TypeBodyMedium}"/>
       <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeSmall}"/>
-      <Setter Property="Background" Value="{DynamicResource md3.surface-container-high}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource md3.outline-variant}"/>
+      <Setter Property="Background" Value="{DynamicResource Next.StudioTool}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Next.Line}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="HorizontalAlignment" Value="Stretch"/>
     </Style>
@@ -254,8 +240,8 @@
       <Setter Property="Margin" Value="0"/>
       <Setter Property="FontSize" Value="{DynamicResource Md3TypeBodyMedium}"/>
       <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeSmall}"/>
-      <Setter Property="Background" Value="{DynamicResource md3.surface-container-high}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource md3.outline-variant}"/>
+      <Setter Property="Background" Value="{DynamicResource Next.StudioTool}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Next.Line}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
@@ -264,8 +250,8 @@
       <Setter Property="Padding" Value="4"/>
       <Setter Property="FontSize" Value="{DynamicResource Md3TypeBodySmall}"/>
       <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeSmall}"/>
-      <Setter Property="Background" Value="{DynamicResource md3.surface-container-high}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource md3.outline-variant}"/>
+      <Setter Property="Background" Value="{DynamicResource Next.StudioTool}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource Next.Line}"/>
       <Setter Property="BorderThickness" Value="1"/>
     </Style>
     <Style Selector="ListBox.field ListBoxItem">
@@ -280,38 +266,27 @@
     </Style>
   </UserControl.Styles>
 
-  <Grid RowDefinitions="56,*" Background="{DynamicResource md3.surface}">
-    <Border Background="{DynamicResource md3.surface-container-low}" chrome:WindowDecorationProperties.ElementRole="TitleBar" Padding="16,0" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource md3.outline-variant}">
-      <Grid ColumnDefinitions="Auto,*,Auto" Margin="{DynamicResource Md3WorkspaceCaptionInset}" Background="Transparent" chrome:WindowDecorationProperties.ElementRole="TitleBar">
+  <Grid RowDefinitions="56,*" Background="{DynamicResource Next.StudioBase}">
+    <Grid ColumnDefinitions="Auto,*" Margin="16,10">
         <Button x:Name="SettingsBack" chrome:WindowDecorationProperties.ElementRole="User" Theme="{StaticResource DawButtonTheme}" Background="Transparent" Width="32" Height="32" Padding="0" Click="OnCloseClicked" AutomationProperties.Name="{DynamicResource prefs.close}">
           <!-- Native HTML arrow path and SVG viewBox, preserved verbatim. -->
           <Viewbox Width="16" Height="16">
-            <Canvas Width="13.99993896484375" Height="14"><Path Data="M6.90088 2.35156q-0.0957 0.01367-0.16748 0.05127-0.06836 0.03418-2.17725 2.13623-2.10547 2.09863-2.14648 2.16699-0.11279 0.18115-0.07178 0.40674 0.02734 0.0957 0.06836 0.17432 0.04443 0.0752 2.15674 2.17725l1.68164 1.67822q0.37598 0.36572 0.51611 0.46484 0.08545 0.05469 0.19824 0.05469l0.04102 0q0.23926 0 0.42041-0.18115 0.11279-0.11279 0.14697-0.28028 0.03418-0.16748-0.02051-0.32128-0.02734-0.08545-0.25976-0.3213-0.23242-0.23926-1.36377-1.37402-1.58252-1.58252-1.58252-1.59619 0-0.01367 3.42822-0.01367l3.01123 0q0.44775 0 0.52979-0.03418 0.08545-0.0376 0.16748-0.11963 0.08545-0.08545 0.1333-0.18799 0.05127-0.10596 0.05127-0.23242 0-0.12646-0.04102-0.23926-0.09912-0.19482-0.29394-0.29394l-0.08545-0.04102-3.44531 0q-3.45557 0-3.45557-0.01367 0-0.01367 1.58252-1.59619 1.13135-1.13477 1.36377-1.37061 0.23242-0.23926 0.25976-0.3247 0.06836-0.2085-0.00341-0.40332-0.06836-0.19824-0.24268-0.30079-0.17432-0.10596-0.3999-0.06494z" Fill="{DynamicResource md3.on-surface-variant}"/></Canvas>
+            <Canvas Width="13.99993896484375" Height="14"><Path Data="M6.90088 2.35156q-0.0957 0.01367-0.16748 0.05127-0.06836 0.03418-2.17725 2.13623-2.10547 2.09863-2.14648 2.16699-0.11279 0.18115-0.07178 0.40674 0.02734 0.0957 0.06836 0.17432 0.04443 0.0752 2.15674 2.17725l1.68164 1.67822q0.37598 0.36572 0.51611 0.46484 0.08545 0.05469 0.19824 0.05469l0.04102 0q0.23926 0 0.42041-0.18115 0.11279-0.11279 0.14697-0.28028 0.03418-0.16748-0.02051-0.32128-0.02734-0.08545-0.25976-0.3213-0.23242-0.23926-1.36377-1.37402-1.58252-1.58252-1.58252-1.59619 0-0.01367 3.42822-0.01367l3.01123 0q0.44775 0 0.52979-0.03418 0.08545-0.0376 0.16748-0.11963 0.08545-0.08545 0.1333-0.18799 0.05127-0.10596 0.05127-0.23242 0-0.12646-0.04102-0.23926-0.09912-0.19482-0.29394-0.29394l-0.08545-0.04102-3.44531 0q-3.45557 0-3.45557-0.01367 0-0.01367 1.58252-1.59619 1.13135-1.13477 1.36377-1.37061 0.23242-0.23926 0.25976-0.3247 0.06836-0.2085-0.00341-0.40332-0.06836-0.19824-0.24268-0.30079-0.17432-0.10596-0.3999-0.06494z" Fill="{DynamicResource Next.StudioMuted}"/></Canvas>
           </Viewbox>
         </Button>
-        <TextBlock Grid.Column="1" IsHitTestVisible="False" Text="{DynamicResource prefs.caption}" Margin="12,0" VerticalAlignment="Center" FontWeight="Medium"/>
-        <Grid Grid.Column="2" Width="240">
-          <TextBox x:Name="SettingsSearch" chrome:WindowDecorationProperties.ElementRole="User" Height="32" MinHeight="32" Padding="36,0,12,0" CornerRadius="16"
-                   PlaceholderText="{DynamicResource prefs.search.placeholder}"/>
-          <c:DawIcon Data="{StaticResource icon-search}" Width="16" Height="16" Margin="12,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False" Fill="{DynamicResource md3.on-surface-variant}"/>
-        </Grid>
-      </Grid>
-    </Border>
-    <Grid Grid.Row="1" ColumnDefinitions="280,*">
-    <!-- ══════════ 左导航 232 ══════════ -->
-    <Border Grid.Column="0" Background="{DynamicResource md3.surface-container-low}"
-            BorderBrush="{DynamicResource md3.outline-variant}" BorderThickness="0,0,1,0">
-      <Grid RowDefinitions="*,Auto" Margin="12,20,12,16">
+      <TextBlock Grid.Column="1" Margin="10,0" VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold" Text="{DynamicResource prefs.caption}"/>
+    </Grid>
+    <Grid Grid.Row="1" ColumnDefinitions="218,*" ColumnSpacing="12" Margin="16,0,16,16">
+    <!-- ══════════ 左导航 218 ══════════ -->
+    <Border Grid.Column="0" Background="{DynamicResource Next.StudioPanel}" CornerRadius="12">
+      <Grid RowDefinitions="*,Auto" Margin="16">
         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="{DynamicResource Md3Spacing4}">
-          <!-- 分类导航 -->
-          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Md3Spacing2}" Margin="12,0">
-            <c:DawIcon Data="{StaticResource icon-settings}" Width="16" Height="16"
-                  VerticalAlignment="Center" Fill="{DynamicResource md3.on-surface-variant}"/>
-            <TextBlock Text="{DynamicResource prefs.caption}" FontSize="{DynamicResource Md3TypeBodySmall}" FontWeight="Medium"
-                       VerticalAlignment="Center"
-                       Foreground="{DynamicResource md3.on-surface-variant}"/>
-          </StackPanel>
+          <Grid Height="33">
+          <TextBox x:Name="SettingsSearch" chrome:WindowDecorationProperties.ElementRole="User" Height="33" MinHeight="33" VerticalAlignment="Center" Background="{DynamicResource Next.StudioBase}" Padding="36,0,12,0" CornerRadius="6"
+                   PlaceholderText="{DynamicResource prefs.search.placeholder}"/>
+          <c:DawIcon Data="{StaticResource icon-search}" Width="16" Height="16" Margin="12,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False" Fill="{DynamicResource Next.StudioMuted}"/>
+        </Grid>
           <!-- 导航项 -->
           <StackPanel Spacing="{DynamicResource Md3Spacing1}">
             <Button x:Name="NavAudio" Classes="navItem selected" Click="OnNavClicked" Tag="audio">
@@ -329,19 +304,19 @@
             <Button x:Name="NavPlayback" Classes="navItem" Click="OnNavClicked" Tag="playback">
               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Md3Spacing3}">
                 <c:DawIcon Data="{StaticResource icon-play}" Width="16" Height="16" VerticalAlignment="Center" Fill="{Binding $parent[Button].Foreground}"/>
-                <TextBlock FontSize="{Binding $parent[Button].FontSize}" Foreground="{Binding $parent[Button].Foreground}" UseLayoutRounding="False" Text="{DynamicResource prefs.playback}" VerticalAlignment="Center"/>
+                <TextBlock FontSize="{Binding $parent[Button].FontSize}" Foreground="{Binding $parent[Button].Foreground}" UseLayoutRounding="False" Text="{DynamicResource prefs.next.playback}" VerticalAlignment="Center"/>
               </StackPanel>
             </Button>
             <Button x:Name="NavAppearance" Classes="navItem" Click="OnNavClicked" Tag="appearance">
               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Md3Spacing3}">
                 <c:DawIcon Data="{StaticResource icon-palette}" Width="16" Height="16" VerticalAlignment="Center" Fill="{Binding $parent[Button].Foreground}"/>
-                <TextBlock FontSize="{Binding $parent[Button].FontSize}" Foreground="{Binding $parent[Button].Foreground}" UseLayoutRounding="False" Text="{DynamicResource prefs.appearance}" VerticalAlignment="Center"/>
+                <TextBlock FontSize="{Binding $parent[Button].FontSize}" Foreground="{Binding $parent[Button].Foreground}" UseLayoutRounding="False" Text="{DynamicResource prefs.next.appearance}" VerticalAlignment="Center"/>
               </StackPanel>
             </Button>
             <Button x:Name="NavEditor" Classes="navItem" Click="OnNavClicked" Tag="editor">
               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Md3Spacing3}">
                 <c:DawIcon Data="{StaticResource icon-pencil}" Width="16" Height="16" VerticalAlignment="Center" Fill="{Binding $parent[Button].Foreground}"/>
-                <TextBlock FontSize="{Binding $parent[Button].FontSize}" Foreground="{Binding $parent[Button].Foreground}" UseLayoutRounding="False" Text="{DynamicResource prefs.editing}" VerticalAlignment="Center"/>
+                <TextBlock FontSize="{Binding $parent[Button].FontSize}" Foreground="{Binding $parent[Button].Foreground}" UseLayoutRounding="False" Text="{DynamicResource prefs.next.editor}" VerticalAlignment="Center"/>
               </StackPanel>
             </Button>
             <Button x:Name="NavMidi" Classes="navItem" Click="OnNavClicked" Tag="midi">
@@ -353,10 +328,10 @@
             <Button x:Name="NavGeneral" Classes="navItem" Click="OnNavClicked" Tag="general">
               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Md3Spacing3}">
                 <c:DawIcon Data="{StaticResource icon-sliders}" Width="16" Height="16" VerticalAlignment="Center" Fill="{Binding $parent[Button].Foreground}"/>
-                <TextBlock FontSize="{Binding $parent[Button].FontSize}" Foreground="{Binding $parent[Button].Foreground}" UseLayoutRounding="False" Text="{DynamicResource prefs.general}" VerticalAlignment="Center"/>
+                <TextBlock FontSize="{Binding $parent[Button].FontSize}" Foreground="{Binding $parent[Button].Foreground}" UseLayoutRounding="False" Text="{DynamicResource prefs.next.general}" VerticalAlignment="Center"/>
               </StackPanel>
             </Button>
-            <Border Height="1" Margin="0,8" Background="{DynamicResource md3.outline-variant}"/>
+            <Border Height="1" Margin="0,8" Background="{DynamicResource Next.Line}"/>
             <Button Name="NavShortcuts" Classes="navItem" Click="OnNavClicked" Tag="shortcuts">
               <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Md3Spacing3}">
                 <c:DawIcon Data="{StaticResource icon-list}" Width="16" Height="16" VerticalAlignment="Center" Fill="{Binding $parent[Button].Foreground}"/>
@@ -376,7 +351,7 @@
 
         <!-- 底部：恢复默认 + 版本 -->
         <StackPanel Grid.Row="1" Spacing="{DynamicResource Md3Spacing3}">
-          <Border Height="1" Background="{DynamicResource md3.outline-variant}"/>
+          <Border Height="1" Background="{DynamicResource Next.Line}"/>
           <Button x:Name="ResetButton" Classes="navItem" Click="OnResetAll">
             <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Md3Spacing3}">
               <c:DawIcon Data="{StaticResource icon-refresh-cw}" Width="16" Height="16" VerticalAlignment="Center" Fill="{Binding $parent[Button].Foreground}"/>
@@ -384,37 +359,59 @@
             </StackPanel>
           </Button>
           <TextBlock Text="{x:Static core:PlusInfo.VersionString}" FontSize="{DynamicResource Md3TypeLabelSmall}" Margin="16,0,0,0"
-                     Foreground="{DynamicResource md3.on-surface-variant}"/>
+                     Foreground="{DynamicResource Next.StudioMuted}"/>
         </StackPanel>
       </Grid>
     </Border>
 
     <!-- ══════════ 内容区（行 0 滚动内容 / 行 1 吸底操作条） ══════════ -->
-    <Grid Grid.Column="1" RowDefinitions="*,Auto">
+    <Border Grid.Column="1" Background="{DynamicResource Next.StudioCanvas}" CornerRadius="12" ClipToBounds="True">
+    <Grid RowDefinitions="*,Auto">
     <ScrollViewer x:Name="SettingsScroll" Grid.Row="0" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-      <StackPanel x:Name="SettingsContent" Margin="32,24" Spacing="24" MaxWidth="1120" HorizontalAlignment="Stretch">
+      <StackPanel x:Name="SettingsContent" Margin="24" Spacing="16" MaxWidth="1120" HorizontalAlignment="Stretch">
         <!-- U4 plain heading; window chrome and destructive reset remain owned by the host. -->
         <Border x:Name="SettingsHeader" Background="Transparent" Padding="0,0,0,8">
           <StackPanel Spacing="4">
-            <TextBlock x:Name="PageHeading" Text="{DynamicResource prefs.nav.audio}" FontSize="{DynamicResource Md3TypeDisplaySmall}"
-                       FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource md3.on-surface}"/>
+            <TextBlock x:Name="PageHeading" Text="{DynamicResource prefs.nav.audio}" FontSize="20"
+                       FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioText}"/>
             <TextBlock x:Name="PageDescription" Text="{DynamicResource prefs.description.audio}" FontSize="{DynamicResource Md3TypeBodyMedium}"
-                       TextWrapping="Wrap" Foreground="{DynamicResource md3.on-surface-variant}"/>
+                       TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioMuted}"/>
           </StackPanel>
         </Border>
         <TextBlock x:Name="SettingsNoResults" IsVisible="False" Classes="sectionDescription" Text="{DynamicResource prefs.search.empty}"/>
 
         <!-- ══ 音频页 ══ -->
-        <c:AdaptiveColumns x:Name="PageAudio" MaximumColumns="1" MaxWidth="880" HorizontalAlignment="Left" Spacing="0">
+        <c:AdaptiveColumns x:Name="PageAudio" MaximumColumns="1" HorizontalAlignment="Stretch" Spacing="0">
           <StackPanel Spacing="0">
             <Border Classes="settingsSection">
               <StackPanel Spacing="0">
-                <StackPanel Spacing="{DynamicResource Md3Spacing1}" Classes="sectionHeading" Margin="0,0,0,12">
-                  <TextBlock Classes="sectionTitle" Text="{DynamicResource prefs.card.audioout}"/>
-                  <TextBlock Classes="sectionDescription" Text="{DynamicResource prefs.card.audioout.sub}"/>
-                </StackPanel>
+                <c:SettingsRow EditorWidth="300">
+                  <StackPanel Spacing="4" VerticalAlignment="Center">
+                    <TextBlock Classes="fieldLabel" Text="{DynamicResource prefs.playback.backend}"/>
+                    <TextBlock Classes="helpText" TextWrapping="Wrap" Text="{DynamicResource prefs.card.backend.sub}"/>
+                  </StackPanel>
+                  <Border Classes="segmented">
+                    <UniformGrid Columns="2">
+                      <RadioButton Classes="chip" Content="{DynamicResource prefs.playback.backend.auto}"
+                                   IsChecked="{Binding PreferPortAudio, Converter={x:Static vm:ValueEqualsConverter.Instance}, ConverterParameter=0}"/>
+                      <RadioButton Classes="chip" Content="{DynamicResource prefs.playback.backend.mini}"
+                                   IsChecked="{Binding PreferPortAudio, Converter={x:Static vm:ValueEqualsConverter.Instance}, ConverterParameter=1}"/>
+                    </UniformGrid>
+                  </Border>
+                </c:SettingsRow>
+                <Border Classes="rowSeparator"/>
+
+              </StackPanel>
+            </Border>
+          </StackPanel>
+          <StackPanel Spacing="0">
+            <Border Classes="settingsSection">
+              <StackPanel Spacing="0">
                 <c:SettingsRow>
-                  <TextBlock Classes="fieldLabel" Text="{DynamicResource prefs.playback.device}"/>
+                  <StackPanel Spacing="4" VerticalAlignment="Center">
+                    <TextBlock Classes="fieldLabel" Text="{DynamicResource prefs.playback.device}"/>
+                    <TextBlock Classes="helpText" TextWrapping="Wrap" Text="{DynamicResource prefs.card.audioout.sub}"/>
+                  </StackPanel>
                   <ComboBox Classes="selectField" ItemsSource="{Binding AudioOutputDevices}"
                             SelectedItem="{Binding AudioOutputDevice}"
                             IsEnabled="{Binding !UseSystemDefaultDevice}"/>
@@ -429,31 +426,9 @@
               </StackPanel>
             </Border>
           </StackPanel>
-          <StackPanel Spacing="0">
-            <Border Classes="settingsSection">
-              <StackPanel Spacing="0">
-                <StackPanel Spacing="{DynamicResource Md3Spacing1}" Classes="sectionHeading" Margin="0,0,0,12">
-                  <TextBlock Classes="sectionTitle" Text="{DynamicResource prefs.card.backend}"/>
-                  <TextBlock Classes="sectionDescription" Text="{DynamicResource prefs.card.backend.sub}"/>
-                </StackPanel>
-                <c:SettingsRow EditorWidth="300">
-                  <TextBlock Classes="fieldLabel" Text="{DynamicResource prefs.playback.backend}"/>
-                  <Border Classes="segmented">
-                    <UniformGrid Columns="2">
-                      <RadioButton Classes="chip" Content="{DynamicResource prefs.playback.backend.auto}"
-                                   IsChecked="{Binding PreferPortAudio, Converter={x:Static vm:ValueEqualsConverter.Instance}, ConverterParameter=0}"/>
-                      <RadioButton Classes="chip" Content="{DynamicResource prefs.playback.backend.mini}"
-                                   IsChecked="{Binding PreferPortAudio, Converter={x:Static vm:ValueEqualsConverter.Instance}, ConverterParameter=1}"/>
-                    </UniformGrid>
-                  </Border>
-                </c:SettingsRow>
-                <Border Classes="rowSeparator"/>
-                <Button Classes="filledPill" HorizontalAlignment="Right" MinWidth="112"
+          <Button Classes="filledPill" Margin="0,14,0,0" HorizontalAlignment="Right" MinWidth="112"
                         Content="{DynamicResource prefs.playback.test}"
                         Command="{Binding TestAudioOutputDevice}"/>
-              </StackPanel>
-            </Border>
-          </StackPanel>
         </c:AdaptiveColumns>
 
         <!-- ══ 播放页 ══ -->
@@ -563,11 +538,11 @@
                   <Grid ColumnDefinitions="Auto,12,*,Auto">
                     <Border Grid.Column="0" Classes="folderIcon">
                       <c:DawIcon Data="{StaticResource icon-folder-open}" Width="20" Height="20"
-                            HorizontalAlignment="Center" VerticalAlignment="Center" Fill="{DynamicResource md3.on-tertiary-container}"/>
+                            HorizontalAlignment="Center" VerticalAlignment="Center" Fill="{DynamicResource Next.StudioText}"/>
                     </Border>
                     <StackPanel Grid.Column="2" Spacing="{DynamicResource Md3Spacing1}" VerticalAlignment="Center">
-                      <TextBlock Classes="fieldLabel" Foreground="{DynamicResource md3.on-surface}" Text="{DynamicResource prefs.paths.singer}"/>
-                      <TextBlock FontSize="{DynamicResource Md3TypeLabelSmall}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource md3.on-surface-variant}" Text="{Binding SingerPath}"/>
+                      <TextBlock Classes="fieldLabel" Foreground="{DynamicResource Next.StudioText}" Text="{DynamicResource prefs.paths.singer}"/>
+                      <TextBlock FontSize="{DynamicResource Md3TypeLabelSmall}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Next.StudioMuted}" Text="{Binding SingerPath}"/>
                     </StackPanel>
                     <Button Grid.Column="3" Classes="outlinePill" VerticalAlignment="Center"
                             Content="{DynamicResource button.open}" Click="OnOpenSingerFolder"/>
@@ -577,11 +552,11 @@
                   <Grid ColumnDefinitions="Auto,12,*,Auto">
                     <Border Grid.Column="0" Classes="folderIcon">
                       <c:DawIcon Data="{StaticResource icon-folder-open}" Width="20" Height="20"
-                            HorizontalAlignment="Center" VerticalAlignment="Center" Fill="{DynamicResource md3.on-tertiary-container}"/>
+                            HorizontalAlignment="Center" VerticalAlignment="Center" Fill="{DynamicResource Next.StudioText}"/>
                     </Border>
                     <StackPanel Grid.Column="2" Spacing="{DynamicResource Md3Spacing1}" VerticalAlignment="Center">
-                      <TextBlock Classes="fieldLabel" Foreground="{DynamicResource md3.on-surface}" Text="{DynamicResource prefs.paths.addlsinger}"/>
-                      <TextBlock FontSize="{DynamicResource Md3TypeLabelSmall}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource md3.on-surface-variant}" Text="{Binding AdditionalSingersPath}"/>
+                      <TextBlock Classes="fieldLabel" Foreground="{DynamicResource Next.StudioText}" Text="{DynamicResource prefs.paths.addlsinger}"/>
+                      <TextBlock FontSize="{DynamicResource Md3TypeLabelSmall}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Next.StudioMuted}" Text="{Binding AdditionalSingersPath}"/>
                     </StackPanel>
                     <Button Grid.Column="3" Classes="outlinePill" VerticalAlignment="Center"
                             Content="{DynamicResource prefs.change}" Click="OnChangeSingerFolder"/>
@@ -597,11 +572,11 @@
                   <Grid ColumnDefinitions="Auto,12,*,Auto">
                     <Border Grid.Column="0" Classes="folderIcon">
                       <c:DawIcon Data="{StaticResource icon-music}" Width="20" Height="20"
-                            HorizontalAlignment="Center" VerticalAlignment="Center" Fill="{DynamicResource md3.on-tertiary-container}"/>
+                            HorizontalAlignment="Center" VerticalAlignment="Center" Fill="{DynamicResource Next.StudioText}"/>
                     </Border>
                     <StackPanel Grid.Column="2" Spacing="{DynamicResource Md3Spacing1}" VerticalAlignment="Center">
-                      <TextBlock Classes="fieldLabel" Foreground="{DynamicResource md3.on-surface}" Text="{DynamicResource prefs.paths.samples}"/>
-                      <TextBlock FontSize="{DynamicResource Md3TypeLabelSmall}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource md3.on-surface-variant}" Text="{Binding SamplesPath}"/>
+                      <TextBlock Classes="fieldLabel" Foreground="{DynamicResource Next.StudioText}" Text="{DynamicResource prefs.paths.samples}"/>
+                      <TextBlock FontSize="{DynamicResource Md3TypeLabelSmall}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Next.StudioMuted}" Text="{Binding SamplesPath}"/>
                     </StackPanel>
                     <Button Grid.Column="3" Classes="outlinePill" VerticalAlignment="Center"
                             Content="{DynamicResource prefs.change}" Click="OnChangeSamplesFolder"/>
@@ -642,13 +617,13 @@
                     <DataTemplate x:DataType="vm:SingerItem">
                       <Grid ColumnDefinitions="Auto,12,*,Auto" Margin="0,0,0,8">
                         <Border Grid.Column="0" Width="8" Height="8" CornerRadius="{DynamicResource Md3ShapeFull}" VerticalAlignment="Center"
-                                Background="{DynamicResource md3.primary}"/>
+                                Background="{DynamicResource Next.StudioAction}"/>
                         <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                          <TextBlock FontSize="{DynamicResource Md3TypeBodyMedium}" Text="{Binding Name}" Foreground="{DynamicResource md3.on-surface}"/>
-                          <TextBlock FontSize="{DynamicResource Md3TypeLabelSmall}" Text="{Binding SingerTypeText}" Foreground="{DynamicResource md3.on-surface-variant}"/>
+                          <TextBlock FontSize="{DynamicResource Md3TypeBodyMedium}" Text="{Binding Name}" Foreground="{DynamicResource Next.StudioText}"/>
+                          <TextBlock FontSize="{DynamicResource Md3TypeLabelSmall}" Text="{Binding SingerTypeText}" Foreground="{DynamicResource Next.StudioMuted}"/>
                         </StackPanel>
                         <TextBlock Grid.Column="3" FontSize="{DynamicResource Md3TypeLabelSmall}" VerticalAlignment="Center"
-                                   Foreground="{DynamicResource md3.on-surface-variant}"
+                                   Foreground="{DynamicResource Next.StudioMuted}"
                                    Text="{DynamicResource prefs.status.installed}"/>
                       </Grid>
                     </DataTemplate>
@@ -657,9 +632,9 @@
                 <StackPanel DataContext="{Binding #SingerListHost.DataContext}" IsVisible="{Binding !HasSingers}"
                             Spacing="12" Margin="0,12,0,8" HorizontalAlignment="Center" MaxWidth="360">
                   <Grid Width="64" Height="64" HorizontalAlignment="Center">
-                    <c:MaterialShape Kind="Sunny" Fill="{DynamicResource md3.secondary-container}"/>
+                    <Border CornerRadius="8" Background="{DynamicResource Next.Selection}"/>
                     <c:DawIcon Data="{StaticResource icon-mic}" Width="24" Height="24"
-                               HorizontalAlignment="Center" VerticalAlignment="Center" Fill="{DynamicResource md3.on-secondary-container}"/>
+                               HorizontalAlignment="Center" VerticalAlignment="Center" Fill="{DynamicResource Next.OnSelection}"/>
                   </Grid>
                   <TextBlock Classes="sectionDescription" TextAlignment="Center" Text="{DynamicResource prefs.singers.empty}"/>
                 </StackPanel>
@@ -673,61 +648,27 @@
           <StackPanel Grid.Column="0" Spacing="0">
             <Border Classes="settingsSection">
               <StackPanel Spacing="0">
-                <TextBlock Classes="sectionTitle" Text="{DynamicResource prefs.section.theme}"/>
                 <c:SettingsRow EditorWidth="300">
-                  <TextBlock Classes="fieldLabel" Text="{DynamicResource prefs.appearance.theme}"/>
+                  <TextBlock Classes="fieldLabel" Text="{DynamicResource prefs.next.mode}"/>
                   <StackPanel Spacing="8">
                     <Border Classes="segmented"><UniformGrid Columns="2">
                       <RadioButton Classes="chip" GroupName="AppearanceTheme" Content="{DynamicResource prefs.appearance.theme.light}" IsChecked="{Binding ThemeName, Converter={x:Static vm:ValueEqualsConverter.Instance}, ConverterParameter=Light}"/>
                       <RadioButton Classes="chip" GroupName="AppearanceTheme" Content="{DynamicResource prefs.appearance.theme.dark}" IsChecked="{Binding ThemeName, Converter={x:Static vm:ValueEqualsConverter.Instance}, ConverterParameter=Dark}"/>
                     </UniformGrid></Border>
-                    <ComboBox x:Name="ThemeSelector" Classes="selectField" IsVisible="{Binding HasAdditionalThemes}" ItemsSource="{Binding ThemeItems}" SelectedItem="{Binding ThemeName}"/>
                   </StackPanel>
                 </c:SettingsRow>
                 <Border Classes="rowSeparator"/>
-                <c:SettingsRow>
-                  <TextBlock Classes="fieldLabel" Text="{DynamicResource prefs.color.source}"/>
-                  <ComboBox Classes="selectField" ItemsSource="{Binding ThemeSourceItems}" SelectedIndex="{Binding ThemeSourceIndex}"/>
-                </c:SettingsRow>
-                <Border Classes="rowSeparator"/>
-                <TextBlock Classes="helpText" Text="{DynamicResource prefs.color.source.hint}"/>
-                <Button Classes="text" HorizontalAlignment="Left" Content="{DynamicResource prefs.color.source.refresh}" Command="{Binding RefreshSystemAccentCommand}"/>
-              </StackPanel>
-            </Border>
-            <Border Classes="settingsSection">
-              <StackPanel Spacing="0">
-                <TextBlock Classes="sectionTitle" Text="{DynamicResource prefs.section.colors}"/>
-                <c:SettingsRow EditorWidth="300"><TextBlock Classes="fieldLabel" Text="{DynamicResource prefs.field.accent}"/>
-                <StackPanel Spacing="8"><ItemsControl ItemsSource="{Binding AccentSwatches}">
-                    <ItemsControl.ItemsPanel>
-                      <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="vm:AccentSwatchViewModel">
-                        <Button Classes="swatch" Margin="0,0,8,8"
-                                Command="{Binding $parent[ItemsControl].DataContext.SelectAccentCommand}"
-                                CommandParameter="{Binding}" ToolTip.Tip="{Binding Tooltip}" Background="{Binding Brush}">
-                          <c:DawIcon Data="{StaticResource icon-check}" Width="16" Height="16"
-                                Fill="{DynamicResource md3.on-primary}" IsVisible="{Binding IsSelected}"/>
-                        </Button>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                <Grid ColumnDefinitions="*,8,Auto">
-                  <TextBox Classes="field" Text="{Binding CustomThemeSeed}" PlaceholderText="{DynamicResource prefs.color.seed.placeholder}" MaxLength="7"/>
-                  <Button Grid.Column="2" Classes="tonal" Content="{DynamicResource button.apply}" Command="{Binding ApplyCustomAccentCommand}"/>
-                </Grid></StackPanel></c:SettingsRow>
-                <Border Classes="rowSeparator"/>
                 <c:SettingsRow EditorWidth="300">
-                  <TextBlock Classes="fieldLabel" Text="{DynamicResource prefs.color.scheme}"/>
-                  <Border Classes="segmented"><UniformGrid Columns="3"><RadioButton Classes="chip" GroupName="AppearanceScheme" Content="{Binding ThemeSchemeItems[0]}" IsChecked="{Binding ThemeSchemeIndex, Converter={x:Static vm:ValueEqualsConverter.Instance}, ConverterParameter=0}"/><RadioButton Classes="chip" GroupName="AppearanceScheme" Content="{Binding ThemeSchemeItems[1]}" IsChecked="{Binding ThemeSchemeIndex, Converter={x:Static vm:ValueEqualsConverter.Instance}, ConverterParameter=1}"/><RadioButton Classes="chip" GroupName="AppearanceScheme" Content="{Binding ThemeSchemeItems[2]}" IsChecked="{Binding ThemeSchemeIndex, Converter={x:Static vm:ValueEqualsConverter.Instance}, ConverterParameter=2}"/></UniformGrid></Border>
+                  <TextBlock Classes="fieldLabel" Text="{DynamicResource prefs.next.custom}"/>
+                  <StackPanel Spacing="8" Margin="0,10" IsEnabled="{Binding !IsThemeEditorOpen}">
+                    <ComboBox x:Name="ThemeSelector" Classes="selectField" IsVisible="{Binding HasAdditionalThemes}"
+                              ItemsSource="{Binding ThemeItems}" SelectedItem="{Binding SelectedCustomTheme}" PlaceholderText="{DynamicResource prefs.next.choose}"/>
+                    <WrapPanel ItemSpacing="8" LineSpacing="6">
+                      <Button Classes="dialogAction" Click="OnCreateCustomTheme" Content="{DynamicResource prefs.next.create}"/>
+                      <Button Classes="dialogAction" Click="OnEditCustomTheme" IsVisible="{Binding ThemeEditable}" Content="{DynamicResource prefs.next.edit}"/>
+                    </WrapPanel>
+                  </StackPanel>
                 </c:SettingsRow>
-                <Border Classes="rowSeparator"/>
-                <c:SettingsRow EditorWidth="300">
-                  <TextBlock Classes="fieldLabel" Text="{DynamicResource prefs.color.contrast}"/>
-                  <Border Classes="segmented"><UniformGrid Columns="3"><RadioButton Classes="chip" GroupName="AppearanceContrast" Content="{Binding ThemeContrastItems[0]}" IsChecked="{Binding ThemeContrastIndex, Converter={x:Static vm:ValueEqualsConverter.Instance}, ConverterParameter=0}"/><RadioButton Classes="chip" GroupName="AppearanceContrast" Content="{Binding ThemeContrastItems[1]}" IsChecked="{Binding ThemeContrastIndex, Converter={x:Static vm:ValueEqualsConverter.Instance}, ConverterParameter=1}"/><RadioButton Classes="chip" GroupName="AppearanceContrast" Content="{Binding ThemeContrastItems[2]}" IsChecked="{Binding ThemeContrastIndex, Converter={x:Static vm:ValueEqualsConverter.Instance}, ConverterParameter=2}"/></UniformGrid></Border>
-                </c:SettingsRow>
-                <Border Classes="rowSeparator"/>
               </StackPanel>
             </Border>
             <Border Classes="settingsSection">
@@ -743,26 +684,26 @@
           </StackPanel>
           <StackPanel Grid.Column="1" Spacing="0">
             <Border x:Name="AppearancePreview" Classes="settingsSection" IsHitTestVisible="False">
-              <StackPanel Spacing="0">
+              <StackPanel Spacing="10">
                 <TextBlock Classes="sectionTitle" Text="{DynamicResource prefs.preview.title}"/>
-                <TextBlock Classes="helpText" Text="{DynamicResource prefs.preview.description}"/>
-                <Border Background="Transparent" Padding="0">
-                  <StackPanel Spacing="12">
-                    <TextBlock Text="{DynamicResource prefs.preview.track}" FontWeight="Medium"/>
-                    <Border Background="{DynamicResource md3.primary-container}" CornerRadius="4" Padding="12,8" Margin="20,0,0,0">
-                      <TextBlock Text="{DynamicResource prefs.preview.note}" Foreground="{DynamicResource md3.on-primary-container}"/>
+                <Border Background="{DynamicResource Next.StudioBase}" CornerRadius="8" Padding="10">
+                  <Grid RowDefinitions="36,84" RowSpacing="6">
+                    <Border Background="{DynamicResource Next.StudioPanel}" CornerRadius="6" Padding="10,0">
+                      <TextBlock Text="{DynamicResource prefs.preview.track}" Foreground="{DynamicResource Next.StudioText}" VerticalAlignment="Center"/>
                     </Border>
-                    <Border Background="{DynamicResource md3.secondary-container}" Height="6" CornerRadius="3"/>
-                  </StackPanel>
+                    <Border Grid.Row="1" Background="{DynamicResource Next.StudioCanvas}" CornerRadius="6" Padding="12">
+                      <Grid RowDefinitions="*,*,*">
+                        <Border Background="{DynamicResource Next.GridAlt}"/>
+                        <Border Grid.Row="2" Background="{DynamicResource Next.GridAlt}"/>
+                        <Border Grid.Row="1" Background="{DynamicResource Next.NoteSelected}" CornerRadius="3" Margin="24,0,50,0" Padding="8,0">
+                          <TextBlock Text="{DynamicResource prefs.preview.note}" Foreground="{DynamicResource Next.ClipInk}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        </Border>
+                      </Grid>
+                    </Border>
+                  </Grid>
                 </Border>
-                <UniformGrid Columns="3">
-                  <Border Background="{DynamicResource md3.primary-container}" CornerRadius="8" Padding="8" Margin="0,0,4,0"><TextBlock Text="{DynamicResource prefs.color.role.primary}" Foreground="{DynamicResource md3.on-primary-container}" TextAlignment="Center"/></Border>
-                  <Border Background="{DynamicResource md3.secondary-container}" CornerRadius="8" Padding="8" Margin="2,0"><TextBlock Text="{DynamicResource prefs.color.role.secondary}" Foreground="{DynamicResource md3.on-secondary-container}" TextAlignment="Center"/></Border>
-                  <Border Background="{DynamicResource md3.tertiary-container}" CornerRadius="8" Padding="8" Margin="4,0,0,0"><TextBlock Text="{DynamicResource prefs.color.role.tertiary}" Foreground="{DynamicResource md3.on-tertiary-container}" TextAlignment="Center"/></Border>
-                </UniformGrid>
               </StackPanel>
             </Border>
-
             <Border Classes="settingsSection">
               <StackPanel Spacing="0">
                 <TextBlock Classes="sectionTitle" Text="{DynamicResource prefs.appearance.degree}"/>
@@ -857,8 +798,8 @@
                 <Border Classes="folderRow">
                   <Grid ColumnDefinitions="*,Auto">
                     <StackPanel Grid.Column="0" Spacing="{DynamicResource Md3Spacing1}" VerticalAlignment="Center">
-                      <TextBlock Classes="fieldLabel" Foreground="{DynamicResource md3.on-surface}" Text="{DynamicResource prefs.appearance.customfont}"/>
-                      <TextBlock FontSize="{DynamicResource Md3TypeLabelSmall}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource md3.on-surface-variant}" Text="{Binding UiFontPathDisplay}"/>
+                      <TextBlock Classes="fieldLabel" Foreground="{DynamicResource Next.StudioText}" Text="{DynamicResource prefs.appearance.customfont}"/>
+                      <TextBlock FontSize="{DynamicResource Md3TypeLabelSmall}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Next.StudioMuted}" Text="{Binding UiFontPathDisplay}"/>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Md3Spacing2}" VerticalAlignment="Center">
                       <Button Classes="outlinePill" Content="{DynamicResource button.reset}" Click="OnResetUiFont"/>
@@ -886,7 +827,7 @@
           <StackPanel Grid.Column="0" Spacing="0">
             <Border Classes="settingsSection">
               <StackPanel Spacing="0">
-                <TextBlock Classes="sectionTitle" Text="{DynamicResource prefs.editing}"/>
+                <TextBlock Classes="sectionTitle" Text="{DynamicResource prefs.next.editor}"/>
                 <c:SettingsRow>
                   <TextBlock Classes="fieldLabel" Text="{DynamicResource prefs.advanced.lyricshelper}"/>
                   <ComboBox Classes="selectField" ItemsSource="{Binding LyricsHelpers}" SelectedItem="{Binding LyricsHelper}"/>
@@ -1007,8 +948,8 @@
                 <Border Classes="folderRow">
                   <Grid ColumnDefinitions="*,Auto">
                     <StackPanel Grid.Column="0" Spacing="{DynamicResource Md3Spacing1}" VerticalAlignment="Center">
-                      <TextBlock Classes="fieldLabel" Foreground="{DynamicResource md3.on-surface}" Text="{DynamicResource prefs.advanced.vlabelerpath}"/>
-                      <TextBlock FontSize="{DynamicResource Md3TypeLabelSmall}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource md3.on-surface-variant}" Text="{Binding VLabelerPath}"/>
+                      <TextBlock Classes="fieldLabel" Foreground="{DynamicResource Next.StudioText}" Text="{DynamicResource prefs.advanced.vlabelerpath}"/>
+                      <TextBlock FontSize="{DynamicResource Md3TypeLabelSmall}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Next.StudioMuted}" Text="{Binding VLabelerPath}"/>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Md3Spacing2}" VerticalAlignment="Center">
                       <Button Classes="outlinePill" Content="{DynamicResource button.reset}" Click="OnResetVLabelerPath"/>
@@ -1019,8 +960,8 @@
                 <Border Classes="folderRow">
                   <Grid ColumnDefinitions="*,Auto">
                     <StackPanel Grid.Column="0" Spacing="{DynamicResource Md3Spacing1}" VerticalAlignment="Center">
-                      <TextBlock Classes="fieldLabel" Foreground="{DynamicResource md3.on-surface}" Text="{DynamicResource prefs.otoeditor.setparampath}"/>
-                      <TextBlock FontSize="{DynamicResource Md3TypeLabelSmall}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource md3.on-surface-variant}" Text="{Binding SetParamPath}"/>
+                      <TextBlock Classes="fieldLabel" Foreground="{DynamicResource Next.StudioText}" Text="{DynamicResource prefs.otoeditor.setparampath}"/>
+                      <TextBlock FontSize="{DynamicResource Md3TypeLabelSmall}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Next.StudioMuted}" Text="{Binding SetParamPath}"/>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Md3Spacing2}" VerticalAlignment="Center">
                       <Button Classes="outlinePill" Content="{DynamicResource button.reset}" Click="OnResetSetParamPath"/>
@@ -1031,8 +972,8 @@
                 <Border Classes="folderRow" IsVisible="{OnPlatform Windows=False, Default=True}">
                   <Grid ColumnDefinitions="*,Auto">
                     <StackPanel Grid.Column="0" Spacing="{DynamicResource Md3Spacing1}" VerticalAlignment="Center">
-                      <TextBlock Classes="fieldLabel" Foreground="{DynamicResource md3.on-surface}" Text="{DynamicResource prefs.advanced.winepath}"/>
-                      <TextBlock FontSize="{DynamicResource Md3TypeLabelSmall}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource md3.on-surface-variant}" Text="{Binding WinePath}"/>
+                      <TextBlock Classes="fieldLabel" Foreground="{DynamicResource Next.StudioText}" Text="{DynamicResource prefs.advanced.winepath}"/>
+                      <TextBlock FontSize="{DynamicResource Md3TypeLabelSmall}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Next.StudioMuted}" Text="{Binding WinePath}"/>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Md3Spacing2}" VerticalAlignment="Center">
                       <Button Classes="outlinePill" Content="{DynamicResource button.reset}" Click="OnResetWinePath"/>
@@ -1114,7 +1055,7 @@
                   <Button Grid.Column="1" Classes="outlinePill" Content="{DynamicResource prefs.vst.rescan}" Click="OnRescanVstPlugins"/>
                 </Grid>
                 <ListBox Classes="field" Height="120" ItemsSource="{Binding VstKnownPlugins}"/>
-                <Border Height="1" Background="{DynamicResource md3.outline-variant}"/>
+                <Border Height="1" Background="{DynamicResource Next.Line}"/>
                 <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Md3Spacing2}">
                   <Button Classes="outlinePill" Content="README" Click="OnOpenReadme"/>
                   <Button Classes="outlinePill" Content="GitHub" Click="OnOpenGithub"/>
@@ -1138,15 +1079,15 @@
                             VerticalAlignment="Center">
                   <Viewbox Width="33.4" Height="33.4" Stretch="Uniform">
                     <Path Data="{StaticResource brand-mark}"
-                          Stroke="{DynamicResource md3.primary}" StrokeThickness="8"
+                          Stroke="{DynamicResource Next.StudioAction}" StrokeThickness="8"
                           StrokeLineCap="Round" StrokeJoin="Round" Width="64" Height="64"/>
                   </Viewbox>
                   <Canvas Width="89.28" Height="24" VerticalAlignment="Center">
                     <Path Data="{StaticResource brand-wordmark}"
-                          Fill="{DynamicResource md3.on-surface}"
+                          Fill="{DynamicResource Next.StudioText}"
                           Width="89.28" Height="24" Stretch="Uniform"/>
                     <Path Data="{StaticResource brand-v-chevron}"
-                          Stroke="{DynamicResource md3.on-surface}" StrokeThickness="5.28"
+                          Stroke="{DynamicResource Next.StudioText}" StrokeThickness="5.28"
                           StrokeLineCap="Round" StrokeJoin="Round"
                           Width="7.87" Height="12.29" Stretch="Uniform"
                           Canvas.Left="40.05" Canvas.Top="8.70"/>
@@ -1154,15 +1095,15 @@
                 </StackPanel>
                 <StackPanel Spacing="{DynamicResource Md3Spacing1}" HorizontalAlignment="Left">
                   <TextBlock Text="{DynamicResource prefs.about.version}" FontSize="{DynamicResource Md3TypeLabelSmall}" HorizontalAlignment="Left"
-                             Foreground="{DynamicResource md3.on-surface-variant}"/>
+                             Foreground="{DynamicResource Next.StudioMuted}"/>
                   <TextBlock Text="{x:Static core:PlusInfo.VersionString}" FontSize="{DynamicResource Md3TypeBodyMedium}" HorizontalAlignment="Left"
-                             Foreground="{DynamicResource md3.on-surface}"/>
+                             Foreground="{DynamicResource Next.StudioText}"/>
                 </StackPanel>
                 <TextBlock Text="{DynamicResource dialogs.about.message}" FontSize="{DynamicResource Md3TypeBodyMedium}" LineHeight="20"
                            TextWrapping="Wrap" TextAlignment="Left" MaxWidth="720" HorizontalAlignment="Left"
-                           Foreground="{DynamicResource md3.on-surface-variant}"/>
+                           Foreground="{DynamicResource Next.StudioMuted}"/>
                 <TextBlock Text="{DynamicResource prefs.about.basedon}" FontSize="{DynamicResource Md3TypeLabelSmall}" HorizontalAlignment="Left"
-                           Foreground="{DynamicResource md3.on-surface-variant}"/>
+                           Foreground="{DynamicResource Next.StudioMuted}"/>
                 <StackPanel x:Name="AboutLinks" Orientation="Horizontal" Spacing="{DynamicResource Md3Spacing3}" HorizontalAlignment="Left">
                   <Button Classes="filledPill" MinWidth="96" Content="GitHub" Click="OnOpenGithub"
                           ToolTip.Tip="{DynamicResource prefs.about.repo}"/>
@@ -1173,7 +1114,7 @@
             <Border Classes="settingsSection">
               <TextBlock x:Name="AboutCredit" Text="{DynamicResource prefs.about.credit}" FontSize="{DynamicResource Md3TypeLabelSmall}" TextAlignment="Left"
                          TextWrapping="Wrap" HorizontalAlignment="Left"
-                         Foreground="{DynamicResource md3.on-surface-variant}"/>
+                         Foreground="{DynamicResource Next.StudioMuted}"/>
             </Border>
           </StackPanel>
         </Grid>
@@ -1183,9 +1124,9 @@
             <Border Classes="settingsSection">
               <StackPanel Spacing="0" Margin="0,12" MaxWidth="400" HorizontalAlignment="Center">
                 <Grid Width="64" Height="64" HorizontalAlignment="Center">
-                  <c:MaterialShape Kind="Square" Fill="{DynamicResource md3.secondary-container}"/>
+                  <Border CornerRadius="8" Background="{DynamicResource Next.Selection}"/>
                   <c:DawIcon Data="{StaticResource icon-music}" Width="24" Height="24"
-                             HorizontalAlignment="Center" VerticalAlignment="Center" Fill="{DynamicResource md3.on-secondary-container}"/>
+                             HorizontalAlignment="Center" VerticalAlignment="Center" Fill="{DynamicResource Next.OnSelection}"/>
                 </Grid>
                 <TextBlock Classes="sectionTitle" Text="{DynamicResource prefs.nav.midi}"/>
                 <TextBlock Classes="sectionDescription" Text="{DynamicResource prefs.midi.empty}"/>
@@ -1198,8 +1139,8 @@
     </ScrollViewer>
 
     <!-- 吸底操作条：关闭（落盘并重套主题后退出），右下角对齐 -->
-    <Border Grid.Row="1" Padding="24,12" Background="{DynamicResource md3.surface}"
-            BorderBrush="{DynamicResource md3.outline-variant}" BorderThickness="0,1,0,0">
+    <Border Grid.Row="1" Padding="24,12" Background="{DynamicResource Next.StudioBase}"
+            BorderBrush="{DynamicResource Next.Line}" BorderThickness="0,1,0,0">
       <Grid ColumnDefinitions="*,Auto">
       <TextBlock Classes="helpText" VerticalAlignment="Center" Margin="0,0,16,0"
                  Text="{DynamicResource prefs.save.hint}"/>
@@ -1208,6 +1149,7 @@
       </Grid>
     </Border>
     </Grid>
+    </Border>
   </Grid>
   </Grid>
 </UserControl>

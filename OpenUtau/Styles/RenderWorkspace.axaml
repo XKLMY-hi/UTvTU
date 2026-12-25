@@ -2,8 +2,8 @@
   <!-- Local to the export window; shared workspace geometry and native theme roles. -->
   <Style Selector="Border.renderCard">
     <Setter Property="Background" Value="{DynamicResource md3.surface-container}"/>
-    <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeExtraLarge}"/>
-    <Setter Property="Padding" Value="20"/>
+    <Setter Property="CornerRadius" Value="12"/>
+    <Setter Property="Padding" Value="22"/>
   </Style>
   <Style Selector="TextBlock.renderTitle">
     <Setter Property="FontSize" Value="{DynamicResource Md3TypeTitleLarge}"/>
@@ -36,7 +36,7 @@
     <Setter Property="FontSize" Value="{DynamicResource Md3TypeBodyMedium}"/>
     <Setter Property="Foreground" Value="{DynamicResource md3.on-surface}"/>
     <Setter Property="TextWrapping" Value="Wrap"/>
-    <Setter Property="LineHeight" Value="20"/>
+    <Setter Property="LineHeight" Value="22"/>
   </Style>
   <Style Selector="TextBlock.renderError">
     <Setter Property="FontSize" Value="{DynamicResource Md3TypeBodySmall}"/>
@@ -50,7 +50,7 @@
   </Style>
   <Style Selector="Border.renderSegment">
     <Setter Property="Background" Value="{DynamicResource md3.surface-container-high}"/>
-    <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeFull}"/>
+    <Setter Property="CornerRadius" Value="6"/>
     <Setter Property="Padding" Value="3"/>
   </Style>
   <Style Selector="RadioButton.renderSegmentItem">
@@ -74,7 +74,7 @@
     <Setter Property="Background" Value="{DynamicResource md3.surface-container-high}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource md3.outline-variant}"/>
     <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeSmall}"/>
+    <Setter Property="CornerRadius" Value="6"/>
   </Style>
   <Style Selector="TextBox.renderInput">
     <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -101,7 +101,7 @@
     <Setter Property="MinWidth" Value="0"/>
     <Setter Property="Margin" Value="0"/>
     <Setter Property="Padding" Value="16,0"/>
-    <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeFull}"/>
+    <Setter Property="CornerRadius" Value="6"/>
     <Setter Property="FontSize" Value="{DynamicResource Md3TypeBodyMedium}"/>
     <Setter Property="Foreground" Value="{DynamicResource md3.primary}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource md3.outline}"/>

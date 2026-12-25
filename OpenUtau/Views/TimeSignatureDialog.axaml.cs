@@ -17,6 +17,8 @@ namespace OpenUtau.App.Views {
         [Reactive] public int BeatUnit { get; set; }
         public Action<int, int>? OnOk { get; set; }
 
+        void Dismiss(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => Close();
+
         public TimeSignatureDialog() : this(4, 4) { }
 
         public TimeSignatureDialog(int beatPerBar, int beatUnit) {

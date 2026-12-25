@@ -1,8 +1,6 @@
 ﻿using System;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Shapes;
-using Avalonia.Media;
 
 namespace OpenUtau.App.Controls {
     public partial class ViewScaler : UserControl {
@@ -39,24 +37,25 @@ namespace OpenUtau.App.Controls {
         private double min;
         private double value_;
 
+        public event Action<int>? ZoomRequested;
+
         public ViewScaler() {
             InitializeComponent();
+            Decrease.Click += (_, _) => ZoomRequested?.Invoke(-1);
+            Increase.Click += (_, _) => ZoomRequested?.Invoke(1);
+            UpdateButtons();
         }
 
         protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change) {
             base.OnPropertyChanged(change);
             if (change.Property == MaxProperty || change.Property == MinProperty || change.Property == ValueProperty) {
-                UpdatePath();
+                UpdateButtons();
             }
         }
 
-        private void UpdatePath() {
-            double offset = 7 * Math.Log(Max / Value, 2) / Math.Log(Max / Min, 2);
-            double size = offset < 4 ? 4 : 8 - offset;
-            if (double.IsNaN(offset) || double.IsNaN(size) ||
-                double.IsInfinity(offset) || double.IsInfinity(size)) return;
-            Path.Data = Geometry.Parse(FormattableString.Invariant(
-                $"M {8 - size} {offset + size} L 8 {offset} L {8 + size} {offset + size} M {8 - size} {16 - size - offset} L 8 {16 - offset} L {8 + size} {16 - size - offset}"));
+        private void UpdateButtons() {
+            Decrease.IsEnabled = Value > Min;
+            Increase.IsEnabled = Value < Max;
         }
     }
 }

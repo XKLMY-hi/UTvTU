@@ -38,6 +38,7 @@ namespace OpenUtau.Test.App {
         internal sealed class Fixture : IDisposable {
             public readonly Window Window;
             public readonly Grid Shell;
+            public readonly List<Avalonia.Controls.Shapes.Path> Artwork = new();
             public readonly Dictionary<string, Control> NamedControls = new();
 
             public Fixture(double width, double height, ThemeVariant theme) {
@@ -54,6 +55,9 @@ namespace OpenUtau.Test.App {
                 Window = new Window { Width = width, Height = height, Content = Shell, RequestedThemeVariant = theme };
                 Window.Styles.Add(new StyleInclude(new Uri("avares://OpenUtau/")) {
                     Source = new Uri("avares://OpenUtau/Styles/WorkspaceShell.axaml"),
+                });
+                Window.Styles.Add(new StyleInclude(new Uri("avares://OpenUtau/")) {
+                    Source = new Uri("avares://OpenUtau/Styles/FrontendShell.axaml"),
                 });
                 Window.Show();
                 Dispatcher.UIThread.RunJobs();
@@ -107,7 +111,19 @@ namespace OpenUtau.Test.App {
                     }
                     icon.Data = Geometry.Parse(geometryText);
                 }
+                if (control is Avalonia.Controls.Shapes.Path path && (string?)e.Attribute("Data") is { } pathKey) {
+                    var resource = Application.Current!.FindResource(pathKey.Substring(16).TrimEnd('}'));
+                    path.Data = Assert.IsAssignableFrom<Geometry>(resource);
+                    Artwork.Add(path);
+                }
                 if (control is TextBlock text) {
+                    if (((string?)e.Attribute("Foreground"))?.Contains("$parent[Button]") == true) {
+                        text.Bind(TextBlock.ForegroundProperty, new Avalonia.Data.Binding("Foreground") {
+                            RelativeSource = new Avalonia.Data.RelativeSource(Avalonia.Data.RelativeSourceMode.FindAncestor) {
+                                AncestorType = typeof(Button)
+                            }
+                        });
+                    }
                     var textAttribute = (string?)e.Attribute("Text");
                     text.Text = ResolveText(textAttribute);
                     if (e.Elements().Any(c => c.Name.LocalName == "TextBlock.Text")) {
@@ -134,6 +150,9 @@ namespace OpenUtau.Test.App {
                     var key = value.Substring(17).TrimEnd('}');
                     return ThemeManager.GetString(key);
                 }
+                if (value.Contains("MusicalPosition", StringComparison.Ordinal)) return "009.01.000";
+                if (value.Contains("PlaybackViewModel.Bpm", StringComparison.Ordinal)) return "120.0";
+                if (value.Contains("ElapsedTime", StringComparison.Ordinal)) return "00:20.870";
                 if (value.Contains("PlayPosTime", StringComparison.Ordinal)) return "99:59.999";
                 if (value.Contains("ProgressText", StringComparison.Ordinal)) return "Rendering vocal track 12 of 24";
                 if (value.Contains("AppVersion", StringComparison.Ordinal)) return "UTvTU 0.2.0";
@@ -155,8 +174,11 @@ namespace OpenUtau.Test.App {
                     case "CornerRadius" when c is Border b: b.CornerRadius = CornerRadius.Parse(value); break;
                     case "FontSize" when c is TextBlock t: t.FontSize = Number(); break;
                     case "FontFamily" when c is TextBlock t: t.FontFamily = new FontFamily(value); break;
-                    case "FontWeight" when c is TextBlock t: t.FontWeight = value == "SemiBold" ? FontWeight.SemiBold : FontWeight.Normal; break;
+                    case "FontWeight" when c is TextBlock t: t.FontWeight = Enum.Parse<FontWeight>(value); break;
                     case "RowDefinitions" when c is Grid g: g.RowDefinitions = new RowDefinitions(value); break;
+                    case "StretchDirection" when c is Viewbox box: box.StretchDirection = Enum.Parse<StretchDirection>(value); break;
+                    case "UseLayoutRounding": c.UseLayoutRounding = bool.Parse(value); break;
+                    case "ColumnSpacing" when c is Grid grid: grid.ColumnSpacing = Number(); break;
                     case "ColumnDefinitions" when c is Grid g: g.ColumnDefinitions = new ColumnDefinitions(value); break;
                     case "Grid.Row": Grid.SetRow(c, (int)Number()); break;
                     case "Grid.Column": Grid.SetColumn(c, (int)Number()); break;
@@ -190,12 +212,11 @@ namespace OpenUtau.Test.App {
                 using var f = new Fixture(width, height, theme);
                 var header = f.InShell(f.NamedControls["ShellHeaderRow"]);
                 var status = f.InShell(f.NamedControls["ShellStatusRow"]);
-                Assert.True(header.Height is 57 or 101, $"Unexpected header height: {header}"); // Includes separator.
-                if (width == 800) Assert.Equal(101, header.Height);
-                if (width == 1800) Assert.Equal(57, header.Height);
+                Assert.Equal(176, header.Height);
+                Assert.Equal(58, f.NamedControls["TransportSurface"].Bounds.Height);
                 Assert.Equal(32, status.Height, 3);
                 Assert.Equal(height, status.Bottom, 3);
-                var groups = new[] { "AppMenuButton", "TransportGroup", "ViewSwitcherGroup", "TopRightCluster" }
+                var groups = new[] { "TitleCommands", "ScreenTitle", "TransportGroup", "ViewSwitcherGroup", "TopRightCluster", "WorkspaceUtilities" }
                     .Select(n => f.InShell(f.NamedControls[n])).ToArray();
                 for (int i = 0; i < groups.Length; i++) {
                     for (int j = i + 1; j < groups.Length; j++) {
@@ -212,43 +233,63 @@ namespace OpenUtau.Test.App {
                     Assert.True(bounds.Top >= rowBounds.Top - 0.5 && bounds.Bottom <= rowBounds.Bottom + 0.5,
                         $"{button.Name}/{string.Join(' ', button.Classes)} overflows its row: {bounds} / {rowBounds}");
                     Assert.True(button.Focusable);
-                    Assert.Equal(button.Classes.Contains("viewTab") ? 30 : 36, bounds.Height, 3);
+                    int expected = button.Classes.Contains("viewTab") || button.Classes.Contains("shellPrimary") ? 34
+                        : button.Classes.Contains("topBtn") || button.Classes.Contains("metronome") ? 32 : 36;
+                    Assert.Equal(expected, bounds.Height, 3);
+                    if (button.Name == "ShellRenderButton") {
+                        Assert.True(bounds.Width >= 82);
+                        Assert.Equal(new CornerRadius(8), button.CornerRadius);
+                        Assert.Equal(default(Thickness), button.BorderThickness);
+                        var fill = Assert.IsAssignableFrom<ISolidColorBrush>(button.Background);
+                        Assert.Equal(theme == ThemeVariant.Dark ? 220 : 37, fill.Color.R);
+                    }
                 }
             }
         }
 
         [AvaloniaFact]
-        public void ResizingHeader_KeepsGroupIdentity_AndUsesOriginalShapes() {
+        public void ToolPagesKeepTheSameTitleAndPlaybackRows() {
+            using var f = new Fixture(1200, 800, ThemeVariant.Dark);
+            var header = (WorkspaceHeader)f.NamedControls["WorkspaceHeader"];
+            var title = f.InShell(f.NamedControls["TitleCommands"]);
+            var transport = f.InShell(f.NamedControls["TransportGroup"]);
+            header.PageMode = true;
+            f.NamedControls["ViewSwitcherGroup"].IsVisible = false;
+            f.NamedControls["WorkspaceUtilities"].IsVisible = false;
+            f.Window.UpdateLayout();
+            Assert.Equal(120, header.Bounds.Height);
+            Assert.Equal(title, f.InShell(f.NamedControls["TitleCommands"]));
+            Assert.Equal(transport, f.InShell(f.NamedControls["TransportGroup"]));
+        }
+
+        [AvaloniaFact]
+        public void ResizingHeader_KeepsGroupIdentity_AndUsesNextButtons() {
             using var f = new Fixture(1800, 900, ThemeVariant.Dark);
             var header = f.NamedControls["WorkspaceHeader"];
             var transport = f.NamedControls["TransportGroup"];
             var views = f.NamedControls["ViewSwitcherGroup"];
-            Assert.Equal(56, header.Bounds.Height);
-            f.Window.Width = 800;
-            Dispatcher.UIThread.RunJobs();
-            f.Window.UpdateLayout();
-            Assert.Equal(100, header.Bounds.Height);
-            Assert.True(f.InShell(views).Top >= f.InShell(transport).Bottom);
-            f.Window.Width = 1800;
-            Dispatcher.UIThread.RunJobs();
-            f.Window.UpdateLayout();
-            Assert.Equal(56, header.Bounds.Height);
-            Assert.True(f.InShell(views).Top < f.InShell(transport).Bottom);
-            var capsule = (Border)f.NamedControls["ViewSwitcher"];
-            Assert.Equal(new CornerRadius(999), capsule.CornerRadius);
-            Assert.Equal(36, capsule.Bounds.Height);
-            Assert.Equal(new Thickness(3), capsule.Padding);
+            foreach (int width in new[] { 1800, 800, 1440 }) {
+                f.Window.Width = width;
+                Dispatcher.UIThread.RunJobs();
+                f.Window.UpdateLayout();
+                Assert.Equal(176, header.Bounds.Height);
+                Assert.True(f.InShell(views).Top >= f.InShell(transport).Bottom);
+                Assert.Equal(34, views.Bounds.Height);
+                var clock = f.InShell(f.NamedControls["TimeReadout"]);
+                var tempo = f.InShell(f.NamedControls["TempoReadout"]);
+                Assert.True(clock.Width >= 120, $"Clock clipped at {width}: {clock}");
+                Assert.False(clock.Intersects(tempo));
+            }
             var tab = (Button)f.NamedControls["ViewTabWorkspace"];
             tab.Classes.Add("selected");
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal(new CornerRadius(999), tab.CornerRadius);
-            Assert.Equal(f.Window.FindResource("md3.secondary-container"), tab.Background);
-            Assert.Equal(f.Window.FindResource("md3.on-secondary-container"), tab.Foreground);
+            Assert.Equal(new CornerRadius(8), tab.CornerRadius);
+            Assert.Equal(66, Assert.IsAssignableFrom<ISolidColorBrush>(tab.Background).Color.R);
+            Assert.Equal(242, Assert.IsAssignableFrom<ISolidColorBrush>(tab.Foreground).Color.R);
             var text = tab.GetVisualDescendants().OfType<TextBlock>().Single();
-            Assert.Equal(11, text.FontSize);
+            Assert.Equal(12, text.FontSize);
             Assert.Equal(tab.Foreground, text.Foreground);
-            Assert.Equal(new CornerRadius(8), ((Border)f.NamedControls["TimeReadout"]).CornerRadius);
-            Assert.Equal(new CornerRadius(999), ((Border)f.NamedControls["TransportPill"]).CornerRadius);
+            Assert.Equal(new CornerRadius(12), ((Border)f.NamedControls["TransportSurface"]).CornerRadius);
         }
 
         [AvaloniaFact]
@@ -267,14 +308,36 @@ namespace OpenUtau.Test.App {
             Assert.Equal("Border", pianoXml.Parent.Name.LocalName);
         }
 
+        [AvaloniaFact]
+        public void LibrarySearchAndSelectedSingerUseStudioMetrics() {
+            using var f = new Fixture(800, 600, ThemeVariant.Dark);
+            var search = new TextBox { Classes = { "studioSearch" } };
+            var row = new Border { Classes = { "sideItem", "singer" } };
+            var list = new ListBox { Items = { new ListBoxItem { Content = row } }, SelectedIndex = 0 };
+            var library = new Border {
+                Name = "LibrarySurface", Width = 226,
+                Child = new StackPanel { Children = { search, list } }
+            };
+            Grid.SetRow(library, 1);
+            f.Shell.Children.Add(library);
+            Dispatcher.UIThread.RunJobs();
+            f.Window.UpdateLayout();
+            Assert.Equal(32, search.Bounds.Height);
+            Assert.Equal(new CornerRadius(7), search.CornerRadius);
+            Assert.Equal(43, row.Bounds.Height);
+            Assert.Equal(new CornerRadius(6), row.CornerRadius);
+            Assert.Equal(f.Window.FindResource(ThemeVariant.Dark, "Next.LibrarySelected"), row.Background);
+        }
+
         [AvaloniaTheory]
         [InlineData(180)]
+        [InlineData(199)]
         [InlineData(220)]
         [InlineData(272)]
         public void ActualLibraryTabs_ShareAvailablePanelWidth(double width) {
             using var f = new Fixture(800, 600, ThemeVariant.Dark);
             var tabs = (Grid)f.Build(Named(Source(), "LibraryTabs"));
-            var host = new Border { Width = width, Height = 36, Child = tabs };
+            var host = new Border { Width = width, Height = 40, Child = tabs };
             f.Shell.Children.Add(host);
             Grid.SetRow(host, 1);
             f.Window.UpdateLayout();
@@ -284,10 +347,12 @@ namespace OpenUtau.Test.App {
             Assert.Equal(4, buttons.Length);
             double next = 0;
             foreach (var button in buttons) {
-                Assert.Equal((width - 16) / 4, button.Bounds.Width, 2);
-                Assert.Equal(28, button.Bounds.Height, 3);
+                double share = (tabs.Bounds.Width - tabs.ColumnSpacing * (buttons.Length - 1)) / buttons.Length;
+                Assert.InRange(button.Bounds.Width, Math.Floor(share), Math.Ceiling(share));
+                Assert.Equal(30, button.Bounds.Height, 3);
+                Assert.Equal(new CornerRadius(7), button.CornerRadius);
                 Assert.True(button.Bounds.Left >= next - 0.5);
-                Assert.True(button.Bounds.Right <= tabs.Bounds.Width + 0.5);
+                Assert.True(button.Bounds.Right <= tabs.Bounds.Width + 0.5, $"tabs {tabs.Bounds}, buttons {string.Join(",", buttons.Select(b => b.Bounds))}");
                 next = button.Bounds.Right;
             }
         }

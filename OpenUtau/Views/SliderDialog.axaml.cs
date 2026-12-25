@@ -9,6 +9,8 @@ namespace OpenUtau.App.Views {
     public partial class SliderDialog : WorkspaceToolView {
         public Action<double>? onFinish;
 
+        void Dismiss(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => Close();
+
         public SliderDialog() {
             InitializeComponent();
             Width = 340;

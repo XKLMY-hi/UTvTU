@@ -35,6 +35,10 @@ public partial class SingerPicker : UserControl {
             e.Handled = true;
         }
     }
+    void ConvertSinger(object? sender, TappedEventArgs e) {
+        if (sender is Control {DataContext:SingerPickerRow row} view)
+            UTVConvertDialog.Menu(view,row.Singer,e);
+    }
     void RowTapped(object? sender, TappedEventArgs e) {
         if (e.Source is Visual source && source.GetSelfAndVisualAncestors().OfType<Button>().Any()) return;
         if ((sender as Control)?.DataContext is SingerPickerRow row) Chosen?.Invoke(row.Singer);

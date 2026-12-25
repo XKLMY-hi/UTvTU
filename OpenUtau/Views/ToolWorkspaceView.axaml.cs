@@ -9,24 +9,15 @@ namespace OpenUtau.App.Views;
 
 public partial class ToolWorkspaceView : UserControl {
     public Action<string>? Navigate;
-    public Action? ReturnToEditor, Preferences;
+    public Action? ReturnToEditor;
     public ToolWorkspaceView() {
         InitializeComponent();
-        SizeChanged += (_, _) => {
-            var narrow = Bounds.Width <= 800;
-            WorkspaceColumns.ColumnDefinitions[0].Width = new GridLength(narrow ? 152 : Bounds.Width <= 1040 ? 180 : 232);
-            WorkspaceNavigation.Padding = new Thickness(12, 24);
-            ResourceContent.Margin = narrow ? new Thickness(16) : new Thickness(24);
-        };
     }
     void OnNavigate(object? sender, RoutedEventArgs e) { if (sender is Button { Tag: string page }) Navigate?.Invoke(page); }
     void OnBack(object? sender, RoutedEventArgs e) => ReturnToEditor?.Invoke();
-    void OnPreferences(object? sender, RoutedEventArgs e) => Preferences?.Invoke();
     public void ShowPage(string page) {
-        ResourceHeader.ShapeKind = page == "packages" ? MaterialShapeKind.Square : MaterialShapeKind.Arch;
-        ResourceHeader[!WorkspacePageHeader.DescriptionProperty] = new DynamicResourceExtension(
-            page == "packages" ? "workspace.resources.packages.hint" : "workspace.resources.singers.hint");
-        ResourceHeader[!WorkspacePageHeader.IconProperty] = new DynamicResourceExtension(page == "packages" ? "icon-package" : "icon-mic");
+        DsTab.IsVisible = RenderTab.IsVisible = page == "render";
+        SingersTab.IsVisible = InstallTab.IsVisible = PackagesTab.IsVisible = page != "render";
         RenderContent.IsVisible = page == "render";
         ResourceContent.IsVisible = page != "render";
         SingersContent.IsVisible = page == "singers";
@@ -45,7 +36,7 @@ public partial class ToolWorkspaceView : UserControl {
     public void SetJobStatus(string? status) => JobStatus.Text = status;
     public void SetEditingEnabled(bool enabled) {
         ResourceContent.IsEnabled = enabled;
-        PreferencesButton.IsEnabled = enabled;
+        InstallTab.IsEnabled = DsTab.IsEnabled = enabled;
     }
     public void ReleaseContents() { RenderContent.Content = SingersContent.Content = PackagesContent.Content = null; }
 }

@@ -915,7 +915,8 @@ namespace OpenUtau.App.ViewModels {
         internal readonly NotePropertiesViewModel parentViewmodel;
 
         public NotePropertyExpViewModel(UExpressionDescriptor descriptor, NotePropertiesViewModel parent) {
-            Name = descriptor.name;
+            bool utv = descriptor.abbr=="uvc" || OpenUtau.Core.UTVocal.UTVControls.ByName.ContainsKey(descriptor.abbr);
+            Name = utv ? ThemeManager.GetString("utvocal."+descriptor.abbr) : descriptor.name;
             defaultValue = descriptor.CustomDefaultValue;
             abbr = descriptor.abbr;
             if (descriptor.type == UExpressionType.Numerical) {
@@ -925,7 +926,13 @@ namespace OpenUtau.App.ViewModels {
                 Value = defaultValue;
             } else if (descriptor.type == UExpressionType.Options) {
                 IsOptions = true;
-                foreach (var opt in descriptor.options) {
+                var options = descriptor.abbr switch {
+                    "uvs"=>ThemeManager.GetString("utvocal.styles").Split('|'),
+                    "uvl"=>ThemeManager.GetString("utvocal.levels").Split('|'),
+                    "uvx" or "uvi"=>ThemeManager.GetString("utvocal.switch").Split('|'),
+                    _=>descriptor.options,
+                };
+                foreach (var opt in options) {
                     Options.Add(opt);
                 }
                 SelectedOption = (int)defaultValue;

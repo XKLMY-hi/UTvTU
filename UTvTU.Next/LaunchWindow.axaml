@@ -1,0 +1,41 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:next="using:UTvTU.Next" x:Class="UTvTU.Next.LaunchWindow"
+        Title="UTvTU NEXT" CanResize="False"
+        WindowDecorations="None" WindowStartupLocation="CenterScreen"
+        Background="Transparent" TransparencyLevelHint="Transparent" Foreground="{DynamicResource Next.Ink}"
+        FontFamily="avares://OpenUtau/Assets/Fonts/#HarmonyOS Sans SC">
+  <Window.Resources>
+    <ResourceDictionary>
+      <SolidColorBrush x:Key="Next.Vinyl" Color="#232323"/>
+    </ResourceDictionary>
+  </Window.Resources>
+  <Border Name="Frame" CornerRadius="8">
+  <Border Name="Surface" Background="{DynamicResource Next.Surface}" CornerRadius="8" ClipToBounds="True">
+    <Grid>
+      <Canvas Name="Loading" Width="444" Height="175">
+        <TextBlock Name="Status" Canvas.Left="29" Canvas.Top="131" FontSize="8" FontWeight="Light" Foreground="{DynamicResource Next.Ink}"/>
+        <Border Name="Progress" Canvas.Left="29" Canvas.Top="149" Width="36" Height="3" CornerRadius="3" Background="{DynamicResource Next.Ink}"/>
+        <Path Name="Symbol" Canvas.Left="328" Canvas.Top="57" Width="66" Height="90" Stretch="None" Fill="{DynamicResource Next.Ink}"/>
+      </Canvas>
+      <Grid Name="Welcome" IsVisible="False" RowDefinitions="56,*,44">
+      <Grid Name="TitleBar" Height="56" VerticalAlignment="Top" Background="Transparent"
+            PointerPressed="TitlePressed">
+        <StackPanel Name="Caption" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,17,0"/>
+      </Grid>
+        <Grid Name="Body" Grid.Row="1" MaxWidth="1640" Margin="32,0" ColumnDefinitions="3*,2*" SizeChanged="BodyChanged">
+          <next:AlbumDeck Name="Albums"/>
+          <next:ProjectBrowser Name="Browser" Grid.Column="1" Margin="20,8" MaxWidth="440"
+                               VerticalAlignment="Center"/>
+        </Grid>
+        <Grid Name="Footer" Grid.Row="2" Margin="24,0" ColumnDefinitions="*,Auto,*">
+          <TextBlock Text="Powered by OpenUTAU" Foreground="{DynamicResource Next.Muted}" FontSize="11" VerticalAlignment="Center"/>
+          <TextBlock Name="Hints" Grid.Column="1" FontSize="11" Foreground="{DynamicResource Next.Muted}" VerticalAlignment="Center"/>
+          <StackPanel Name="VersionArea" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right"/>
+        </Grid>
+      </Grid>
+      <ContentControl Name="DialogSlot" IsVisible="False"/>
+      <Grid Name="Edges" IsVisible="False" ColumnDefinitions="7,*,7" RowDefinitions="7,*,7"/>
+    </Grid>
+  </Border>
+  </Border>
+</Window>

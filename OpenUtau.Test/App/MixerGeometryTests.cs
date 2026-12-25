@@ -35,53 +35,53 @@ namespace OpenUtau.Test.App {
     [Collection("Theme")]
     public class MixerGeometryTests {
 
-        static readonly double[] TickTops = { 9.5, 89.5, 169.5, 249.5, 329.5, 409.5, 489.5, 129.5, 369.5 };
+        static readonly double[] TickTops = { 7, 87, 167, 247, 327, 407, 487, 127, 367 };
         static readonly double[] TickWidths = { 8, 8, 8, 8, 8, 8, 8, 4, 4 };
 
-        const double StripWidth = 120;
-        const double StripPadding = 10;
-        const double StripRadius = 16;
-        const double StripGap = 8;
+        const double StripWidth = 96;
+        const double StripPadding = 8;
+        const double StripRadius = 6; // NEXT 混音通道
+        const double StripGap = 6;
         const double AccentHeight = 3;         // 44
         const double NameFontSize = 12;
-        const double NameLineHeight = 16;
-        const double EqWidth = 98;
-        const double EqHeight = 76;            // 47
-        const double EqRadius = 8;             // 47
-        const double EqZeroY = 38;             // 48
-        const double PanRowHeight = 18;
+        const double NameLineHeight = 14;
+        const double EqWidth = 80;
+        const double EqHeight = 46;
+        const double EqRadius = 4;
+        const double EqZeroY = 23;
+        const double PanRowHeight = 54;
         const double PanLabelSize = 10;
-        const double PanValueSize = 11;
-        const double ButtonHeight = 28;
-        const double ButtonRadius = 8;
+        const double PanValueSize = 10;
+        const double ButtonHeight = 27;
+        const double ButtonRadius = 5;
         const double ButtonFontSize = 10;      // 72/75
-        const double ButtonGap = 4;            // 70
-        const double FaderWidth = 88;
-        const double FaderHeight = 500;        // 81
-        const double MeterWidth = 8;           // 82
-        const double MeterLeft = 4;            // 82
-        const double TrackWidth = 4;           // 84
-        const double TrackLeft = 34;           // 84
-        const double HandleWidth = 28;
-        const double HandleHeight = 20;
-        const double HandleLeft = 22;
-        const double TickLeft = 52;            // 86-94
+        const double ButtonGap = 6;
+        const double FaderWidth = 80;
+        const double FaderHeight = 495;
+        const double MeterWidth = 5;
+        const double MeterLeft = 55;
+        const double TrackWidth = 3;
+        const double TrackLeft = 32;
+        const double HandleWidth = 30;
+        const double HandleHeight = 15;
+        const double HandleLeft = 18.5;
+        const double TickLeft = 17;
         const double DbFontSize = 9;           // 95
-        const double MasterWidth = 160;        // 691
-        const double MasterNameSize = 14;
+        const double MasterWidth = 96;
+        const double MasterNameSize = 12;
         const double MasterSubtitleSize = 10;
-        const double BusPadding = 8;
-        const double BusGap = 8;               // 697
-        const double BusRadius = 10;
-        const double BusRowHeight = 14;        // 698/703/708/713
+        const double BusPadding = 4;
+        const double BusGap = 6;
+        const double BusRadius = 4;
+        const double BusRowHeight = 30;
         const double BusLabelSize = 10;
         const double BusValueSize = 10;
-        const double BusFaderWidth = 128;
-        const double BusMeterWidth = 10;       // 720/722
-        const double BusFaderTrackLeft = 62;
-        const double BusHandleHeight = 20;
-        const double BusHandleLeft = 50;
-        const double BusTickLeft = 84;
+        const double BusFaderWidth = 80;
+        const double BusMeterWidth = 5;
+        const double BusFaderTrackLeft = 32;
+        const double BusHandleHeight = 15;
+        const double BusHandleLeft = 18.5;
+        const double BusTickLeft = 17;
         const double BusPeakSize = 13;         // 735
 
         static Border[] Ticks(Canvas fader) => fader.Children.OfType<Border>()
@@ -128,6 +128,8 @@ namespace OpenUtau.Test.App {
             Assert.Equal(StripWidth, MixerMetrics.StripWidth);
             Assert.Equal(StripPadding, MixerMetrics.StripPadding);
             Assert.Equal(StripRadius, MixerMetrics.StripCornerRadius);
+            Assert.Equal(2, MixerMetrics.MeterCornerRadius);
+            Assert.Equal(4, MixerMetrics.FaderHandleCornerRadius);
             Assert.Equal(StripGap, MixerMetrics.StripGap);
             Assert.Equal(AccentHeight, MixerMetrics.AccentHeight);
             Assert.Equal(NameFontSize, MixerMetrics.NameFontSize);
@@ -187,7 +189,7 @@ namespace OpenUtau.Test.App {
 
                 // 44：强调条满宽 3px 圆角 999
                 Assert.Equal(AccentHeight, strip.AccentBar.Height);
-                Assert.Equal(new CornerRadius(999), strip.AccentBar.CornerRadius);
+                Assert.Equal(new CornerRadius(2), strip.AccentBar.CornerRadius);
                 Assert.Equal(HorizontalAlignment.Stretch, strip.AccentBar.HorizontalAlignment);
 
                 // 45：名称 11 / 行高 12 / semibold
@@ -208,10 +210,10 @@ namespace OpenUtau.Test.App {
 
                 Assert.Equal(PanRowHeight, strip.PanRow.Height);
                 Assert.Equal(MixerMetrics.PanHitHeight, strip.PanHitArea.Height);
-                Assert.True(strip.PanHitArea.Height > PanRowHeight);
-                Assert.Equal(PanLabelSize, strip.PanLabel.FontSize);
+                Assert.Equal(PanRowHeight, strip.PanHitArea.Height);
+                Assert.Equal(30, strip.PanPointer.Width);
                 Assert.Equal(PanValueSize, strip.PanValueLabel.FontSize);
-                Assert.Equal(HorizontalAlignment.Right, strip.PanValueLabel.HorizontalAlignment);
+                Assert.Equal(HorizontalAlignment.Center, strip.PanValueLabel.HorizontalAlignment);
 
 
                 foreach (var btn in new[] { strip.MuteBtn, strip.SoloBtn }) {
@@ -230,18 +232,18 @@ namespace OpenUtau.Test.App {
                 Assert.Equal(MeterWidth, strip.MeterBar.Width);
                 Assert.Equal(strip.FaderBox.Bounds.Height, strip.MeterBar.Bounds.Height);
                 Assert.Equal(MeterLeft, Canvas.GetLeft(strip.MeterBar));
-                Assert.Equal(new CornerRadius(999), strip.MeterBar.CornerRadius);
+                Assert.Equal(new CornerRadius(2), strip.MeterBar.CornerRadius);
                 Assert.Equal(VerticalAlignment.Bottom, strip.MeterFill.VerticalAlignment);
                 Assert.Equal(MeterWidth, strip.MeterFill.Width);
-                Assert.Equal(new CornerRadius(999), strip.MeterFill.CornerRadius);
+                Assert.Equal(new CornerRadius(2), strip.MeterFill.CornerRadius);
                 Assert.Equal(TrackWidth, strip.FaderTrack.Width);
                 Assert.Equal(strip.FaderBox.Bounds.Height, strip.FaderTrack.Bounds.Height);
                 Assert.Equal(TrackLeft, Canvas.GetLeft(strip.FaderTrack));
-                Assert.Equal(new CornerRadius(999), strip.FaderTrack.CornerRadius);
+                Assert.Equal(new CornerRadius(2), strip.FaderTrack.CornerRadius);
                 Assert.Equal(HandleWidth, strip.FaderHandle.Width);
                 Assert.Equal(HandleHeight, strip.FaderHandle.Height);
                 Assert.Equal(HandleLeft, Canvas.GetLeft(strip.FaderHandle));
-                Assert.Equal(new CornerRadius(6), strip.FaderHandle.CornerRadius);
+                Assert.Equal(new CornerRadius(4), strip.FaderHandle.CornerRadius);
 
                 // 86-94：9 条刻度，宽 8/5 交替，left 52，top 0…498
                 var ticks = Ticks(strip.FaderBox);
@@ -249,7 +251,7 @@ namespace OpenUtau.Test.App {
                 for (int i = 0; i < ticks.Length; i++) {
                     Assert.Equal(TickLeft, Canvas.GetLeft(ticks[i]));
                     double travel = strip.FaderBox.Bounds.Height - HandleHeight;
-                    double top = 9.5 + (TickTops[i] - 9.5) * travel / (FaderHeight - HandleHeight);
+                    double top = 7 + (TickTops[i] - 7) * travel / (FaderHeight - HandleHeight);
                     Assert.Equal(top, Canvas.GetTop(ticks[i]), 4);
                     Assert.Equal(TickWidths[i], ticks[i].Width);
                     Assert.Equal(1, ticks[i].Height);
@@ -262,11 +264,13 @@ namespace OpenUtau.Test.App {
 
         /// <summary>决策 B3 / 裁定 R1：通道条里没有插入列表、没有 FX 入口按钮。</summary>
         [AvaloniaFact]
-        public void ChannelStrip_HasNoInsertsAndNoFxEntry() {
+        public void ChannelStrip_HasThreeInsertSlotsAndNoBusInfo() {
             var strip = new MixerTrackStrip(new UTrack { TrackNo = 0 });
-            Assert.Null(strip.FindControl<Button>("FxEntryBtn"));
-            Assert.Null(strip.FindControl<Control>("Inserts"));
-            Assert.Null(strip.FindControl<TextBlock>("InsertSectionLabel"));
+            InWindow(strip, 200, 900, () => {
+                Assert.Equal(22, strip.EffectsButton.Bounds.Height);
+                Assert.Equal(22, strip.Insert2.Bounds.Height);
+                Assert.Equal(22, strip.Insert3.Bounds.Height);
+            });
             // 也没有主输出的 Bus Info / 副标题
             Assert.Null(strip.FindControl<Border>("BusInfo"));
         }
@@ -291,7 +295,7 @@ namespace OpenUtau.Test.App {
                 Assert.Equal((EqWidth - ButtonGap) / 2, strip.MuteBtn.Bounds.Width, 1);
                 Assert.Equal((EqWidth - ButtonGap) / 2, strip.SoloBtn.Bounds.Width, 1);
 
-                Assert.Equal(ButtonHeight, strip.ChannelHeader.RowDefinitions[4].Height.Value);
+                Assert.Equal(ButtonHeight, strip.ChannelHeader.RowDefinitions[5].Height.Value);
                 Assert.InRange(strip.MsRow.Bounds.Height, ButtonHeight, ButtonHeight + 1);
 
                 Assert.Equal(AccentHeight, strip.AccentBar.Bounds.Height);
@@ -341,8 +345,8 @@ namespace OpenUtau.Test.App {
                 Assert.Equal(FontWeight.Bold, master.MasterNameLabel.FontWeight);
                 Assert.Equal(MasterSubtitleSize, master.MasterSubtitleLabel.FontSize);
                 // W1b：静音键并入名称行（不新增独立行 —— 竖向余量只有 ≈8px）
-                Assert.Equal(3, master.RootGrid.RowDefinitions.Count);
-                Assert.Equal(2, master.MasterNameRow.Children.Count);
+                Assert.Equal(4, master.RootGrid.RowDefinitions.Count);
+                Assert.Single(master.MasterNameRow.Children);
 
 
                 Assert.Equal(new Thickness(BusPadding), master.BusInfo.Padding);
@@ -368,8 +372,8 @@ namespace OpenUtau.Test.App {
                 Assert.True(master.FaderBox.Bounds.Height > HandleHeight);
                 Assert.Equal(BusMeterWidth, master.MeterBarL.Width);
                 Assert.Equal(BusMeterWidth, master.MeterBarR.Width);
-                Assert.Equal(12, Canvas.GetLeft(master.MeterBarL));
-                Assert.Equal(26, Canvas.GetLeft(master.MeterBarR));
+                Assert.Equal(55, Canvas.GetLeft(master.MeterBarL));
+                Assert.Equal(61, Canvas.GetLeft(master.MeterBarR));
                 Assert.Equal(master.FaderBox.Bounds.Height, master.MeterBarL.Bounds.Height);
                 Assert.Equal(master.FaderBox.Bounds.Height, master.MeterBarR.Bounds.Height);
                 Assert.Equal(VerticalAlignment.Bottom, master.MeterFillL.VerticalAlignment);
@@ -379,13 +383,13 @@ namespace OpenUtau.Test.App {
                 Assert.Equal(HandleWidth, master.FaderHandle.Width);
                 Assert.Equal(BusHandleHeight, master.FaderHandle.Height);
                 Assert.Equal(BusHandleLeft, Canvas.GetLeft(master.FaderHandle));
-                Assert.Equal(new CornerRadius(6), master.FaderHandle.CornerRadius);
+                Assert.Equal(new CornerRadius(4), master.FaderHandle.CornerRadius);
                 var ticks = Ticks(master.FaderBox);
                 Assert.Equal(9, ticks.Length);
                 for (int i = 0; i < ticks.Length; i++) {
                     Assert.Equal(BusTickLeft, Canvas.GetLeft(ticks[i]));
                     double travel = master.FaderBox.Bounds.Height - HandleHeight;
-                    double top = 9.5 + (TickTops[i] - 9.5) * travel / (FaderHeight - HandleHeight);
+                    double top = 7 + (TickTops[i] - 7) * travel / (FaderHeight - HandleHeight);
                     Assert.Equal(top, Canvas.GetTop(ticks[i]), 4);
                     Assert.Equal(TickWidths[i], ticks[i].Width);
                 }
@@ -423,7 +427,7 @@ namespace OpenUtau.Test.App {
                     Assert.Equal(new CornerRadius(ButtonRadius), master.MuteBtn.CornerRadius);
                     Assert.Equal(10, master.MuteBtn.FontSize);
                     Assert.Equal(FontWeight.Bold, master.MuteBtn.FontWeight);
-                    Assert.Equal(ButtonHeight, master.MuteBtn.Width);
+                    Assert.Equal(HorizontalAlignment.Stretch, master.MuteBtn.HorizontalAlignment);
                     Assert.False(master.MuteBtn.Classes.Contains("muteOn"));
 
                     master.MuteBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -453,9 +457,9 @@ namespace OpenUtau.Test.App {
                 Assert.Equal(ButtonHeight, master.MuteBtn.MinHeight);
                 Assert.Equal(new Thickness(0), master.MuteBtn.Margin);
                 Assert.Equal(ButtonHeight, master.MuteBtn.Bounds.Height);
-                Assert.Equal(ButtonHeight, master.MuteBtn.Bounds.Width);
+                Assert.Equal(EqWidth, master.MuteBtn.Bounds.Width);
                 // 键与名称同行：行高 = 键高（无 margin 撑高）
-                Assert.Equal(ButtonHeight, master.MasterNameRow.Bounds.Height);
+                Assert.Equal(NameLineHeight, master.MasterNameRow.Bounds.Height);
 
                 Assert.Equal(AccentHeight, master.MasterAccentBar.Bounds.Height);
 
@@ -525,7 +529,7 @@ namespace OpenUtau.Test.App {
             using var dispatcher = DocManagerTestSetup.EnterScopedDispatcher(nullChannel: true, installScheduler: false);
             var mixer = new MixerControl();
             try {
-                Assert.Empty(mixer.GetVisualDescendants().OfType<FxChainPanel>());
+                Assert.NotNull(mixer.MixerRackPanel);
                 Assert.Empty(mixer.StripsScroll.GetLogicalDescendants().Where(d => ReferenceEquals(d, mixer.MasterStripControl)));
                 Assert.Equal(MasterWidth, mixer.MasterStripControl.Width);
                 Assert.NotNull(mixer.ChainToggleBtn);
@@ -544,8 +548,8 @@ namespace OpenUtau.Test.App {
             try {
                 InWindow(mixer, 1400, 800, () => {
                     // 42：Mixer Area 内边距 16 / 通道条间距 8
-                    Assert.Equal(new Thickness(16, 0, 8, 0), mixer.TrackStripsPanel.Margin);
-                    Assert.Equal(new Thickness(0, 16, 0, 16), mixer.ChannelViewport.Margin);
+                    Assert.Equal(new Thickness(0, 0, 4, 0), mixer.TrackStripsPanel.Margin);
+                    Assert.Equal(new Thickness(0), mixer.ChannelViewport.Margin);
                     Assert.Equal(MixerMetrics.AreaGap, mixer.TrackStripsPanel.Spacing);
                     Assert.Equal(Orientation.Horizontal, mixer.TrackStripsPanel.Orientation);
                 });
@@ -838,11 +842,11 @@ namespace OpenUtau.Test.App {
     [Collection("Theme")]
     public class MixerChainPanelTests {
         [AvaloniaFact]
-        public void MixerUsesTheSharedRackEntryWithoutASecondChainPanel() {
+        public void MixerUsesOneInlineRack() {
             using var dispatcher = DocManagerTestSetup.EnterScopedDispatcher(nullChannel: true, installScheduler: false);
             var mixer = new MixerControl();
             try {
-                Assert.Empty(mixer.GetLogicalDescendants().OfType<FxChainPanel>());
+                Assert.Single(mixer.GetLogicalDescendants().OfType<FxChainPanel>());
                 Assert.NotNull(mixer.ChainToggleBtn);
             } finally { mixer.Shutdown(); }
         }

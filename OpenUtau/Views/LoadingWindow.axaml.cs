@@ -23,7 +23,7 @@ namespace OpenUtau.App.Views {
 
         public static void InitializeLoadingWindow() {
             loadingDialog = new LoadingWindow() {
-                Title = "Loading"
+                Title = ThemeManager.GetString("loading.wait")
             };
         }
 

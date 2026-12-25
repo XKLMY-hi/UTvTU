@@ -33,6 +33,34 @@ namespace OpenUtau.App.ViewModels {
         readonly OpenUtau.App.UiThreadAffinity affinity = new OpenUtau.App.UiThreadAffinity();
         IDisposable? themeSub;
         bool unsubscribed;
+        bool vocalMode, rebuilding;
+        internal bool VocalMode => vocalMode;
+
+        // The bank-specific layout is local to the editor, never saved over
+        // the project's UTAU / DiffSinger shortcuts.
+        internal void SetVocalLayout(bool enabled, string[] lanes) {
+            if (!enabled && !vocalMode) return;
+            vocalMode=enabled;
+            rebuilding=true;
+            try {
+                var project=DocManager.Inst.Project;
+                var keys=enabled ? lanes : project.expSelectors;
+                Descriptors.Clear();
+                if (enabled) {
+                    foreach (string key in lanes) Descriptors.Add(project.expressions[key]);
+                } else {
+                    foreach (var item in project.expressions.Values) Descriptors.Add(item);
+                }
+                if (Index < keys.Length) {
+                    SetExp(keys[Index]);
+                    SelectedIndex=Descriptor==null ? -1 : Descriptors.IndexOf(Descriptor);
+                } else {
+                    Descriptor=null;
+                    SelectedIndex=-1;
+                }
+                DisplayMode=ExpDisMode.Hidden;
+            } finally { rebuilding=false; }
+        }
 
         public ExpSelectorViewModel() {
             DocManager.Inst.AddSubscriber(this);
@@ -49,8 +77,8 @@ namespace OpenUtau.App.ViewModels {
                 });
             themeSub = MessageBus.Current.Listen<ThemeChangedEvent>()
                 .Subscribe(_ => RefreshBrushes());
-            TagBrush = ThemeManager.ExpNameBrush;
-            Background = ThemeManager.ExpBrush;
+            TagBrush = ArrangementVisuals.Brush("Next.StudioMuted", ThemeManager.ExpNameBrush);
+            Background = ArrangementVisuals.Brush("Next.StudioPanel", ThemeManager.ExpBrush);
             OnListChange();
         }
 
@@ -67,10 +95,11 @@ namespace OpenUtau.App.ViewModels {
         }
 
         public void OnSelected(bool store) {
+            if (vocalMode && Descriptor==null) return;
             if (DisplayMode != ExpDisMode.Visible && Descriptor != null) {
                 DocManager.Inst.ExecuteCmd(new SelectExpressionNotification(Descriptor.abbr, Index, true));
             }
-            if(store) {
+            if(store && !vocalMode) {
                 var project = DocManager.Inst.Project;
                 project.expSecondary = project.expPrimary;
                 project.expPrimary = Index;
@@ -78,10 +107,11 @@ namespace OpenUtau.App.ViewModels {
         }
 
         void SelectionChanged(UExpressionDescriptor? descriptor) {
+            if (rebuilding) return;
             if (descriptor != null) {
                 DocManager.Inst.ExecuteCmd(new SelectExpressionNotification(descriptor.abbr, Index, DisplayMode != ExpDisMode.Visible));
             }
-            if (!string.IsNullOrEmpty(Abbr)) {
+            if (!vocalMode && !string.IsNullOrEmpty(Abbr)) {
                 DocManager.Inst.Project.expSelectors[Index] = Abbr;
             }
         }
@@ -127,6 +157,7 @@ namespace OpenUtau.App.ViewModels {
         public void Dispose() => Unsubscribe();
 
         private void OnListChange() {
+            if (vocalMode) return;
             var selectedIndex = SelectedIndex;
             Descriptors.Clear();
             DocManager.Inst.Project.expressions.Values.ToList().ForEach(Descriptors.Add);
@@ -141,9 +172,9 @@ namespace OpenUtau.App.ViewModels {
                 return;
             }
             if (cmd.SelectorIndex == Index) {
-                if (Descriptors[SelectedIndex].abbr != cmd.ExpKey) {
-                    SelectedIndex = Descriptors.IndexOf(Descriptors.First(d => d.abbr == cmd.ExpKey));
-                }
+                var match=Descriptors.FirstOrDefault(d => d.abbr == cmd.ExpKey);
+                if (match==null) return;
+                SelectedIndex=Descriptors.IndexOf(match);
                 DisplayMode = ExpDisMode.Visible;
             } else if (cmd.UpdateShadow) {
                 DisplayMode = DisplayMode == ExpDisMode.Visible ? ExpDisMode.Shadow : ExpDisMode.Hidden;
@@ -152,15 +183,15 @@ namespace OpenUtau.App.ViewModels {
 
         private void RefreshBrushes() {
             TagBrush = DisplayMode == ExpDisMode.Visible
-                    ? ThemeManager.ExpActiveNameBrush
+                    ? ArrangementVisuals.Brush("Next.OnSelection", ThemeManager.ExpActiveNameBrush)
                     : DisplayMode == ExpDisMode.Shadow
-                    ? ThemeManager.ExpShadowNameBrush
-                    : ThemeManager.ExpNameBrush;
+                    ? ArrangementVisuals.Brush("Next.StudioText", ThemeManager.ExpShadowNameBrush)
+                    : ArrangementVisuals.Brush("Next.StudioMuted", ThemeManager.ExpNameBrush);
             Background = DisplayMode == ExpDisMode.Visible
-                    ? ThemeManager.ExpActiveBrush
+                    ? ArrangementVisuals.Brush("Next.Selection", ThemeManager.ExpActiveBrush)
                     : DisplayMode == ExpDisMode.Shadow
-                    ? ThemeManager.ExpShadowBrush
-                    : ThemeManager.ExpBrush;
+                    ? ArrangementVisuals.Brush("Next.StudioTab", ThemeManager.ExpShadowBrush)
+                    : ArrangementVisuals.Brush("Next.StudioPanel", ThemeManager.ExpBrush);
         }
     }
 }

@@ -17,6 +17,13 @@ namespace OpenUtau.App.ViewModels {
         public int Resolution => Project.resolution;
         public int PlayPosTick => DocManager.Inst.playPosTick;
         public TimeSpan PlayPosTime => TimeSpan.FromMilliseconds((int)Project.timeAxis.TickPosToMsPos(DocManager.Inst.playPosTick));
+        public string MusicalPosition {
+            get {
+                Project.timeAxis.TickPosToBarBeat(PlayPosTick, out int bar, out int beat, out int ticks);
+                return $"{bar + 1:000}.{beat + 1:00}.{ticks:000}";
+            }
+        }
+        public string ElapsedTime => PlayPosTime.ToString(PlayPosTime.TotalHours >= 1 ? @"hh\:mm\:ss\.fff" : @"mm\:ss\.fff");
         public bool Metronome {
             get => PlaybackManager.Inst.Metronome;
             set {
@@ -34,6 +41,13 @@ namespace OpenUtau.App.ViewModels {
             DocManager.Inst.AddSubscriber(this);
         }
 
+        void NotifyPosition() {
+            this.RaisePropertyChanged(nameof(PlayPosTick));
+            this.RaisePropertyChanged(nameof(PlayPosTime));
+            this.RaisePropertyChanged(nameof(MusicalPosition));
+            this.RaisePropertyChanged(nameof(ElapsedTime));
+        }
+
         public void SeekStart() {
             Pause();
             DocManager.Inst.ExecuteCmd(new SeekPlayPosTickNotification(0));
@@ -49,6 +63,22 @@ namespace OpenUtau.App.ViewModels {
                 DocManager.Inst.ExecuteCmd(new SeekPlayPosTickNotification(PlaybackManager.Inst.StartTick, true));
             }
         }
+        public void Stop() {
+            if (PlaybackManager.Inst.IsRecording) return;
+            PlaybackManager.Inst.StopPlayback();
+            this.RaisePropertyChanged(nameof(IsPlaying));
+            this.RaisePropertyChanged(nameof(ShowPlayPosHighlight));
+        }
+
+        public void ToggleLoop() {
+            // Playback uses the selected timeline range as its loop.
+            if (PlaybackManager.Inst.IsRecording || PlaybackManager.Inst.StartingToPlay) return;
+            bool resume = IsPlaying;
+            if (resume) Stop();
+            DocManager.Inst.ExecuteCmd(new SetRangeSelectionNotification(0, HasRangeSelection ? 0 : Project.EndTick));
+            if (resume) PlayOrPause();
+        }
+
         public void Pause() {
             PlaybackManager.Inst.PausePlayback();
         }
@@ -98,17 +128,19 @@ namespace OpenUtau.App.ViewModels {
                 this.RaisePropertyChanged(nameof(BeatUnit));
                 this.RaisePropertyChanged(nameof(Bpm));
                 this.RaisePropertyChanged(nameof(KeyName));
+                NotifyPosition();
                 MessageBus.Current.SendMessage(new TimeAxisChangedEvent());
                 if (cmd is LoadProjectNotification) {
                     DocManager.Inst.ExecuteCmd(new SetPlayPosTickNotification(0));
+                    this.RaisePropertyChanged(nameof(HasRangeSelection));
                     this.RaisePropertyChanged(nameof(ShowPlayPosHighlight));
                     this.RaisePropertyChanged(nameof(IsPlaying));
                 }
             } else if (cmd is SeekPlayPosTickNotification ||
                 cmd is SetPlayPosTickNotification) {
-                this.RaisePropertyChanged(nameof(PlayPosTick));
-                this.RaisePropertyChanged(nameof(PlayPosTime));
+                NotifyPosition();
             } else if (cmd is SetRangeSelectionNotification) {
+                this.RaisePropertyChanged(nameof(HasRangeSelection));
                 this.RaisePropertyChanged(nameof(ShowPlayPosHighlight));
             }
         }

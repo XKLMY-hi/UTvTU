@@ -140,6 +140,7 @@ namespace OpenUtau.App.ViewModels {
             this.WhenAnyValue(x => x.TickWidth)
                 .Subscribe(tickWidth => {
                     UpdateSnapDiv();
+                    this.RaisePropertyChanged(nameof(ZoomLabel));
                     SetPlayPos(DocManager.Inst.playPosTick, false);
                 }).DisposeWith(subscriptions);
             this.WhenAnyValue(x => x.TickOffset)
@@ -176,7 +177,23 @@ namespace OpenUtau.App.ViewModels {
             DocManager.Inst.RemoveSubscriber(this);
         }
 
+        int snapOverride;
+        public string ZoomLabel => $"{TickWidth / ViewConstants.TickWidthDefault:P0}";
+
+        public void SetArrangementSnap(int divisor) {
+            if (divisor is not (0 or 1 or 2 or 4 or 8 or 16 or 32)) {
+                throw new ArgumentOutOfRangeException(nameof(divisor));
+            }
+            snapOverride = divisor;
+            UpdateSnapDiv();
+        }
+
         private void UpdateSnapDiv() {
+            if (snapOverride != 0) {
+                SnapDiv = snapOverride;
+                SnapUnit = Project.resolution * 4 / SnapDiv;
+                return;
+            }
             MusicMath.GetSnapUnit(
                 Project.resolution,
                 ViewConstants.PianoRollMinTicklineWidth / TickWidth,

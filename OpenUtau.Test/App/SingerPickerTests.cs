@@ -117,13 +117,16 @@ public class SingerPickerTests {
         var classic = new Singer("c1", true, USingerType.Classic);
         var ds = new Singer("d1", true, USingerType.DiffSinger);
         using var singleTypeVm = new SingerPickerViewModel(null, () => new[] { classic }, new List<string>(), new List<string>(), () => { });
-        Assert.False(singleTypeVm.HasTypeFilters);
+        Assert.True(singleTypeVm.HasTypeFilters);
+        singleTypeVm.SetTypeFilter(USingerType.UTVocal);
+        Assert.Empty(singleTypeVm.Rows);
         Assert.False(singleTypeVm.CanClearSinger);
 
         using var vm = new SingerPickerViewModel(classic, () => new[] { classic, ds }, new List<string>(), new List<string>(), () => { });
         Assert.True(vm.HasTypeFilters);
         Assert.True(vm.CanClearSinger);
-        Assert.Equal(3, vm.TypeFilters.Count); // All + Classic + DiffSinger
+        Assert.Equal(4, vm.TypeFilters.Count); // All + Classic + DiffSinger + UTVocal
+        Assert.Contains(vm.TypeFilters,type=>type.Type==USingerType.UTVocal);
         vm.SetTypeFilter(USingerType.DiffSinger);
         Assert.Same(ds, Assert.Single(vm.Rows).Singer);
         vm.SetTypeFilter(USingerType.DiffSinger); // toggling active filter returns to All

@@ -22,6 +22,7 @@ namespace OpenUtau.App.Views {
 
         public PianoRollDetachedWindow(PianoRoll pianoRoll) {
             InitializeComponent();
+            OpenUtau.Theming.WorkspaceTheme.Attach(this, PianoRollContainer);
             this.pianoRoll = pianoRoll;
             DataContext = pianoRoll.DataContext;
 

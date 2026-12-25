@@ -369,26 +369,26 @@ namespace OpenUtau.Test.App {
                 .ToHashSet(StringComparer.Ordinal);
 
             var missing = KeysOf(xaml, "DynamicResource")
-                .Where(k => !local.Contains(k) && !app.TryFindResource(k, out _))
+                .Where(k => !local.Contains(k) && !app.TryFindResource(k, app.ActualThemeVariant, out _))
                 .ToList();
             Assert.True(missing.Count == 0, "未解析的资源键：" + string.Join(", ", missing));
 
             var staticMissing = KeysOf(xaml, "StaticResource")
-                .Where(k => !local.Contains(k) && !app.TryFindResource(k, out _))
+                .Where(k => !local.Contains(k) && !app.TryFindResource(k, app.ActualThemeVariant, out _))
                 .ToList();
             Assert.True(staticMissing.Count == 0, "未解析的静态键：" + string.Join(", ", staticMissing));
         }
 
         [AvaloniaFact]
-        public void DialogXaml_ColorsOnlyFromTheMd3Pool_AndNoLiteralColors() {
+        public void DialogXaml_UsesNextEffectColors_AndNoLiteralColors() {
             string xaml = DialogXaml();
             // 无字面量色值（与 PreferencesViewTests 同款口径）
             Assert.DoesNotMatch("#[0-9A-Fa-f]{6}", xaml);
             Assert.DoesNotContain("Color.Parse", xaml);
             // 模块强调色与结构色一律走色池
-            Assert.Contains("md3.color.primary", xaml);
-            Assert.Contains("md3.color.tertiary", xaml);
-            Assert.Contains("md3.color.secondary", xaml);
+            Assert.Contains("{DynamicResource Next.StudioAction}", xaml);
+            Assert.Contains("{DynamicResource Next.StudioMuted}", xaml);
+            Assert.DoesNotContain("md3.color.tertiary", xaml);
             Assert.Contains("{DynamicResource md3.surface-container-low}", xaml);
             Assert.Contains("{DynamicResource md3.outline-variant}", xaml);
             // 不再使用旧令牌

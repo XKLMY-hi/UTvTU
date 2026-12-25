@@ -1,53 +1,26 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:chrome="clr-namespace:Avalonia.Controls.Chrome;assembly=Avalonia.Controls"
              xmlns:c="clr-namespace:OpenUtau.App.Controls" x:Class="OpenUtau.App.Views.ToolWorkspaceView"
-             Background="{DynamicResource md3.surface}">
+             Background="{DynamicResource Next.StudioBase}">
   <UserControl.Styles><StyleInclude Source="/Styles/ToolWorkspace.axaml"/></UserControl.Styles>
   <Grid RowDefinitions="56,*">
-    <Border Background="Transparent" chrome:WindowDecorationProperties.ElementRole="TitleBar" BorderBrush="{DynamicResource md3.outline-variant}" BorderThickness="0,0,0,1" Padding="16,0">
-      <Grid ColumnDefinitions="Auto,12,*,Auto" Margin="{DynamicResource Md3WorkspaceCaptionInset}" Background="Transparent" chrome:WindowDecorationProperties.ElementRole="TitleBar">
-        <Button Name="BackButton" chrome:WindowDecorationProperties.ElementRole="User" Classes="toolAction" Content="{DynamicResource workspace.return}" Click="OnBack"/>
-        <TextBlock IsHitTestVisible="False" Grid.Column="2" FontSize="{DynamicResource Md3TypeTitleMedium}" FontWeight="Medium" VerticalAlignment="Center"
-                   Text="{DynamicResource workspace.production}"/>
-        <Button Name="PreferencesButton" chrome:WindowDecorationProperties.ElementRole="User" Grid.Column="3" Classes="toolAction" Content="{DynamicResource menu.tools.prefs}" Click="OnPreferences"/>
-      </Grid>
-    </Border>
-    <Grid Name="WorkspaceColumns" Grid.Row="1" ColumnDefinitions="232,*">
-      <Border Name="WorkspaceNavigation" Background="{DynamicResource md3.surface-container-low}" BorderBrush="{DynamicResource md3.outline-variant}"
-              BorderThickness="0,0,1,0" Padding="12,24">
-        <StackPanel Spacing="{DynamicResource Md3Spacing2}">
-          <TextBlock Classes="toolCaption" Text="{DynamicResource workspace.delivery}" Margin="12,0,0,4"/>
-          <Button Name="RenderTab" Classes="toolNav navItem" Tag="render" Click="OnNavigate">
-            <Grid ColumnDefinitions="16,12,*">
-              <c:DawIcon Data="{StaticResource icon-download}" Width="16" Height="16" VerticalAlignment="Center" Fill="{Binding $parent[Button].Foreground}"/>
-              <TextBlock Grid.Column="2" Text="{DynamicResource menu.file.exportaudio}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-            </Grid>
-          </Button>
-          <TextBlock Classes="toolCaption" Text="{DynamicResource workspace.resources}" Margin="12,20,0,4"/>
-          <Button Name="SingersTab" Classes="toolNav navItem" Tag="singers" Click="OnNavigate">
-            <Grid ColumnDefinitions="16,12,*">
-              <c:DawIcon Data="{StaticResource icon-mic}" Width="16" Height="16" VerticalAlignment="Center" Fill="{Binding $parent[Button].Foreground}"/>
-              <TextBlock Grid.Column="2" Text="{DynamicResource workspace.singers.label}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-            </Grid>
-          </Button>
-          <Button Name="PackagesTab" Classes="toolNav navItem" Tag="packages" Click="OnNavigate">
-            <Grid ColumnDefinitions="16,12,*">
-              <c:DawIcon Data="{StaticResource icon-package}" Width="16" Height="16" VerticalAlignment="Center" Fill="{Binding $parent[Button].Foreground}"/>
-              <TextBlock Grid.Column="2" Text="{DynamicResource workspace.packages.label}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-            </Grid>
-          </Button>
-          <TextBlock Name="JobStatus" Classes="toolHint" TextWrapping="Wrap" Margin="12,24,12,0"/>
-        </StackPanel>
-      </Border>
-      <Grid Grid.Column="1">
+    <Grid ColumnDefinitions="Auto,*,Auto" Margin="16,10">
+      <StackPanel Orientation="Horizontal" Spacing="6">
+        <Button Name="RenderTab" Classes="workspaceTab selected" Tag="render" Click="OnNavigate" Content="{DynamicResource workspace.tab.render}"/>
+        <Button Name="DsTab" Classes="workspaceTab" Tag="ds" Click="OnNavigate" Content="{DynamicResource workspace.tab.ds}"/>
+        <Button Name="SingersTab" Classes="workspaceTab" Tag="singers" Click="OnNavigate" Content="{DynamicResource workspace.tab.singers}"/>
+        <Button Name="InstallTab" Classes="workspaceTab" Tag="install" Click="OnNavigate" Content="{DynamicResource workspace.tab.install}"/>
+        <Button Name="PackagesTab" Classes="workspaceTab" Tag="packages" Click="OnNavigate" Content="{DynamicResource workspace.tab.packages}"/>
+      </StackPanel>
+      <TextBlock Name="JobStatus" Grid.Column="1" Classes="toolHint" VerticalAlignment="Center"
+                 HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" Margin="12,0"/>
+      <Button Grid.Column="2" Name="BackButton" Classes="workspaceTab" Content="{DynamicResource workspace.return}" Click="OnBack"/>
+    </Grid>
+    <Grid Grid.Row="1">
         <ContentControl Name="RenderContent" IsVisible="False"/>
-        <Grid Name="ResourceContent" IsVisible="False" RowDefinitions="Auto,*" Margin="24" MaxWidth="1120">
-          <c:WorkspacePageHeader Name="ResourceHeader" Heading="{DynamicResource workspace.resources}"
-                                 Description="{DynamicResource workspace.resources.singers.hint}" ShapeKind="Arch"
-                                 Icon="{StaticResource icon-mic}" Margin="0,0,0,20"/>
-          <ContentControl Grid.Row="1" Name="SingersContent" IsVisible="False"/>
-          <ContentControl Grid.Row="1" Name="PackagesContent" IsVisible="False"/>
+        <Grid Name="ResourceContent" IsVisible="False" Margin="16,0,16,16">
+          <ContentControl Name="SingersContent" IsVisible="False"/>
+          <ContentControl Name="PackagesContent" IsVisible="False"/>
         </Grid>
-      </Grid>
     </Grid>
   </Grid>
 </UserControl>

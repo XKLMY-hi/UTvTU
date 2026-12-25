@@ -3,18 +3,18 @@
     xmlns:controls="clr-namespace:OpenUtau.App.Controls"
     x:Class="OpenUtau.App.Views.InstrumentDialog"
     x:CompileBindings="False" Title="{DynamicResource instrument.title}"
-    Width="720" Height="500" Focusable="True">
-  <Grid Margin="18" RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="12">
+    Classes="refinedTool" Width="720" Height="500" Focusable="True">
+  <Grid Margin="0" RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="12">
     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
       <ComboBox Name="Plugins" HorizontalAlignment="Stretch" PlaceholderText="{DynamicResource instrument.choose}">
         <ComboBox.ItemTemplate>
           <DataTemplate><TextBlock Text="{Binding Name}"/></DataTemplate>
         </ComboBox.ItemTemplate>
       </ComboBox>
-      <Button Grid.Column="1" Click="ImportMidi" Content="{DynamicResource instrument.import}"/>
+      <Button Grid.Column="1" Classes="toolAction" Click="ImportMidi" Content="{DynamicResource instrument.import}"/>
     </Grid>
     <TextBlock Grid.Row="1" Text="{DynamicResource instrument.help}" TextWrapping="Wrap"/>
-    <DataGrid Grid.Row="2" Name="Notes" AutoGenerateColumns="False" CanUserReorderColumns="False"
+    <DataGrid Grid.Row="2" Name="Notes" MinHeight="144" MaxHeight="300" Background="{DynamicResource Next.StudioCanvas}" AutoGenerateColumns="False" CanUserReorderColumns="False"
         SelectionMode="Extended" CanUserSortColumns="False" RowHeight="32">
       <DataGrid.Columns>
         <DataGridTextColumn Header="{DynamicResource instrument.tick}" Width="*" Binding="{Binding Tick, Mode=TwoWay}"/>
@@ -28,8 +28,8 @@
     <Grid Grid.Row="4" ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="8">
       <Button Name="Add" Click="AddNote" Content="{DynamicResource instrument.add}"/>
       <Button Grid.Column="1" Name="Remove" Click="RemoveNotes" Content="{DynamicResource button.remove}"/>
-      <Button Grid.Column="3" Click="Cancel" Content="{DynamicResource button.cancel}"/>
-      <Button Grid.Column="4" Name="Freeze" Click="RenderClip" Content="{DynamicResource instrument.render}"/>
+      <Button Grid.Column="3" Classes="dialogAction" Click="Cancel" Content="{DynamicResource button.cancel}"/>
+      <Button Grid.Column="4" Classes="primary dialogAction" Name="Freeze" Click="RenderClip" Content="{DynamicResource instrument.render}"/>
     </Grid>
   </Grid>
 </controls:WorkspaceToolView>

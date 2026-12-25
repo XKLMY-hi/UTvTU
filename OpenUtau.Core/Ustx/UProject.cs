@@ -40,6 +40,8 @@ namespace OpenUtau.Core.Ustx {
         public UnknownYaml? Unknown { get; set; }
 
         public string name = "New Project";
+        [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitNull)]
+        public ProjectAlbum? album;
         public string comment = string.Empty;
         public string outputDir = "Vocal";
         public string cacheDir = "UCache";

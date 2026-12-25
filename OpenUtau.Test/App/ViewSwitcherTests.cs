@@ -26,30 +26,19 @@ namespace OpenUtau.Test.App {
         private static string WindowCode() =>
             File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Views", "MainWindow.axaml.cs"));
 
-        // ── 1. 胶囊几何（A4 / 设计稿 VST-Plugin Tab Bar）────────────────────
-
         [AvaloniaFact]
-        public void Navigation_UsesCompactWorkspaceStyles() {
+        public void Navigation_UsesStudioToolbar() {
             string xaml = Xaml();
-            Assert.Contains("<StyleInclude Source=\"/Styles/WorkspaceShell.axaml\"/>", xaml);
-            Assert.Contains("x:Name=\"ViewSwitcher\" Classes=\"viewSwitch\"", xaml);
-            xaml = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Styles", "WorkspaceShell.axaml"));
-            // 原版胶囊形状保留，布局由 WorkspaceHeader 根据实际宽度安排。
-            Assert.Contains("<Style Selector=\"Border.viewSwitch\">", xaml);
-            Assert.Contains("<Style Selector=\"Button.viewTab\">", xaml);
-            Assert.Contains("<Setter Property=\"Height\" Value=\"36\"/>", xaml);
-            Assert.Contains("<Setter Property=\"Padding\" Value=\"12,0\"/>", xaml);
-            Assert.Contains("<Setter Property=\"FontSize\" Value=\"{DynamicResource Md3TypeLabelSmall}\"/>", xaml);
-            Assert.Contains("<Setter Property=\"FontWeight\" Value=\"SemiBold\"/>", xaml);
-            // 颜色只取 md3.*（无硬编码色值）
-            Assert.Contains("Button.viewTab.selected", xaml);
-            Assert.Contains("{DynamicResource md3.primary}", xaml);
+            Assert.Contains("<StyleInclude Source=\"/Styles/FrontendShell.axaml\"/>", xaml);
+            Assert.Contains("x:Name=\"ViewSwitcher\" Orientation=\"Horizontal\" Spacing=\"6\"", xaml);
+            foreach (string icon in new[] { "workspace", "pianoroll", "mixer" }) {
+                Assert.Contains($"{{StaticResource next-icon-{icon}}}", xaml);
+                Assert.Contains($"AutomationProperties.Name=\"{{DynamicResource view.{icon}}}\"", xaml);
+            }
         }
 
-        // ── 2. 三个工作视图都在胶囊里；Tag 能被枚举解析 ────────────────────
-
         [AvaloniaFact]
-        public void Capsule_CoversThreeWorkViews() {
+        public void Toolbar_CoversThreeWorkViews() {
             string xaml = Xaml();
             foreach (string name in new[] { "ViewTabWorkspace", "ViewTabPianoRoll", "ViewTabMixer" }) {
                 Assert.Contains($"x:Name=\"{name}\"", xaml);
@@ -206,9 +195,9 @@ namespace OpenUtau.Test.App {
             }
             string code = WindowCode();
             Assert.Contains("private void SetChromeForView(ViewChrome chrome)", code);
-            Assert.Contains("TransportGroup.IsVisible = chrome.ShowTransport;", code);
-            Assert.Contains("TopRightCluster.IsVisible = chrome.ShowRightCluster;", code);
-            Assert.Contains("ViewSwitcher.IsVisible = chrome.ShowViewSwitcher;", code);
+            Assert.Contains("TransportGroup.IsVisible = page || chrome.ShowTransport;", code);
+            Assert.Contains("TopRightCluster.IsVisible = page || chrome.ShowRightCluster;", code);
+            Assert.Contains("ViewSwitcher.IsVisible = !page && chrome.ShowViewSwitcher;", code);
             Assert.Contains("DetachViewButton.IsVisible = chrome.ShowDetachButton;", code);
         }
 

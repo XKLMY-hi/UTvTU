@@ -19,6 +19,28 @@ namespace OpenUtau.Test.App;
 
 [Collection("WorkspaceSession")]
 public sealed class WorkspaceDialogPresentationTests : IDisposable {
+    [AvaloniaTheory]
+    [InlineData("primary", MessageBox.MessageBoxResult.Yes)]
+    [InlineData("tonal", MessageBox.MessageBoxResult.No)]
+    [InlineData("text", MessageBox.MessageBoxResult.Cancel)]
+    public async Task ExitPromptUsesEmbeddedHost(string role, MessageBox.MessageBoxResult expected) {
+        var host = new Host();
+        try {
+            host.Show();
+            var dialog = new ExitConfirmDialog();
+            var result = dialog.ShowDialog(host);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Same(host, dialog.WindowHost);
+            Assert.False(host.Surface.IsEnabled);
+            var card = host.Dialogs.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("md3-pop"));
+            Assert.Equal(WindowEx.WorkspaceRadius, card.CornerRadius);
+            dialog.GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains(role))
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await result;
+            Assert.Equal(expected, dialog.Result);
+        } finally { host.Dialogs.Shutdown(); host.Close(); }
+    }
+
     readonly bool previousMotion = Preferences.Default.ReduceMotion;
     readonly bool previousDark = ColorPool.Current.IsDark;
     sealed class Host : WindowEx, IWorkspaceToolHost {
@@ -105,13 +127,13 @@ public sealed class WorkspaceDialogPresentationTests : IDisposable {
         } finally { host.Dialogs.Shutdown(); host.Close(); }
     }
     static Color ResourceColor(Control control, string key) {
-        Assert.True(control.TryFindResource(key, out var resource));
+        Assert.True(control.TryFindResource(key, control.ActualThemeVariant, out var resource));
         return Assert.IsAssignableFrom<ISolidColorBrush>(resource).Color;
     }
     static void AssertButtonLabelIsCentered(Button button) {
-        Assert.Equal(40, button.Bounds.Height);
-        Assert.True(button.Bounds.Width >= 80);
-        Assert.Equal(new CornerRadius(999), button.CornerRadius);
+        Assert.Equal(34, button.Bounds.Height);
+        Assert.True(button.Bounds.Width >= 64);
+        Assert.Equal(new CornerRadius(6), button.CornerRadius);
         var label = button.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "PART_Label");
         Assert.Equal(button.FontSize, label.FontSize);
         Assert.Equal(button.Foreground, label.Foreground);
@@ -140,10 +162,10 @@ public sealed class WorkspaceDialogPresentationTests : IDisposable {
                 var primary = buttons.Single(b => b.Classes.Contains("primary"));
                 var secondary = buttons.Single(b => b.Classes.Contains("tonal"));
                 var cancel = buttons.Single(b => b.Classes.Contains("text"));
-                Assert.Equal(ResourceColor(primary, "md3.primary"), Assert.IsAssignableFrom<ISolidColorBrush>(primary.Background).Color);
-                Assert.Equal(ResourceColor(primary, "md3.on-primary"), Assert.IsAssignableFrom<ISolidColorBrush>(primary.Foreground).Color);
-                Assert.Equal(ResourceColor(secondary, "md3.secondary-container"), Assert.IsAssignableFrom<ISolidColorBrush>(secondary.Background).Color);
-                Assert.Equal(0, Assert.IsAssignableFrom<ISolidColorBrush>(cancel.Background).Color.A);
+                Assert.Equal(ResourceColor(primary, "Next.StudioAction"), Assert.IsAssignableFrom<ISolidColorBrush>(primary.Background).Color);
+                Assert.Equal(ResourceColor(primary, "Next.OnPrimary"), Assert.IsAssignableFrom<ISolidColorBrush>(primary.Foreground).Color);
+                Assert.Equal(ResourceColor(secondary, "Next.StudioTab"), Assert.IsAssignableFrom<ISolidColorBrush>(secondary.Background).Color);
+                Assert.Equal(ResourceColor(cancel, "Next.StudioTab"), Assert.IsAssignableFrom<ISolidColorBrush>(cancel.Background).Color);
                 Assert.All(buttons, b => Assert.Equal(new Thickness(0), b.BorderThickness));
                 buttons.Single(b => b.Classes.Contains(role)).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Assert.Equal(expected, await completion);
@@ -165,7 +187,7 @@ public sealed class WorkspaceDialogPresentationTests : IDisposable {
                 Assert.NotEmpty(buttons);
                 Assert.All(buttons, AssertButtonLabelIsCentered);
                 var primary = buttons.Single(b => b.Classes.Contains("primary"));
-                Assert.Equal(ResourceColor(primary, "md3.primary"), Assert.IsAssignableFrom<ISolidColorBrush>(primary.Background).Color);
+                Assert.Equal(ResourceColor(primary, "Next.StudioAction"), Assert.IsAssignableFrom<ISolidColorBrush>(primary.Background).Color);
                 var close = host.Dialogs.GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("dialogClose"));
                 Assert.Equal(new Size(32, 32), close.Bounds.Size);
                 Assert.IsType<DawIcon>(close.Content);

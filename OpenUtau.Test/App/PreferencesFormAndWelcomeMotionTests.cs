@@ -58,14 +58,19 @@ namespace OpenUtau.Test.App {
 
         public sealed class ThemeFields : ReactiveObject {
             string name = "Dark";
-            int scheme, contrast;
-            public string ThemeName { get => name; set => this.RaiseAndSetIfChanged(ref name, value); }
-            public string[] ThemeItems { get; } = new[] { "Light", "Dark", "Installed theme" };
+            public string ThemeName {
+                get => name;
+                set {
+                    this.RaiseAndSetIfChanged(ref name, value);
+                    this.RaisePropertyChanged(nameof(SelectedCustomTheme));
+                }
+            }
+            public string[] ThemeItems { get; } = new[] { "Installed theme" };
+            public string SelectedCustomTheme {
+                get => ThemeName is "Light" or "Dark" ? null : ThemeName;
+                set { if (value != null) ThemeName = value; }
+            }
             public bool HasAdditionalThemes => true;
-            public int ThemeSchemeIndex { get => scheme; set => this.RaiseAndSetIfChanged(ref scheme, value); }
-            public int ThemeContrastIndex { get => contrast; set => this.RaiseAndSetIfChanged(ref contrast, value); }
-            public string[] ThemeSchemeItems { get; } = new[] { "Tonal", "Vibrant", "Neutral" };
-            public string[] ThemeContrastItems { get; } = new[] { "Standard", "Medium", "High" };
         }
         [AvaloniaFact]
         public void ThemeSegmentsAndInstalledThemePickerShareTheOriginalValue() {
@@ -82,11 +87,10 @@ namespace OpenUtau.Test.App {
                 Assert.Equal("Installed theme", model.ThemeName);
                 Assert.All(themes, theme => Assert.False(theme.IsChecked));
                 var choices = view.GetVisualDescendants().OfType<RadioButton>().ToArray();
-                choices.Where(r => r.GroupName == "AppearanceScheme").ElementAt(1).IsChecked = true;
-                choices.Where(r => r.GroupName == "AppearanceContrast").ElementAt(2).IsChecked = true;
-                Settle(window);
-                Assert.Equal(1, model.ThemeSchemeIndex); Assert.Equal(2, model.ThemeContrastIndex);
-                Assert.Equal("Installed theme", model.ThemeName);
+                Assert.DoesNotContain(choices, r => r.GroupName is "AppearanceScheme" or "AppearanceContrast");
+                themes[1].IsChecked = true; Settle(window);
+                Assert.Equal("Dark", model.ThemeName);
+                Assert.Null(picker.SelectedItem);
             } finally { window.Close(); view.ReleaseSession(); }
         }
 

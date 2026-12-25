@@ -2,34 +2,46 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-             mc:Ignorable="d" d:DesignWidth="24" d:DesignHeight="24"
+             mc:Ignorable="d" d:DesignWidth="48" d:DesignHeight="24"
              x:Class="OpenUtau.App.Controls.ViewScaler">
   <UserControl.Styles>
     <Style Selector="Button">
-      <Setter Property="Foreground" Value="{DynamicResource NeutralAccentBrushSemi}"/>
+      <Setter Property="Theme" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <ControlTemplate>
+          <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
+            <ContentPresenter Content="{TemplateBinding Content}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+        </ControlTemplate>
+      </Setter>
+      <Setter Property="Background" Value="{DynamicResource Next.StudioTool}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
+      <Setter Property="Width" Value="24"/>
+      <Setter Property="Height" Value="24"/>
+      <Setter Property="MinWidth" Value="24"/>
+      <Setter Property="MinHeight" Value="24"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Margin" Value="0"/>
+      <Setter Property="Focusable" Value="False"/>
     </Style>
     <Style Selector="Button:pointerover">
-      <Setter Property="Foreground" Value="{DynamicResource NeutralAccentBrush}"/>
+      <Setter Property="Background" Value="{DynamicResource Next.Selection}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.OnSelection}"/>
     </Style>
-    <Style Selector="Button:pressed">
-      <Setter Property="Foreground" Value="{DynamicResource NeutralAccentBrush}"/>
-    </Style>
-    <Style Selector="Button /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="Transparent"/>
-    </Style>
-    <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="Transparent"/>
-    </Style>
-    <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
-      <Setter Property="Background" Value="Transparent"/>
+    <Style Selector="Button:pressed, Button:disabled">
+      <Setter Property="Opacity" Value="0.5"/>
     </Style>
   </UserControl.Styles>
-  <!-- W32：这是**真 Button** ⇒ 吃 `Md3ButtonTheme.MinHeight=32`（Md3ControlThemes.axaml:28），
-       声明 Height=24 会被布局取 Max(32,24)=32 顶掉（改前实测 Bounds 32×24）。按 M/S 同法在本地
-       补 MinHeight=24 中和；Margin=0 用来挡应用级 `Button { Margin: 0,4 }`（Styles.axaml:158）。
-       回归由 ButtonMinHeightAuditTests.ViewScaler_Button_RendersAtDeclared24 按 Bounds 守着。 -->
-  <Button Margin="0" MinHeight="24" Padding="0" Width="24" Height="24" Background="Transparent" Focusable="False">
-    <Path Name="Path" Width="16" Height="16" Stroke="{Binding $parent.Foreground}"
-          StrokeThickness="1.75" StrokeLineCap="Flat" StrokeJoin="Miter"/>
-  </Button>
+  <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+    <Button Name="Decrease" CornerRadius="5,0,0,5" ToolTip.Tip="{DynamicResource singers.otoview.zoomout}"
+            AutomationProperties.Name="{DynamicResource singers.otoview.zoomout}">
+      <Path Width="14" Height="14" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.6"
+            StrokeLineCap="Round" Data="M2 7 H12"/>
+    </Button>
+    <Button Name="Increase" CornerRadius="0,5,5,0" ToolTip.Tip="{DynamicResource singers.otoview.zoomin}"
+            AutomationProperties.Name="{DynamicResource singers.otoview.zoomin}">
+      <Path Width="14" Height="14" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.6"
+            StrokeLineCap="Round" Data="M2 7 H12 M7 2 V12"/>
+    </Button>
+  </StackPanel>
 </UserControl>

@@ -3,61 +3,53 @@ using Avalonia;
 using Avalonia.Controls;
 
 namespace OpenUtau.App.Controls {
-    /// <summary>
-    /// Arranges the brand, transport, view switcher and tools as intact groups.
-    /// Wide windows use the original 56 DIP app bar; narrower windows move the
-    /// view switcher and tools together to a second row rather than clipping controls.
-    /// </summary>
     public sealed class WorkspaceHeader : Panel {
         public static readonly StyledProperty<double> CaptionInsetProperty =
             AvaloniaProperty.Register<WorkspaceHeader, double>(nameof(CaptionInset), 0,
                 validate: value => double.IsFinite(value) && value >= 0);
         public double CaptionInset { get => GetValue(CaptionInsetProperty); set => SetValue(CaptionInsetProperty, value); }
-        static WorkspaceHeader() { AffectsMeasure<WorkspaceHeader>(CaptionInsetProperty); }
-        const double Inset = 16;
-        const double Gap = 12;
-        const double MainHeight = 56;
-        const double ToolsHeight = 44;
-
-        double GroupWidth(int index) => Children[index].DesiredSize.Width;
-        double FullWidth => Inset * 2 + Gap * 3 + GroupWidth(0) + GroupWidth(1) + GroupWidth(2) + GroupWidth(3);
-        int Rows(double width) => FullWidth + CaptionInset <= width ? 1
-            : Inset * 2 + Gap + GroupWidth(0) + GroupWidth(1) + CaptionInset <= width ? 2 : 3;
+        public static readonly StyledProperty<bool> PageModeProperty =
+            AvaloniaProperty.Register<WorkspaceHeader, bool>(nameof(PageMode));
+        public bool PageMode { get => GetValue(PageModeProperty); set => SetValue(PageModeProperty, value); }
+        static WorkspaceHeader() { AffectsMeasure<WorkspaceHeader>(CaptionInsetProperty, PageModeProperty); }
+        // Shell child order follows keyboard traversal. The last child paints behind the transport.
+        enum Slot { Menu, Title, Transport, Actions, Views, Utilities, Rail }
+        Control Item(Slot slot) => Children[(int)slot];
+        double WidthOf(Slot slot) => Item(slot).DesiredSize.Width;
+        const double Inset = 16, Padding = 12, Gap = 10;
+        const double TitleY = 16, RailY = 62, NavigationY = 130, TotalHeight = 176;
 
         protected override Size MeasureOverride(Size availableSize) {
-            if (Children.Count != 4) {
-                throw new InvalidOperationException("WorkspaceHeader requires brand, transport, views and tools groups.");
-            }
-            foreach (var child in Children) {
-                child.Measure(new Size(double.PositiveInfinity, MainHeight));
-            }
-            int rows = Rows(availableSize.Width);
-            double width = rows == 1 ? FullWidth + CaptionInset : rows == 2
-                ? Math.Max(Inset * 2 + Gap + GroupWidth(0) + GroupWidth(1) + CaptionInset,
-                    Inset * 2 + Gap + GroupWidth(2) + GroupWidth(3))
-                : Inset * 2 + Math.Max(GroupWidth(0) + CaptionInset, Math.Max(GroupWidth(1), GroupWidth(2) + Gap + GroupWidth(3)));
-            return new Size(width, MainHeight + (rows - 1) * ToolsHeight);
+            double inner = Math.Max(0, availableSize.Width - 2 * Inset);
+            double title = Math.Max(0, inner - CaptionInset);
+            Item(Slot.Menu).Measure(new Size(title, 36));
+            Item(Slot.Title).Measure(new Size(Math.Max(0, title - WidthOf(Slot.Menu) - Gap), 36));
+            Item(Slot.Rail).Measure(new Size(inner, 58));
+            Item(Slot.Actions).Measure(new Size(inner, 58));
+            Item(Slot.Transport).Measure(new Size(Math.Max(0, inner - WidthOf(Slot.Actions) - 2 * Padding - Gap), 58));
+            Item(Slot.Utilities).Measure(new Size(inner, 36));
+            Item(Slot.Views).Measure(new Size(Math.Max(0, inner - WidthOf(Slot.Utilities) - Gap), 36));
+            double required = Math.Max(WidthOf(Slot.Menu) + CaptionInset,
+                Math.Max(WidthOf(Slot.Transport) + WidthOf(Slot.Actions) + 2 * Padding + Gap,
+                    WidthOf(Slot.Views) + WidthOf(Slot.Utilities) + Gap));
+            return new Size(Math.Min(availableSize.Width, required + 2 * Inset), PageMode ? RailY + 58 : TotalHeight);
         }
 
-        protected override Size ArrangeOverride(Size finalSize) {
-            int rows = Rows(finalSize.Width);
-            Place(0, Inset, 0, MainHeight);
-            Place(1, rows == 3 ? Inset : Inset + GroupWidth(0) + Gap, rows == 3 ? MainHeight : 0,
-                rows == 3 ? ToolsHeight : MainHeight);
-            double toolsX = finalSize.Width - Inset - GroupWidth(3) - (rows == 1 ? CaptionInset : 0);
-            if (rows == 1) {
-                Place(2, toolsX - Gap - GroupWidth(2), 0, MainHeight);
-                Place(3, toolsX, 0, MainHeight);
-            } else {
-                double y = MainHeight + (rows - 2) * ToolsHeight;
-                Place(2, Inset, y, ToolsHeight);
-                Place(3, toolsX, y, ToolsHeight);
+        protected override Size ArrangeOverride(Size size) {
+            double right = size.Width - Inset;
+            void Align(Slot slot, double y, double height, double? end = null) {
+                double w = WidthOf(slot);
+                Item(slot).Arrange(new Rect(end.HasValue ? end.Value - w : Inset, y, w, height));
             }
-            return finalSize;
-        }
-
-        void Place(int index, double x, double y, double height) {
-            Children[index].Arrange(new Rect(x, y, GroupWidth(index), height));
+            Align(Slot.Menu, TitleY, 36);
+            Align(Slot.Title, TitleY, 36, right - CaptionInset);
+            Item(Slot.Rail).Arrange(new Rect(Inset, RailY, Math.Max(0, right - Inset), 58));
+            double space = Math.Max(0, right - Inset - 2 * Padding - Gap - WidthOf(Slot.Actions));
+            Item(Slot.Transport).Arrange(new Rect(Inset + Padding, RailY, Math.Min(space, 646), 58));
+            Align(Slot.Actions, RailY, 58, right - Padding);
+            Align(Slot.Views, NavigationY, 36);
+            Align(Slot.Utilities, NavigationY, 36, right);
+            return size;
         }
     }
 }

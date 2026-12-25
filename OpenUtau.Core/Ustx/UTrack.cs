@@ -30,6 +30,8 @@ namespace OpenUtau.Core.Ustx {
                 Wavtool = null;
                 return;
             }
+            if (track.Singer.SingerType == USingerType.UTVocal) renderer = Renderers.UTVOCAL;
+            else if (renderer == Renderers.UTVOCAL) renderer = null;
             if (string.IsNullOrEmpty(renderer)) {
                 renderer = Renderers.GetDefaultRenderer(track.Singer.SingerType);
             }
@@ -136,6 +138,8 @@ namespace OpenUtau.Core.Ustx {
         }
 
         public bool TryGetExpDescriptor(UProject project, string abbr, out UExpressionDescriptor descriptor) {
+            if (Singer is UTVocal.UTVSinger v && abbr=="uvc") { descriptor=v.VoiceSelector; return true; }
+            if (Singer?.SingerType == USingerType.UTVocal && UTVocal.UTVControls.ByName.TryGetValue(abbr, out descriptor)) return true;
             if (abbr == Format.Ustx.CLR && VoiceColorExp != null) {
                 descriptor = VoiceColorExp;
                 return true;
@@ -155,10 +159,12 @@ namespace OpenUtau.Core.Ustx {
             if (RendererSettings.Renderer == null) {
                 return list;
             }
+            if (Singer is UTVocal.UTVSinger v) list.Add(v.VoiceSelector);
+            if (Singer?.SingerType == USingerType.UTVocal) list.AddRange(UTVocal.UTVControls.ByName.Values);
             var exps = project.expressions.Keys.ToList();
             exps.Union(TrackExpressions.Select(exp => exp.abbr));
             foreach (var abbr in exps) {
-                if (TryGetExpDescriptor(project, abbr, out var descriptor) && RendererSettings.Renderer.SupportsExpression(descriptor)) {
+                if (TryGetExpDescriptor(project, abbr, out var descriptor) && RendererSettings.Renderer.SupportsExpression(descriptor) && !list.Contains(descriptor)) {
                     list.Add(descriptor);
                 }
             }

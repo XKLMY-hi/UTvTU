@@ -1,4 +1,4 @@
-<controls:WorkspaceToolView xmlns="https://github.com/avaloniaui"
+<controls:WorkspaceToolView Classes="refinedTool" xmlns="https://github.com/avaloniaui"
         xmlns:controls="clr-namespace:OpenUtau.App.Controls"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -18,7 +18,7 @@
 <DockPanel LastChildFill="True">
       <Border>
   <Border>
-    <StackPanel Margin="12" Spacing="{DynamicResource Md3Spacing2}">
+    <StackPanel Margin="0" Spacing="{DynamicResource Md3Spacing2}">
 
       <!-- Curves -->
       <TextBlock Text="{DynamicResource dialogs.exportds.curves}"

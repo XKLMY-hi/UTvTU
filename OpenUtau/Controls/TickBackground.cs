@@ -133,9 +133,9 @@ namespace OpenUtau.App.Controls {
                 return;
             }
             if (IsArrangement) {
-                context.DrawRectangle(ArrangementVisuals.Brush("md3.surface-container", ThemeManager.BackgroundBrush), null,
+                context.DrawRectangle(ArrangementVisuals.Brush("Next.Ruler", ThemeManager.BackgroundBrush), null,
                     new Rect(0, 0, Bounds.Width, 34));
-                var edge = new Pen(ArrangementVisuals.Brush("md3.outline-variant", Foreground), 1);
+                var edge = new Pen(ArrangementVisuals.Brush("Next.GridMajor", Foreground), 1);
                 context.DrawLine(edge, new Point(0, 33.5), new Point(Bounds.Width, 33.5));
             }
             var project = Core.DocManager.Inst.Project;
@@ -161,7 +161,7 @@ namespace OpenUtau.App.Controls {
                 int labelStride = IsArrangement ? Math.Max(1, (int)Math.Ceiling(32 / Math.Max(1, rulerBarWidth))) : 1;
                 if (ShowBar && bar % labelStride == 0) {
                     var textLayout = TextLayoutCache.Get((bar + 1).ToString(),
-                        IsArrangement ? ArrangementVisuals.Brush("md3.on-surface", ThemeManager.BarNumberBrush) : ThemeManager.BarNumberBrush,
+                        IsArrangement ? ArrangementVisuals.Brush("Next.StudioText", ThemeManager.BarNumberBrush) : ThemeManager.BarNumberBrush,
                         IsArrangement ? 11 : 10, IsArrangement);
                     using (var state = context.PushTransform(Matrix.CreateTranslation(x + (IsArrangement ? 6 : 3), IsArrangement ? 17 : 10))) {
                         textLayout.Draw(context, new Point());
@@ -239,8 +239,8 @@ namespace OpenUtau.App.Controls {
         }
         void DrawArrangementMarkers(DrawingContext context, double pixelOffset) {
             var project = Core.DocManager.Inst.Project;
-            var ink = ArrangementVisuals.Brush("md3.on-surface-variant", ThemeManager.BarNumberBrush);
-            var primary = ArrangementVisuals.Brush("md3.primary", ThemeManager.AccentBrush1);
+            var ink = ArrangementVisuals.Brush("Next.StudioMuted", ThemeManager.BarNumberBrush);
+            var primary = ArrangementVisuals.Brush("Next.ChannelAccent", ThemeManager.AccentBrush1);
             foreach (var tempo in project.tempos) {
                 double x = Math.Round(tempo.position * TickWidth - pixelOffset) + .5;
                 // The complete value remains available even at the left scroll boundary.

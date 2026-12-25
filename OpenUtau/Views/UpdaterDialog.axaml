@@ -15,7 +15,7 @@
          尺寸：cap 16 ⇒ 缩放 = 16 / 277.4707 = 0.057663；字标 = 1032.4137 × 0.057663 = 59.53 × 16；
          v = 中心线 91×142 单元 → 元素框 5.25×8.19、描边 61 → 3.52、
              左缘 463.011 × 0.057663 = 26.70、顶 100.711 × 0.057663 = 5.81 -->
-    <Viewbox Grid.Row="0" Margin="0,24,0,0" Width="96" Height="96"
+    <Viewbox Grid.Row="0" Margin="0,18,0,0" Width="54" Height="54"
              HorizontalAlignment="Center" Stretch="Uniform">
       <Path Data="{StaticResource brand-mark}"
             Stroke="{DynamicResource md3.primary}" StrokeThickness="8"
@@ -34,10 +34,10 @@
     </Canvas>
     <TextBlock Grid.Row="2" Margin="0,8,0,0" TextAlignment="Center"
                Text="{Binding AppVersion}"/>
-    <TextBlock Grid.Row="3" Margin="40,14,40,0" TextAlignment="Center"
+    <TextBlock Grid.Row="3" Margin="20,14,20,0" TextAlignment="Center"
                VerticalAlignment="Center" TextWrapping="Wrap"
                Text="{DynamicResource updater.description}"/>
-    <TextBlock Grid.Row="4" Margin="40,10,40,0" TextAlignment="Center"
+    <TextBlock Grid.Row="4" Margin="20,10,20,0" TextAlignment="Center"
                Text="{Binding UpdaterStatus}" FontWeight="Bold"/>
     <StackPanel Grid.Row="5" Classes="dialogActions" Margin="24,18,24,22">
       <Button Classes="tonal dialogAction" Content="{DynamicResource updater.github}" Command="{Binding OnGithub}"/>

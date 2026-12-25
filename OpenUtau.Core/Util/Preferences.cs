@@ -296,8 +296,20 @@ namespace OpenUtau.Core.Util {
             public string UiFontPath = string.Empty;
             public string UiFontFamily = string.Empty;
             public bool UseUiFontForNotes = true;
-            /// <summary>MD3 颜色池种子（决定整应用强调色阶；见决定文档 D4。默认 = M3 基线紫）。</summary>
-            public uint ThemeSeed = 0xFF6750A4;
+            public uint ThemeSeed = Theming.Md3SchemeColors.DefaultSeed;
+
+            // 缺少版本号的旧配置只迁移出厂紫色。升级后再次手选该色也可保存。
+            [JsonProperty(DefaultValueHandling = DefaultValueHandling.Populate)]
+            public int ThemeSeedVersion = 1;
+
+            [System.Runtime.Serialization.OnDeserialized]
+            private void UpgradeThemeSeed(System.Runtime.Serialization.StreamingContext _) {
+                if (ThemeSeedVersion != 0) return;
+                if (ThemeColorSource == "Custom" && ThemeSeed == 0xFF6750A4) {
+                    ThemeSeed = Theming.Md3SchemeColors.DefaultSeed;
+                }
+                ThemeSeedVersion = 1;
+            }
             public string ThemeColorSource = "Custom";
             public string ThemeScheme = "TonalSpot";
             public int ThemeContrast = 0;
@@ -434,6 +446,7 @@ errors.txt
             public bool VstScanPathsSeeded = false;
             // OpenUTAU Plus: cached VST registry (avoids re-scan on restart)
             public List<VstCachedEntry> VstCachedPlugins = new();
+            public Dictionary<string, string> VstScanStamps = new();
             // OpenUTAU Plus: backing track (BGM) library scan paths
             public List<string> SampleSearchPaths = new();
 

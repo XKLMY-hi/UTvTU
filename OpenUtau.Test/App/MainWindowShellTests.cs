@@ -8,7 +8,7 @@ using Xunit;
 namespace OpenUtau.Test.App {
     /// <summary>
     /// 主窗外壳契约（S1，对齐设计稿 2-Main-Window）：
-    /// 顶栏 56 / 状态条 32 / 轨道头列 264 / 素材库列 296（表头 44 + 页签 40）；
+    /// 顶栏 176 / 状态条 32 / 轨道头列 264 / 素材库列 296（表头 44 + 页签 40）；
     /// 品牌区当菜单按钮；老侧栏（240 宽、项目页）已退役。
     /// </summary>
     public class MainWindowShellTests {
@@ -18,7 +18,7 @@ namespace OpenUtau.Test.App {
         [AvaloniaFact]
         public void Shell_UsesDesignGeometry() {
             string xaml = ReadXaml();
-            // 三行骨架：顶栏 56 / 工作区 / 状态条 32
+            // 三行骨架：顶栏 176 / 工作区 / 状态条 32
             Assert.Contains("RowDefinitions=\"Auto,*,32\"", xaml);
             // 工作区五列骨架（W16 面板系统）：左面板 / 分隔条 / 中央 / 分隔条 / 右面板。
             // 面板宽**不再写死在列定义里**，而是来自绑定（宽度与折叠态可调、可持久化）——
@@ -27,8 +27,8 @@ namespace OpenUtau.Test.App {
             Assert.Contains("Width=\"{Binding #TracksPanelSplitter.PanelWidth}\"", xaml);
             Assert.Contains("Width=\"{Binding #LibraryPanelSplitter.PanelWidth}\"", xaml);
             Assert.Contains("IsVisible=\"{Binding #LibraryPanelSplitter.PanelShown}\"", xaml);
-            // 素材库内部：表头 48 / 页签 44 / 内容
-            Assert.Contains("RowDefinitions=\"48,44,*\"", xaml);
+            // 素材库内部：表头 44 / 页签 40 / 内容
+            Assert.Contains("RowDefinitions=\"44,40,*\"", xaml);
             // 编排区标尺 34（与轨道头表头同高）
             Assert.Contains("<RowDefinition Height=\"34\"/>", xaml);
         }
@@ -39,8 +39,8 @@ namespace OpenUtau.Test.App {
             Assert.Contains("x:Name=\"AppMenuButton\"", xaml);
             Assert.Contains("Click=\"OnAppMenuClicked\"", xaml);
             Assert.Contains("<MenuFlyout", xaml);
-            // 五个顶层菜单都还在
-            foreach (string key in new[] { "menu.file", "menu.edit", "menu.project", "menu.tools", "menu.help" }) {
+            // 保留工程菜单，并将布局和全屏归到视图
+            foreach (string key in new[] { "menu.file", "menu.edit", "menu.project", "menu.view", "menu.tools", "menu.help" }) {
                 Assert.Contains($"Header=\"{{DynamicResource {key}}}\"", xaml);
             }
         }

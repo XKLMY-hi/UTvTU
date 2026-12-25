@@ -206,6 +206,57 @@ namespace OpenUtau.Test.App {
             } finally { state.Cancel(); window.Close(); }
         }
 
+        [AvaloniaFact]
+        public void ArrangementSnapPersistsAcrossZoomAndReturnsToAutomaticGrid() {
+            Load();
+            using var tracks = new TracksViewModel();
+            int automatic = tracks.SnapDiv;
+            double width = tracks.TickWidth;
+            tracks.SetArrangementSnap(8);
+            tracks.OnXZoomed(new Point(.5, 0), .125);
+            Assert.Equal(width * 1.25, tracks.TickWidth, 6);
+            Assert.Equal(8, tracks.SnapDiv);
+            Assert.Equal(Doc.Project.resolution / 2, tracks.SnapUnit);
+            tracks.TickToLineTick(300, out int left, out int right);
+            Assert.Equal((240, 480), (left, right));
+            tracks.TickWidth = width;
+            tracks.SetArrangementSnap(0);
+            Assert.Equal(automatic, tracks.SnapDiv);
+            Assert.Throws<ArgumentOutOfRangeException>(() => tracks.SetArrangementSnap(-1));
+        }
+
+        [AvaloniaFact]
+        public void MusicalClockAndLoopFollowTheLoadedProject() {
+            Load();
+            using var playback = new PlaybackViewModel();
+            Doc.ExecuteCmd(new SetPlayPosTickNotification(Doc.Project.timeAxis.BarBeatToTickPos(1, 2) + 35));
+            Assert.Equal("002.03.035", playback.MusicalPosition);
+            Doc.ExecuteCmd(new SetRangeSelectionNotification(0, 0));
+            playback.ToggleLoop();
+            Assert.True(playback.HasRangeSelection);
+            Assert.Equal(Doc.Project.EndTick, Doc.rangeEndTick);
+            playback.ToggleLoop();
+            Assert.False(playback.HasRangeSelection);
+            Assert.Null(Doc.ActiveUndoGroup);
+        }
+
+        [AvaloniaFact]
+        public void SampleSearchPreservesItemsAndPreviewState() {
+            Load();
+            using var sidebar = new SidebarViewModel();
+            var item = new SampleItem("audio/Chorus.ogg") { IsPreviewing = true };
+            sidebar.Samples.Clear();
+            sidebar.Samples.Add(item);
+            sidebar.HasSamples = true;
+            sidebar.SampleQuery = " CHORUS ";
+            Assert.Same(item, Assert.Single(sidebar.VisibleSamples));
+            sidebar.SampleQuery = "missing";
+            Assert.True(sidebar.NoSampleMatches);
+            sidebar.SampleQuery = "";
+            Assert.False(sidebar.NoSampleMatches);
+            Assert.True(Assert.Single(sidebar.VisibleSamples).IsPreviewing);
+        }
+
         public void Dispose() {
             if (Doc.ActiveUndoGroup != null) Doc.EndUndoGroup();
             Doc.ExecuteCmd(new LoadProjectNotification(previous));

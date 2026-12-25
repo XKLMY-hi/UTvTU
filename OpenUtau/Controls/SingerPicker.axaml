@@ -45,10 +45,13 @@
           <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:SingerPickerRow">
-              <Grid ColumnDefinitions="40,*,20,36" ColumnSpacing="8" Height="52" Tapped="RowTapped">
+              <Grid ColumnDefinitions="40,*,20,36" ColumnSpacing="8" Height="52" Tapped="RowTapped" RightTapped="ConvertSinger" Background="Transparent">
                 <Border Width="40" Height="40" CornerRadius="12" ClipToBounds="True" Background="{DynamicResource md3.surface-container-highest}">
                   <c:SingerAvatar Singer="{Binding Singer}" Revision="{Binding AvatarRevision}"/>
                 </Border>
+                <Border IsVisible="{Binding IsUTV}" IsHitTestVisible="False" Background="{DynamicResource md3.primary}" HorizontalAlignment="Right" VerticalAlignment="Top" CornerRadius="4" Padding="3,1" Margin="0,0,-4,0">
+                    <TextBlock Text="UTV" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource md3.on-primary}"/>
+                  </Border>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
                   <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
                   <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{DynamicResource md3.on-surface-variant}" TextTrimming="CharacterEllipsis"/>
@@ -61,7 +64,7 @@
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>
-        <TextBlock IsVisible="{Binding IsEmpty}" Text="{DynamicResource singerpicker.empty}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        <TextBlock IsVisible="{Binding IsEmpty}" Text="{Binding EmptyText}" TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center"/>
       </Grid>
       <Grid Grid.Row="4" ColumnDefinitions="*,Auto" ColumnSpacing="6">
         <Button Grid.Column="0" Theme="{StaticResource DawTextButtonTheme}" HorizontalAlignment="Stretch"

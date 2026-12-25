@@ -1,10 +1,4 @@
 <controls:WorkspaceToolView xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="http://schemas.microsoft.com/expression/blend/2008" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:vm="using:OpenUtau.App.ViewModels" xmlns:controls="using:OpenUtau.App.Controls" xmlns:c="using:OpenUtau.App.Controls" mc:Ignorable="d" x:Class="OpenUtau.App.Views.MixFxDialog" Title="{DynamicResource mixfx.caption}" Focusable="True" Classes="refinedTool">
-  <controls:WorkspaceToolView.Resources>
-    <SolidColorBrush x:Key="RackAccentEq" Color="{DynamicResource md3.color.primary}"/>
-    <SolidColorBrush x:Key="RackAccentComp" Color="{DynamicResource md3.color.tertiary}"/>
-    <SolidColorBrush x:Key="RackAccentReverb" Color="{DynamicResource md3.color.secondary}"/>
-    <SolidColorBrush x:Key="RackAccentReverbHigh" Color="{DynamicResource md3.color.tertiary}"/>
-  </controls:WorkspaceToolView.Resources>
   <controls:WorkspaceToolView.Styles>
     <Style Selector="TextBlock.rackCaption">
       <Setter Property="FontSize" Value="{DynamicResource Md3TypeLabelSmall}"/>
@@ -30,14 +24,14 @@
       <Setter Property="Background" Value="{DynamicResource md3.surface-container}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource md3.outline-variant}"/>
       <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeLarge}"/>
+      <Setter Property="CornerRadius" Value="12"/>
       <Setter Property="Padding" Value="18"/>
       <Setter Property="HorizontalAlignment" Value="Stretch"/>
     </Style>
     <Style Selector="Border.accent">
       <Setter Property="Width" Value="3"/>
       <Setter Property="Height" Value="16"/>
-      <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeFull}"/>
+      <Setter Property="CornerRadius" Value="6"/>
       <Setter Property="Margin" Value="0,0,8,0"/>
       <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
@@ -57,7 +51,7 @@
       <Setter Property="Background" Value="{DynamicResource md3.surface-container-low}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource md3.outline-variant}"/>
       <Setter Property="BorderThickness" Value="1"/>
-      <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeMedium}"/>
+      <Setter Property="CornerRadius" Value="8"/>
       <Setter Property="ClipToBounds" Value="True"/>
       <Setter Property="HorizontalAlignment" Value="Stretch"/>
     </Style>
@@ -125,37 +119,37 @@
         <Border Classes="module">
           <StackPanel Spacing="{DynamicResource Md3Spacing3}">
             <Grid ColumnDefinitions="Auto,*,Auto">
-              <Border Grid.Column="0" Classes="accent" Background="{DynamicResource RackAccentEq}"/>
+              <Border Grid.Column="0" Classes="accent" Background="{DynamicResource Next.StudioAction}"/>
               <TextBlock Grid.Column="1" Classes="moduleTitle" Text="{DynamicResource mixfx.eq}"/>
               <ToggleButton Grid.Column="2" Classes="md3switch compact" VerticalAlignment="Center" IsChecked="{Binding EqEnabled}" ToolTip.Tip="{DynamicResource mixfx.rack.module.tip}"/>
             </Grid>
             <Border Classes="screen">
               <DockPanel LastChildFill="True">
                 <ComboBox DockPanel.Dock="Bottom" Classes="preset" ItemsSource="{Binding EqPresets}" SelectedItem="{Binding SelectedEq}"/>
-                <controls:EqCurveDisplay Height="72" IsEnabled="{Binding EqEnabled}" CurveBrush="{DynamicResource RackAccentEq}" LowDb="{Binding EqLowDb}" MidFreq="{Binding EqMidFreq}" MidDb="{Binding EqMidDb}" HighDb="{Binding EqHighDb}"/>
+                <controls:EqCurveDisplay Height="72" IsEnabled="{Binding EqEnabled}" CurveBrush="{DynamicResource Next.StudioAction}" LowDb="{Binding EqLowDb}" MidFreq="{Binding EqMidFreq}" MidDb="{Binding EqMidDb}" HighDb="{Binding EqHighDb}"/>
               </DockPanel>
             </Border>
             <Grid ColumnDefinitions="*,*,*">
               <StackPanel Grid.Column="0" Classes="knobCell">
                 <TextBlock Classes="knobLabel" Text="{DynamicResource mixfx.eq.low}"/>
-                <controls:Knob Minimum="-12" Maximum="12" DefaultValue="0" Value="{Binding EqLowDb}" ArcBrush="{DynamicResource RackAccentEq}"/>
+                <controls:Knob Minimum="-12" Maximum="12" DefaultValue="0" Value="{Binding EqLowDb}" ArcBrush="{DynamicResource Next.StudioAction}"/>
                 <TextBlock Classes="knobValue" Text="{Binding EqLowDb, StringFormat={}{0:+0.0;-0.0;0.0} dB}"/>
               </StackPanel>
               <StackPanel Grid.Column="1" Classes="knobCell">
                 <TextBlock Classes="knobLabel" Text="{DynamicResource mixfx.eq.mid}"/>
-                <controls:Knob Minimum="-12" Maximum="12" DefaultValue="0" Value="{Binding EqMidDb}" ArcBrush="{DynamicResource RackAccentEq}"/>
+                <controls:Knob Minimum="-12" Maximum="12" DefaultValue="0" Value="{Binding EqMidDb}" ArcBrush="{DynamicResource Next.StudioAction}"/>
                 <TextBlock Classes="knobValue" Text="{Binding EqMidDb, StringFormat={}{0:+0.0;-0.0;0.0} dB}"/>
               </StackPanel>
               <StackPanel Grid.Column="2" Classes="knobCell">
                 <TextBlock Classes="knobLabel" Text="{DynamicResource mixfx.eq.high}"/>
-                <controls:Knob Minimum="-12" Maximum="12" DefaultValue="0" Value="{Binding EqHighDb}" ArcBrush="{DynamicResource RackAccentEq}"/>
+                <controls:Knob Minimum="-12" Maximum="12" DefaultValue="0" Value="{Binding EqHighDb}" ArcBrush="{DynamicResource Next.StudioAction}"/>
                 <TextBlock Classes="knobValue" Text="{Binding EqHighDb, StringFormat={}{0:+0.0;-0.0;0.0} dB}"/>
               </StackPanel>
             </Grid>
             <Border Classes="divider"/>
             <StackPanel Classes="knobCell">
               <TextBlock Classes="knobLabel" Text="{DynamicResource mixfx.eq.midfreq}"/>
-              <controls:Knob Classes="small" Minimum="200" Maximum="6000" DefaultValue="3000" Value="{Binding EqMidFreq}" ArcBrush="{DynamicResource RackAccentEq}"/>
+              <controls:Knob Classes="small" Minimum="200" Maximum="6000" DefaultValue="3000" Value="{Binding EqMidFreq}" ArcBrush="{DynamicResource Next.StudioAction}"/>
               <TextBlock Classes="knobValue" Text="{Binding EqMidFreq, StringFormat={}{0:F0} Hz}"/>
             </StackPanel>
           </StackPanel>
@@ -163,32 +157,32 @@
         <Border Classes="module">
           <StackPanel Spacing="{DynamicResource Md3Spacing3}">
             <Grid ColumnDefinitions="Auto,*,Auto">
-              <Border Grid.Column="0" Classes="accent" Background="{DynamicResource RackAccentComp}"/>
+              <Border Grid.Column="0" Classes="accent" Background="{DynamicResource Next.StudioAction}"/>
               <TextBlock Grid.Column="1" Classes="moduleTitle" Text="{DynamicResource mixfx.compressor}"/>
               <ToggleButton Grid.Column="2" Classes="md3switch compact" VerticalAlignment="Center" IsChecked="{Binding CompEnabled}" ToolTip.Tip="{DynamicResource mixfx.rack.module.tip}"/>
             </Grid>
             <Border Classes="screen">
               <DockPanel LastChildFill="True">
                 <ComboBox DockPanel.Dock="Bottom" Classes="preset" ItemsSource="{Binding CompPresets}" SelectedItem="{Binding SelectedComp}"/>
-                <controls:CompCurveDisplay Height="72" IsEnabled="{Binding CompEnabled}" CurveBrush="{DynamicResource RackAccentComp}" ThresholdDb="{Binding CompThresholdDb}" Ratio="{Binding CompRatio}" MakeupDb="{Binding CompMakeupDb}"/>
+                <controls:CompCurveDisplay Height="72" IsEnabled="{Binding CompEnabled}" CurveBrush="{DynamicResource Next.StudioAction}" ThresholdDb="{Binding CompThresholdDb}" Ratio="{Binding CompRatio}" MakeupDb="{Binding CompMakeupDb}"/>
               </DockPanel>
             </Border>
             <Grid ColumnDefinitions="*,*">
               <StackPanel Grid.Column="0" Classes="knobCell">
                 <TextBlock Classes="knobLabel" Text="{DynamicResource mixfx.comp.threshold}"/>
-                <controls:Knob Minimum="-40" Maximum="0" DefaultValue="0" Value="{Binding CompThresholdDb}" ArcBrush="{DynamicResource RackAccentComp}"/>
+                <controls:Knob Minimum="-40" Maximum="0" DefaultValue="0" Value="{Binding CompThresholdDb}" ArcBrush="{DynamicResource Next.StudioAction}"/>
                 <TextBlock Classes="knobValue" Text="{Binding CompThresholdDb, StringFormat={}{0:F1} dB}"/>
               </StackPanel>
               <StackPanel Grid.Column="1" Classes="knobCell">
                 <TextBlock Classes="knobLabel" Text="{DynamicResource mixfx.comp.ratio}"/>
-                <controls:Knob Minimum="1" Maximum="20" DefaultValue="1" Value="{Binding CompRatio}" ArcBrush="{DynamicResource RackAccentComp}"/>
+                <controls:Knob Minimum="1" Maximum="20" DefaultValue="1" Value="{Binding CompRatio}" ArcBrush="{DynamicResource Next.StudioAction}"/>
                 <TextBlock Classes="knobValue" Text="{Binding CompRatio, StringFormat={}{0:F1}:1}"/>
               </StackPanel>
             </Grid>
             <Border Classes="divider"/>
             <StackPanel Classes="knobCell">
               <TextBlock Classes="knobLabel" Text="{DynamicResource mixfx.comp.makeup}"/>
-              <controls:Knob Classes="small" Minimum="0" Maximum="12" DefaultValue="0" Value="{Binding CompMakeupDb}" ArcBrush="{DynamicResource RackAccentComp}"/>
+              <controls:Knob Classes="small" Minimum="0" Maximum="12" DefaultValue="0" Value="{Binding CompMakeupDb}" ArcBrush="{DynamicResource Next.StudioAction}"/>
               <TextBlock Classes="knobValue" Text="{Binding CompMakeupDb, StringFormat={}{0:F1} dB}"/>
             </StackPanel>
           </StackPanel>
@@ -196,25 +190,25 @@
         <Border Classes="module">
           <StackPanel Spacing="{DynamicResource Md3Spacing3}">
             <Grid ColumnDefinitions="Auto,*,Auto">
-              <Border Grid.Column="0" Classes="accent" Background="{DynamicResource RackAccentReverb}"/>
+              <Border Grid.Column="0" Classes="accent" Background="{DynamicResource Next.StudioAction}"/>
               <TextBlock Grid.Column="1" Classes="moduleTitle" Text="{DynamicResource mixfx.reverb}"/>
               <ToggleButton Grid.Column="2" Classes="md3switch compact" VerticalAlignment="Center" IsChecked="{Binding ReverbEnabled}" ToolTip.Tip="{DynamicResource mixfx.rack.module.tip}"/>
             </Grid>
             <Border Classes="screen">
               <DockPanel LastChildFill="True">
                 <ComboBox DockPanel.Dock="Bottom" Classes="preset" ItemsSource="{Binding ReverbPresets}" SelectedItem="{Binding SelectedReverb}"/>
-                <controls:ReverbCurveDisplay Height="72" IsEnabled="{Binding ReverbEnabled}" CurveBrush="{DynamicResource RackAccentReverb}" HighBrush="{DynamicResource RackAccentReverbHigh}" DryText="{DynamicResource mixfx.rack.dry}" RoomSize="{Binding ReverbSize}" Damp="{Binding ReverbDamp}" Wet="{Binding ReverbWet}" PreDelayMs="{Binding ReverbPreDelayMs}" Preset="{Binding SelectedReverb.Key, FallbackValue={x:Null}}"/>
+                <controls:ReverbCurveDisplay Height="72" IsEnabled="{Binding ReverbEnabled}" CurveBrush="{DynamicResource Next.StudioAction}" HighBrush="{DynamicResource Next.StudioMuted}" DryText="{DynamicResource mixfx.rack.dry}" RoomSize="{Binding ReverbSize}" Damp="{Binding ReverbDamp}" Wet="{Binding ReverbWet}" PreDelayMs="{Binding ReverbPreDelayMs}" Preset="{Binding SelectedReverb.Key, FallbackValue={x:Null}}"/>
               </DockPanel>
             </Border>
             <Grid ColumnDefinitions="*,*">
               <StackPanel Grid.Column="0" Classes="knobCell">
                 <TextBlock Classes="knobLabel" Text="{DynamicResource mixfx.reverb.size}"/>
-                <controls:Knob Minimum="0" Maximum="1" DefaultValue="0.3" Value="{Binding ReverbSize}" ArcBrush="{DynamicResource RackAccentReverb}"/>
+                <controls:Knob Minimum="0" Maximum="1" DefaultValue="0.3" Value="{Binding ReverbSize}" ArcBrush="{DynamicResource Next.StudioAction}"/>
                 <TextBlock Classes="knobValue" Text="{Binding ReverbSize, StringFormat={}{0:F2}}"/>
               </StackPanel>
               <StackPanel Grid.Column="1" Classes="knobCell">
                 <TextBlock Classes="knobLabel" Text="{DynamicResource mixfx.reverb.damp}"/>
-                <controls:Knob Minimum="0" Maximum="1" DefaultValue="0.5" Value="{Binding ReverbDamp}" ArcBrush="{DynamicResource RackAccentReverb}"/>
+                <controls:Knob Minimum="0" Maximum="1" DefaultValue="0.5" Value="{Binding ReverbDamp}" ArcBrush="{DynamicResource Next.StudioAction}"/>
                 <TextBlock Classes="knobValue" Text="{Binding ReverbDamp, StringFormat={}{0:F2}}"/>
               </StackPanel>
             </Grid>
@@ -222,12 +216,12 @@
             <Grid ColumnDefinitions="*,*">
               <StackPanel Grid.Column="0" Classes="knobCell">
                 <TextBlock Classes="knobLabel" Text="{DynamicResource mixfx.reverb.predelay}"/>
-                <controls:Knob Classes="small" Minimum="0" Maximum="200" DefaultValue="0" Value="{Binding ReverbPreDelayMs}" ArcBrush="{DynamicResource RackAccentReverb}"/>
+                <controls:Knob Classes="small" Minimum="0" Maximum="200" DefaultValue="0" Value="{Binding ReverbPreDelayMs}" ArcBrush="{DynamicResource Next.StudioAction}"/>
                 <TextBlock Classes="knobValue" Text="{Binding ReverbPreDelayMs, StringFormat={}{0:F0} ms}"/>
               </StackPanel>
               <StackPanel Grid.Column="1" Classes="knobCell">
                 <TextBlock Classes="knobLabel" Text="{DynamicResource mixfx.reverb.wet}"/>
-                <controls:Knob Classes="small" Minimum="0" Maximum="2" DefaultValue="1" Value="{Binding ReverbWet}" ArcBrush="{DynamicResource RackAccentReverb}"/>
+                <controls:Knob Classes="small" Minimum="0" Maximum="2" DefaultValue="1" Value="{Binding ReverbWet}" ArcBrush="{DynamicResource Next.StudioAction}"/>
                 <TextBlock Classes="knobValue" Text="{Binding ReverbWet, StringFormat={}{0:F2}}"/>
               </StackPanel>
             </Grid>
