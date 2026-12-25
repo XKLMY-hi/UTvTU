@@ -6,20 +6,59 @@ Built on [OpenUTAU](https://github.com/openutau/OpenUtau), currently targeting *
 
 [Download](https://github.com/XKLMY-hi/UTvTU/releases) · [Report an issue](https://github.com/XKLMY-hi/UTvTU/issues) · [简体中文](README.md)
 
-## UTVocal 2.1 Alpha #1 (2026-12-25)
+**Upstream reference:** [OpenUTAU 0.1.577.16-alpha](https://github.com/openutau/OpenUtau/releases/tag/0.1.577.16-alpha) (`66810195`, 2026-12-12). Relevant upstream changes are selectively ported to UTvTU's architecture rather than merged wholesale.
 
-This experimental Windows x64 preview uses the `codex/utvocal-2.1` branch, separate from the stable release. The regular Inno Setup installer includes the CPU inference runtime and encrypted model assets; no separate Python or model download is required. Personal voicebanks, training data and plaintext model weights are not bundled. Offline client encryption does not guarantee that weights cannot be extracted.
+## ✨ UTVocal 2.1 Alpha #1 (2026-12-25)
 
-- Right-click an installed UTAU voicebank in Resources to convert it into a `.utvocal` voicebank without modifying the source.
-- Preview Japanese vocal synthesis, voice mappings, automatic pitch and editable expression controls. Some emotion and breath features remain experimental or reserved.
-- New projects default to `.utv`. Existing `.ustxp` files can still be opened and saved in place, or migrated with Save As. Supported edits retain undo/redo across reopening, embedded WAV media and recovery logs.
-- Polyphonic VST3 instrument MIDI clips support offline freezing and re-rendering; this is not live instrument monitoring.
+**The first UTvTU preview with our own UTVocal AI singing synthesis engine.** An experimental Windows x64 release with a bundled local CPU runtime and encrypted model assets. No separate Python installation or model download is required.
 
-The default startup opens the NEXT welcome page. Use its version/fallback button to enter the full Classic editor, or launch “UTvTU Classic” directly from the Start menu for the complete vocal editing workflow.
+### UTVocal AI Singing Engine
 
-Back up projects and voicebanks before trying Alpha. See the [UTVocal 2.1 guide](docs/UTVOCAL-21.md) and [release notes](https://github.com/XKLMY-hi/UTvTU/releases). The screenshots below still show the previous stable version.
+[**UTVocal repository · XKLMY-hi/UTVocal**](https://github.com/XKLMY-hi/UTVocal) · [UTvTU integration and user guide](docs/UTVOCAL-21.md)
+
+UTVocal is a neural singing synthesis engine for Japanese UTAU voicebanks. Unlike traditional per-note resampling, it extracts timbre characteristics from voicebanks, models timbre and singing performance separately, and controls neural synthesis using editable performance trajectories.
+
+- **Fast UTAU voicebank conversion:** Right-click an installed voicebank in Resources to convert it into `.utvocal` without altering the original; supports multiple voice mappings and reuse.
+- **AI-generated parameters:** Generate editable pitch trajectories from the score while preserving manual tuning and expression control.
+- **48 kHz singing synthesis:** Edit expression parameters such as dynamics, pitch offsets, vocal tension, gender and breathiness in the piano roll.
+- **Offline operation:** The Alpha includes a CPU inference environment and encrypted model assets. GPU support will be added in a future update.
+- See the UTVocal repository for architecture details and training reports.
+- UTVocal 3.0 is training at full speed, meow\~ It'll substantially rebuild the 2.1 architecture, so stay tuned, meow\~
+
+> This is the first public integration preview of the 2.1 engine. Synthesis quality, some emotion/breath controls and cross-voicebank consistency remain under development. Feedback is welcome.
+
+## What's new since the last stable release
+
+### Refreshed GUI · UTvTU NEXT
+
+- New NEXT startup animation, welcome page, project album cards and recent-project browser, with drag-and-drop, new and open-project actions.
+- Redesigned workspace, main window shell, top navigation and preferences; improved Material Design 3 dynamic colours, theme editing and custom fonts.
+- Improved track headers, piano roll, mixer, singer picker and resource centre, with voicebank categorisation, search, conversion and phrase rendering progress.
+- **NEXT opens by default.** Use the version/fallback button to return to the Classic welcome page, or launch “UTvTU Classic” directly from the Start menu. The full tuning and production workspace remains available while the new editor is under development.
+
+### Native `.utv` projects · Persistent undo across sessions
+
+UTV saves supported edit history alongside the project state and media. Close and reopen a project to continue undoing or redoing supported earlier edits.
+
+- SQLite project manifest and content-addressed WAV media avoid duplicate storage. Keep the complete project directory together when moving it.
+- Persistent history covers supported note, lyric, duration and pitch edits, expression curves, track/clip operations, mixer settings, effects racks and supported VST3 parameter gestures.
+- Step-based recovery logs, snapshots and transactional saves support crash recovery. Unsupported history is reported; not every edit can be replayed across sessions yet.
+- UTV is the default for first saves and Save As. Existing USTXP projects can be opened and saved in place or migrated with Save As; originals are not automatically overwritten.
+
+### DAW and synthesis workflows
+
+- Polyphonic VST3 instrument MIDI clips, MIDI import, independent-process offline freezing and undoable re-rendering. Live instrument monitoring is still in development.
+- Multi-project drag-and-drop merging, whole-track piano roll, cross-clip navigation, split/merge notes, drag audition, expression graphs and masked pitch.
+- Integrates WORLDLINE R1.1, HiFiSampler and selected upstream updates for DiffSinger, ENUNU, VOICEVOX, MusicXML and multilingual phonemizers.
+- Improved mixer, effect operations, project recovery, import/export and render workflows.
+
+### Download and try
+
+Get the Alpha installer from [GitHub Releases](https://github.com/XKLMY-hi/UTvTU/releases). Standard Inno Setup includes .NET and the UTVocal runtime. Back up your existing projects and voicebanks, and avoid overwriting your only production project copy with Alpha.
 
 ## Product Screenshots
+
+> **Screenshot notice:** The Windows screenshots below are from the 2026-10-17 stable release and are now outdated. They do not represent the current UTVocal 2.1 Alpha or NEXT interface. Updated screenshots will follow.
 
 ![UTvTU welcome page](screenshots/readme-2026-10-17/welcome.png)
 
@@ -92,7 +131,9 @@ Offline export is the default, with separate plugin instances for the export job
 
 Synthesis and effects use the internal project rate; delivery files can be resampled independently. Offline export aligns selected tracks for plugin latency. Third-party compatibility depends on each plugin's implementation.
 
-### Material Design 3 and DAW Controls
+### Material Design 3 and DAW Controls (Scheduled for deprecation)
+
+> The Classic workspace still uses this design system and legacy DAW controls. As NEXT's GUI redesign progresses, the design system and control implementations will be phased out in favour of NEXT's new GUI. The underlying production features are not being removed.
 
 - HCT / CAM16 role colours, custom seeds, the Windows accent, light / dark themes, palette variants and contrast settings.
 - Shared buttons, inputs, selectors, knobs, faders, menus and overlays, with compact controls where music editing needs them.
@@ -107,7 +148,7 @@ Get installers from [Releases](https://github.com/XKLMY-hi/UTvTU/releases). Alph
 
 In-app update checks understand UTvTU build timestamps and show official releases from this repository. Users download updates from GitHub.
 
-This page describes `codex/utvocal-2.1`; consult release notes for the features in a downloaded build. Fresh installations use `OpenUtau Plus` under Windows Documents for data. Existing portable installations keep their local data mode.
+This page describes the Alpha preview branch `codex/utvocal-2.1`. Alpha uses the separate application directory in portable data mode; existing stable-install voicebanks and preferences are not automatically migrated. Back up first.
 
 Windows production is the current focus. VST3 instruments support offline freezing. Live instrument monitoring, aux / send buses, sidechains and full playback delay compensation remain incomplete; offline track alignment is available.
 
