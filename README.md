@@ -15,7 +15,7 @@
 - 新工程默认使用 `.utv`；旧 `.ustxp` 保留读取和原位保存，另存可迁移。支持跨重开撤销/重做的已实现编辑类型、WAV 媒体和恢复日志。
 - VST3 乐器 MIDI 片段支持离线冻结和重新渲染；不等同于实时乐器监听。
 
-安装后请使用开始菜单「UTvTU UTVocal 2.1 Alpha」入口进入完整的 Classic 编辑器；「UTvTU NEXT (Preview)」是单独的界面预览，尚未覆盖完整调声功能。
+安装后默认进入 NEXT 开始界面。点击开始界面的版本/降级按钮可切换至完整 Classic 编辑器，也可从开始菜单选择「UTvTU Classic」直接进入调声工作区。
 
 建议先备份正式工程与声库，避免用 Alpha 覆盖唯一副本。详细用法见 [UTVocal 2.1 使用说明](docs/UTVOCAL-21.md)，本次更新见 [发布页](https://github.com/XKLMY-hi/UTvTU/releases)。截图仍为上次正式版本。
 

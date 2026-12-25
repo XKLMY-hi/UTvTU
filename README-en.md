@@ -15,7 +15,7 @@ This experimental Windows x64 preview uses the `codex/utvocal-2.1` branch, separ
 - New projects default to `.utv`. Existing `.ustxp` files can still be opened and saved in place, or migrated with Save As. Supported edits retain undo/redo across reopening, embedded WAV media and recovery logs.
 - Polyphonic VST3 instrument MIDI clips support offline freezing and re-rendering; this is not live instrument monitoring.
 
-Use the Start menu entry “UTvTU UTVocal 2.1 Alpha” for the full Classic editor. “UTvTU NEXT (Preview)” is a separate UI preview and does not yet expose the full vocal editing workflow.
+The default startup opens the NEXT welcome page. Use its version/fallback button to enter the full Classic editor, or launch “UTvTU Classic” directly from the Start menu for the complete vocal editing workflow.
 
 Back up projects and voicebanks before trying Alpha. See the [UTVocal 2.1 guide](docs/UTVOCAL-21.md) and [release notes](https://github.com/XKLMY-hi/UTvTU/releases). The screenshots below still show the previous stable version.
 
