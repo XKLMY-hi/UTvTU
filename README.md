@@ -6,6 +6,19 @@
 
 [下载发布版](https://github.com/XKLMY-hi/UTvTU/releases) · [反馈问题](https://github.com/XKLMY-hi/UTvTU/issues) · [English](README-en.md)
 
+## UTVocal 2.1 Alpha #1（2026-12-25）
+
+这是 Windows x64 的实验性预览，基于 `codex/utvocal-2.1` 分支，独立于正式版。安装器采用常规 Inno Setup，包含 CPU 推理运行时和加密模型，无需另装 Python 或单独下载模型。不包含个人声库、训练数据或明文模型权重。离线客户端加密不是不可提取的保护。
+
+- 在资源库右键已安装的 UTAU 声库，选择转换为 UTVocal 声库，原库不变；生成的 `.utvocal` 声库可供渲染器使用。
+- 支持日语歌声合成预览、声线映射、自动音高与可编辑表达控制；部分情绪、呼吸功能仍是预留或实验性功能。
+- 新工程默认使用 `.utv`；旧 `.ustxp` 保留读取和原位保存，另存可迁移。支持跨重开撤销/重做的已实现编辑类型、WAV 媒体和恢复日志。
+- VST3 乐器 MIDI 片段支持离线冻结和重新渲染；不等同于实时乐器监听。
+
+安装后请使用开始菜单「UTvTU UTVocal 2.1 Alpha」入口进入完整的 Classic 编辑器；「UTvTU NEXT (Preview)」是单独的界面预览，尚未覆盖完整调声功能。
+
+建议先备份正式工程与声库，避免用 Alpha 覆盖唯一副本。详细用法见 [UTVocal 2.1 使用说明](docs/UTVOCAL-21.md)，本次更新见 [发布页](https://github.com/XKLMY-hi/UTvTU/releases)。截图仍为上次正式版本。
+
 ## 产品截图
 
 ![UTvTU 欢迎页](screenshots/readme-2026-10-17/welcome.png)
@@ -50,7 +63,7 @@
 - 使用表达式节点图映射曲线、音素参数与音高；支持按渲染器设默认图、轨道覆盖、`.ougraph` 导入导出，以及 RPIT / PITO 遮罩音高。
 - 支持 JavaScript 音素化器包；开发者工具提供模板创建、日志筛选与按需实时重载。
 - 在多轨编排中组织人声片段与伴奏，使用撤销 / 重做调整工程。
-- 使用 `.ustxp` 保存 UTvTU 工程、效果器链和插件状态；兼容 `.ustx`，保留上游提供的 UST、MIDI、VSQx 等导入能力，新增 Synthesizer V 的 SVP / SV2 导入（含音频轨道）。
+- 新工程默认保存为 `.utv`，支持已实现编辑的跨重开撤销历史和媒体管理；保留旧 `.ustxp`、`.ustx` 及 UST、MIDI、VSQx、SVP/SV2 等导入能力。
 
 ### 连贯的制作工作区
 
@@ -90,13 +103,13 @@
 
 ### 安装与使用
 
-从 [Releases](https://github.com/XKLMY-hi/UTvTU/releases) 获取安装包，自带运行时，无需另装 .NET。当前安装链提供版本与文件清单校验、覆盖失败 / 取消回滚，以及默认保留用户数据的卸载方式。具体操作见[安装器说明](installer/README.md)，源码运行见[构建与开发](docs/BUILDING.md)。
+从 [Releases](https://github.com/XKLMY-hi/UTvTU/releases) 获取安装包；Alpha 使用普通 Inno Setup，自带 .NET 和 UTVocal CPU 运行时。正式旧版安装器说明见[安装器文档](installer/README.md)，源码构建见[构建与开发](docs/BUILDING.md)。
 
 应用内更新检查识别 UTvTU 构建时间标签，只提示本仓库正式发行版；下载仍由用户在 GitHub 完成。
 
-本文介绍 `plus-develop` 的当前能力；下载包包含的功能以对应发布说明为准。新安装的数据目录仍使用 Windows“文档”下的 `OpenUtau Plus`，既有便携版保持原地数据模式。
+本文介绍 `codex/utvocal-2.1` 的当前能力；下载包包含的功能以对应发布说明为准。新安装的数据目录仍使用 Windows“文档”下的 `OpenUtau Plus`，既有便携版保持原地数据模式。
 
-当前重点是 Windows 人声制作流程。VST 乐器音源、Aux / 发送、侧链、轨道编组和完整播放延迟补偿尚未实现；离线导出的轨道延迟对齐已可用。
+当前重点是 Windows 制作流程。VST3 乐器支持离线冻结；实时乐器监听、Aux / 发送、侧链、完整播放延迟补偿等仍待完善。离线导出轨道延迟对齐已可用。
 
 ## 完整鸣谢
 

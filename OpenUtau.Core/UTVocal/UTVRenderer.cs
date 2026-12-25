@@ -9,8 +9,11 @@ namespace OpenUtau.Core.UTVocal;
 
 public static class UTVRuntime {
     // Only local installation configuration may select executable code.
+    static string Bundle => Path.Combine(AppContext.BaseDirectory, "UTVocal21");
+    static bool Bundled => File.Exists(Path.Combine(Bundle, "engine", "python.exe"));
     public static string Root {
         get {
+            if (Bundled) return Bundle;
             var config=Path.Combine(AppContext.BaseDirectory,"utvocal.home");
             var path=Environment.GetEnvironmentVariable("UTVOCAL_HOME") ??
                 (File.Exists(config)?File.ReadAllText(config).Trim():null);
@@ -19,15 +22,15 @@ public static class UTVRuntime {
             return path;
         }
     }
-    public static string Python => Path.Combine(Root,".venv","Scripts","python.exe");
-    public static string Script(string name) => Path.Combine(Root,"private","gen2","editor","utvtu21",name+".py");
+    public static string Python => Bundled ? Path.Combine(Bundle,"engine","python.exe") : Path.Combine(Root,".venv","Scripts","python.exe");
+    public static string Script(string name) => Bundled ? Path.Combine(Bundle, name + ".py") : Path.Combine(Root,"private","gen2","editor","utvtu21",name+".py");
     static readonly object gate = new();
     static SingerProcess? process;
     static UTVRuntime() {
         AppDomain.CurrentDomain.ProcessExit += (_,_) => process?.Abort();
     }
     static SingerProcess Start() {
-        string device=Environment.GetEnvironmentVariable("UTVOCAL_DEVICE")??"auto";
+        string device=Bundled ? "cpu" : Environment.GetEnvironmentVariable("UTVOCAL_DEVICE")??"auto";
         if(device!="auto") return new SingerProcess(Python,Script("worker"),device);
         try { return new SingerProcess(Python,Script("worker"),"cuda"); }
         catch(Exception ex) {

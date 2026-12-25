@@ -6,6 +6,19 @@ Built on [OpenUTAU](https://github.com/openutau/OpenUtau), currently targeting *
 
 [Download](https://github.com/XKLMY-hi/UTvTU/releases) · [Report an issue](https://github.com/XKLMY-hi/UTvTU/issues) · [简体中文](README.md)
 
+## UTVocal 2.1 Alpha #1 (2026-12-25)
+
+This experimental Windows x64 preview uses the `codex/utvocal-2.1` branch, separate from the stable release. The regular Inno Setup installer includes the CPU inference runtime and encrypted model assets; no separate Python or model download is required. Personal voicebanks, training data and plaintext model weights are not bundled. Offline client encryption does not guarantee that weights cannot be extracted.
+
+- Right-click an installed UTAU voicebank in Resources to convert it into a `.utvocal` voicebank without modifying the source.
+- Preview Japanese vocal synthesis, voice mappings, automatic pitch and editable expression controls. Some emotion and breath features remain experimental or reserved.
+- New projects default to `.utv`. Existing `.ustxp` files can still be opened and saved in place, or migrated with Save As. Supported edits retain undo/redo across reopening, embedded WAV media and recovery logs.
+- Polyphonic VST3 instrument MIDI clips support offline freezing and re-rendering; this is not live instrument monitoring.
+
+Use the Start menu entry “UTvTU UTVocal 2.1 Alpha” for the full Classic editor. “UTvTU NEXT (Preview)” is a separate UI preview and does not yet expose the full vocal editing workflow.
+
+Back up projects and voicebanks before trying Alpha. See the [UTVocal 2.1 guide](docs/UTVOCAL-21.md) and [release notes](https://github.com/XKLMY-hi/UTvTU/releases). The screenshots below still show the previous stable version.
+
 ## Product Screenshots
 
 ![UTvTU welcome page](screenshots/readme-2026-10-17/welcome.png)
@@ -50,7 +63,7 @@ Screenshots captured on Windows, build `UTvTU-26.10.17-011138`. Click an image i
 - Expression graphs map curves, phoneme parameters and pitch, with renderer defaults, track overrides, `.ougraph` import/export and RPIT / PITO masked pitch.
 - JavaScript phonemizer packages and developer tools for templates, log filtering and optional live reload.
 - Arrange vocal parts and backing audio across tracks, with undo / redo.
-- Save UTvTU projects, effect chains and plugin states as `.ustxp`; retain `.ustx` compatibility and upstream import formats such as UST, MIDI and VSQx. Synthesizer V SVP / SV2 import includes audio tracks.
+- New projects use `.utv` with persistent undo for supported edits and media management. Retain legacy `.ustxp`, `.ustx`, UST, MIDI, VSQx and SVP/SV2 import workflows.
 
 ### A Connected Workspace
 
@@ -90,13 +103,13 @@ Synthesis and effects use the internal project rate; delivery files can be resam
 
 ### Installation and Use
 
-Get installers from [Releases](https://github.com/XKLMY-hi/UTvTU/releases); the runtime is included. The current installer checks package identity and file manifests, rolls back failed or cancelled updates, and preserves user data by default on uninstall. See [installation and packaging](installer/README.md) or [building from source](docs/BUILDING.md).
+Get installers from [Releases](https://github.com/XKLMY-hi/UTvTU/releases). Alpha uses standard Inno Setup and includes .NET and the UTVocal CPU runtime. See [legacy packaging](installer/README.md) or [building from source](docs/BUILDING.md).
 
 In-app update checks understand UTvTU build timestamps and show official releases from this repository. Users download updates from GitHub.
 
-This page describes `plus-develop`; consult release notes for the features in a downloaded build. Fresh installations use `OpenUtau Plus` under Windows Documents for data. Existing portable installations keep their local data mode.
+This page describes `codex/utvocal-2.1`; consult release notes for the features in a downloaded build. Fresh installations use `OpenUtau Plus` under Windows Documents for data. Existing portable installations keep their local data mode.
 
-Windows vocal production is the current focus. VST instruments, aux / send buses, sidechains, track groups and complete playback delay compensation remain future work; offline track alignment is available.
+Windows production is the current focus. VST3 instruments support offline freezing. Live instrument monitoring, aux / send buses, sidechains and full playback delay compensation remain incomplete; offline track alignment is available.
 
 ## Acknowledgments
 
