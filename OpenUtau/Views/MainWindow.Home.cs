@@ -111,7 +111,7 @@ public partial class MainWindow {
         e.Handled = true;
     }
 
-    internal async void WriteFromResource(USinger singer) {
+    internal async Task WriteFromResourceAsync(USinger singer) {
         if (shellDisposed || !singer.Found || ToolDialogHost.IsBlocking || renderTool?.IsRendering == true) return;
         try {
             HideToolWorkspace();
@@ -181,6 +181,13 @@ public partial class MainWindow {
 
     internal async Task OpenStartupFile(string path) {
         try {
+            if (UTVBankInstaller.IsPackage(path)) {
+                ShowStudioHome(initial: true);
+                if (await MessageBox.Show(this, string.Format(ThemeManager.GetString("studio.install.voice"), Path.GetFileName(path)),
+                        ThemeManager.GetString("workspace.singers.install"), MessageBox.MessageBoxButtons.YesNo) == MessageBox.MessageBoxResult.Yes)
+                    await InstallVocalBankAsync(path);
+                return;
+            }
             viewModel.OpenProject([path]);
         } catch (Exception error) {
             Log.Error(error, "Opening the requested project failed");

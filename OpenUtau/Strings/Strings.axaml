@@ -1930,4 +1930,6 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="instrument.panel.tracksource">Sound inherited from {0}</system:String>
   <system:String x:Key="instrument.panel.monitorhint">Click the keys or play A–K. Hold Shift and drag to select. Ctrl+D duplicates the selection.</system:String>
   <system:String x:Key="instrument.panel.emptylinked">No other clips match this scope. Only this clip will be updated.</system:String>
+  <system:String x:Key="studio.install.voice">Install {0} in your voicebank library?</system:String>
+  <system:String x:Key="studio.installed.voice">The voicebank was installed. Rescan the library to view it.</system:String>
 </ResourceDictionary>

@@ -52,14 +52,14 @@ namespace OpenUtau.App.Views {
         USinger? CurrentChoice => Catalogue.IsVisible ? CatalogueList.SelectedItem as USinger
             : (DataContext as SingersViewModel)?.Singer;
 
-        void WriteSinger(object? sender, RoutedEventArgs e) {
+        async void WriteSinger(object? sender, RoutedEventArgs e) {
             if (WindowHost is MainWindow main && CurrentChoice is { Found: true } singer)
-                main.WriteFromResource(singer);
+                await main.WriteFromResourceAsync(singer);
         }
 
         async void ConvertSinger(object? sender, RoutedEventArgs e) {
             if (WindowHost is MainWindow main && CurrentChoice is { } singer)
-                await UTVConvertDialog.ShowConversion(main, singer, main.WriteFromResource, addTrack: true);
+                await UTVConvertDialog.ShowConversion(main, singer, selected => _ = main.WriteFromResourceAsync(selected), addTrack: true);
         }
 
         void RecheckVocalBank(object? sender, RoutedEventArgs e) =>
@@ -81,8 +81,11 @@ namespace OpenUtau.App.Views {
             e.Handled = true;
         }
 
-        void OpenSinger(object? item) {
-            if (item is not OpenUtau.Core.Ustx.USinger singer || DataContext is not SingersViewModel vm) return;
+        internal void OpenSinger(object? item) {
+            if (item is not USinger singer || DataContext is not SingersViewModel vm) return;
+            // USinger.Equals uses only the id. After a rescan the package may be a new instance.
+            if (vm.Singer != null && !ReferenceEquals(vm.Singer, singer) && vm.Singer.Id == singer.Id)
+                vm.Singer = null;
             vm.Singer = singer;
             Catalogue.IsVisible = false;
             SingerScroll.IsVisible = true;

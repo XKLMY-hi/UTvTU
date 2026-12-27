@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
+using System.Threading.Tasks;
+using OpenUtau.Core.UTVocal;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -184,6 +187,36 @@ public partial class MainWindow : IWorkspaceToolHost {
     void OnReturnToDelivery(object? sender, RoutedEventArgs e) => ShowRenderWorkspace();
     void OnOpenResources(object? sender, RoutedEventArgs e) => ShowResourceCenter(false);
     public void InstallSinger() => OnMenuInstallSinger(this, new RoutedEventArgs());
+    bool installingVocalBank;
+
+    internal async Task InstallVocalBankAsync(string file) {
+        if (shellDisposed || installingVocalBank) return;
+        installingVocalBank = true;
+        string? installed = null;
+        try {
+            var manager = PathManager.Inst;
+            var destination = manager.SingersInstallPath;
+            var roots = manager.SingersPaths;
+            installed = await LoadingWindow.LoadForAsyncTask(Task.Run(() =>
+                UTVBankInstaller.Install(file, destination, roots)), this);
+            if (shellDisposed) return;
+            await LoadingWindow.LoadForAsyncTask(Task.Run(SingerManager.Inst.SearchAllSingers), this);
+            if (shellDisposed) return;
+            DocManager.Inst.ExecuteCmd(new SingersRefreshedNotification());
+            var singer = SingerManager.Inst.Singers.Values.OfType<UTVSinger>()
+                .FirstOrDefault(s => string.Equals(s.Package, installed, StringComparison.OrdinalIgnoreCase));
+            if (singer == null) throw new FileNotFoundException(installed);
+            ShowResourceCenter(false);
+            singersTool?.OpenSinger(singer);
+        } catch (Exception e) {
+            if (shellDisposed) return;
+            string message = ThemeManager.GetString(installed == null ? "errors.failed.installsinger" : "studio.installed.voice");
+            await MessageBox.ShowError(this, e, message + Environment.NewLine + (installed ?? file));
+        } finally {
+            installingVocalBank = false;
+        }
+    }
+
     void ResetProjectTools() {
         contextTool?.Close();
         renderTool?.Close();

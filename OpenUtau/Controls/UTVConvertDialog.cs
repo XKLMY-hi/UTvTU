@@ -346,10 +346,10 @@ internal sealed class UTVConvertDialog : WorkspaceToolView {
         scroll.ScrollToHome();
         try {
             byte[] a = Png(avatar), p = Png(portrait);
-            var directory = PathManager.Inst.SingersPath;
+            var directory = PathManager.Inst.SingersInstallPath;
             var root = singer.Location;
             string original = singer.Name;
-            UTVSinger.CheckAvailable(UTVSinger.Target(directory, original));
+            UTVBankInstaller.CheckRoots(PathManager.Inst.SingersPaths, UTVSinger.Target(directory, original));
             Append(T("convert") + " · " + title);
             var data = await Task.Run(() => UTVImport.ExtractAsync(engine.Version, root, groups,
                 msg => Dispatcher.UIThread.Post(() => {

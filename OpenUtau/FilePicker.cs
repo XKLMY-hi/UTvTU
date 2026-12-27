@@ -45,7 +45,7 @@ namespace OpenUtau.App {
             Patterns = new[] { "*.wav" },
         };
         public static FilePickerFileType ArchiveFiles { get; } = new("Archive File") {
-            Patterns = new[] { "*.zip", "*.rar", "*.uar", "*.vogeon", "*.oudep" },
+            Patterns = new[] { "*.zip", "*.rar", "*.uar", "*.vogeon", "*.utvocal", "*.oudep" },
         };
         public static FilePickerFileType ZIP { get; } = new("ZIP") {
             Patterns = new[] { "*.zip" },

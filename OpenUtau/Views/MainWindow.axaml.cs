@@ -29,6 +29,7 @@ using OpenUtau.Core.DiffSinger;
 using OpenUtau.Core.Format;
 using OpenUtau.Core.Ustx;
 using OpenUtau.Core.Util;
+using OpenUtau.Core.UTVocal;
 using OpenUtau.Core.Theming;
 using OpenUtau.Theming;
 using ReactiveUI;
@@ -842,6 +843,10 @@ namespace OpenUtau.App.Views {
                 return;
             }
             try {
+                if (UTVBankInstaller.IsPackage(file)) {
+                    await InstallVocalBankAsync(file);
+                    return;
+                }
                 if (file.EndsWith(Core.Vogen.VogenSingerInstaller.FileExt)) {
                     Core.Vogen.VogenSingerInstaller.Install(file);
                     return;
@@ -1819,6 +1824,7 @@ namespace OpenUtau.App.Views {
                 .Concat(AudioExts)
                 .Append(".dll")
                 .Append(".exe")
+                .Append(UTVBankInstaller.Extension)
                 .Append(Core.Vogen.VogenSingerInstaller.FileExt)
                 .Append(PackageManager.OudepExt)
                 .ToArray();
@@ -1886,6 +1892,8 @@ namespace OpenUtau.App.Views {
                     Log.Error(e, $"Failed to install singer {file}");
                     _ = await MessageBox.ShowError(this, new MessageCustomizableException($"Failed to install singer {file}", $"<translate:errors.failed.installsinger>: {file}", e));
                 }
+            } else if (ext == UTVBankInstaller.Extension) {
+                await InstallVocalBankAsync(file);
             } else if (ext == Core.Vogen.VogenSingerInstaller.FileExt) {
                 Core.Vogen.VogenSingerInstaller.Install(file);
             } else if (ext == ".dll") {

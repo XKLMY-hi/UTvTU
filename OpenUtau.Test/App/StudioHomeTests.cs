@@ -118,6 +118,39 @@ public sealed class StudioHomeTests : IDisposable {
     }
 
     [AvaloniaFact]
+    public async Task VoicebankCanStartAnUndoableVocalWithoutGoingThroughANewProjectDialog() {
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 1200, Height = 740 };
+        try {
+            window.ShowStudioHome(initial: true);
+            window.Show();
+            var project = Doc.Project;
+            var singer = UTVocalTests.CreateWorkspaceBank(folder.FullName);
+            window.ShowResourceCenter(false);
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            var tools = Assert.Single(window.GetVisualDescendants().OfType<ToolWorkspaceView>());
+            var bankPage = Assert.Single(tools.GetVisualDescendants().OfType<SingersDialog>());
+            bankPage.OpenSinger(singer);
+            Assert.True(bankPage.FindControl<Border>("VocalBankSurface")!.IsVisible);
+            await window.WriteFromResourceAsync(singer);
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            Assert.Null(window.Home);
+            Assert.False(tools.IsEffectivelyVisible);
+            Assert.True(window.ViewModel.ViewSwitcher.ShowPianoRoll);
+            Assert.Same(project, Doc.Project);
+            var track = Assert.Single(project.tracks);
+            Assert.Same(singer, track.Singer);
+            Assert.Equal(USingerType.UTVocal, track.RendererSettings.Renderer!.SingerType);
+            Assert.IsType<UVoicePart>(Assert.Single(project.parts));
+            Doc.Undo();
+            Assert.Empty(project.parts);
+            Assert.Null(Assert.Single(project.tracks).Singer);
+        } finally {
+            Doc.ExecuteCmd(new LoadProjectNotification(new UProject { Saved = true }));
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task ActualShellReturnsToTheSameDirtySessionAndCancelsNew() {
         var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 1200, Height = 740 };
         try {

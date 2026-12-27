@@ -2058,4 +2058,6 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="instrument.panel.tracksource">沿用「{0}」的音色</system:String>
   <system:String x:Key="instrument.panel.monitorhint">点击琴键或用 A–K 弹奏。Shift 拖动框选，Ctrl+D 复制选区。</system:String>
   <system:String x:Key="instrument.panel.emptylinked">本轨没有符合范围的其他片段，只会更新本段。</system:String>
+  <system:String x:Key="studio.install.voice">将 {0} 安装到歌手库吗？</system:String>
+  <system:String x:Key="studio.installed.voice">声库已安装，请重新扫描歌手库查看。</system:String>
 </ResourceDictionary>
