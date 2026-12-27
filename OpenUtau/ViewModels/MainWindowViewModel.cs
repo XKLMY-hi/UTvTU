@@ -950,11 +950,7 @@ namespace OpenUtau.App.ViewModels {
         public void ApplyFilter() {
             string query = (SearchText ?? string.Empty).Trim();
             Plugins.Clear();
-            foreach (VstPluginItem item in allPlugins) {
-                if (query.Length == 0 || Matches(item, query)) {
-                    Plugins.Add(item);
-                }
-            }
+            foreach (var item in FindEffects(query)) Plugins.Add(item);
             UpdateFlags();
         }
 
@@ -965,6 +961,12 @@ namespace OpenUtau.App.ViewModels {
             ShowNoPlugins = allPlugins.Count == 0;
             ShowNoMatch = allPlugins.Count > 0 && Plugins.Count == 0;
             ShowCount = allPlugins.Count > 0 && !IsScanning;
+        }
+
+        // An effect slot has its own search. Never overwrite a filter in the visible library.
+        internal IEnumerable<VstPluginItem> FindEffects(string? query) {
+            string filter = query?.Trim() ?? string.Empty;
+            return allPlugins.Where(item => Matches(item, filter));
         }
 
         static bool Matches(VstPluginItem item, string query) =>

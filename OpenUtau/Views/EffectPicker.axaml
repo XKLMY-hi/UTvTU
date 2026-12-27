@@ -1,0 +1,41 @@
+<controls:WorkspaceToolView xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:OpenUtau.App.Controls" xmlns:vm="using:OpenUtau.App.ViewModels"
+    x:Class="OpenUtau.App.Views.EffectPicker" Title="{DynamicResource effects.selecteffect}"
+    Width="540" Classes="refinedTool">
+  <Grid RowDefinitions="Auto,*,Auto" RowSpacing="{DynamicResource Next.GroupGap}">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Next.Gap}">
+      <TextBox Name="Search" PlaceholderText="{DynamicResource sidebar.effects.search}" KeyDown="SearchKey"/>
+      <Button Grid.Column="1" Name="Scan" Classes="nextAction" Content="{DynamicResource prefs.vst.rescan}"/>
+    </Grid>
+    <Grid Grid.Row="1" MaxHeight="280" MinHeight="96">
+      <ListBox Name="Choices" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+               KeyDown="ListKey" DoubleTapped="DoubleClick">
+        <ListBox.Styles>
+          <Style Selector="ListBoxItem">
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+          </Style>
+        </ListBox.Styles>
+        <ListBox.ItemTemplate>
+          <DataTemplate x:DataType="vm:VstPluginItem">
+            <Grid ColumnDefinitions="3*,2*,Auto" ColumnSpacing="{DynamicResource Next.Gap}" ToolTip.Tip="{Binding Path}">
+              <TextBlock VerticalAlignment="Center" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Grid.Column="1" VerticalAlignment="Center" Opacity="0.8" Text="{Binding Vendor}" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Grid.Column="2" VerticalAlignment="Center" FontSize="{DynamicResource Next.CaptionSize}" Text="{Binding Badge}"/>
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+      <TextBlock Name="Notice" Classes="nextHint" TextWrapping="Wrap" VerticalAlignment="Center" HorizontalAlignment="Center"
+                 Margin="12" IsHitTestVisible="False"/>
+    </Grid>
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Next.Gap}">
+      <Button Name="Paths" Classes="nextAction quiet compact" HorizontalAlignment="Left"
+              Content="{DynamicResource sidebar.effects.paths.manage}"/>
+      <StackPanel Grid.Column="1" Classes="dialogActions">
+        <Button Name="Cancel" Classes="text dialogAction" Content="{DynamicResource button.cancel}"/>
+        <Button Name="LoadEffect" Classes="primary dialogAction" Content="{DynamicResource effects.load}"/>
+      </StackPanel>
+    </Grid>
+  </Grid>
+</controls:WorkspaceToolView>

@@ -548,7 +548,7 @@ namespace OpenUtau.App.Views {
 
         private void OnInstrumentSettings(object? sender, RoutedEventArgs e) => ShowPluginSettings();
 
-        private void ShowPluginSettings() {
+        internal void ShowPluginSettings() {
             ShowPreferences();
             if (PreferencesHost.IsVisible) PreferencesHost.ShowPlugIns();
         }

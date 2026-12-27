@@ -7,8 +7,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Layout;
-using Avalonia.Media;
 using Avalonia.Threading;
 using OpenUtau.App.ViewModels;
 using OpenUtau.App.Views;
@@ -308,88 +306,15 @@ namespace OpenUtau.App.Controls {
             var target = panel.ViewModel.CaptureTarget(track, slotIndex);
             int version = panel.SelectionVersion;
             if (target == null || !target.IsCurrent || !panel.IsSelectionCurrent(version)) return;
-            VstPluginRegistry.Inst.ScanAll();
-            var effects = VstPluginRegistry.Inst.Effects;
-            var instruments = VstPluginRegistry.Inst.All.Where(p => !p.IsEffect).ToList();
-
-            if (effects.Count == 0) {
-                string msg = ThemeManager.GetString("effects.noplugins");
-                if (instruments.Count > 0) {
-                    msg += $"\n\n{instruments.Count} {ThemeManager.GetString("effects.instruments.excluded")}";
-                }
-                msg += $"\n\n{ThemeManager.GetString("effects.addscanpaths")}";
-                ShowInfo(msg);
-                return;
-            }
-
-            var picker = new WorkspaceToolView {
-                Title = ThemeManager.GetString("effects.selecteffect"),
-                Width = 520, Height = 420,
-            };
-            var layout = new StackPanel { Margin = new Thickness(12), Spacing = 6 };
-
-            layout.Children.Add(new TextBlock {
-                Text = $"{effects.Count} {ThemeManager.GetString("effects.available")}" +
-                       (instruments.Count > 0
-                           ? $" ({instruments.Count} {ThemeManager.GetString("effects.instruments.filtered")})"
-                           : ""),
-                FontSize = 11, Opacity = 0.55,
-            });
-
-            var search = new TextBox {
-                PlaceholderText = ThemeManager.GetString("effects.filter"), FontSize = 11,
-            };
-            layout.Children.Add(search);
-
-            var list = new ListBox { ItemsSource = effects.ToList(), Height = 260 };
-            layout.Children.Add(list);
-
-            search.TextChanged += (_, _) => {
-                string filter = search.Text?.ToLowerInvariant() ?? "";
-                list.ItemsSource = string.IsNullOrEmpty(filter)
-                    ? effects
-                    : effects.Where(p => p.Name.ToLowerInvariant().Contains(filter)
-                        || p.Vendor.ToLowerInvariant().Contains(filter)).ToList();
-            };
-
-            void Load(VstPluginEntry entry) {
-                // 选择对话框留在命令外；写 UID + 异步加载进命令（可撤销）
-                if (panel.IsSelectionCurrent(version)) panel.ViewModel.LoadPlugin(target, slotIndex, entry.Uid);
-                picker.Close();
-            }
-
-            list.DoubleTapped += (_, _) => {
-                if (list.SelectedItem is VstPluginEntry entry) {
-                    Load(entry);
-                }
-            };
-
-            var buttons = new StackPanel {
-                Orientation = Orientation.Horizontal,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Spacing = 8,
-            };
-            var load = new Button { Content = ThemeManager.GetString("effects.load"), Width = 64 };
-            load.Click += (_, _) => {
-                if (list.SelectedItem is VstPluginEntry entry) {
-                    Load(entry);
-                } else {
-                    picker.Close();
-                }
-            };
-            var cancel = new Button { Content = ThemeManager.GetString("effects.cancel"), Width = 64 };
-            cancel.Click += (_, _) => picker.Close();
-            buttons.Children.Add(load);
-            buttons.Children.Add(cancel);
-            layout.Children.Add(buttons);
-
-            picker.Content = layout;
             var owner = OwnerWindow;
-            if (owner != null) {
-                picker.ShowDialog(owner);
-            } else {
-                picker.Show();
-            }
+            var main = owner as MainWindow ?? (owner as WindowEx)?.WorkspaceOwner as MainWindow;
+            var browser = main?.ViewModel.PluginBrowser ?? new PluginBrowserViewModel();
+            var picker = new EffectPicker(browser, uid => {
+                if (!target.IsCurrent || !panel.IsSelectionCurrent(version)) return false;
+                return panel.ViewModel.LoadPlugin(target, slotIndex, uid);
+            }, main == null ? null : main.ShowPluginSettings);
+            if (main == null) picker.Closed += (_, _) => browser.Dispose();
+            picker.Show(owner);
         }
 
         static VstPluginSlot? SlotAt(UTrack track, int slotIndex) =>
@@ -398,24 +323,8 @@ namespace OpenUtau.App.Controls {
                 : null;
 
         void ShowInfo(string text) {
-            var window = new WorkspaceToolView {
-                Title = ThemeManager.GetString("effects.info"),
-                Width = 400, Height = 190,
-            };
-            var stack = new StackPanel { Margin = new Thickness(14), Spacing = 8 };
-            stack.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = 12 });
-            var ok = new Button {
-                Content = ThemeManager.GetString("effects.ok"), Width = 60,
-                HorizontalAlignment = HorizontalAlignment.Center,
-            };
-            ok.Click += (_, _) => window.Close();
-            stack.Children.Add(ok);
-            window.Content = stack;
-            var owner = OwnerWindow;
-            if (owner != null) {
-                window.ShowDialog(owner);
-            } else {
-                window.Show();
+            if (OwnerWindow is Window owner) {
+                _ = MessageBox.Show(owner, text, ThemeManager.GetString("effects.info"), MessageBox.MessageBoxButtons.OkCopy);
             }
         }
     }

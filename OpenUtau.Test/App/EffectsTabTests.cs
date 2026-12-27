@@ -105,6 +105,76 @@ namespace OpenUtau.Test.App {
         // ── 列表投影 ────────────────────────────────────────────────────────
 
         [AvaloniaFact]
+        public void EffectPickerHasIndependentSearchAndRejectsAReplacedTarget() {
+            using var vm = Browser();
+            vm.SearchText = "ReaEQ";
+            string loaded = "";
+            var picker = new EffectPicker(vm, uid => { loaded = uid; return true; }, null);
+            var window = Host(picker);
+            try {
+                var search = picker.FindControl<TextBox>("Search")!;
+                var list = picker.FindControl<ListBox>("Choices")!;
+                Assert.Equal(2, list.ItemCount);
+                Assert.False(picker.FindControl<Button>("LoadEffect")!.IsEnabled);
+                search.Text = "serum";
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal(0, list.ItemCount);
+                Assert.True(picker.FindControl<TextBlock>("Notice")!.IsVisible);
+                search.Text = " xfer ";
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal("uid-ott", Assert.IsType<VstPluginItem>(Assert.Single(list.Items)).Uid);
+                search.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
+                Assert.Equal("uid-ott", loaded);
+                Assert.True(picker.IsClosed);
+                Assert.Equal("ReaEQ", Assert.Single(vm.Plugins).Name);
+                Assert.Equal("ReaEQ", vm.SearchText);
+            } finally { window.Close(); }
+
+            var stale = new EffectPicker(vm, _ => false, null);
+            window = Host(stale);
+            try {
+                stale.FindControl<ListBox>("Choices")!.SelectedIndex = 1;
+                var load = stale.FindControl<Button>("LoadEffect")!;
+                load.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Assert.False(stale.IsClosed);
+                Assert.False(load.IsEnabled);
+                Assert.Equal(ThemeManager.GetString("vsteditor.stale"), stale.FindControl<TextBlock>("Notice")!.Text);
+            } finally { window.Close(); }
+        }
+
+        [AvaloniaFact]
+        public async Task EffectPickerAndLibraryShareOneBackgroundScanEvenIfThePickerCloses() {
+            var plugins = SamplePlugins();
+            using var gate = new System.Threading.ManualResetEventSlim(false);
+            int scans = 0;
+            using var vm = Browser(plugins, () => {
+                System.Threading.Interlocked.Increment(ref scans);
+                if (!gate.Wait(TimeSpan.FromSeconds(5))) throw new TimeoutException();
+                plugins.Add(Info("uid-new", "New", "Fresh", VstPluginType.VST3));
+            });
+            var picker = new EffectPicker(vm, _ => true, null);
+            var window = Host(picker);
+            try {
+                var scan = picker.FindControl<Button>("Scan")!;
+                scan.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Assert.True(vm.IsScanning);
+                Assert.False(scan.IsEnabled);
+                Assert.False(picker.FindControl<ListBox>("Choices")!.IsEnabled);
+                var pending = vm.RescanInBackgroundAsync();
+                picker.Close();
+                gate.Set();
+                await pending;
+                Dispatcher.UIThread.RunJobs();
+                Assert.Equal(1, scans);
+                Assert.Equal(3, vm.PluginCount);
+                Assert.Contains(vm.Plugins, x => x.Uid == "uid-new");
+            } finally {
+                gate.Set();
+                window.Close();
+            }
+        }
+
+        [AvaloniaFact]
         public void Browser_ListsEffectsOnly_WithBadgesAndNameOrder() {
             using var vm = Browser();
             Assert.Equal(2, vm.Plugins.Count);                      // 乐器被滤掉
