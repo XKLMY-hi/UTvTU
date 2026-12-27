@@ -31,14 +31,16 @@ public static class WorkspaceTheme {
         Map(NextColor.StudioBase, "surface", "background");
         Map(NextColor.StudioPanel, "surface-container", "surface-container-low");
         Map(NextColor.StudioCanvas, "surface-container-lowest");
-        Map(NextColor.StudioTool, "surface-container-high");
+        Map(NextColor.StudioTool, "surface-container-high", "tertiary-container", "error-container");
         Map(NextColor.StudioTab, "surface-container-highest");
-        Map(NextColor.StudioText, "on-surface", "on-background");
+        Map(NextColor.StudioText, "on-surface", "on-background", "on-tertiary-container");
         Map(NextColor.StudioMuted, "on-surface-variant", "outline");
         Map(NextColor.Line, "outline-variant");
         Map(NextColor.Selection, "primary-container", "secondary-container");
         Map(NextColor.OnSelection, "on-primary-container", "on-secondary-container");
-        Map(NextColor.StudioAction, "primary", "secondary");
-        Map(NextColor.OnPrimary, "on-primary", "on-secondary");
+        Map(NextColor.StudioAction, "primary", "secondary", "tertiary");
+        Map(NextColor.OnPrimary, "on-primary", "on-secondary", "on-tertiary");
+        Map(NextColor.Warning, "error", "on-error-container");
+        Map(NextColor.StudioPanel, "on-error");
     }
 }

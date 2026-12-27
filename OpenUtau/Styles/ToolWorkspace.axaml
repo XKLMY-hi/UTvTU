@@ -39,7 +39,7 @@
   </Style>
   <Style Selector="TextBlock.toolHint"><Setter Property="FontSize" Value="{DynamicResource Md3TypeBodyMedium}"/>
     <Setter Property="Foreground" Value="{DynamicResource md3.on-surface-variant}"/></Style>
-  <Style Selector=":is(c|WorkspaceToolView) Button:not(.dialogAction):not(.dialogClose)">
+  <Style Selector=":is(c|WorkspaceToolView) Button:not(.dialogAction):not(.dialogClose):not(.nextAction)">
     <Setter Property="Theme" Value="{StaticResource Md3ButtonTheme}"/>
     <Setter Property="MinHeight" Value="{DynamicResource Md3ControlHeight}"/><Setter Property="FontSize" Value="{DynamicResource Md3TypeBodyMedium}"/>
     <Setter Property="CornerRadius" Value="6"/><Setter Property="Margin" Value="0"/>

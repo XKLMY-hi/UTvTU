@@ -24,6 +24,7 @@ internal static class NextControls {
             Content = content,
             HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
             HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+            VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Center,
             Width = w, Height = h, Margin = default, Padding = default, MinWidth = 0, MinHeight = 0,
             Background = Brushes.Transparent,
             [!Button.ForegroundProperty] = new DynamicResourceExtension(NextPalette.Key(primary ? NextColor.OnPrimary : NextColor.Ink)),
