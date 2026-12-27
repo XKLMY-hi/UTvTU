@@ -1,4 +1,7 @@
 using System.IO;
+using System.Threading.Tasks;
+using OpenUtau.Core;
+using OpenUtau.Core.Format;
 using OpenUtau.Test.TestSupport;
 using Xunit;
 
@@ -10,12 +13,37 @@ namespace OpenUtau.Test.Audio {
     /// <c>PhonemizerRunner</c>、<c>VstPluginManager.Bridge</c>（假 VST）、
     /// <c>ToolsManager</c> 等。并行运行会与仓库里其它共享单例的用例互相干扰。
     ///
-    /// 集合级 fixture <see cref="AudioGlobalStateGuard"/> 在集合结束时**还原进程级全局
-    /// 线程态**（<c>DocManager.mainThread</c>/<c>mainScheduler</c>）：即使某个用例中途失败，
-    /// 也不会把"主线程是测试线程"这种状态泄漏给之后运行的其它集合（W14 flake 同类根因）。
+    /// 每个渲染会话用 DocManagerTestSetup 独立接线并恢复线程态。
+    /// 集合级守卫只维护跨用例的临时声库和文件。
     /// </summary>
     [CollectionDefinition("AudioFixture", DisableParallelization = true)]
     public class AudioFixtureCollection : ICollectionFixture<AudioGlobalStateGuard> { }
+
+    [Collection("AudioFixture")]
+    public class AudioDispatcherTests {
+        [Fact]
+        public void PhonemizerSessionsReturnToTheirOwnCaller() {
+            var doc = DocManager.Inst;
+            using var outer = DocManagerTestSetup.EnterScopedDispatcher(installScheduler: false);
+            var original = doc.Project;
+            var previous = doc.PhonemizerRunner;
+            var scheduler = doc.MainScheduler;
+            var dispatcher = DocManagerTestSetup.Snapshot();
+            try {
+                for (int i = 0; i < 2; i++) {
+                    var project = Ustx.Create();
+                    using (ClassicRenderSetup.StartPhonemizer(project)) {
+                        Assert.Same(TaskScheduler.Default, doc.MainScheduler);
+                        Assert.NotSame(previous, doc.PhonemizerRunner);
+                        Assert.Same(project, doc.Project);
+                    }
+                    Assert.Equal(dispatcher, DocManagerTestSetup.Snapshot());
+                    Assert.Same(scheduler, doc.MainScheduler);
+                    Assert.Same(previous, doc.PhonemizerRunner);
+                }
+            } finally { doc.ExecuteCmd(new LoadProjectNotification(original)); }
+        }
+    }
 
     /// <summary>集合范围的全局态守卫：集合跑完即还原测试改过的进程级字段。</summary>
     public sealed class AudioGlobalStateGuard : System.IDisposable {
@@ -27,7 +55,6 @@ namespace OpenUtau.Test.Audio {
         }
 
         public void Dispose() {
-            AudioFixtures.RestoreSchedulers();
             // 本集合用例会把伪声库塞进**进程级** SingerManager.Inst.Singers
             // （UstxpFixtureTests 等）——集合结束若不摘掉，之后运行的用例会看到一个指向
             // %TEMP% 的假歌手（加载/搜索路径都可能命中）。只摘自己装的那个。

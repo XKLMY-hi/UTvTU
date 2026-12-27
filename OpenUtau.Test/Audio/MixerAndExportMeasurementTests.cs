@@ -143,15 +143,13 @@ namespace OpenUtau.Test.Audio {
 
         [Fact]
         public void Export_TwoRunsAreBitIdentical_AndMatchMixdown() {
+            using var dispatcher = DocManagerTestSetup.EnterScopedDispatcher();
             var wavA = Path.Combine(Path.GetTempPath(), $"w7-export-a-{Guid.NewGuid():N}.wav");
             var wavB = Path.Combine(Path.GetTempPath(), $"w7-export-b-{Guid.NewGuid():N}.wav");
             try {
                 var options = new ExportSession.Options { PerTrack = false, ApplyMixFx = true };
-                float[] mixdown;
-                using (var cts = new System.Threading.CancellationTokenSource()) {
-                    mixdown = AudioFixtures.RenderMixdown(
-                        AudioFixtures.BuildWaveProject(ToneTrack()), Samples(0.5));
-                }
+                var mixdown = AudioFixtures.RenderMixdown(
+                    AudioFixtures.BuildWaveProject(ToneTrack()), Samples(0.5));
 
                 new ExportSession(AudioFixtures.BuildWaveProject(ToneTrack()), wavA, options)
                     .RunAsync(new Progress<ExportSession.ProgressInfo>(_ => { })).GetAwaiter().GetResult();

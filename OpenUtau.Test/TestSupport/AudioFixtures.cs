@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using OpenUtau.Core;
 using OpenUtau.Core.Render;
 using OpenUtau.Core.SignalChain;
@@ -155,7 +154,7 @@ namespace OpenUtau.Test.TestSupport {
         /// 数据提前结束时返回已读到的部分（其余为 0）。
         /// </summary>
         public static float[] RenderMixdown(UProject project, int samples, bool applyMixFx = true) {
-            EnsureSchedulers();
+            using var dispatcher = DocManagerTestSetup.EnterScopedDispatcher();
             var cts = new System.Threading.CancellationTokenSource();
             try {
                 var mix = RenderEngine.RenderMixdown(
@@ -169,7 +168,7 @@ namespace OpenUtau.Test.TestSupport {
 
         /// <summary>再套一层 <see cref="MasterAdapter"/>（主推子/主静音的实际位置）。</summary>
         public static float[] RenderThroughMaster(UProject project, int samples, double masterVolumeDb = 0, bool masterMuted = false) {
-            EnsureSchedulers();
+            using var dispatcher = DocManagerTestSetup.EnterScopedDispatcher();
             var cts = new System.Threading.CancellationTokenSource();
             try {
                 var mix = RenderEngine.RenderMixdown(
@@ -328,56 +327,6 @@ namespace OpenUtau.Test.TestSupport {
                 manager.Bridge = savedBridge;
                 VstTestSetup.ExitGate();   // 与 InstallFakeVst 的 EnterGate 配对（同一线程）
             }
-        }
-
-        // ── DocManager 调度器（ExportSession 需要 MainScheduler） ─────────
-
-        static bool schedulersReady;
-        static bool schedulerSnapshotTaken;
-        static System.Threading.Thread? savedMainThread;
-        static System.Threading.Tasks.TaskScheduler? savedMainScheduler;
-
-        static FieldInfo MainThreadField => typeof(DocManager)
-            .GetField("mainThread", BindingFlags.NonPublic | BindingFlags.Instance)!;
-        static FieldInfo MainSchedulerField => typeof(DocManager)
-            .GetField("mainScheduler", BindingFlags.NonPublic | BindingFlags.Instance)!;
-
-        /// <summary>
-        /// <c>RenderEngine</c> 的 fault continuation 需要非 null 的
-        /// <c>DocManager.MainScheduler</c>；<c>ExportSession</c> 也走这条路。
-        /// 测试里把它接到线程池，并把 <c>mainThread</c> 指到当前线程
-        /// （<c>ExecuteCmd</c> 才会就地执行而不是抛 NRE）。
-        ///
-        /// **全局态纪律**：改动前先快照原值，集合结束时由
-        /// <see cref="RestoreSchedulers"/>（经 <c>AudioFixtureCollection</c> 的 collection
-        /// fixture）还原——否则这些进程级字段会泄漏到并行执行的其它集合，
-        /// 让它们的命令投递/就地执行行为随机改变（W14 修复的正是这一类 flake）。
-        /// </summary>
-        public static void EnsureSchedulers() {
-            if (schedulersReady) {
-                return;
-            }
-            if (!schedulerSnapshotTaken) {
-                savedMainThread = (System.Threading.Thread?)MainThreadField.GetValue(DocManager.Inst);
-                savedMainScheduler = (System.Threading.Tasks.TaskScheduler?)MainSchedulerField.GetValue(DocManager.Inst);
-                schedulerSnapshotTaken = true;
-            }
-            MainThreadField.SetValue(DocManager.Inst, System.Threading.Thread.CurrentThread);
-            MainSchedulerField.SetValue(DocManager.Inst, System.Threading.Tasks.TaskScheduler.Default);
-            schedulersReady = true;
-        }
-
-        /// <summary>还原 <c>mainThread</c>/<c>mainScheduler</c>（幂等，可重复调用）。</summary>
-        public static void RestoreSchedulers() {
-            if (!schedulerSnapshotTaken) {
-                return;
-            }
-            MainThreadField.SetValue(DocManager.Inst, savedMainThread);
-            MainSchedulerField.SetValue(DocManager.Inst, savedMainScheduler);
-            schedulersReady = false;
-            schedulerSnapshotTaken = false;
-            savedMainThread = null;
-            savedMainScheduler = null;
         }
     }
 }

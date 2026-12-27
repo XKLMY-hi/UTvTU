@@ -58,63 +58,33 @@ namespace OpenUtau.Test.TestSupport {
             return (project, part);
         }
 
-        /// <summary>
-        /// 装配音素化运行器。返回的会话 Dispose 时必须**还原 DocManager 上的 runner**：
-        /// 若把已 Dispose 的 runner 留在全局，后续任何 <c>UProject.ValidateFull</c> 走进
-        /// <c>UPart.Validate → PhonemizerRunner.Push</c> 都会 ObjectDisposedException
-        /// （实测在全量跑里炸掉 4 个无关用例）。
-        ///
-        /// 同一原则适用于**线程态**：本方法临时把 <c>mainThread</c> 指到当前线程、并把
-        /// <c>PostOnUIThread</c> 换成"丢弃"通道；两者都是进程级全局，Dispose 时必须还原，
-        /// 否则并行执行的其它集合会看到"主线程是别人、通知被静默丢弃"（W14 flake 同类）。
-        /// </summary>
+        // The caller may already be inside a workspace test dispatcher. Its scheduler,
+        // post channel and thread must survive this session even if audio tests run later.
         public static PhonemizerSession StartPhonemizer(UProject project) {
-            AudioFixtures.EnsureSchedulers(); // mainThread = 当前线程；mainScheduler = 线程池
-            var mainThreadField = typeof(DocManager)
-                .GetField("mainThread", BindingFlags.NonPublic | BindingFlags.Instance)!;
-            var previousMainThread = (Thread?)mainThreadField.GetValue(DocManager.Inst);
-            var previousPost = DocManager.Inst.PostOnUIThread;
-            // 响应任务跑在线程池上，ExecuteCmd 会认为"不在主线程"而回调 PostOnUIThread。
-            // 这里**丢弃**这类通知：本夹具只关心 SetPhonemizerResponse + Project.Validate
-            // 的副作用（它们在 ExecuteCmd 之前已完成）。注意别写成 action => action()——
-            // 那会在非主线程上无限自递归直到栈溢出。
-            DocManager.Inst.PostOnUIThread = _ => { };
-            DocManager.Inst.ExecuteCmd(new LoadProjectNotification(project));
-            var property = typeof(DocManager)
-                .GetProperty("PhonemizerRunner", BindingFlags.NonPublic | BindingFlags.Instance)!;
-            var previous = (PhonemizerRunner?)property.GetValue(DocManager.Inst);
-            var runner = new PhonemizerRunner(TaskScheduler.Default);
-            property.SetValue(DocManager.Inst, runner);
-            return new PhonemizerSession(property, runner, previous, mainThreadField, previousMainThread, previousPost);
+            var dispatcher = DocManagerTestSetup.EnterScopedDispatcher();
+            try {
+                // Off-thread notifications stay queued. The runner validates the part
+                // before posting them, and the test only consumes the resulting phrases.
+                DocManager.Inst.ExecuteCmd(new LoadProjectNotification(project));
+                var property = typeof(DocManager)
+                    .GetProperty("PhonemizerRunner", BindingFlags.NonPublic | BindingFlags.Instance)!;
+                var previous = (PhonemizerRunner?)property.GetValue(DocManager.Inst);
+                var runner = new PhonemizerRunner(TaskScheduler.Default);
+                property.SetValue(DocManager.Inst, runner);
+                return new PhonemizerSession(property, runner, previous, dispatcher);
+            } catch {
+                dispatcher.Dispose();
+                throw;
+            }
         }
 
-        public sealed class PhonemizerSession : IDisposable {
-            readonly PropertyInfo property;
-            readonly PhonemizerRunner runner;
-            readonly PhonemizerRunner? previous;
-            readonly FieldInfo? mainThreadField;
-            readonly Thread? previousMainThread;
-            readonly Action<Action>? previousPost;
-
-            public PhonemizerSession(
-                PropertyInfo property, PhonemizerRunner runner, PhonemizerRunner? previous,
-                FieldInfo? mainThreadField = null, Thread? previousMainThread = null, Action<Action>? previousPost = null) {
-                this.property = property;
-                this.runner = runner;
-                this.previous = previous;
-                this.mainThreadField = mainThreadField;
-                this.previousMainThread = previousMainThread;
-                this.previousPost = previousPost;
-            }
-
+        public sealed class PhonemizerSession(PropertyInfo property, PhonemizerRunner runner,
+                PhonemizerRunner? previous, IDisposable dispatcher) : IDisposable {
             public void Dispose() {
-                property.SetValue(DocManager.Inst, previous);
-                runner.Dispose();
-                // 线程态还原（顺序：先还原 PostOnUIThread，再还原 mainThread）
-                if (mainThreadField != null) {
-                    DocManager.Inst.PostOnUIThread = previousPost;
-                    mainThreadField.SetValue(DocManager.Inst, previousMainThread);
-                }
+                try {
+                    property.SetValue(DocManager.Inst, previous);
+                    runner.Dispose();
+                } finally { dispatcher.Dispose(); }
             }
         }
 
