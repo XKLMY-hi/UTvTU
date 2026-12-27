@@ -1,0 +1,56 @@
+# NEXT 验证记录 · 2026 年 12 月
+
+这次验证关注两个问题。歌声和乐器能否在重开工程后一起交付？在编辑器里等待一次预览要多久？
+
+在 Windows x64 上使用 SDK 9.0.321 构建，应用和测试运行时为 .NET 8。下表来自本机 Debug 测试进程。公开代码只包含测试方法，不包含声线、模型、插件和运行时环境。
+
+## 把歌声和乐器交付到同一文件
+
+`UTVocalTests.LocalVoiceAndInstrumentSurviveReopenAndReachTheSameDelivery` 使用本机 UTVocal 2.1 声线和 Vital VST3。它把一个日语「あ」和一个乐器单音放到两个分开的时间段，避免只有一条轨道发声也能通过检查。
+
+1. 通过乐器子进程合成，冻结到工程，保存为 UTV 并重开。检查歌手关联、乐器实例、音色状态、音符力度和重新定位的音频文件。
+2. 对重开的歌声片段重新生成音素，确认使用 UTVocal 渲染器，通过编辑器使用的整曲导出流程生成 WAV。
+3. 检查双声道和采样率。在两个时间段分别读取浮点样本，检查数值有限且峰值非零。一次独立运行得到 3.000 秒、44.1 kHz 的文件，歌声区间峰值为 0.18882，乐器区间峰值为 0.25289。
+
+测试使用临时目录并在结束时清理。非零峰值能识别丢轨和静音问题。音色、咬字、听感平衡和硬件播放仍需人工试听。
+
+## UTVocal 2.1 首次准备和后续合成
+
+三次分别启动新测试进程，串行运行 `LocalModelPreviewsAndSingsOneSyllable`，使用同一声线和 CPU。每轮都产生了 33,075 个样本，含边界留白共 0.75 秒，峰值均为 0.26703。
+
+| 轮次 | 首次准备 | 预览 | 合成 |
+| --- | ---: | ---: | ---: |
+| 1 | 8.43 s | 102.55 ms | 222.81 ms |
+| 2 | 7.18 s | 68.54 ms | 204.29 ms |
+| 3 | 7.00 s | 76.07 ms | 212.52 ms |
+
+首次准备占用最多等待时间。为使用该引擎的歌声轨提前准备工作进程，可以让一部分等待与编写音符重叠。首次启动应用、批量长乐句和其他设备的速度需另测。
+
+## VST3 独立进程与共享音频
+
+三次串行启动测试进程，使用本机 Vital。每轮按顺序发出 128 次请求，前 127 块各 512 帧，最后 128 帧。每个请求的耗时包含调度、进程间通信、插件处理和读取共享区。为便于比较，所有请求用 44.1 kHz、512 帧对应的 11.61 ms 作判定线。
+
+| 轮次 | 启动 | 中位数 | P95 | 最慢 | 超时块数 | 子进程工作集峰值 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1104 ms | 0.595 ms | 3.928 ms | 5.378 ms | 0 / 128 | 186.5 MiB |
+| 2 | 1002 ms | 0.686 ms | 3.807 ms | 4.744 ms | 0 / 128 | 187.5 MiB |
+| 3 | 873 ms | 0.524 ms | 0.951 ms | 3.317 ms | 0 / 128 | 186.7 MiB |
+| 一次全量回归并发运行 | 757 ms | 12.553 ms | 33.684 ms | 43.565 ms | 73 / 128 | 191.6 MiB |
+
+单独测量预热后的双声道共享区读写，每轮 1024 块，托管分配均为 0 字节，每块平均 23.65 至 40.82 微秒。这只覆盖共享区读写。
+
+**编曲播放和导出继续使用可编辑的冻结音频。** 在其他任务并发运行时，跨进程命令存在长时间等待的风险。独立测试没有打开声卡，不能据此推算键盘到扬声器的延迟、插件数量上限或承诺实时播放。详见[乐器工作方式](VST-INSTRUMENTS.md#实时轨道接入的约束)。
+
+## 复测方法
+
+按[构建说明](BUILDING.md)编译测试工程。按[歌声测试](UTVOCAL-ENGINES.md#验证)配置本机可信的 2.1 运行时和声线，按[乐器测试](VST-INSTRUMENTS.md#验证方式)指定本机插件路径和 UID。CPU 测试指定 `UTVOCAL_DEVICE=cpu`。缺少必要环境时真实模型或插件用例会标记跳过，请核对测试结果。
+
+```powershell
+$project = 'OpenUtau.Test/OpenUtau.Test.csproj'
+$env:UTVOCAL_DEVICE = 'cpu'
+dotnet test $project --no-build --filter 'FullyQualifiedName~LocalVoiceAndInstrumentSurviveReopenAndReachTheSameDelivery' --logger trx
+dotnet test $project --no-build --filter 'FullyQualifiedName~LocalModelPreviewsAndSingsOneSyllable' --logger trx
+dotnet test $project --no-build --filter 'FullyQualifiedName~InstrumentPcmTests|FullyQualifiedName~ConfiguredSingleFileSynthIsProbedOnce' --logger trx
+```
+
+各项测量见 TRX 中相应用例的 `StdOut`。界面验证覆盖 Avalonia 无头控件交互、布局和明暗主题状态。显示器上的最终观感、第三方插件原生窗口与声卡输出仍待实机体验。

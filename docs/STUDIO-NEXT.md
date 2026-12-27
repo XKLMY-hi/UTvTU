@@ -49,4 +49,4 @@
 
 UTV 按实际保留的编辑选择历史版本。歌手配置与 UTVocal 演唱参数需要版本 14，旧版客户端无法读取这部分桌面历史。USTXP 和 USTX 副本不携带跨会话撤销树。遇到尚未支持持久化的编辑时，按保存提示选择保留范围。
 
-[构建与测试](BUILDING.md) · [NEXT 界面约定](NEXT-DESIGN.md)
+[歌声与乐器实测](STUDIO-VALIDATION.md) · [构建与测试](BUILDING.md) · [NEXT 界面约定](NEXT-DESIGN.md)
