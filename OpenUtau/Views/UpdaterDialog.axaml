@@ -9,7 +9,7 @@
   <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto">
     <!-- W40：logo 与字标改矢量（提取件几何、无派生）——
          原 /Assets/open-utau.ico（96 位图）+ logotype.png / logotype-w.png（深浅色两张位图，靠 IsVisible 切）
-         统一成"标志 + 字标"，颜色走 md3.* 令牌 ⇒ 不再需要深浅色两份位图。
+         统一成"标志 + 字标"，颜色走 NEXT 令牌 ⇒ 不再需要深浅色两份位图。
          此处语义是**字标位**（原来放的就是 logotype 字标图），故用 brand-wordmark（U/T，Fill）
          + brand-v-chevron 单独描边补齐切角 v（U/T 键不含 v，v 是自交单环只能描边）。
          尺寸：cap 16 ⇒ 缩放 = 16 / 277.4707 = 0.057663；字标 = 1032.4137 × 0.057663 = 59.53 × 16；
@@ -18,26 +18,26 @@
     <Viewbox Grid.Row="0" Margin="0,18,0,0" Width="54" Height="54"
              HorizontalAlignment="Center" Stretch="Uniform">
       <Path Data="{StaticResource brand-mark}"
-            Stroke="{DynamicResource md3.primary}" StrokeThickness="8"
+            Stroke="{DynamicResource Next.StudioAction}" StrokeThickness="8"
             StrokeLineCap="Round" StrokeJoin="Round" Width="64" Height="64"/>
     </Viewbox>
     <Canvas Grid.Row="1" Margin="0,8,0,0" Width="59.53" Height="16"
             HorizontalAlignment="Center">
       <Path Data="{StaticResource brand-wordmark}"
-            Fill="{DynamicResource md3.on-surface}"
+            Fill="{DynamicResource Next.StudioText}"
             Width="59.53" Height="16" Stretch="Uniform"/>
       <Path Data="{StaticResource brand-v-chevron}"
-            Stroke="{DynamicResource md3.on-surface}" StrokeThickness="3.52"
+            Stroke="{DynamicResource Next.StudioText}" StrokeThickness="3.52"
             StrokeLineCap="Round" StrokeJoin="Round"
             Width="5.25" Height="8.19" Stretch="Uniform"
             Canvas.Left="26.70" Canvas.Top="5.81"/>
     </Canvas>
-    <TextBlock Grid.Row="2" Margin="0,8,0,0" TextAlignment="Center"
+    <TextBlock Classes="nextHint" Grid.Row="2" Margin="0,8,0,0" TextAlignment="Center"
                Text="{Binding AppVersion}"/>
-    <TextBlock Grid.Row="3" Margin="20,14,20,0" TextAlignment="Center"
+    <TextBlock Classes="nextBody" Grid.Row="3" Margin="20,14,20,0" TextAlignment="Center"
                VerticalAlignment="Center" TextWrapping="Wrap"
                Text="{DynamicResource updater.description}"/>
-    <TextBlock Grid.Row="4" Margin="20,10,20,0" TextAlignment="Center"
+    <TextBlock Classes="nextHeading" Grid.Row="4" Margin="20,10,20,0" TextAlignment="Center"
                Text="{Binding UpdaterStatus}" FontWeight="Bold"/>
     <StackPanel Grid.Row="5" Classes="dialogActions" Margin="24,18,24,22">
       <Button Classes="tonal dialogAction" Content="{DynamicResource updater.github}" Command="{Binding OnGithub}"/>

@@ -46,6 +46,18 @@
     <Setter Property="Padding" Value="12,0"/>
     <Setter Property="CornerRadius" Value="6"/>
   </Style>
+  <Style Selector="views|WelcomeView Button.navItem">
+    <Setter Property="Foreground" Value="{DynamicResource Next.StudioMuted}"/>
+    <Setter Property="CornerRadius" Value="{DynamicResource Next.ControlRadius}"/>
+    <Setter Property="FontSize" Value="{DynamicResource Next.BodySize}"/>
+  </Style>
+  <Style Selector="views|WelcomeView Button.navItem.selected">
+    <Setter Property="Background" Value="{DynamicResource Next.Selection}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Next.OnSelection}"/>
+  </Style>
+  <Style Selector="views|WelcomeView Button.navItem:focus-visible">
+    <Setter Property="BorderBrush" Value="{DynamicResource Next.StudioAction}"/>
+  </Style>
   <Style Selector="views|WelcomeView Button.pageAction">
     <Setter Property="Theme" Value="{StaticResource DawTextButtonTheme}"/>
     <Setter Property="Height" Value="{DynamicResource Md3WorkspaceControlHeight}"/>

@@ -8,6 +8,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 // 别名：本文件同时用 System.IO.Path（Path.Combine），直接 using Avalonia.Controls.Shapes 会二义
@@ -17,15 +18,16 @@ using OpenUtau.App.Views;
 using OpenUtau.App.ViewModels;
 using OpenUtau.Core.Theming;
 using OpenUtau.Theming;
+using UTvTU.Next.Theming;
 using Xunit;
 
 namespace OpenUtau.Test.App {
     /// <summary>
-    /// 欢迎视图契约测试（W36 重设计后）。
+    /// 兼容首页契约测试。
     ///
     /// 三类断言：
-    /// 1) **令牌与资源**：颜色只走 MD3 颜色池、文案键可解析、图标键可解析（原有契约，保留）；
-    /// 2) **设计几何**：导航 240、HTML 原生环形插画、主次卡片、最近工程与拖放入口；
+    /// 1) **令牌与资源**：NEXT 颜色在两套主题中均能解析，文案和图标可用；
+    /// 2) **设计几何**：导航 240、HTML 原生环形插画、紧凑快捷操作、最近工程与拖放入口；
     /// 3) **键盘可达**（本轮修掉的缺陷）：入口**全是 Button**（不再有 `Border.PointerPressed`）、
     ///    Tab 序 = 阅读序、Space/Enter 能激活、焦点环声明存在且不产生布局位移。
     /// </summary>
@@ -69,19 +71,17 @@ namespace OpenUtau.Test.App {
         public void WelcomeView_MatchesDesignGeometry() {
             string xaml = ReadXaml("WelcomeView.axaml");
             // 分栏：240 左导航 + 自适应内容（U4 HTML）
-            // （W50 用户裁决「这套方案肯定要重设计的，不然和主界面的MD3不搭」⇒ 旧 432 品牌栏版作废）
             Assert.Contains("ColumnDefinitions=\"240,*\"", xaml);
-            Assert.Contains("md3.surface-container-low", xaml);
-            Assert.Contains("md3.primary-container", xaml);
-            Assert.Contains("md3.on-primary-container", xaml);
+            Assert.Contains("Next.StudioPanel", xaml);
+            Assert.Contains("Next.Selection", xaml);
+            Assert.Contains("Next.OnSelection", xaml);
             Assert.Contains("x:Name=\"HeroArt\"", xaml);
             Assert.Contains("Kind=\"Sunny\"", xaml);
             Assert.Contains("Kind=\"Square\"", xaml);
-            // 密度字号阶梯（主界面基准：标题 28 / 空态 16 / 副标 14 / 正文 13 / 分组 12 / 次要 11.5 / 徽标 11）
-            foreach (string role in new[] { "TitleMedium", "BodyMedium", "BodySmall", "LabelSmall" }) {
-                Assert.Contains("{DynamicResource Md3Type" + role + "}", xaml);
+            foreach (string role in new[] { "BodySize", "HeadingSize", "CaptionSize", "ControlRadius", "PanelRadius" }) {
+                Assert.Contains("{DynamicResource Next." + role + "}", xaml);
             }
-            // 关键尺寸：最近行 56 / 格式徽标 24 / 音源 chip 28 / 模板卡 240×64 / 空态图标 72 / 插画 360×168
+            // 最近列表、徽标、模板卡和插画保留 HTML 的几何。
             Assert.Contains("<Setter Property=\"Height\" Value=\"64\"/>", xaml);
             Assert.Contains("<Setter Property=\"Height\" Value=\"24\"/>", xaml);
             Assert.Contains("<Setter Property=\"Height\" Value=\"28\"/>", xaml);
@@ -317,7 +317,7 @@ namespace OpenUtau.Test.App {
                 Assert.Contains("<Setter Property=\"BorderThickness\" Value=\"1\"/>", baseBlock);
                 Assert.Contains("Value=\"Transparent\"", baseBlock);
                 string focusBlock = xaml.Substring(focusIdx, Math.Min(160, xaml.Length - focusIdx));
-                Assert.Contains("md3.primary", focusBlock);            // 焦点 = 主色描边
+                Assert.Contains("Next.StudioAction", focusBlock);            // 焦点 = 主色描边
                 Assert.DoesNotContain("BorderThickness", focusBlock);  // 不改变厚度 ⇒ 零位移
             }
         }
@@ -382,8 +382,10 @@ namespace OpenUtau.Test.App {
             Application app = Application.Current!;
             var missing = new List<string>();
             foreach (string key in KeysOf(ReadXaml("WelcomeView.axaml"), "DynamicResource")) {
-                if (!app.TryFindResource(key, out _)) {
-                    missing.Add(key);
+                foreach (var mode in new[] { ThemeVariant.Light, ThemeVariant.Dark }) {
+                    if (!app.TryFindResource(key, mode, out _)) {
+                        missing.Add($"{key} ({mode})");
+                    }
                 }
             }
             Assert.True(missing.Count == 0, "未解析的动态资源键：" + string.Join(", ", missing));
@@ -410,33 +412,17 @@ namespace OpenUtau.Test.App {
         }
 
         [AvaloniaFact]
-        public void ColorKeys_ComeFromMd3Pool_Only() {
-            // 契约：欢迎视图的颜色一律取 md3 角色键；其余动态键必须是文案键（字符串资源）。
-            // 也就是说：旧颜色键（Plus* / Suki / Fluent 命名空间）在这里一律不允许出现。
-            var md3Keys = new HashSet<string>(Enum.GetValues<Md3Role>().Select(ColorPool.Key));
-            var md3ColorKeys = new HashSet<string>(Enum.GetValues<Md3Role>().Select(ColorPool.ColorKey));
-            // **非颜色**资源键白名单：本页只有波形几何（W38）。
-            // 它们不参与配色 ⇒ 不要求属于颜色池；新增时必须**显式登记**，防止"顺手引个外来颜色键"混进来。
-            var nonColorResourceKeys = new HashSet<string>(StringComparer.Ordinal);
-            var foreign = new List<string>();
+        public void ClassicWelcomeOnlyUsesNextPaletteAndWorkspaceMetrics() {
+            var keys = Enum.GetValues<NextColor>().Select(NextPalette.Key).ToHashSet();
             foreach (string key in KeysOf(ReadXaml("WelcomeView.axaml"), "DynamicResource")) {
-                if (md3Keys.Contains(key) || md3ColorKeys.Contains(key) || nonColorResourceKeys.Contains(key)) {
+                if (keys.Contains(key)) continue;
+                if (key == "Md3WorkspaceCaptionInset" || key.StartsWith("Next.", StringComparison.Ordinal)) {
+                    Assert.True(Application.Current!.TryFindResource(key, out var token), key);
+                    Assert.True(token is double or CornerRadius or Thickness, key);
                     continue;
                 }
-                if (key.StartsWith("Md3", StringComparison.Ordinal)) {
-                    Assert.True(Application.Current!.TryFindResource(key, out object? token), $"令牌未解析：{key}");
-                    Assert.True(token is double or CornerRadius or Thickness or TimeSpan, $"几何/文字令牌不能混入画刷：{key}");
-                    continue;
-                }
-                if (key.StartsWith("md3.", StringComparison.Ordinal)) {
-                    foreign.Add(key + "（md3 前缀但不在颜色池键集合内）");
-                    continue;
-                }
-                if (!ThemeManager.TryGetString(key, out string? text) || string.IsNullOrEmpty(text)) {
-                    foreign.Add(key + "（既不是颜色池键，也不是文案键）");
-                }
+                Assert.True(ThemeManager.TryGetString(key, out var text) && !string.IsNullOrEmpty(text), key);
             }
-            Assert.True(foreign.Count == 0, "欢迎视图引用了非法键：" + string.Join(", ", foreign));
         }
 
         [AvaloniaFact]
@@ -444,7 +430,7 @@ namespace OpenUtau.Test.App {
             Application app = Application.Current!;
             var dynamicKeys = KeysOf(ReadXaml("WelcomeView.axaml"), "DynamicResource");
             // 视图里的文案键应当能在字符串资源里解析（welcome.* / singers.* / menu.* 等）
-            var textKeys = dynamicKeys.Where(k => !(k.StartsWith("md3.", StringComparison.Ordinal) || k.StartsWith("Md3", StringComparison.Ordinal))).ToList();
+            var textKeys = dynamicKeys.Where(k => !(k.StartsWith("Next.", StringComparison.Ordinal) || k == "Md3WorkspaceCaptionInset")).ToList();
             Assert.NotEmpty(textKeys);
             foreach (string key in textKeys) {
                 Assert.True(app.TryFindResource(key, out _), $"文案键未解析：{key}");
