@@ -58,6 +58,38 @@ namespace OpenUtau.Test.App {
         static PluginBrowserViewModel Browser(IReadOnlyList<VstPluginInfo> plugins = null, Action rescan = null) =>
             new PluginBrowserViewModel(() => plugins ?? SamplePlugins(), rescan);
 
+        [AvaloniaFact]
+        public void InstrumentsHaveIndependentSearchAndFollowTheSameScan() {
+            var source = SamplePlugins();
+            source.Add(Info("legacy", "Old Synth", "Maker", VstPluginType.VST2, isEffect: false));
+            using var browser = Browser(source);
+            Assert.Equal("uid-serum", Assert.Single(browser.Instruments).Uid);
+            Assert.Equal("VST3i", browser.Instruments[0].Badge);
+            browser.SearchText = "cockos";
+            browser.InstrumentSearch = " xFeR ";
+            Assert.Single(browser.Instruments);
+            Assert.Equal("uid-reaeq", Assert.Single(browser.Plugins).Uid);
+            browser.InstrumentSearch = "missing";
+            Assert.True(browser.NoInstrumentMatch);
+            Assert.False(browser.NoInstruments);
+            source.RemoveAll(p => !p.IsEffect);
+            browser.RefreshPlugins();
+            Assert.True(browser.NoInstruments);
+            Assert.False(browser.NoInstrumentMatch);
+            Assert.Single(browser.Plugins);
+        }
+
+        [Fact]
+        public void FrozenPartsKeepTheSourceEditorAndCannotReplaceTheirWave() {
+            var context = new PartsContextMenuArgs { Part = new OpenUtau.Core.Ustx.UWavePart() };
+            Assert.True(context.CanReplaceAudio);
+            Assert.False(context.IsInstrument);
+            context.Part = new OpenUtau.Core.Ustx.UWavePart { instrument = new OpenUtau.Core.Ustx.UInstrumentClip() };
+            Assert.True(context.IsInstrument);
+            Assert.False(context.CanReplaceAudio);
+            Assert.True(context.IsWavePart);
+        }
+
         static WindowEx Host(Control content) {
             var win = new WindowEx { Width = 400, Height = 600, Content = content };
             win.Show();

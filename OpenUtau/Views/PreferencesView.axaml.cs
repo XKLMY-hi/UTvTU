@@ -109,6 +109,14 @@ namespace OpenUtau.App.Views {
             SettingsSearch.Text = "";
             ShowPage("audio", NavAudio);
         }
+        internal void ShowPlugIns() {
+            SettingsSearch.Text = "";
+            ShowPage("general", NavGeneral);
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => {
+                if (IsVisible && PageGeneral.IsVisible) VstSettingsSection.BringIntoView();
+            }, Avalonia.Threading.DispatcherPriority.Loaded);
+        }
+
         public void ShowShortcuts() {
             SettingsSearch.Text = "";
             ShowPage("shortcuts", NavShortcuts);

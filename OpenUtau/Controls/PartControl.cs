@@ -339,7 +339,15 @@ namespace OpenUtau.App.Controls {
 
         void DrawKindIcon(DrawingContext context, IBrush brush, double x, double y) {
             var pen = new Pen(brush, 1.2, lineCap: PenLineCap.Round);
-            if (part is UWavePart) {
+            if (part is UWavePart { instrument: not null }) {
+                // MIDI is still editable after freezing. Use a keyboard rather than a waveform.
+                context.DrawRectangle(null, pen, new Rect(x, y - 4, 10, 8));
+                for (int i = 1; i <= 2; ++i) {
+                    double key = x + i * 10.0 / 3;
+                    context.DrawLine(pen, new Point(key, y - 4), new Point(key, y + 4));
+                    context.FillRectangle(brush, new Rect(key - 1.1, y - 4, 2.2, 4.5));
+                }
+            } else if (part is UWavePart) {
                 for (int i = 0; i < 5; i++) {
                     double h = i == 2 ? 4 : i % 2 == 0 ? 1.5 : 3;
                     context.DrawLine(pen, new Point(x + i * 2, y - h), new Point(x + i * 2, y + h));

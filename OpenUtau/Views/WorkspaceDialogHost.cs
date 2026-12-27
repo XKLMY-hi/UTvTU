@@ -44,6 +44,7 @@ public sealed class WorkspaceDialogHost : UserControl {
     readonly TextBlock title = new() { FontSize = 16, FontWeight = FontWeight.Medium, TextWrapping = TextWrapping.Wrap,
         VerticalAlignment = VerticalAlignment.Center };
     void ConstrainBody() {
+        if (HasDialogs) card.MaxWidth = Math.Min(stack[^1].Width, Math.Max(100, Bounds.Width - 48));
         card.MaxHeight = Math.Max(100, Bounds.Height - 48);
         if (HasDialogs) stack[^1].Tool.MaxHeight = Math.Max(100, Bounds.Height - 132);
     }
@@ -84,7 +85,7 @@ public sealed class WorkspaceDialogHost : UserControl {
         if (shuttingDown) { tool.Close(); return; }
         if (stack.Exists(s => ReferenceEquals(s.Tool, tool))) return;
         stack.Add((tool, (TopLevel.GetTopLevel(this) as Window)?.FocusManager?.GetFocusedElement(),
-            Math.Min(760, double.IsNaN(tool.Width) ? 460 : tool.Width + 40)));
+            Math.Min(tool is InstrumentDialog ? 1100 : 760, double.IsNaN(tool.Width) ? 460 : tool.Width + 40)));
         tool.RemoveFromHost = Remove;
         Refresh(null);
     }

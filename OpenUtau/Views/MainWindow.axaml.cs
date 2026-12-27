@@ -78,6 +78,7 @@ namespace OpenUtau.App.Views {
 
         private bool shouldOpenPartsContextMenu;
 
+        private readonly ReactiveCommand<UPart, Unit> EditInstrumentCommand;
         private readonly ReactiveCommand<UPart, Unit> PartRenameCommand;
         private readonly ReactiveCommand<UPart, Unit> PartGotoFileCommand;
         private readonly ReactiveCommand<UPart, Unit> PartReplaceAudioCommand;
@@ -166,6 +167,7 @@ namespace OpenUtau.App.Views {
                     new ProgressBarNotification(0, ThemeManager.GetString("autosave.backup")))));
             autosaveTimer.Start();
 
+            EditInstrumentCommand = ReactiveCommand.CreateFromTask<UPart>(part => EditInstrumentAsync(part as UWavePart));
             PartRenameCommand = ReactiveCommand.Create<UPart>(part => RenamePart(part));
             PartGotoFileCommand = ReactiveCommand.Create<UPart>(part => GotoFile(part));
             PartReplaceAudioCommand = ReactiveCommand.Create<UPart>(part => ReplaceAudio(part));
@@ -488,7 +490,29 @@ namespace OpenUtau.App.Views {
             var selection = viewModel.TracksViewModel.SelectedParts;
             var wave = selection.Count == 1 && selection[0] is UWavePart { instrument: not null } part &&
                 project.parts.Contains(part) ? part : null;
-            await new InstrumentDialog(project,wave).ShowDialog(this);
+            await EditInstrumentAsync(wave);
+        }
+
+        private async void AddInstrument(object? sender, RoutedEventArgs e) =>
+            await EditInstrumentAsync(null, (sender as Control)?.DataContext is VstPluginItem item ? item.Uid : null);
+
+        private async Task EditInstrumentAsync(UWavePart? existing, string? uid = null) {
+            var project = DocManager.Inst.Project;
+            if (shellDisposed || ToolDialogHost.HasDialogs || renderTool?.IsRendering == true ||
+                (existing != null && (existing.instrument == null || !project.parts.Contains(existing)))) return;
+            FinishPartEdit();
+            pianoRoll?.CancelActiveInput();
+            ++pianoRollOpenGeneration;
+            try {
+                await new InstrumentDialog(project, existing, uid, Math.Max(0, DocManager.Inst.playPosTick)).ShowDialog(this);
+            } catch (Exception error) {
+                if (!shellDisposed) await MessageBox.ShowError(this, error);
+            }
+        }
+
+        private void OnInstrumentSettings(object? sender, RoutedEventArgs e) {
+            ShowPreferences();
+            if (PreferencesHost.IsVisible) PreferencesHost.ShowPlugIns();
         }
 
         async void OnMenuUtvConvert(object sender, RoutedEventArgs args) {
@@ -1314,8 +1338,9 @@ namespace OpenUtau.App.Views {
             ShowLibraryPage(SamplesPanel, SamplesTab);
         }
 
-        /// <summary>素材库页签：MIDI（占位）。</summary>
         private void OnShowMidi(object? sender, RoutedEventArgs e) {
+            viewModel.PluginBrowser.RefreshPlugins();
+            viewModel.PluginBrowser.EnsureFirstScan();
             ShowLibraryPage(MidiPanel, MidiTab);
         }
 
@@ -2062,6 +2087,7 @@ namespace OpenUtau.App.Views {
                             PartGotoFileCommand = PartGotoFileCommand,
                             PartReplaceAudioCommand = PartReplaceAudioCommand,
                             PartAddAudioCommand = PartAddAudioCommand,
+                            EditInstrumentCommand = EditInstrumentCommand,
                             PartRenameCommand = PartRenameCommand,
                             PartTranscribeCommand = PartTranscribeCommand,
                             PartMergeCommand = PartMergeCommand,
@@ -2153,10 +2179,13 @@ namespace OpenUtau.App.Views {
 
         public async void PartsCanvasDoubleTapped(object sender, TappedEventArgs args) {
             if (ArrangeSplit.Classes.Contains("selected")) return;
-            if (sender is Canvas canvas && canvas.InputHitTest(args.GetPosition(canvas)) is
-                PartControl { part: UVoicePart part }) {
-                int tick = viewModel.TracksViewModel.PointToTick(args.GetPosition(canvas));
-                await OpenPianoRollPartAsync(part, tick);
+            if (sender is not Canvas canvas || canvas.InputHitTest(args.GetPosition(canvas)) is not PartControl hit) return;
+            if (hit.part is UVoicePart part) {
+                args.Handled = true;
+                await OpenPianoRollPartAsync(part, viewModel.TracksViewModel.PointToTick(args.GetPosition(canvas)));
+            } else if (hit.part is UWavePart { instrument: not null } wave) {
+                args.Handled = true;
+                await EditInstrumentAsync(wave);
             }
         }
 

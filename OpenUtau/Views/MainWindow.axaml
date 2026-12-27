@@ -299,7 +299,14 @@
                         <TextBlock Text="{DynamicResource tracks.panel.title}" FontSize="{DynamicResource Md3TypeLabelSmall}" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource md3.on-surface-variant}"/>
                         <TextBlock Text="{Binding TracksViewModel.Tracks.Count}" FontSize="10" FontFamily="{DynamicResource PlusFontFamilyMono}" Foreground="{DynamicResource md3.primary}" VerticalAlignment="Center"/>
                       </StackPanel>
-                      <Button Grid.Column="1" Classes="panelToggle" Width="24" Height="24" MinHeight="24" Click="OnAddTrack" AutomationProperties.Name="{DynamicResource command.track.add}" ToolTip.Tip="{DynamicResource command.track.add}">
+                      <Button Grid.Column="1" Classes="panelToggle" Width="24" Height="24" MinHeight="24" AutomationProperties.Name="{DynamicResource command.track.add}" ToolTip.Tip="{DynamicResource command.track.add}">
+                        <Button.Flyout>
+                          <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                            <MenuItem Header="{DynamicResource studio.track.vocal}" Click="OnAddTrack"/>
+                            <MenuItem Header="{DynamicResource studio.track.instrument}" Click="AddInstrument"/>
+                            <MenuItem Header="{DynamicResource studio.track.audio}" Click="OnMenuImportAudio"/>
+                          </MenuFlyout>
+                        </Button.Flyout>
                         <c:DawIcon Data="{StaticResource icon-plus}" Width="12" Height="12" Fill="{Binding $parent[Button].Foreground}"/>
                       </Button>
                       <Button Grid.Column="2" Classes="panelToggle" Click="OnCollapseTracksPanel" AutomationProperties.Name="{DynamicResource panel.collapse.tracks}" ToolTip.Tip="{DynamicResource panel.collapse.tracks}">
@@ -358,7 +365,8 @@
                       <ContextMenu Name="PartsContextMenu" Opening="PartsContextMenuOpening" Closing="PartsContextMenuClosing">
                         <MenuItem Header="{DynamicResource context.part.delete}" Command="{Binding PartDeleteCommand}" CommandParameter="{Binding Part}"/>
                         <MenuItem Header="{DynamicResource context.part.gotofile}" IsVisible="{Binding IsWavePart}" Command="{Binding PartGotoFileCommand}" CommandParameter="{Binding Part}"/>
-                        <MenuItem Header="{DynamicResource context.part.replaceaudio}" IsVisible="{Binding IsWavePart}" Command="{Binding PartReplaceAudioCommand}" CommandParameter="{Binding Part}"/>
+                        <MenuItem Header="{DynamicResource studio.instrument.edit}" IsVisible="{Binding IsInstrument}" Command="{Binding EditInstrumentCommand}" CommandParameter="{Binding Part}"/>
+                        <MenuItem Header="{DynamicResource context.part.replaceaudio}" IsVisible="{Binding CanReplaceAudio}" Command="{Binding PartReplaceAudioCommand}" CommandParameter="{Binding Part}"/>
                         <MenuItem Header="{DynamicResource context.part.addaudioafter}" Command="{Binding PartAddAudioCommand}" CommandParameter="{Binding Part}"/>
                         <MenuItem Header="{DynamicResource context.part.transcribe}" IsVisible="{Binding IsWavePart}" Command="{Binding PartTranscribeCommand}" CommandParameter="{Binding Part}"/>
                         <MenuItem Header="{DynamicResource context.part.rename}" IsVisible="{Binding IsVoicePart}" Command="{Binding PartRenameCommand}" CommandParameter="{Binding Part}"/>
@@ -521,21 +529,49 @@
                             </ScrollViewer>
                           </Grid>
                         </Grid>
-                        <!-- MIDI（占位：本页尚未实现） -->
-                        <Grid x:Name="MidiPanel" IsVisible="False">
-                          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                            <Border Classes="libraryEmpty">
-                              <StackPanel Spacing="10">
-                                <Grid Width="32" Height="32" HorizontalAlignment="Left">
-                                  <Border CornerRadius="8" Width="32" Height="32" Background="{DynamicResource Next.StudioKey}" HorizontalAlignment="Stretch" IsHitTestVisible="False"/>
-                                  <c:DawIcon Data="{StaticResource icon-music}" Width="16" Height="16" Fill="{DynamicResource Next.StudioMuted}" HorizontalAlignment="Center" Margin="0" VerticalAlignment="Center"/>
-                                </Grid>
-                                <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioText}" Text="{DynamicResource sidebar.library.empty}" FontWeight="SemiBold"/>
-                                <TextBlock Text="{DynamicResource frontend.library.hint}" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource Next.StudioMuted}"/>
-                                <Button Classes="libraryAction" Content="{DynamicResource menu.file.importtracks}" Click="OnMenuImportTracks" HorizontalAlignment="Stretch"/>
-                              </StackPanel>
-                            </Border>
+                        <Grid x:Name="MidiPanel" IsVisible="False" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8"
+                              DataContext="{Binding PluginBrowser}">
+                          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                            <TextBox Classes="studioSearch" Height="36" Padding="10,0" VerticalContentAlignment="Center"
+                                     Text="{Binding InstrumentSearch, Mode=TwoWay}" PlaceholderText="{DynamicResource studio.instrument.search}"/>
+                            <Button Grid.Column="1" Classes="libraryAction" Width="36" Height="36" IsEnabled="{Binding !IsScanning}"
+                                    AutomationProperties.Name="{DynamicResource prefs.vst.rescan}" ToolTip.Tip="{DynamicResource prefs.vst.rescan}" Click="OnRescanVstFromLibrary">
+                              <c:DawIcon Data="{StaticResource icon-refresh-cw}" Width="14" Height="14" Fill="{Binding $parent[Button].Foreground}"/>
+                            </Button>
+                          </Grid>
+                          <Grid Grid.Row="1">
+                            <TextBlock Text="{DynamicResource studio.instrument.hint}" IsVisible="{Binding !IsScanning}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioMuted}"/>
+                            <TextBlock Text="{DynamicResource sidebar.effects.scanning}" IsVisible="{Binding IsScanning}" FontSize="12" Foreground="{DynamicResource Next.StudioMuted}"/>
+                          </Grid>
+                          <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                            <StackPanel Spacing="6" IsEnabled="{Binding !IsScanning}">
+                              <Border IsVisible="{Binding NoInstruments}" Classes="libraryEmpty">
+                                <StackPanel Spacing="8">
+                                  <TextBlock Text="{DynamicResource studio.instrument.none}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource Next.StudioText}"/>
+                                  <TextBlock Text="{DynamicResource studio.instrument.setup}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Next.StudioMuted}"/>
+                                  <Button Classes="libraryAction" Content="{DynamicResource studio.instrument.paths}" HorizontalAlignment="Stretch" Click="OnInstrumentSettings"/>
+                                </StackPanel>
+                              </Border>
+                              <TextBlock Text="{DynamicResource sidebar.effects.nomatch}" IsVisible="{Binding NoInstrumentMatch}" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioMuted}"/>
+                              <ItemsControl ItemsSource="{Binding Instruments}">
+                                <ItemsControl.ItemTemplate>
+                                  <DataTemplate>
+                                    <Button Classes="libraryAction" Margin="0,0,0,5" Height="54" Padding="10,6" HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Stretch" Click="AddInstrument" ToolTip.Tip="{Binding Path}" AutomationProperties.Name="{Binding Name}">
+                                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                                        <StackPanel Spacing="2" VerticalAlignment="Center">
+                                          <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" Foreground="{Binding $parent[Button].Foreground}"/>
+                                          <TextBlock Text="{Binding Vendor}" IsVisible="{Binding HasVendor}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Next.StudioMuted}" FontSize="11"/>
+                                        </StackPanel>
+                                        <c:DawIcon Grid.Column="1" Data="{StaticResource icon-plus}" Width="14" Height="14" Fill="{Binding $parent[Button].Foreground}"/>
+                                      </Grid>
+                                    </Button>
+                                  </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                              </ItemsControl>
+                            </StackPanel>
                           </ScrollViewer>
+                          <Button Grid.Row="3" Classes="libraryAction" Content="{DynamicResource menu.file.importtracks}" Click="OnMenuImportTracks" HorizontalAlignment="Stretch"/>
                         </Grid>
                         <!-- 效果器（W4 / 决策 B6：插件浏览器 = 扫描结果 + 搜索 + 拖入效果链面板
                    + 插件扫描路径管理（与「偏好设置 → VST」共用同一份 Preferences 字段，即时同步）） -->

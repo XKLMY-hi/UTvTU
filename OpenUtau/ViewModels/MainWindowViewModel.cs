@@ -24,6 +24,9 @@ namespace OpenUtau.App.ViewModels {
         public UPart? Part { get; set; }
         public bool IsVoicePart => Part is UVoicePart;
         public bool IsWavePart => Part is UWavePart;
+        public bool IsInstrument => Part is UWavePart { instrument: not null };
+        public bool CanReplaceAudio => Part is UWavePart { instrument: null };
+        public ReactiveCommand<UPart, Unit>? EditInstrumentCommand { get; set; }
         public ReactiveCommand<UPart, Unit>? PartDeleteCommand { get; set; }
         public ReactiveCommand<UPart, Unit>? PartRenameCommand { get; set; }
         public ReactiveCommand<UPart, Unit>? PartGotoFileCommand { get; set; }
@@ -796,9 +799,9 @@ namespace OpenUtau.App.ViewModels {
     }
 
     /// <summary>
-    /// 素材库「效果器」页签 VM（W4 / B6）。
+    /// 资源库内的乐器和效果器共用一次扫描和路径配置，独立过滤。
     ///
-    /// 数据源：<c>VstPluginManager</c> 的扫描结果（只读投影，不触发扫描；只列**效果器**——乐器进不了效果链）。
+    /// 数据源：<c>VstPluginManager</c> 的扫描结果（只读投影，不触发扫描，乐器不得拖入效果链）。
     /// 「重新扫描」把 <c>ScanPlugins()</c> 放后台线程，结果回 UI 线程再动集合
     /// （本轮 W3 刚踩过"非 UI 线程改绑定集合 → Dispatcher.VerifyAccess"）。
     /// 扫描路径与「偏好设置 → VST」**共用 <c>Preferences.Default.VstScanPaths</c>**，不新增平行存储；
@@ -809,6 +812,11 @@ namespace OpenUtau.App.ViewModels {
         readonly Action rescanAction;
         readonly IDisposable notificationSubscription;
         readonly List<VstPluginItem> allPlugins = new();
+        readonly List<VstPluginItem> allInstruments = new();
+        public ObservableCollection<VstPluginItem> Instruments { get; } = new();
+        [Reactive] public string InstrumentSearch { get; set; } = string.Empty;
+        [Reactive] public bool NoInstruments { get; private set; }
+        [Reactive] public bool NoInstrumentMatch { get; private set; }
         bool disposed;
 
         /// <summary>按搜索过滤后的列表（页面绑它）。</summary>
@@ -844,6 +852,7 @@ namespace OpenUtau.App.ViewModels {
             SyncScanPaths();
             RefreshPlugins();
             this.WhenAnyValue(vm => vm.SearchText).Subscribe(_ => ApplyFilter());
+            this.WhenAnyValue(vm => vm.InstrumentSearch).Subscribe(_ => FilterInstruments());
             this.WhenAnyValue(vm => vm.IsScanning).Subscribe(_ => UpdateFlags());
             notificationSubscription = MessageBus.Current.Listen<VstLibraryChangedNotification>()
                 .Subscribe(_ => OnLibraryChanged());
@@ -857,23 +866,39 @@ namespace OpenUtau.App.ViewModels {
         /// 页签展开时调用，保证列表是新的。
         /// </summary>
         public void RefreshPlugins() {
-            allPlugins.Clear();
             try {
-                allPlugins.AddRange(pluginSource()
-                    .Where(info => info.IsEffect)      // 乐器不进效果链
-                    .Select(info => new VstPluginItem {
+                // Materialize before replacing the last valid snapshot. A concurrent scan may fail.
+                var items = pluginSource()
+                    .Where(info => info.IsEffect || info.PluginType == VstPluginType.VST3)
+                    .OrderBy(info => info.PluginName, StringComparer.OrdinalIgnoreCase)
+                    .Select(info => (info.IsEffect, Item: new VstPluginItem {
                         Uid = info.PluginUid,
                         Name = string.IsNullOrEmpty(info.PluginName) ? info.PluginUid : info.PluginName,
                         Vendor = info.Vendor,
                         Path = info.PluginPath,
                         Badge = BadgeFor(info.PluginType, info.IsEffect),
-                    })
-                    .OrderBy(item => item.Name, StringComparer.OrdinalIgnoreCase));
+                    })).ToArray();
+                allPlugins.Clear();
+                allInstruments.Clear();
+                foreach (var (isEffect, item) in items) {
+                    (isEffect ? allPlugins : allInstruments).Add(item);
+                }
             } catch (Exception e) {
                 // 扫描在后台跑时注册表字典可能正在变更（预存在行为）；这里不让 UI 崩
                 Log.Error(e, "Failed to enumerate VST plugins.");
             }
             ApplyFilter();
+            FilterInstruments();
+        }
+
+        void FilterInstruments() {
+            string query = InstrumentSearch?.Trim() ?? string.Empty;
+            Instruments.Clear();
+            foreach (var instrument in allInstruments) {
+                if (Matches(instrument, query)) Instruments.Add(instrument);
+            }
+            NoInstruments = allInstruments.Count == 0;
+            NoInstrumentMatch = !NoInstruments && Instruments.Count == 0;
         }
 
         /// <summary>类型徽标（与链面板 <c>VstPluginSlot.PluginTypeDisplay</c> 同口径）。</summary>
@@ -952,7 +977,7 @@ namespace OpenUtau.App.ViewModels {
                 SyncScanPaths();
                 VstLibraryChangedNotification.Publish(VstLibraryChangedNotification.SourceLibrary);
             }
-            if (allPlugins.Count == 0) {
+            if (allPlugins.Count == 0 && allInstruments.Count == 0) {
                 return RescanInBackgroundAsync();
             }
             return null;
