@@ -41,6 +41,14 @@
 
 **编曲播放和导出继续使用可编辑的冻结音频。** 在其他任务并发运行时，跨进程命令存在长时间等待的风险。独立测试没有打开声卡，不能据此推算键盘到扬声器的延迟、插件数量上限或承诺实时播放。详见[乐器工作方式](VST-INSTRUMENTS.md#实时轨道接入的约束)。
 
+## 插件发现与发行构建
+
+用注册表的 `BuildIndex` 单独检查本机 Windows 标准 VST3 目录，保留结果后立即复查相同目录。首轮检查 31 项、登记 28 个插件，用时 23.70 秒。第二轮复用 31 项，无需启动探针，用时 8.05 毫秒。该时间只覆盖目录检查。耗时最长的首次发现已经放到工作区打开后执行。
+
+- 真实工厂信息将 Vital、Kontakt 8 识别为乐器，将 Guitar Rig 7、Fresh Air、Heatwave 识别为效果器。另一个单文件模块没有返回可用元数据，两次都进入未识别列表。一次单独探测 Kontakt 8 用了 7.5 秒。
+- 用 Release 的 `OpenUtau.exe --instrument-worker` 驱动 Vital。第一次冻结单音，第二次传回保存的插件状态。两次 WAV 都是 44.1 kHz 双声道浮点数据，每声道 110,250 个有限样本，峰值均约为 0.35764。
+- `VstStartupScanTests` 覆盖超过 100 MiB 的单文件、旧缓存迁移、故障重试、输出限长和取消。`StudioHomeTests` 检查扫描期间能否进入编辑。`InstrumentPanelTests` 检查结果到达时的音符及音色保留。`RenderWindowWorkflowTests` 验证导出时对未识别效果器的提示和旁通操作。
+
 ## 复测方法
 
 按[构建说明](BUILDING.md)编译测试工程。按[歌声测试](UTVOCAL-ENGINES.md#验证)配置本机可信的 2.1 运行时和声线，按[乐器测试](VST-INSTRUMENTS.md#验证方式)指定本机插件路径和 UID。CPU 测试指定 `UTVOCAL_DEVICE=cpu`。缺少必要环境时真实模型或插件用例会标记跳过，请核对测试结果。
