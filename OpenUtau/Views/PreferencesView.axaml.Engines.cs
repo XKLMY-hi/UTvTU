@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
@@ -135,17 +136,19 @@ namespace OpenUtau.App.Views {
             NoPlugins.IsVisible = items.Length == 0;
             KnownPlugins.IsVisible = items.Length > 0;
             KnownPlugins.ItemsSource = items;
-            ShowScanIssues(VstPluginRegistry.Inst.UnavailableVst3, VstPluginRegistry.ProbeAvailable);
+            ShowScanIssues(VstPluginRegistry.Inst.ScanIssues, VstPluginRegistry.ProbeAvailable);
         }
 
-        internal void ShowScanIssues(System.Collections.Generic.IReadOnlyList<string> files, bool probeAvailable) {
-            PluginIssues.IsVisible = files.Count > 0 || !probeAvailable;
+        internal sealed record ScanIssueRow(string Name, string Path, string Detail);
+
+        internal void ShowScanIssues(IReadOnlyDictionary<string, Vst3ScanIssue> issues, bool probeAvailable) {
+            PluginIssues.IsVisible = issues.Count > 0 || !probeAvailable;
             IssueSummary.Text = probeAvailable
-                ? string.Format(ThemeManager.GetString("prefs.next.probeFailed"), files.Count)
+                ? string.Format(ThemeManager.GetString("prefs.next.probeFailed"), issues.Count)
                 : ThemeManager.GetString("prefs.next.probeMissing");
-            IssueFiles.ItemsSource = files.Select(path => new VstPluginItem {
-                Name = Path.GetFileName(path), Path = path,
-            }).ToArray();
+            IssueFiles.ItemsSource = probeAvailable ? issues.Select(item => new ScanIssueRow(
+                Path.GetFileName(item.Key), item.Key, ThemeManager.GetString("prefs.next.probe." + item.Value)))
+                .ToArray() : Array.Empty<ScanIssueRow>();
         }
 
         async void OnBrowseVstPath(object? sender, RoutedEventArgs e) {

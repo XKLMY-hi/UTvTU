@@ -43,7 +43,7 @@ namespace OpenUtau.Core.Vst {
         // Drain both pipes before waiting for exit. A full pipe must not turn a
         // multi-class factory or a noisy plug-in into a false timeout.
         internal static async Task<string?> ReadBoundedAsync(TextReader source, CancellationToken token) {
-            const int limit = 65536;
+            const int limit = VstProbeProtocol.MetadataLimit;
             var text = new StringBuilder();
             var chunk = new char[2048];
             bool overflow = false;
@@ -55,7 +55,29 @@ namespace OpenUtau.Core.Vst {
             }
         }
 
-        static string? Run(string path, bool vst3, CancellationToken token) {
+        // Only known codes cross the process boundary. Raw DLL output can contain
+        // private paths, localized error messages or unrelated console text.
+        internal static Vst3ScanIssue IdentifyFailure(string? output) {
+            if (!string.IsNullOrWhiteSpace(output)) {
+                try {
+                    using var reply = JsonDocument.Parse(output);
+                    if (reply.RootElement.ValueKind == JsonValueKind.Object &&
+                        reply.RootElement.TryGetProperty("error", out var error) && error.ValueKind == JsonValueKind.String) {
+                        return error.GetString() switch {
+                            "vst_probe failed" => Vst3ScanIssue.ModuleLoad,
+                            "vst_bridge.dll not found" or "no vst_probe export" => Vst3ScanIssue.Bridge,
+                            "file not found" => Vst3ScanIssue.FileAccess,
+                            "metadata too large" => Vst3ScanIssue.TooLarge,
+                            _ => Vst3ScanIssue.Interrupted,
+                        };
+                    }
+                } catch (JsonException) { }
+            }
+            return Vst3ScanIssue.Interrupted;
+        }
+
+        static string? Run(string path, bool vst3, CancellationToken token, out Vst3ScanIssue issue) {
+            issue = Vst3ScanIssue.Interrupted;
             token.ThrowIfCancellationRequested();
             if (!OS.IsWindows()) return null;
             var exe = GetExePath();
@@ -69,7 +91,10 @@ namespace OpenUtau.Core.Vst {
                     RedirectStandardOutput = true, RedirectStandardError = true,
                 },
             };
-            if (vst3) process.StartInfo.ArgumentList.Add("--vst3");
+            if (vst3) {
+                process.StartInfo.StandardOutputEncoding = Encoding.UTF8;
+                process.StartInfo.ArgumentList.Add("--vst3");
+            }
             process.StartInfo.ArgumentList.Add(path);
             // Some large VST3 samplers take several seconds just to return factory metadata.
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -81,9 +106,22 @@ namespace OpenUtau.Core.Vst {
                 Task.WhenAll(stdout, stderr, process.WaitForExitAsync(deadline.Token))
                     .WaitAsync(deadline.Token).GetAwaiter().GetResult();
                 string? result = stdout.GetAwaiter().GetResult();
-                if (result == null) Log.Warning("[VstProbe] Oversized metadata from {Plugin}", path);
-                return process.ExitCode == 0 && !string.IsNullOrWhiteSpace(result) ? result : null;
+                if (result == null) {
+                    issue = Vst3ScanIssue.TooLarge;
+                    Log.Warning("[VstProbe] Oversized metadata from {Plugin}", path);
+                    return null;
+                }
+                if (process.ExitCode != 0 || string.IsNullOrWhiteSpace(result)) {
+                    if (vst3) {
+                        issue = IdentifyFailure(result);
+                        Log.Warning("[VstProbe] {Plugin} returned {Issue} (exit {Code})", path, issue, process.ExitCode);
+                    }
+                    return null;
+                }
+                issue = Vst3ScanIssue.Metadata;
+                return result;
             } catch (OperationCanceledException) when (!token.IsCancellationRequested) {
+                issue = Vst3ScanIssue.Timeout;
                 Log.Warning("[VstProbe] Timed out probing {Plugin}", path);
                 return null;
             } finally {
@@ -100,7 +138,7 @@ namespace OpenUtau.Core.Vst {
 
         public static VstPluginEntry? ProbeVst2(string dllPath, CancellationToken token = default) {
             try {
-                var stdout = Run(dllPath, false, token);
+                var stdout = Run(dllPath, false, token, out _);
                 if (stdout == null) return null;
                 using var doc = JsonDocument.Parse(stdout);
                 var root = doc.RootElement;
@@ -131,9 +169,13 @@ namespace OpenUtau.Core.Vst {
         /// (same format as the old in-process probe), or null on failure —
         /// a crashing plugin DLL only kills the subprocess, not OpenUTAU.
         /// </summary>
-        public static string? ProbeVst3(string dllPath, CancellationToken token = default) {
+        public static string? ProbeVst3(string dllPath, CancellationToken token = default) =>
+            ProbeVst3(dllPath, token, out _);
+
+        internal static string? ProbeVst3(string dllPath, CancellationToken token, out Vst3ScanIssue issue) {
+            issue = Vst3ScanIssue.Interrupted;
             try {
-                var stdout = Run(dllPath, true, token);
+                var stdout = Run(dllPath, true, token, out issue);
                 if (stdout == null) return null;
                 using var doc = JsonDocument.Parse(stdout);
                 if (doc.RootElement.TryGetProperty("error", out _)) return null;

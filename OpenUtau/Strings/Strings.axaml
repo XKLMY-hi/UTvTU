@@ -2006,4 +2006,11 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="prefs.next.probeMissing">The VST probe is missing. Restore vst_probe.exe in the application folder and rescan.</system:String>
   <system:String x:Key="render.validation.vstChecking">Checking a VST effect used on “{0}”. Other tracks can still be exported.</system:String>
   <system:String x:Key="render.validation.vstMissing">A VST effect on “{0}” is unavailable. Rescan in preferences, bypass it or export without VST effects.</system:String>
+  <system:String x:Key="prefs.next.probe.Metadata">No usable VST3 classes were found. Check the plug-in package and scan again.</system:String>
+  <system:String x:Key="prefs.next.probe.ModuleLoad">Could not load the plug-in. Check its Windows x64 installation and dependencies.</system:String>
+  <system:String x:Key="prefs.next.probe.Timeout">The plug-in did not respond within 15 seconds. Complete its first-time setup and scan again.</system:String>
+  <system:String x:Key="prefs.next.probe.Interrupted">The scanner stopped before it returned a result. Check the plug-in and try again.</system:String>
+  <system:String x:Key="prefs.next.probe.Bridge">The VST bridge is unavailable. Restore the matching vst_bridge.dll and scan again.</system:String>
+  <system:String x:Key="prefs.next.probe.FileAccess">Cannot read this file. Check its location and access permissions.</system:String>
+  <system:String x:Key="prefs.next.probe.TooLarge">The plug-in list exceeds the scanner’s 64 KiB limit.</system:String>
 </ResourceDictionary>

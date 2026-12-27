@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.IO;
 using System.Threading;
@@ -113,21 +114,44 @@ public sealed class NextSettingsTests {
     [AvaloniaFact]
     public void PluginDiagnosticsKeepFileNamesSeparateFromAProbeInstallationProblem() {
         var view = new PreferencesView();
+        var window = new Window { Width = 800, Height = 480, Content = view };
         try {
-            view.ShowScanIssues([Path.Combine("Synth", "Keys.vst3")], true);
+            window.Show();
+            view.ShowPlugIns();
+            Settle(window);
+            string path = Path.Combine("Synth", "Keys.vst3");
+            var issues = new Dictionary<string, Vst3ScanIssue> { [path] = Vst3ScanIssue.ModuleLoad };
+            view.ShowScanIssues(issues, true);
             var area = view.FindControl<StackPanel>("PluginIssues")!;
             var message = view.FindControl<TextBlock>("IssueSummary")!;
             Assert.True(area.IsVisible);
             Assert.Contains("1", message.Text);
             var files = view.FindControl<ItemsControl>("IssueFiles")!;
-            Assert.Equal("Keys.vst3", Assert.IsType<VstPluginItem>(Assert.Single(files.Items.Cast<object>())).Name);
-            view.ShowScanIssues([], false);
+            var details = new HashSet<string>();
+            foreach (var reason in Enum.GetValues<Vst3ScanIssue>()) {
+                issues[path] = reason;
+                view.ShowScanIssues(issues, true);
+                var file = Assert.IsType<PreferencesView.ScanIssueRow>(Assert.Single(files.Items.Cast<object>()));
+                Assert.Equal("Keys.vst3", file.Name);
+                Assert.Equal(path, file.Path);
+                Assert.False(string.IsNullOrWhiteSpace(file.Detail));
+                Assert.DoesNotContain("prefs.next.", file.Detail);
+                Assert.True(details.Add(file.Detail));
+            }
+            Settle(window);
+            var labels = files.GetVisualDescendants().OfType<TextBlock>()
+                .Where(label => label.IsEffectivelyVisible && label.Bounds.Width > 0 && label.Bounds.Height > 0)
+                .Select(label => label.Text).ToArray();
+            Assert.Contains("Keys.vst3", labels);
+            Assert.Contains(ThemeManager.GetString("prefs.next.probe.TooLarge"), labels);
+            view.ShowScanIssues(issues, false);
             Assert.True(area.IsVisible);
             Assert.Contains("vst_probe.exe", message.Text);
             Assert.Empty(files.Items.Cast<object>());
-            view.ShowScanIssues([], true);
+            issues.Clear();
+            view.ShowScanIssues(issues, true);
             Assert.False(area.IsVisible);
-        } finally { view.ReleaseSession(); }
+        } finally { window.Close(); view.ReleaseSession(); }
     }
 
     [AvaloniaFact]

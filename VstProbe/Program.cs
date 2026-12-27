@@ -1,8 +1,8 @@
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Text;
 using System.Text.Json;
+using OpenUtau.Core.Vst;
 
 static class Program {
     const int effFlagsIsSynth = 1 << 4;
@@ -87,13 +87,15 @@ static class Program {
             if (addr == 0) { Console.WriteLine("""{"error":"no vst_probe export"}"""); return 1; }
 
             var fn = Marshal.GetDelegateForFunctionPointer<VstProbeFn>(addr);
-            byte[] buf = new byte[8192];
+            byte[] buf = VstProbeProtocol.CreateBuffer();
             int r = fn(path, buf, buf.Length);
             if (r != 0) { Console.WriteLine("""{"error":"vst_probe failed"}"""); return 1; }
 
-            int len = 0;
-            while (len < buf.Length && buf[len] != 0) len++;
-            Console.WriteLine(Encoding.UTF8.GetString(buf, 0, len));
+            // Keep native UTF-8 names even on a machine with a different console code page.
+            if (!VstProbeProtocol.TryWriteMetadata(buf, Console.OpenStandardOutput())) {
+                Console.WriteLine("""{"error":"metadata too large"}""");
+                return 1;
+            }
             return 0;
         } catch (Exception ex) {
             Console.WriteLine(JsonSerializer.Serialize(new { error = ex.Message }));

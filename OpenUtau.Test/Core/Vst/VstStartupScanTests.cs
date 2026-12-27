@@ -154,8 +154,79 @@ public sealed class VstStartupScanTests : IDisposable {
         Assert.Equal("Keys", Assert.Single(restored.Entries.Values).Name);
     }
 
+    [Theory]
+    [InlineData("""{"error":"vst_probe failed"}""", Vst3ScanIssue.ModuleLoad)]
+    [InlineData("""{"error":"no vst_probe export"}""", Vst3ScanIssue.Bridge)]
+    [InlineData("""{"error":"vst_bridge.dll not found"}""", Vst3ScanIssue.Bridge)]
+    [InlineData("""{"error":"file not found"}""", Vst3ScanIssue.FileAccess)]
+    [InlineData("""{"error":"metadata too large"}""", Vst3ScanIssue.TooLarge)]
+    [InlineData("""{"error":"private plugin output"}""", Vst3ScanIssue.Interrupted)]
+    [InlineData("partial JSON", Vst3ScanIssue.Interrupted)]
+    [InlineData(null, Vst3ScanIssue.Interrupted)]
+    public void FailureDetailsUseOnlyRecognizedCodes(string? reply, Vst3ScanIssue issue) =>
+        Assert.Equal(issue, VstProbeProcess.IdentifyFailure(reply));
+
+    [Fact]
+    public void FailedModuleLoadSurvivesCachedStartupAndLegacyFailuresStayIsolated() {
+        if (!OperatingSystem.IsWindows()) return;
+        string path = Path.Combine(root.FullName, "测试音源.vst3");
+        File.WriteAllText(path, "invalid VST3");
+        var first = Scan();
+        Assert.Equal(Vst3ScanIssue.ModuleLoad, first.Issues[path]);
+        var warm = Scan(first);
+        Assert.Equal(0, warm.Inspected);
+        Assert.Equal(Vst3ScanIssue.ModuleLoad, warm.Issues[path]);
+        string code = first.Stamps[path];
+        first.Stamps[path] = code[..code.LastIndexOf('|')];
+        var legacy = Scan(first);
+        Assert.Equal(0, legacy.Inspected);
+        Assert.Equal(Vst3ScanIssue.Metadata, legacy.Issues[path]);
+        first.Stamps[path] += "|Timeout";
+        var slow = Scan(first);
+        Assert.Equal(0, slow.Inspected);
+        Assert.Equal(Vst3ScanIssue.Timeout, slow.Issues[path]);
+        File.AppendAllText(path, " changed");
+        Assert.Equal(1, Scan(slow).Inspected);
+    }
+
+    [Fact]
+    public async Task MultiClassMetadataPreservesTheLastInstrumentAndUnicodeNames() {
+        string path = Path.Combine(root.FullName, "Collection.vst3");
+        File.WriteAllText(path, "factory");
+        var data = System.Text.Json.JsonSerializer.Serialize(new {
+            classes = Enumerable.Range(0, 160).Select(i => new {
+                category = "Audio Module Class", cid = i.ToString("X32"), name = "乐器 " + i,
+                subs = new[] { "Instrument" },
+            }),
+        }, new System.Text.Json.JsonSerializerOptions {
+            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.Create(System.Text.Unicode.UnicodeRanges.All)
+        });
+        Assert.Contains("乐器", data);
+        Assert.InRange(data.Length, 8193, 65536);
+        var buffer = VstProbeProtocol.CreateBuffer();
+        System.Text.Encoding.UTF8.GetBytes(data).CopyTo(buffer, 0);
+        using var pipe = new MemoryStream();
+        Assert.True(VstProbeProtocol.TryWriteMetadata(buffer, pipe));
+        pipe.Position = 0;
+        using var input = new StreamReader(pipe);
+        var reply = await VstProbeProcess.ReadBoundedAsync(input, default);
+        var result = VstPluginRegistry.BuildIndex([root.FullName], [], new Dictionary<string,string>(),
+            default, probeVst3: _ => reply);
+        Assert.Empty(result.Issues);
+        Assert.Equal(160, result.Entries.Count);
+        Assert.Equal("乐器 159", result.Entries[$"vst3:{159:x32}"].Name);
+    }
+
     [Fact]
     public async Task ProbeDrainsPipesButNeverAcceptsOversizedResults() {
+        var native = VstProbeProtocol.CreateBuffer();
+        Array.Fill(native, (byte)'a', 0, 65536);
+        using var pipe = new MemoryStream();
+        Assert.True(VstProbeProtocol.TryWriteMetadata(native, pipe));
+        Assert.Equal(65536L, pipe.Length);
+        native[65536] = (byte)'x'; // An overlong reply ends in the sentinel byte.
+        Assert.False(VstProbeProtocol.TryWriteMetadata(native, pipe));
+        Assert.Equal(65536L, pipe.Length);
         string large = new string('a', 65536);
         using var good = new StringReader(large);
         Assert.Equal(large, await VstProbeProcess.ReadBoundedAsync(good, default));

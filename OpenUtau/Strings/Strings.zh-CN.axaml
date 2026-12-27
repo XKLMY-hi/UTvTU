@@ -2134,4 +2134,11 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="prefs.next.probeMissing">未找到 VST 探针。请在程序目录恢复 vst_probe.exe 后重新扫描。</system:String>
   <system:String x:Key="render.validation.vstChecking">正在检测「{0}」使用的 VST 效果器，其他轨道仍可导出。</system:String>
   <system:String x:Key="render.validation.vstMissing">「{0}」有无法使用的 VST 效果器。可在偏好设置重新扫描，旁通该效果器或取消导出 VST 效果。</system:String>
+  <system:String x:Key="prefs.next.probe.Metadata">没有读到可用的 VST3 插件信息。请检查安装包是否完整，再重新扫描。</system:String>
+  <system:String x:Key="prefs.next.probe.ModuleLoad">无法加载插件。请检查 Windows x64 版插件及其依赖是否安装完整。</system:String>
+  <system:String x:Key="prefs.next.probe.Timeout">插件在 15 秒内没有响应。请先完成插件的首次设置，再重新扫描。</system:String>
+  <system:String x:Key="prefs.next.probe.Interrupted">检测进程未返回结果就已停止。请检查插件后重试。</system:String>
+  <system:String x:Key="prefs.next.probe.Bridge">VST 桥接组件不可用。请恢复与程序版本匹配的 vst_bridge.dll 后重新扫描。</system:String>
+  <system:String x:Key="prefs.next.probe.FileAccess">无法读取文件。请检查路径和访问权限。</system:String>
+  <system:String x:Key="prefs.next.probe.TooLarge">插件返回的清单超出 64 KiB 检测上限。</system:String>
 </ResourceDictionary>

@@ -10,13 +10,18 @@ using Serilog;
 
 namespace OpenUtau.Core.Vst;
 
+public enum Vst3ScanIssue { Metadata, ModuleLoad, Timeout, Interrupted, Bridge, FileAccess, TooLarge }
+
 public partial class VstPluginRegistry {
     internal sealed record StartupIndex(Dictionary<string, VstPluginEntry> Entries,
         Dictionary<string, string> Stamps, int Inspected, int Reused, int Failed) {
-        public string[] UnavailableVst3 { get; init; } = Array.Empty<string>();
+        public required IReadOnlyDictionary<string, Vst3ScanIssue> Issues { get; init; }
+        public string[] UnavailableVst3 => Issues.Keys.ToArray();
     }
 
-    public IReadOnlyList<string> UnavailableVst3 { get; private set; } = Array.Empty<string>();
+    public IReadOnlyDictionary<string, Vst3ScanIssue> ScanIssues { get; private set; } =
+        new Dictionary<string, Vst3ScanIssue>();
+    public IReadOnlyList<string> UnavailableVst3 => ScanIssues.Keys.ToArray();
     const string UnavailablePrefix = "unavailable-v2:";
 
     // Both the automatic check and manual scan build a private index. Playback, track headers
@@ -68,7 +73,7 @@ public partial class VstPluginRegistry {
     void PublishIndex(StartupIndex result, Dictionary<string, string> stamps, Stopwatch timer, bool manual) {
         int oldCount = Count;
         _entries = result.Entries;
-        UnavailableVst3 = result.UnavailableVst3;
+        ScanIssues = result.Issues;
         _scanned = true;
         LastScanSummary = $"[VST] {(manual ? "Rescan" : "Startup")}: {Count} plugins ({EffectCount} effects, " +
             $"{Instruments.Count} instruments), {result.Inspected} inspected, {result.Reused} reused, " +
@@ -97,16 +102,24 @@ public partial class VstPluginRegistry {
         return $"bundle:{info}:{binary}:{(binary == null ? "-" : Stamp(binary))}";
     }
 
+    static bool CachedFailure(string? cached, string stamp, out Vst3ScanIssue issue) {
+        issue = Vst3ScanIssue.Metadata;
+        if (string.IsNullOrEmpty(cached)) return false;
+        string key = UnavailablePrefix + stamp;
+        if (cached == key) return true; // Existing failures remain quarantined until a manual retry.
+        return cached.StartsWith(key + "|", StringComparison.Ordinal) &&
+            Enum.TryParse(cached.AsSpan(key.Length + 1), out issue) && Enum.IsDefined(issue);
+    }
+
     internal static StartupIndex BuildIndex(IEnumerable<string> roots, IEnumerable<VstPluginEntry> previous,
         IReadOnlyDictionary<string, string> stamps, CancellationToken token, bool force = false,
         Func<string, string?>? probeVst3 = null) {
-        probeVst3 ??= path => VstProbeProcess.ProbeVst3(path, token);
         var comparer = StringComparer.OrdinalIgnoreCase;
         var old = previous.ToLookup(x => x.Path, comparer);
         var next = new Dictionary<string, VstPluginEntry>();
         var files = new Dictionary<string, string>(comparer);
         var visited = new HashSet<string>(comparer);
-        var unavailable = new HashSet<string>(comparer);
+        var issues = new SortedDictionary<string, Vst3ScanIssue>(comparer);
         int inspected = 0, reused = 0, failed = 0;
 
         void Keep(string path) {
@@ -128,15 +141,17 @@ public partial class VstPluginRegistry {
                         reused++;
                         return;
                     }
-                    if (vst3 && cached == UnavailablePrefix + stamp && !old.Contains(path)) {
-                        unavailable.Add(path);
+                    if (vst3 && !old.Contains(path) && CachedFailure(cached, stamp, out var reason)) {
+                        issues[path] = reason;
                         files[path] = cached;
                         reused++;
                         return;
                     }
                 }
                 inspected++;
-                var worker = new VstPluginRegistry(probeVst3);
+                var issue = Vst3ScanIssue.Metadata;
+                string? InspectModule(string binary) => VstProbeProcess.ProbeVst3(binary, token, out issue);
+                var worker = new VstPluginRegistry(probeVst3 ?? InspectModule);
                 if (item is DirectoryInfo) worker.ScanVst3Bundle(path);
                 else if (vst3) worker.ScanVst3SingleFile(path);
                 // A manual scan preserves the legacy metadata fallback for newly found VST2 files.
@@ -148,8 +163,11 @@ public partial class VstPluginRegistry {
                     // An unavailable probe must never replace a working registration.
                     failed++;
                     Keep(path);
-                    if (vst3) unavailable.Add(path);
-                    if (ProbeAvailable && !old.Contains(path)) files[path] = vst3 ? UnavailablePrefix + stamp : stamp;
+                    if (vst3) issues[path] = issue;
+                    // A missing bridge is an installation problem. Repairing the host
+                    // must allow a new probe even when no plug-in file changed.
+                    if (ProbeAvailable && !old.Contains(path) && issue != Vst3ScanIssue.Bridge)
+                        files[path] = vst3 ? UnavailablePrefix + stamp + "|" + issue : stamp;
                     return;
                 }
                 foreach (var entry in worker._entries.Values) next[entry.Uid] = entry;
@@ -157,7 +175,8 @@ public partial class VstPluginRegistry {
             } catch (Exception ex) when (ex is not OperationCanceledException) {
                 failed++;
                 Keep(path);
-                if (vst3) unavailable.Add(path);
+                if (vst3) issues[path] = ex is IOException or UnauthorizedAccessException
+                    ? Vst3ScanIssue.FileAccess : Vst3ScanIssue.Metadata;
                 Log.Warning(ex, "[VST] Could not inspect {Plugin}", path);
             }
         }
@@ -189,7 +208,7 @@ public partial class VstPluginRegistry {
             }
         }
         return new StartupIndex(next, files, inspected, reused, failed) {
-            UnavailableVst3 = unavailable.OrderBy(p => p, comparer).ToArray(),
+            Issues = issues,
         };
     }
 }

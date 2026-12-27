@@ -1086,12 +1086,15 @@
                 </Grid>
                 <StackPanel Name="PluginIssues" IsVisible="False" Spacing="{DynamicResource Next.SmallGap}">
                   <TextBlock Classes="nextHint" Name="IssueSummary" Foreground="{DynamicResource Next.Warning}" TextWrapping="Wrap"/>
-                  <ScrollViewer MaxHeight="100" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                  <ScrollViewer MaxHeight="142" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                     <ItemsControl Name="IssueFiles">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                          <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Path}" TextTrimming="CharacterEllipsis"
-                                     FontSize="{DynamicResource Next.CaptionSize}" Foreground="{DynamicResource Next.StudioMuted}"/>
+                          <StackPanel Margin="0,3,0,4" ToolTip.Tip="{Binding Path}">
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                       FontSize="{DynamicResource Next.CaptionSize}" Foreground="{DynamicResource Next.StudioText}"/>
+                            <TextBlock Text="{Binding Detail}" Classes="nextHint" TextWrapping="Wrap"/>
+                          </StackPanel>
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
