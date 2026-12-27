@@ -141,7 +141,7 @@ public partial class MainWindow {
     async Task ImportHomeAudioAsync() {
         var paths = await FilePicker.OpenFilesAboutProject(this, "menu.file.importaudio", FilePicker.AudioFiles);
         if (shellDisposed || paths is not { Length: > 0 }) return;
-        await OpenDroppedFiles(paths, true);
+        await ImportAudioFilesAsync(paths);
     }
 
     async Task OpenDemoAsync() {

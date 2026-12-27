@@ -652,13 +652,21 @@ namespace OpenUtau.App.Views {
             if (files == null || files.Length == 0) {
                 return;
             }
-            foreach (var file in files) {
-                try {
-                    viewModel.ImportAudio(file);
-                } catch (Exception e) {
-                    Log.Error(e, "Failed to import audio");
-                    _ = await MessageBox.ShowError(this, new MessageCustomizableException("Failed to import audio", "<translate:errors.failed.importaudio>", e));
-                }
+            await ImportAudioFilesAsync(files);
+        }
+
+        async Task ImportAudioFilesAsync(string[] files) {
+            if (shellDisposed || files.Length == 0 || renderTool?.IsRendering == true) return;
+            try {
+                FinishPartEdit();
+                pianoRoll?.CancelActiveInput();
+                viewModel.ImportAudioFiles(files, initial: Home is { HasSession: false } || WelcomeHost.IsVisible,
+                    tick: DocManager.Inst.playPosTick);
+                HideWelcome();
+                viewModel.ViewSwitcher.SwitchToWorkspace();
+            } catch (Exception e) {
+                Log.Error(e, "Failed to import audio");
+                await MessageBox.ShowError(this, new MessageCustomizableException("Failed to import audio", "<translate:errors.failed.importaudio>", e));
             }
         }
 
@@ -1400,29 +1408,12 @@ namespace OpenUtau.App.Views {
             await viewModel.PluginBrowser.RescanInBackgroundAsync();
         }
 
-        /// <summary>展开/收起「插件扫描路径」面板。</summary>
-        private void OnToggleVstPathManager(object? sender, RoutedEventArgs e) {
-            VstPathManager.IsVisible = !VstPathManager.IsVisible;
-        }
-
         /// <summary>
         /// 空态按钮：把本机标准 VST3 目录加进扫描路径并立即重扫（W11）。
         /// 用户主动触发 ⇒ 不受"已播种"标记限制；标准目录都不存在时只重扫（0 条新增）。
         /// </summary>
         private async void OnAddStandardVstPathsFromLibrary(object? sender, RoutedEventArgs e) {
             await viewModel.PluginBrowser.AddStandardPathsAndScanAsync();
-        }
-
-        /// <summary>添加扫描路径（写 Preferences.Default.VstScanPaths + 广播，与偏好设置即时同步）。</summary>
-        private void OnAddVstPathFromLibrary(object? sender, RoutedEventArgs e) {
-            viewModel.PluginBrowser.AddPathFromInput();
-        }
-
-        /// <summary>移除选中的扫描路径（同上）。</summary>
-        private void OnRemoveVstPathFromLibrary(object? sender, RoutedEventArgs e) {
-            if (VstPathsList.SelectedItem is string path) {
-                viewModel.PluginBrowser.RemoveScanPath(path);
-            }
         }
 
         private void ShowLibraryPage(Control page, Button tab) {
@@ -1820,7 +1811,7 @@ namespace OpenUtau.App.Views {
         internal async Task OpenDroppedFiles(string[] files, bool fromWelcome) {
             string[] ProjectExts = { ".utv", ".ustxp", ".ustx", ".ust", ".vsqx", ".ufdata", ".musicxml", ".mid", ".midi", ".svp", ".sv2" };
             string[] ArchiveExts = { ".zip", ".rar", ".uar" };
-            string[] AudioExts = { ".mp3", ".wav", ".ogg", ".flac" };
+            var AudioExts = FilePicker.AudioFiles.Patterns!.Select(pattern => pattern.TrimStart('*')).ToArray();
             string[] SupportedExts = ProjectExts
                 .Concat(ArchiveExts)
                 .Concat(AudioExts)
@@ -1855,9 +1846,14 @@ namespace OpenUtau.App.Views {
                             open = choice == MessageBox.MessageBoxResult.Yes;
                         }
                         if (open) {
-                            if (!DocManager.Inst.ChangesSaved && !await AskIfSaveAndContinue()) return;
-                            if (projectFiles.Length == 1) viewModel.OpenProject(projectFiles);
-                            else Formats.OpenCombined(projectFiles);
+                            if (Home?.HasSession == true && projectFiles.Length == 1 &&
+                                    string.Equals(projectFiles[0], DocManager.Inst.Project.FilePath, StringComparison.OrdinalIgnoreCase)) {
+                                ExitStudioHome();
+                            } else {
+                                if (!await CanReplaceSession()) return;
+                                if (projectFiles.Length == 1) viewModel.OpenProject(projectFiles);
+                                else Formats.OpenCombined(projectFiles);
+                            }
                         } else {
                             await ImportProjectTracks(projectFiles);
                         }
@@ -1867,16 +1863,9 @@ namespace OpenUtau.App.Views {
                         return;
                     }
                 }
-                HideWelcome();
-                var audioFiles = supportedFiles.Where(file => AudioExts.Contains(Path.GetExtension(file).ToLower())).ToArray();
-                foreach (var audioFile in audioFiles) {
-                    try {
-                        viewModel.ImportAudio(audioFile);
-                    } catch (Exception e) {
-                        Log.Error(e, "Failed to import audio");
-                        _ = await MessageBox.ShowError(this, new MessageCustomizableException("Failed to import audio", "<translate:errors.failed.importaudio>", e));
-                    }
-                }
+                if (projectFiles.Length > 0) HideWelcome();
+                var audioFiles = supportedFiles.Where(file => AudioExts.Contains(Path.GetExtension(file).ToLowerInvariant())).ToArray();
+                await ImportAudioFilesAsync(audioFiles);
                 return;
             }
             // Otherwise, only one installer file is handled at a time.

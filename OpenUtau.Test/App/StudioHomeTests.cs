@@ -123,6 +123,64 @@ public sealed class StudioHomeTests : IDisposable {
     }
 
     [AvaloniaFact]
+    public async Task HomeImportsAudioOnTheFirstTrackAsOneUndoAndSelectsTheNewClips() {
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false);
+        try {
+            window.ShowStudioHome(initial: true);
+            window.Show();
+            var project = Doc.Project;
+            string a = AudioFile("a.wav");
+            string b = AudioFile("b.wav");
+            await window.OpenDroppedFiles([a, b], true);
+            var clips = project.parts.Cast<UWavePart>().ToArray();
+            Assert.Equal(2, clips.Length);
+            Assert.Equal(2, project.tracks.Count);
+            Assert.Equal(0, clips[0].trackNo);
+            Assert.Equal(1, clips[1].trackNo);
+            Assert.Null(window.Home);
+            Assert.Equal(2, window.ViewModel.TracksViewModel.SelectedParts.Count);
+            foreach (var clip in clips) await clip.Peaks;
+            Doc.Undo();
+            Assert.Empty(project.parts);
+            Assert.Single(project.tracks);
+            Doc.Redo();
+            Assert.Equal(2, project.parts.Count);
+        } finally {
+            Doc.ExecuteCmd(new LoadProjectNotification(new UProject { Saved = true }));
+            window.Close();
+        }
+    }
+
+    string AudioFile(string name) {
+        string path = Path.Combine(folder.FullName, name);
+        using var writer = new NAudio.Wave.WaveFileWriter(path, new NAudio.Wave.WaveFormat(44100, 16, 1));
+        writer.Write(new byte[88200], 0, 88200);
+        return path;
+    }
+
+    [AvaloniaFact]
+    public async Task InvalidAudioNeverCreatesPhantomClipsOrMutatesAnEditedFirstTrack() {
+        using var vm = new MainWindowViewModel();
+        vm.NewProject();
+        var project = Doc.Project;
+        string bad = Path.Combine(folder.FullName, "damaged.wav");
+        File.WriteAllText(bad, "bad");
+        Assert.Throws<InvalidDataException>(() => vm.ImportAudioFiles([bad], initial: true));
+        Assert.True(Doc.ChangesSaved);
+        Assert.Empty(project.parts);
+        Assert.Single(project.tracks);
+        Doc.StartUndoGroup();
+        Doc.ExecuteCmd(TrackMixCommands.Volume(project.tracks[0], -6));
+        Doc.EndUndoGroup();
+        vm.ImportAudioFiles([AudioFile("audio.wav")], initial: true, tick: 240);
+        var clip = Assert.IsType<UWavePart>(Assert.Single(project.parts));
+        await clip.Peaks;
+        Assert.Equal(1, clip.trackNo);
+        Assert.Equal(240, clip.position);
+        Assert.Equal(-6, project.tracks[0].Volume);
+    }
+
+    [AvaloniaFact]
     public void StartingVocalsUsesPlaceholderOnceAndUndoesAsOneEdit() {
         using var vm = new MainWindowViewModel();
         var project = OpenUtau.Core.Format.Ustx.Create();

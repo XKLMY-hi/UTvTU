@@ -451,7 +451,7 @@ namespace OpenUtau.Core.Ustx {
             get => duration;
             set { }
         }
-        [YamlIgnore] bool Missing { get; set; }
+        [YamlIgnore] public bool Missing { get; private set; }
         [YamlIgnore] public float[] Samples { get; private set; }
         [YamlIgnore] public Task<DiscreteSignal[]> Peaks { get; set; }
 
@@ -498,6 +498,7 @@ namespace OpenUtau.Core.Ustx {
                 using (var waveStream = Format.Wave.OpenFile(FilePath)) {
                     fileDurationMs = waveStream.TotalTime.TotalMilliseconds;
                     channels = waveStream.WaveFormat.Channels;
+                    Missing = false;
                 }
             } catch (Exception e) {
                 Log.Error(e, $"Failed to load wave part {FilePath}");

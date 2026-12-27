@@ -578,7 +578,7 @@
                         </Grid>
                         <!-- 效果器（W4 / 决策 B6：插件浏览器 = 扫描结果 + 搜索 + 拖入效果链面板
                    + 插件扫描路径管理（与「偏好设置 → VST」共用同一份 Preferences 字段，即时同步）） -->
-                        <Grid x:Name="VstPanel" IsVisible="False" RowDefinitions="Auto,Auto,Auto,*" DataContext="{Binding PluginBrowser}">
+                        <Grid x:Name="VstPanel" IsVisible="False" RowDefinitions="Auto,Auto,*" DataContext="{Binding PluginBrowser}">
                           <!-- 搜索框 36 胶囊 + 重新扫描 -->
                           <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,2,0,6">
                             <Panel Grid.Column="0" Height="36">
@@ -589,32 +589,19 @@
                               <c:DawIcon Data="{StaticResource icon-refresh-cw}" Width="13" Height="13" Fill="{Binding $parent[Button].Foreground}"/>
                             </Button>
                           </Grid>
-                          <!-- 计数 / 扫描中 + 路径管理开关 -->
+                          <!-- 插件数量、后台进度与设置入口 -->
                           <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,0,0,4">
                             <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="{DynamicResource Md3Spacing1}" IsVisible="{Binding ShowCount}">
                               <TextBlock Classes="sideHeading" Text="{Binding PluginCount}"/>
                               <TextBlock Classes="sideHeading" Text="{DynamicResource sidebar.effects.countlabel}"/>
                             </StackPanel>
                             <TextBlock Grid.Column="0" Classes="sideHeading" IsVisible="{Binding IsScanning}" Text="{DynamicResource sidebar.effects.scanning}"/>
-                            <Button Grid.Column="1" Classes="iconBtn" Width="32" Height="32" MinHeight="32" Margin="6,0,0,0" CornerRadius="7" Background="{DynamicResource Next.StudioTool}" Click="OnToggleVstPathManager" AutomationProperties.Name="{DynamicResource sidebar.effects.paths.manage}" ToolTip.Tip="{DynamicResource sidebar.effects.paths.manage}">
+                            <Button Grid.Column="1" Classes="iconBtn" Width="32" Height="32" MinHeight="32" Margin="6,0,0,0" CornerRadius="7" Background="{DynamicResource Next.StudioTool}" Click="OnInstrumentSettings" AutomationProperties.Name="{DynamicResource sidebar.effects.paths.manage}" ToolTip.Tip="{DynamicResource sidebar.effects.paths.manage}">
                               <c:DawIcon Data="{StaticResource icon-folder}" Width="12" Height="12" Fill="{Binding $parent[Button].Foreground}"/>
                             </Button>
                           </Grid>
-                          <!-- 插件扫描路径（折叠面板；与偏好设置同一份数据） -->
-                          <Border Grid.Row="2" x:Name="VstPathManager" Classes="libraryEmpty" IsVisible="False" Margin="0,0,0,6">
-                            <StackPanel Spacing="{DynamicResource Md3Spacing2}">
-                              <TextBlock Classes="sideHeading" Margin="0" Text="{DynamicResource sidebar.effects.paths}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Next.StudioText}"/>
-                              <ListBox x:Name="VstPathsList" Height="72" Background="Transparent" BorderThickness="0" ItemsSource="{Binding ScanPaths}"/>
-                              <Grid ColumnDefinitions="*,Auto,Auto">
-                                <TextBox Grid.Column="0" x:Name="LibraryNewVstPath" Height="28" FontSize="{DynamicResource Md3TypeLabelSmall}" VerticalContentAlignment="Center" Text="{Binding NewPath, Mode=TwoWay}" PlaceholderText="{DynamicResource sidebar.effects.paths.watermark}"/>
-                                <Button Grid.Column="1" Height="28" MinHeight="28" Padding="10,0" FontSize="{DynamicResource Md3TypeLabelSmall}" Margin="6,0,0,0" Content="{DynamicResource prefs.vst.add}" Click="OnAddVstPathFromLibrary"/>
-                                <Button Grid.Column="2" Height="28" MinHeight="28" Padding="10,0" FontSize="{DynamicResource Md3TypeLabelSmall}" Margin="6,0,0,0" Content="{DynamicResource prefs.vst.remove}" Click="OnRemoveVstPathFromLibrary"/>
-                              </Grid>
-                              <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioText}" Text="{DynamicResource sidebar.effects.paths.hint}" FontWeight="SemiBold"/>
-                            </StackPanel>
-                          </Border>
                           <!-- 插件列表 + 空态 / 未找到 -->
-                          <Grid Grid.Row="3">
+                          <Grid Grid.Row="2">
                             <ListBox x:Name="VstPluginList" ItemsSource="{Binding Plugins}" Background="Transparent" BorderThickness="0" IsVisible="{Binding HasPlugins}">
                               <ListBox.Styles>
                                 <Style Selector="ListBoxItem">

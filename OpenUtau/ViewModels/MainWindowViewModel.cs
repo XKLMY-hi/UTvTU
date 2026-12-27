@@ -505,24 +505,57 @@ namespace OpenUtau.App.ViewModels {
             Core.Format.Formats.ImportTracks(DocManager.Inst.Project, files, importTempo);
         }
 
-        public void ImportAudio(string file) {
-            if (file != null) ImportAudioOnNewTrack(DocManager.Inst.Project,file);
+        public void ImportAudio(string file) => ImportAudioFiles([file]);
+
+        internal void ImportAudioFiles(string[] files, bool initial = false, int tick = 0) {
+            var project = DocManager.Inst.Project;
+            var parts = ImportWaveParts(project, files, initial, tick);
+            if (parts.Length == 0) return;
+            TracksViewModel.DeselectParts();
+            foreach (var part in parts) TracksViewModel.SelectPart(part);
         }
 
-        internal static void ImportAudioOnNewTrack(UProject project,string file) {
-            UWavePart part = new UWavePart() {
-                FilePath = file,
-            };
-            part.Load(project);
-            if (part == null) {
-                return;
+        internal static void ImportAudioOnNewTrack(UProject project, string file) =>
+            ImportWaveParts(project, [file], false, 0);
+
+        internal static bool CanReuseInitialTrack(UProject project) {
+            var doc = DocManager.Inst;
+            return ReferenceEquals(project, doc.Project) && !doc.HasOpenUndoGroup && doc.ChangesSaved &&
+                !doc.GetUndoState(out _) && !doc.GetRedoState(out _) && string.IsNullOrEmpty(project.FilePath) &&
+                project.parts.Count == 0 && project.tracks.Count == 1 &&
+                project.tracks[0].Singer == null && project.tracks[0].VstSlots.Count == 0;
+        }
+
+        static UWavePart[] ImportWaveParts(UProject project, string[] files, bool initial, int tick) {
+            var manager = DocManager.Inst;
+            if (files.Length == 0 || !ReferenceEquals(project, manager.Project)) return Array.Empty<UWavePart>();
+            // Read all headers before the first edit. A failed import must not leave partial tracks behind.
+            var parts = files.Select(file => {
+                var part = new UWavePart { FilePath = file, position = Math.Max(0, tick) };
+                part.Load(project);
+                if (part.Missing || part.channels <= 0 || part.fileDurationMs <= 0)
+                    throw new InvalidDataException(ThemeManager.GetString("errors.failed.importaudio") + " " + file);
+                return part;
+            }).ToArray();
+            bool reuse = initial && CanReuseInitialTrack(project);
+            manager.StartUndoGroup("command.import.audio");
+            try {
+                foreach (var part in parts) {
+                    if (reuse) {
+                        part.trackNo = 0;
+                        reuse = false;
+                    } else {
+                        part.trackNo = project.tracks.Count;
+                        manager.ExecuteCmd(new AddTrackCommand(project, new UTrack(project) {
+                            TrackNo = part.trackNo, TrackName = Path.GetFileNameWithoutExtension(part.FilePath),
+                        }));
+                    }
+                    manager.ExecuteCmd(new AddPartCommand(project, part));
+                }
+            } finally {
+                manager.EndUndoGroup();
             }
-            int trackNo = project.tracks.Count;
-            part.trackNo = trackNo;
-            DocManager.Inst.StartUndoGroup("command.import.audio");
-            DocManager.Inst.ExecuteCmd(new AddTrackCommand(project, new UTrack(project) { TrackNo = trackNo }));
-            DocManager.Inst.ExecuteCmd(new AddPartCommand(project, part));
-            DocManager.Inst.EndUndoGroup();
+            return parts;
         }
 
         /// <summary>
@@ -547,8 +580,7 @@ namespace OpenUtau.App.ViewModels {
         internal UVoicePart StartVocalPart(USinger? singer, bool initial, int tick) {
             var manager = DocManager.Inst;
             var project = manager.Project;
-            bool useInitial = initial && project.parts.Count == 0 && project.tracks.Count == 1 &&
-                project.tracks[0].Singer == null && project.tracks[0].VstSlots.Count == 0;
+            bool useInitial = initial && CanReuseInitialTrack(project);
             var track = useInitial ? project.tracks[0] : new UTrack(project) { TrackNo = project.tracks.Count };
             tick = Math.Max(0, tick);
             project.timeAxis.TickPosToBarBeat(tick, out int bar, out _, out _);

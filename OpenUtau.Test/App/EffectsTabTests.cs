@@ -323,8 +323,8 @@ namespace OpenUtau.Test.App {
             Assert.Contains("DataContext=\"{Binding PluginBrowser}\"", xaml);
             Assert.Contains("{Binding ShowNoPlugins}", xaml);
             Assert.Contains("{Binding ShowNoMatch}", xaml);
-            Assert.Contains("x:Name=\"VstPathManager\"", xaml);
-            Assert.Contains("ItemsSource=\"{Binding ScanPaths}\"", xaml);
+            Assert.DoesNotContain("x:Name=\"VstPathManager\"", xaml);
+            Assert.DoesNotContain("x:Name=\"LibraryNewVstPath\"", xaml);
             Assert.Contains("x:DataType=\"vm:VstPluginItem\"", xaml);
             Assert.Contains("Height=\"46\"", xaml);                          // 列表项 46 高（圆角 6 来自 sideItem）
             Assert.Contains("Classes=\"sideItem\"", xaml);
@@ -334,9 +334,8 @@ namespace OpenUtau.Test.App {
             // 处理器都在代码后置
             string code = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Views", "MainWindow.axaml"));
             Assert.Contains("Click=\"OnRescanVstFromLibrary\"", code);
-            Assert.Contains("Click=\"OnToggleVstPathManager\"", code);
-            Assert.Contains("Click=\"OnAddVstPathFromLibrary\"", code);
-            Assert.Contains("Click=\"OnRemoveVstPathFromLibrary\"", code);
+            // Both the effects and instrument browsers use the same plug-in settings page.
+            Assert.True(code.Split("Click=\"OnInstrumentSettings\"").Length >= 3);
             // W11：空态一键加标准路径（同一键在偏好设置 VST 页也有入口）
             Assert.Contains("Click=\"OnAddStandardVstPathsFromLibrary\"", code);
             Assert.Contains("{DynamicResource sidebar.effects.addstandard}", code);
