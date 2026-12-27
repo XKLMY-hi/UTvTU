@@ -281,6 +281,7 @@ namespace OpenUtau.Core.Ustx {
 
         public UNote Clone() {
             return new UNote() {
+                Unknown = Unknown?.Copy(),
                 position = position,
                 duration = duration,
                 tone = tone,

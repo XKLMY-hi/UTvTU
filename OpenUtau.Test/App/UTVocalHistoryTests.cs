@@ -12,6 +12,21 @@ using Xunit;
 namespace OpenUtau.Test.App;
 
 public partial class UTVocalTests {
+    [Fact]
+    public void CopiedNotesRetainOpaqueFieldsWithoutSharingTheirKeyMap() {
+        var note = Ustx.Create().CreateNote(60, 0, 480);
+        note.Unknown = new UnknownYaml();
+        var opaque = new YamlDotNet.RepresentationModel.YamlScalarNode("future");
+        note.Unknown.Add("voice_detail", opaque);
+        var copy = note.Clone();
+        Assert.NotSame(note.Unknown, copy.Unknown);
+        Assert.True(copy.Unknown.TryGet("voice_detail", out var value));
+        Assert.Same(opaque, value);
+        copy.Unknown.Add("voice_detail", new YamlDotNet.RepresentationModel.YamlScalarNode("edited"));
+        Assert.True(note.Unknown.TryGet("voice_detail", out value));
+        Assert.Same(opaque, value);
+    }
+
     [Theory]
     [InlineData("uvunknown", "null")]
     [InlineData("uvc", "32")]
