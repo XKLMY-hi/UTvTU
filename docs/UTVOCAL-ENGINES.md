@@ -2,6 +2,17 @@
 
 应用只注册 2.1。3.0 在此阶段没有模型、适配器或可选择的入口。工程的渲染器 ID 保持 `UTVOCAL`，实际引擎由声库内 `singer.json` 的 `Version` 精确选定，未知版本拒绝加载。
 
+## 本地运行时
+
+UTVocal 2.1 按以下顺序解析运行时。编辑器不会执行工程、声库或压缩包指定的程序。
+
+1. 安装目录下的 `UTVocal21/engine/python.exe`，使用随包 CPU 运行时。
+2. 环境变量 `UTVOCAL_HOME`。
+3. 在偏好设置中明确选择的本地目录，记录在 `%LOCALAPPDATA%/UTvTU/UTVocal/2.1/runtime.home`。只选可信来源。清除设置会删除这个记录，保留运行时文件。
+4. 安装目录 `utvocal.home` 中的绝对路径。
+
+手动选择时，发行目录应包含 `engine/python.exe`、`worker.py` 和 `convert.py`。开发目录应包含 `.venv/Scripts/python.exe` 和 `private/gen2/editor/utvtu21` 下的两个脚本。路径或组件校验失败时保留原设置。修改期间的合成继续使用原进程，下次合成取得工作锁后再切换。开发环境可通过 `UTVOCAL_DEVICE` 指定 `auto`、`cpu` 或 `cuda`。
+
 ## 接入下一个版本
 
 1. 在 `OpenUtau.Core/UTVocal` 实现受信代码 `IUTVEngine`，在 `UTVEngines` 的内置清单注册。声库与工程不能传入程序、脚本或程序集路径。
