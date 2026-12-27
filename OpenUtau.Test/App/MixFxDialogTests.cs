@@ -10,6 +10,9 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
+using Avalonia.Styling;
+using Avalonia.Threading;
+using UTvTU.Next.Theming;
 using Avalonia.VisualTree;
 using OpenUtau.App.Controls;
 using OpenUtau.App.ViewModels;
@@ -27,7 +30,7 @@ namespace OpenUtau.Test.App {
     /// 三面板实时效果机架对话框（<see cref="MixFxDialog"/>）的行为与契约测试：
     /// · 三块模块面板（电源开关 + 曲线屏 + 旋钮组）在位，模块开关绑**冻结契约**键；
     /// · 非模态提交语义：实时预览 / ESC·取消还原到打开时快照 / 直接关窗保留 / 未动参数不标脏；
-    /// · XAML 里用到的资源键（md3 色池 + 文案键）全部可解析，且无字面量色值。
+    /// · XAML 里用到的资源键（NEXT 色池 + 文案键）全部可解析，且无字面量色值。
     /// </summary>
     [Collection("Theme")]
     public class MixFxDialogTests : IDisposable {
@@ -101,6 +104,32 @@ namespace OpenUtau.Test.App {
                 // 开关数量：3 个模块电源 + 顶栏"导出时套用" + 顶栏"总电源"
                 Assert.Equal(5, visual.OfType<ToggleButton>().Count());
                 Assert.Equal(3, visual.OfType<ToggleButton>().Count(t => t.Classes.Contains("compact")));
+            } finally {
+                dialog.Close();
+            }
+        }
+
+        [AvaloniaFact]
+        public void ModuleAndCurveSurfacesFollowTheWorkspacePaletteWhenChangingTheme() {
+            UsePool();
+            var dialog = new MixFxDialog(NewTrack(new UMixFx()));
+            try {
+                dialog.Show();
+                var borders = dialog.GetVisualDescendants().OfType<Border>().ToList();
+                var modules = borders.Where(b => b.Classes.Contains("module")).ToArray();
+                var screens = borders.Where(b => b.Classes.Contains("screen")).ToArray();
+                var lines = borders.Where(b => b.Classes.Contains("divider")).ToArray();
+                Assert.Equal(3, modules.Length);
+                Assert.Equal(3, screens.Length);
+                Assert.NotEmpty(lines);
+                foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark }) {
+                    dialog.WindowHost.RequestedThemeVariant = theme;
+                    Dispatcher.UIThread.RunJobs();
+                    Assert.All(modules, b => Assert.Equal(b.Brush(NextColor.StudioPanel), b.Background));
+                    Assert.All(screens, b => Assert.Equal(b.Brush(NextColor.StudioCanvas), b.Background));
+                    Assert.All(modules.Concat(screens), b => Assert.Equal(b.Brush(NextColor.Line), b.BorderBrush));
+                    Assert.All(lines, b => Assert.Equal(b.Brush(NextColor.Line), b.Background));
+                }
             } finally {
                 dialog.Close();
             }
@@ -388,9 +417,10 @@ namespace OpenUtau.Test.App {
             // 模块强调色与结构色一律走色池
             Assert.Contains("{DynamicResource Next.StudioAction}", xaml);
             Assert.Contains("{DynamicResource Next.StudioMuted}", xaml);
-            Assert.DoesNotContain("md3.color.tertiary", xaml);
-            Assert.Contains("{DynamicResource md3.surface-container-low}", xaml);
-            Assert.Contains("{DynamicResource md3.outline-variant}", xaml);
+            Assert.DoesNotContain("md3.", xaml);
+            Assert.Contains("{DynamicResource Next.StudioPanel}", xaml);
+            Assert.Contains("{DynamicResource Next.StudioCanvas}", xaml);
+            Assert.Contains("{DynamicResource Next.Line}", xaml);
             // 不再使用旧令牌
             foreach (string legacy in new[] { "SystemControl", "AccentBrush", "NeutralAccent", "PlusBrush" }) {
                 Assert.DoesNotContain(legacy, xaml);

@@ -440,15 +440,15 @@
               BorderBrush="{DynamicResource Next.Line}" BorderThickness="0,0,1,0" ClipToBounds="True">
         <c:NotePropertiesControl Name="InspectorContent" Width="300"/>
       </Border>
-      <Border Grid.Row="2" Grid.RowSpan="2" Grid.Column="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" BoxShadow="inset 0 0 5 1 #3F808080" ClipToBounds="True" IsHitTestVisible="False">
+      <Border Grid.Row="2" Grid.RowSpan="2" Grid.Column="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" BoxShadow="{DynamicResource Next.CanvasInset}" ClipToBounds="True" IsHitTestVisible="False">
         <Grid>
-          <Border Classes="tips" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding NotesViewModel.ShowTips}" BoxShadow="0 0 5 1 #3F808080">
+          <Border Classes="tips" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding NotesViewModel.ShowTips}" BoxShadow="{DynamicResource Next.HintShadow}">
             <TextBlock Classes="tips" Grid.Column="0" Margin="10,5" Text="{DynamicResource tip.notes.basics}"/>
           </Border>
-          <Border Classes="tips" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0" Padding="4,4,4,2" IsVisible="{Binding NotesViewModel.ShowTips}" BoxShadow="0 0 5 1 #3F808080">
+          <Border Classes="tips" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0" Padding="4,4,4,2" IsVisible="{Binding NotesViewModel.ShowTips}" BoxShadow="{DynamicResource Next.HintShadow}">
             <TextBlock Classes="tips" Text="{DynamicResource tip.notes.zoomx}"/>
           </Border>
-          <Border Classes="tips" HorizontalAlignment="Right" VerticalAlignment="Top" Padding="4,4,4,2" IsVisible="{Binding NotesViewModel.ShowTips}" BoxShadow="0 0 5 1 #3F808080">
+          <Border Classes="tips" HorizontalAlignment="Right" VerticalAlignment="Top" Padding="4,4,4,2" IsVisible="{Binding NotesViewModel.ShowTips}" BoxShadow="{DynamicResource Next.HintShadow}">
             <TextBlock Classes="tips" Text="{DynamicResource tip.notes.zoomy}"/>
           </Border>
           <Border HorizontalAlignment="Center" VerticalAlignment="Center" Padding="10,5" IsVisible="{Binding NotesViewModel.PlayPosWaitingRendering}" Background="{DynamicResource BackgroundBrushSemi}">
@@ -457,12 +457,12 @@
         </Grid>
       </Border>
       <Grid Grid.Row="3" Grid.Column="2" RowDefinitions="1*,1*">
-        <Border Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Top" BoxShadow="0 0 5 1 #3F808080">
+        <Border Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Top" BoxShadow="{DynamicResource Next.HintShadow}">
           <c:LyricBox Name="LyricBox" Width="360" LostFocus="LyricBoxLostFocus"/>
         </Border>
       </Grid>
-      <Border Grid.Row="5" Grid.Column="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" IsVisible="{Binding NotesViewModel.ShowExpressions}" BoxShadow="inset 0 0 5 1 #3F808080" ClipToBounds="True" IsHitTestVisible="False">
-        <Border Classes="tips" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding NotesViewModel.ShowTips}" BoxShadow="0 0 5 1 #3F808080">
+      <Border Grid.Row="5" Grid.Column="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" IsVisible="{Binding NotesViewModel.ShowExpressions}" BoxShadow="{DynamicResource Next.CanvasInset}" ClipToBounds="True" IsHitTestVisible="False">
+        <Border Classes="tips" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding NotesViewModel.ShowTips}" BoxShadow="{DynamicResource Next.HintShadow}">
           <TextBlock Classes="tips" Grid.Column="0" Margin="10,5" Text="{DynamicResource tip.exps}"/>
         </Border>
       </Border>

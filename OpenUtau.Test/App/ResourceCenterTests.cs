@@ -16,7 +16,7 @@ using OpenUtau.App.ViewModels;
 using OpenUtau.App.Controls;
 using OpenUtau.App.Views;
 using OpenUtau.Core;
-using OpenUtau.Core.Theming;
+using UTvTU.Next.Theming;
 using OpenUtau.Theming;
 using OpenUtau.Core.Ustx;
 using Xunit;
@@ -129,11 +129,12 @@ public sealed class ResourceCenterTests {
             Assert.Same(alpha, vm.Singer);
             window.UpdateLayout();
             var mel = page.GetVisualDescendants().OfType<ToggleButton>().Single(b => b.Classes.Contains("toolAction"));
-            Assert.Equal(40, mel.Bounds.Height);
+            Assert.Equal(34, mel.Bounds.Height);
+            Assert.Equal(mel.Brush(NextColor.StudioTool), mel.Background);
             mel.IsChecked = true; Dispatcher.UIThread.RunJobs();
             Assert.True(vm.ZoomInMel);
-            Assert.Equal(ColorPool.Current.Color(Md3Role.OnSecondaryContainer), Assert.IsAssignableFrom<ISolidColorBrush>(mel.Foreground).Color);
-            Assert.Equal(ColorPool.Current.Color(Md3Role.SecondaryContainer), Assert.IsAssignableFrom<ISolidColorBrush>(mel.Background).Color);
+            Assert.Equal(mel.Brush(NextColor.OnSelection), mel.Foreground);
+            Assert.Equal(mel.Brush(NextColor.Selection), mel.Background);
             foreach (var action in page.GetVisualDescendants().OfType<Button>().Where(b => b.Content is StackPanel && b.Classes.Contains("resourceAction"))) {
                 Assert.Equal(action.Foreground, action.GetVisualDescendants().OfType<DawIcon>().Single().Fill);
                 Assert.Equal(action.Foreground, action.GetVisualDescendants().OfType<TextBlock>().Single().Foreground);

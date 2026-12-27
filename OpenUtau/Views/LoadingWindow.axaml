@@ -14,7 +14,7 @@
                   StrokeThickness="8" StrokeLineCap="Round" StrokeJoin="Round" Width="64" Height="64"/>
         </Viewbox>
         <TextBlock Name="Text" Text="{DynamicResource loading.wait}" TextWrapping="Wrap"
-                   TextAlignment="Center" HorizontalAlignment="Center" FontSize="{DynamicResource Md3TypeTitleMedium}"
-                   Foreground="{DynamicResource md3.on-surface}"/>
+                   TextAlignment="Center" HorizontalAlignment="Center" FontSize="{DynamicResource Next.HeadingSize}"
+                   Foreground="{DynamicResource Next.StudioText}"/>
     </StackPanel>
 </controls:WorkspaceToolView>

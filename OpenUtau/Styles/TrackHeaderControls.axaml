@@ -36,7 +36,7 @@
       <Setter Property="Focusable" Value="True"/>
       <Setter Property="MinHeight" Value="0"/>
       <Setter Property="MinWidth" Value="0"/>
-      <Setter Property="Background" Value="{DynamicResource md3.outline-variant}"/>
+      <Setter Property="Background" Value="{DynamicResource Next.Line}"/>
       <Setter Property="Template">
         <ControlTemplate>
           <DataValidationErrors>
@@ -74,7 +74,7 @@
                 </Thumb>
               </Track>
               <!-- Focus stays within the 16 DIP row, so narrow/short cards never expand. -->
-              <Border Name="PART_FocusRing" BorderBrush="{DynamicResource md3.primary}" BorderThickness="1"
+              <Border Name="PART_FocusRing" BorderBrush="{DynamicResource Next.StudioAction}" BorderThickness="1"
                       CornerRadius="{DynamicResource Md3ShapeExtraSmall}" Opacity="0" IsHitTestVisible="False"/>
             </Grid>
           </DataValidationErrors>

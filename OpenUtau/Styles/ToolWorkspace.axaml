@@ -28,8 +28,14 @@
     <Setter Property="Padding" Value="16,0"/>
     <Setter Property="Margin" Value="0"/>
     <Setter Property="FontSize" Value="{DynamicResource Next.BodySize}"/>
-    <Setter Property="CornerRadius" Value="6"/>
+    <Setter Property="CornerRadius" Value="{DynamicResource Next.ControlRadius}"/>
     <Setter Property="VerticalAlignment" Value="Center"/>
+    <Setter Property="Background" Value="{DynamicResource Next.StudioTool}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
+  </Style>
+  <Style Selector="ToggleButton.toolAction:checked">
+    <Setter Property="Background" Value="{DynamicResource Next.Selection}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Next.OnSelection}"/>
   </Style>
   <Style Selector="Button.toolNav">
     <Setter Property="HorizontalContentAlignment" Value="Left"/>

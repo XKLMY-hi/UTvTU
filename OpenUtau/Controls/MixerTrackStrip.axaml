@@ -90,7 +90,7 @@
         <Border Grid.Row="4" Name="PanHitArea" Height="54" Margin="0" VerticalAlignment="Center" Background="Transparent" Cursor="SizeWestEast" Focusable="True" PointerPressed="OnPanPressed" PointerCaptureLost="OnPanCaptureLost" PointerWheelChanged="OnPanWheel" KeyDown="OnPanKeyDown" DoubleTapped="OnPanDoubleTapped" Padding="0" ToolTip.Tip="{DynamicResource mixer.pan}" AutomationProperties.Name="{DynamicResource mixer.pan}" CornerRadius="8">
           <StackPanel Name="PanRow" Height="54" Spacing="3" HorizontalAlignment="Center">
             <Border Width="32" Height="32" CornerRadius="16" BorderBrush="{DynamicResource Next.StudioMuted}"
-                    BorderThickness="0.75" BoxShadow="0 2 3 #40000000" Background="{DynamicResource Next.PanDial}">
+                    BorderThickness="0.75" BoxShadow="{DynamicResource Next.DialShadow}" Background="{DynamicResource Next.PanDial}">
               <Path Name="PanPointer" Width="30" Height="30" Data="M15 4 V13"
                     Stroke="{DynamicResource Next.StudioText}" StrokeThickness="2"/>
             </Border>
@@ -109,7 +109,7 @@
           </Border>
           <c:MeterSegments Width="5" Height="{Binding #FaderBox.Bounds.Height}" Canvas.Left="55" IsHitTestVisible="False"/>
           <Border Name="FaderTrack" Width="3" Height="{Binding #FaderBox.Bounds.Height}" Canvas.Left="32" Canvas.Top="0" CornerRadius="2" Background="{DynamicResource Next.FaderSlot}"/>
-          <Border Name="FaderHandle" Width="30" Height="15" Canvas.Left="18.5" Canvas.Top="146" CornerRadius="4" BoxShadow="0 2 3 #50000000">
+          <Border Name="FaderHandle" Width="30" Height="15" Canvas.Left="18.5" Canvas.Top="146" CornerRadius="4" BoxShadow="{DynamicResource Next.FaderShadow}">
             <Grid IsHitTestVisible="False">
             <Border Classes="faderGrip" Width="18" Height="1" VerticalAlignment="Center" Background="{DynamicResource Next.FaderGrip}"/>
             </Grid>
