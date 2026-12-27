@@ -934,7 +934,10 @@ namespace OpenUtau.App.ViewModels {
         internal void DisplayOption(int value) {
             // A stored marker (e.g. 2.1 falsetto) must not silently become another style.
             if (optionValues == null) {
-                SelectedOption = value;
+                bool missingVoice = IsVocal && abbr == "uvc" && (uint)value >= Options.Count;
+                SelectedOption = missingVoice ? -1 : value;
+                OptionPlaceholder = missingVoice
+                    ? string.Format(ThemeManager.GetString("utvocal.unavailablevoice"), (long)value + 1) : null;
                 return;
             }
             if (abbr == "uvl" && parentViewmodel.VocalEngine is { } engine) value = engine.DisplayLevel(value);

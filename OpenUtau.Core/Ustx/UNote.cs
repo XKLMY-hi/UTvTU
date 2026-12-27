@@ -275,6 +275,10 @@ namespace OpenUtau.Core.Ustx {
         internal void SetVocalExpression(UExpressionDescriptor descriptor, float? value) {
             phonemeExpressions.RemoveAll(exp => exp.abbr == descriptor.abbr && exp.index is null or 0);
             if (value.HasValue) {
+                // Undo can restore a valid stored voice that the current bank lacks.
+                if (descriptor.abbr == "uvc" && value.Value > descriptor.max && value.Value == MathF.Truncate(value.Value) &&
+                    UTVocal.UTVControls.TryStorageDescriptor("uvc", out var stored) && value.Value <= stored.max)
+                    descriptor = stored;
                 phonemeExpressions.Add(new UExpression(descriptor) { index = 0, value = value.Value });
             }
         }

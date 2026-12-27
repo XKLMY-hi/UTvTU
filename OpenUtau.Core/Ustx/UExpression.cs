@@ -147,9 +147,13 @@ namespace OpenUtau.Core.Ustx {
         }
 
         public UExpression Clone() {
-            return new UExpression(descriptor) {
+            // A project can contain values outside the locally available range. Copy
+            // them verbatim and keep normal clamping for subsequent user edits.
+            return new UExpression {
+                descriptor = descriptor,
+                abbr = abbr,
                 index = index,
-                value = value,
+                _value = _value,
             };
         }
 
