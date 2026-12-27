@@ -1,0 +1,58 @@
+# UTvTU NEXT 工作区界面约定
+
+## 按用户正在做的事组织界面
+
+创作过程中，工程、播放位置和选区保持可见。修改当前曲轨的属性留在检查器，多步骤任务在工作区内打开，完成后回到原选区。全局资源管理与工程内容分开，声库缺失、转录模型未安装等问题在用到它们的位置提供入口。
+
+对话框标题由宿主显示一次。正文说明操作对象、即时预览或必要的风险信息。主要操作只保留一个，放在右下角。用固定的操作区配合可滚动的内容区，保证窗口变矮、说明换行和按键导航时依然能完成任务。
+
+## 共用资源
+
+颜色与尺寸在 [Palette.axaml](../UTvTU.Next/Palette.axaml)，控件样式在 [DialogActions.axaml](../OpenUtau/Styles/DialogActions.axaml)，输入与列表在 [FrontendTools.axaml](../OpenUtau/Styles/FrontendTools.axaml)。下面的资源名都带 `Next.` 前缀。XAML 使用 `DynamicResource`，绘图代码通过 `NextPalette` 获取当前主题。
+
+| 用途 | 表面 | 前景 |
+| --- | --- | --- |
+| 窗口、分栏、编辑画布 | StudioBase、StudioPanel、StudioCanvas | StudioText |
+| 组内工具、输入域 | StudioTool、Insert | StudioText、StudioMuted |
+| 提交、新建等主要操作 | StudioAction | OnPrimary |
+| 当前选中行或范围 | Selection | OnSelection |
+| 冲突、移除操作 | StudioPanel 或 StudioTool | Warning |
+
+轨道颜色表达内容归属，选中状态与键盘焦点分别使用独立的选中色和焦点描边。告警同时给出文字。标准色板下正文与表面的对比度目标至少为 4.5∶1，禁用项另有透明度。
+
+| 项目 | 资源或样式类 | 默认值 |
+| --- | --- | --- |
+| 标题、分组、正文、提示 | nextTitle、nextHeading、nextBody、nextHint | 18、14、13、12 |
+| 字号 | TitleSize、HeadingSize、BodySize、CaptionSize | 同上 |
+| 控件高度 | ControlHeight、CompactHeight | 34、28 |
+| 圆角 | ControlRadius、PanelRadius | 6、8 |
+| 间距 | Gap、SectionGap | 8、16 |
+
+`Button.nextAction` 可放图标和文字组合，`primary` 用于主要操作，`quiet` 用于低优先级动作，`danger` 用于移除，`compact` 用于密集工具条。`Button.dialogAction` 用于对话框底部的纯文本操作。窗口内的旧工具使用 `WorkspaceToolView` 和 `refinedTool`，便于局部应用文本输入、列表与焦点样式。
+
+```xml
+<Grid RowDefinitions="*,Auto" RowSpacing="{DynamicResource Next.SectionGap}">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <StackPanel Spacing="{DynamicResource Next.Gap}">
+      <!-- 放置可编辑内容或预览 -->
+    </StackPanel>
+  </ScrollViewer>
+  <StackPanel Grid.Row="1" Classes="dialogActions">
+    <Button Classes="text dialogAction" Content="{DynamicResource button.cancel}" Click="OnCancel"/>
+    <Button Classes="primary dialogAction" Content="{DynamicResource button.save}" Click="OnSave"/>
+  </StackPanel>
+</Grid>
+```
+
+对长列表或数据表格，直接把带内部滚动的控件放进星号行。表头和按钮保留自动尺寸。需要键盘激活的入口使用可聚焦的 Button，标签通过 Content 或 AutomationProperties.Name 和控件关联。
+
+## 迁移与验收
+
+[WorkspaceTheme](../OpenUtau/Theming/WorkspaceTheme.cs) 将旧主题键映射到编辑器子树，跟随宿主切换亮暗色。新页面直接使用 NEXT 资源，避免扩散兼容键。默认工作区与 `--classic` 兼容首页共用颜色和字号，兼容入口仍保留模板、最近工程和工作区导航。
+
+- `NextStudioDesignTests` 验证真实控件尺寸、两种主题下的对比度，以及小窗口的输入域与操作区。
+- `NextNoteDefaultsTests` 检查滑音曲线、颤音淡入淡出、预设增删，以及连续拖动只在结束编辑时持久化。
+- `NextVoiceToolTests` 检查转录依赖的安装入口、声库工具的短窗口布局，以及映射文件空字段和读取中断。
+- `WelcomeViewTests` 检查兼容首页的导航、焦点顺序、资源与品牌图形。
+
+无头测试用于检查布局、交互与资源。实机评审另看 Windows 高缩放、中文与英文长标签、键盘焦点、长音色名称和异常文件的反馈。
