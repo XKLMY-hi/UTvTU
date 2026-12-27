@@ -35,16 +35,22 @@ internal sealed class UTVConvertDialog : WorkspaceToolView {
         convert[!ForegroundProperty]=new DynamicResourceExtension("Next.StudioText");
         convert.Click+=async (_,_)=>{
             menu.Close();
-            try {
-                var project = DocManager.Inst.Project;
-                var dialog = new UTVConvertDialog(singer, choose == null ? null : T(addTrack ? "addtrack" : "use"));
-                await dialog.ShowDialog(owner);
-                if (owner.IsVisible && dialog.ChosenSinger is { } selected && ReferenceEquals(project, DocManager.Inst.Project))
-                    choose?.Invoke(selected);
-            }
-            catch(Exception ex){DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(ex));}
+            await ShowConversion(owner, singer, choose, addTrack);
         };
         menu.Open(view);
+    }
+
+    internal static async Task ShowConversion(Window owner, USinger singer, Action<USinger>? choose = null, bool addTrack = false) {
+        if (singer.SingerType != USingerType.Classic || !singer.Found) return;
+        try {
+            var project = DocManager.Inst.Project;
+            var dialog = new UTVConvertDialog(singer, choose == null ? null : T(addTrack ? "addtrack" : "use"));
+            await dialog.ShowDialog(owner);
+            if (owner.IsVisible && dialog.ChosenSinger is { } selected && ReferenceEquals(project, DocManager.Inst.Project))
+                choose?.Invoke(selected);
+        } catch (Exception ex) {
+            DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(ex));
+        }
     }
 
     readonly USinger singer;

@@ -24,7 +24,7 @@
       </Expander>
     </Border>
   <Border Grid.Row="1" Name="Catalogue" IsVisible="False" Background="{DynamicResource Next.StudioCanvas}" CornerRadius="12" Padding="22">
-    <Grid RowDefinitions="Auto,36,32,*" RowSpacing="12">
+    <Grid RowDefinitions="Auto,36,32,*,Auto" RowSpacing="12">
       <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
         <TextBlock Text="{DynamicResource workspace.tab.singers}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
         <Button Grid.Column="1" Classes="dialogAction" Click="ScanCatalogue" Content="{DynamicResource workspace.tab.scan}"/>
@@ -45,7 +45,7 @@
           <TextBlock Grid.Column="3" Classes="toolCaption" VerticalAlignment="Center" Text="{DynamicResource workspace.tab.status}"/>
         </Grid>
       </Border>
-      <ListBox Grid.Row="3" Name="CatalogueList" ItemsSource="{Binding FilteredSingers}" Background="Transparent"
+      <ListBox Grid.Row="3" Name="CatalogueList" SelectionChanged="CatalogueSelectionChanged" ItemsSource="{Binding FilteredSingers}" Background="Transparent"
                BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" DoubleTapped="OpenCatalogueItem" KeyDown="CatalogueKey">
         <ListBox.Styles>
           <Style Selector="ListBoxItem">
@@ -77,13 +77,20 @@
                 <TextBlock IsVisible="{Binding Loaded}" Text="{DynamicResource workspace.tab.loaded}"/>
                 <TextBlock IsVisible="{Binding !Loaded}" Classes="toolHint" Text="{DynamicResource workspace.tab.available}"/>
               </Grid>
-              <Button Grid.Column="4" Classes="dialogAction" Click="EditCatalogueItem" Content="{DynamicResource workspace.tab.edit}"/>
+              <Button Grid.Column="4" Classes="dialogAction" Click="EditCatalogueItem" Content="{DynamicResource studio.details}"/>
             </Grid>
           </DataTemplate>
         </ListBox.ItemTemplate>
       </ListBox>
       <TextBlock Grid.Row="3" HorizontalAlignment="Center" VerticalAlignment="Center" Classes="toolHint" TextWrapping="Wrap"
                  IsVisible="{Binding NoSingerMatches}" Text="{DynamicResource workspace.resources.nomatches}"/>
+      <Grid Grid.Row="4" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+        <TextBlock Name="CatalogueHint" Text="{DynamicResource studio.incatalog}" Classes="toolHint" TextWrapping="Wrap" VerticalAlignment="Center"/>
+        <Button Name="ConvertSelection" Grid.Column="1" Classes="dialogAction" Click="ConvertSinger" IsVisible="False"
+                Content="{DynamicResource studio.convert}"/>
+        <Button Name="WriteSelection" Grid.Column="2" Classes="dialogAction primary" Click="WriteSinger" IsEnabled="False"
+                Content="{DynamicResource studio.usevoice}"/>
+      </Grid>
     </Grid>
   </Border>
   <ScrollViewer Grid.Row="1" Name="SingerScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -134,7 +141,7 @@
             <TextBlock Text="{Binding Singer.SingerType}" Classes="toolHint"/>
             <TextBlock Text="{Binding Singer.Location}" FontSize="{DynamicResource Md3TypeLabelSmall}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Singer.Location}" Foreground="{DynamicResource Next.StudioMuted}"/>
           </StackPanel>
-          <Button Name="SingerOptions" Grid.Column="3" Classes="toolAction toolClose" Width="32" Height="32" MinHeight="32" Click="OnSingerMenuButton" IsEnabled="{Binding HasSinger}" AutomationProperties.Name="{DynamicResource dialogs.tracksettings.caption}">
+          <Button Name="SingerOptions" IsVisible="{Binding !IsVocalBank}" Grid.Column="3" Classes="toolAction toolClose" Width="32" Height="32" MinHeight="32" Click="OnSingerMenuButton" IsEnabled="{Binding HasSinger}" AutomationProperties.Name="{DynamicResource dialogs.tracksettings.caption}">
             <c:DawIcon Data="{StaticResource icon-settings}" Width="16" Height="16" Fill="{DynamicResource Next.StudioText}"/>
             <Button.ContextMenu>
           <ContextMenu Name="SingerMenu" Placement="Bottom">
@@ -157,19 +164,52 @@
         </Button.ContextMenu>
           </Button>
           <WrapPanel Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,12,0,0" IsEnabled="{Binding HasSinger}">
+            <Button Classes="dialogAction primary" Name="WriteCurrent" Content="{DynamicResource studio.usevoice}" Click="WriteSinger" Margin="0,0,8,4"/>
+            <Button Classes="dialogAction" Name="ConvertCurrent" Content="{DynamicResource studio.convert}" Click="ConvertSinger" Margin="0,0,8,4" IsVisible="{Binding IsClassic}"/>
             <Button Classes="toolAction resourceAction" Theme="{StaticResource DawButtonTheme}" Padding="12,0" Command="{Binding OpenLocation}"><StackPanel Orientation="Horizontal" Spacing="{DynamicResource Md3Spacing2}"><c:DawIcon Data="{StaticResource icon-folder-open}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/><TextBlock Text="{DynamicResource singers.location}"/></StackPanel></Button>
-            <Button Classes="toolAction resourceAction" Theme="{StaticResource DawButtonTheme}" Padding="12,0" Click="OnPlayCharacterSample"><StackPanel Orientation="Horizontal" Spacing="{DynamicResource Md3Spacing2}"><c:DawIcon Data="{StaticResource icon-play}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/><TextBlock Text="{DynamicResource singers.playsample}"/></StackPanel></Button>
+            <Button Classes="toolAction resourceAction" Theme="{StaticResource DawButtonTheme}" Padding="12,0" Click="OnPlayCharacterSample" IsVisible="{Binding !IsVocalBank}"><StackPanel Orientation="Horizontal" Spacing="{DynamicResource Md3Spacing2}"><c:DawIcon Data="{StaticResource icon-play}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/><TextBlock Text="{DynamicResource singers.playsample}"/></StackPanel></Button>
           </WrapPanel>
         </Grid>
         </Border>
-        <Border Grid.Row="2" Background="{DynamicResource Next.StudioKey}" CornerRadius="7" Padding="3" Margin="0,0,0,12">
+        <Border Name="VocalBankSurface" Grid.Row="2" Grid.RowSpan="2" Classes="resourceCard" Padding="20"
+                IsVisible="{Binding IsVocalBank}">
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <StackPanel Spacing="16" DataContext="{Binding VocalBank}">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <StackPanel Spacing="4">
+                  <TextBlock Classes="toolCaption" Text="{DynamicResource studio.engine}"/>
+                  <TextBlock Name="VocalBankEngine" Text="{Binding Engine}" Classes="nextHeading"/>
+                  <TextBlock Text="{Binding Runtime}" Classes="toolHint" TextWrapping="Wrap"/>
+                </StackPanel>
+                <Button Grid.Column="1" Classes="dialogAction" VerticalAlignment="Center"
+                        Click="RecheckVocalBank" Content="{DynamicResource utvocal.runtime.recheck}"/>
+              </Grid>
+              <TextBlock IsVisible="{Binding HasProblem}" Text="{Binding Problem}" TextWrapping="Wrap"/>
+              <Border Height="1" Background="{DynamicResource Next.Line}"/>
+              <StackPanel Spacing="6">
+                <TextBlock Classes="toolCaption" Text="{DynamicResource studio.voices.selected}"/>
+                <TextBlock Name="VocalBankVoices" Text="{Binding Voices}" TextWrapping="Wrap"/>
+              </StackPanel>
+              <StackPanel Spacing="6">
+                <TextBlock Classes="toolCaption" Text="{DynamicResource studio.perform}"/>
+                <TextBlock Name="VocalBankControls" Text="{Binding Controls}" TextWrapping="Wrap"/>
+              </StackPanel>
+              <StackPanel Spacing="6">
+                <TextBlock Classes="toolCaption" Text="{DynamicResource studio.package}"/>
+                <TextBlock Text="{Binding Protection}"/>
+                <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Classes="toolHint"/>
+              </StackPanel>
+            </StackPanel>
+          </ScrollViewer>
+        </Border>
+        <Border Grid.Row="2" IsVisible="{Binding !IsVocalBank}" Background="{DynamicResource Next.StudioKey}" CornerRadius="7" Padding="3" Margin="0,0,0,12">
           <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Md3Spacing1}">
             <Button Name="OtoTab" Classes="resourceTab selected" Content="{DynamicResource workspace.singers.oto}" Tag="oto" Click="OnDetailTab"/>
             <Button Name="SubbanksTab" Classes="resourceTab" Content="{DynamicResource workspace.singers.subbanks}" Tag="subbanks" Click="OnDetailTab"/>
             <Button Name="InfoTab" Classes="resourceTab" Content="{DynamicResource workspace.singers.info}" Tag="info" Click="OnDetailTab"/>
           </StackPanel>
         </Border>
-        <Border Name="SingerEditorSurface" Grid.Row="3" Classes="resourceCard" Padding="16">
+        <Border Name="SingerEditorSurface" IsVisible="{Binding !IsVocalBank}" Grid.Row="3" Classes="resourceCard" Padding="16">
         <Grid>
           <Grid Name="OtoPage" RowDefinitions="Auto,*,6,156,40">
             <WrapPanel Orientation="Horizontal" Margin="0,8,0,0">

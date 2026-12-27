@@ -1,14 +1,13 @@
-<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:chrome="clr-namespace:Avalonia.Controls.Chrome;assembly=Avalonia.Controls"
-             xmlns:c="clr-namespace:OpenUtau.App.Controls" x:Class="OpenUtau.App.Views.ToolWorkspaceView"
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="OpenUtau.App.Views.ToolWorkspaceView"
              Background="{DynamicResource Next.StudioBase}">
   <UserControl.Styles><StyleInclude Source="/Styles/ToolWorkspace.axaml"/></UserControl.Styles>
   <Grid RowDefinitions="56,*">
     <Grid ColumnDefinitions="Auto,*,Auto" Margin="16,10">
       <StackPanel Orientation="Horizontal" Spacing="6">
-        <Button Name="RenderTab" Classes="workspaceTab selected" Tag="render" Click="OnNavigate" Content="{DynamicResource workspace.tab.render}"/>
+        <TextBlock Name="RenderTitle" Classes="nextHeading" VerticalAlignment="Center" Text="{DynamicResource workspace.tab.render}" Margin="4,0,12,0"/>
         <Button Name="DsTab" Classes="workspaceTab" Tag="ds" Click="OnNavigate" Content="{DynamicResource workspace.tab.ds}"/>
         <Button Name="SingersTab" Classes="workspaceTab" Tag="singers" Click="OnNavigate" Content="{DynamicResource workspace.tab.singers}"/>
-        <Button Name="InstallTab" Classes="workspaceTab" Tag="install" Click="OnNavigate" Content="{DynamicResource workspace.tab.install}"/>
         <Button Name="PackagesTab" Classes="workspaceTab" Tag="packages" Click="OnNavigate" Content="{DynamicResource workspace.tab.packages}"/>
       </StackPanel>
       <TextBlock Name="JobStatus" Grid.Column="1" Classes="toolHint" VerticalAlignment="Center"

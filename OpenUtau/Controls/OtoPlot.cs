@@ -183,6 +183,8 @@ namespace OpenUtau.App.Controls {
 
         public override void Render(DrawingContext context) {
             context.DrawRectangle(Brushes.Transparent, null, Bounds.WithX(0).WithY(0));
+            // A hidden editor can receive its final render after the catalogue switches banks.
+            if (WaveFile == null || Bounds.Width < 1 || Bounds.Height < 3) return;
             UpdateWav();
             if (wavBitmap != null) {
                 context.DrawImage(wavBitmap,
@@ -206,9 +208,7 @@ namespace OpenUtau.App.Controls {
         void UpdateWav() {
             int width = (int)Bounds.Width;
             int height = (int)(Bounds.Height / 3);
-            if (wavBitmap == null ||
-                wavBitmap.Size.Width != Bounds.Width ||
-                wavBitmap.Size.Height < Bounds.Height / 3) {
+            if (wavBitmap == null || wavBitmap.PixelSize.Width != width || wavBitmap.PixelSize.Height != height) {
                 wavBitmap?.Dispose();
                 wavBitmap = new WriteableBitmap(
                     new PixelSize(width, height),

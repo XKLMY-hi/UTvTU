@@ -111,6 +111,18 @@ public partial class MainWindow {
         e.Handled = true;
     }
 
+    internal async void WriteFromResource(USinger singer) {
+        if (shellDisposed || !singer.Found || ToolDialogHost.IsBlocking || renderTool?.IsRendering == true) return;
+        try {
+            HideToolWorkspace();
+            if (WelcomeHost.IsVisible) HideWelcome();
+            await WriteVocalAsync(singer);
+        } catch (Exception error) {
+            Log.Error(error, "Starting a vocal part failed");
+            if (!shellDisposed) await MessageBox.ShowError(this, error);
+        }
+    }
+
     async Task WriteVocalAsync(USinger? singer) {
         var part = viewModel.StartVocalPart(singer, initial: Home?.HasSession == false, DocManager.Inst.playPosTick);
         ExitStudioHome(resetView: true);

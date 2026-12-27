@@ -25,7 +25,7 @@ namespace OpenUtau.Test.App;
 
 [Collection("WorkspaceSession")]
 public sealed class ResourceCenterTests {
-    sealed class Singer : USinger {
+    internal sealed class Singer : USinger {
         readonly string id;
         public Singer(string id) { this.id = id; found = loaded = true; }
         public override string Id => id;
@@ -151,6 +151,9 @@ public sealed class ResourceCenterTests {
             var list = page.FindControl<ListBox>("CatalogueList")!;
             Assert.True(list.IsEffectivelyVisible);
             Assert.Single(list.Items.Cast<object>());
+            list.SelectedItem = beta;
+            Assert.True(page.FindControl<Button>("ConvertSelection")!.IsVisible);
+            Assert.True(page.FindControl<Button>("WriteSelection")!.IsEnabled);
             var edit = list.GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains("dialogAction"));
             edit.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
             Assert.Same(beta, vm.Singer);

@@ -43,6 +43,28 @@ namespace OpenUtau.App.Views {
             Catalogue.IsVisible = true;
         }
 
+        void CatalogueSelectionChanged(object? sender, SelectionChangedEventArgs e) {
+            var selected = CatalogueList.SelectedItem as USinger;
+            WriteSelection.IsEnabled = selected?.Found == true;
+            ConvertSelection.IsVisible = selected is { Found: true, SingerType: USingerType.Classic };
+        }
+
+        USinger? CurrentChoice => Catalogue.IsVisible ? CatalogueList.SelectedItem as USinger
+            : (DataContext as SingersViewModel)?.Singer;
+
+        void WriteSinger(object? sender, RoutedEventArgs e) {
+            if (WindowHost is MainWindow main && CurrentChoice is { Found: true } singer)
+                main.WriteFromResource(singer);
+        }
+
+        async void ConvertSinger(object? sender, RoutedEventArgs e) {
+            if (WindowHost is MainWindow main && CurrentChoice is { } singer)
+                await UTVConvertDialog.ShowConversion(main, singer, main.WriteFromResource, addTrack: true);
+        }
+
+        void RecheckVocalBank(object? sender, RoutedEventArgs e) =>
+            (DataContext as SingersViewModel)?.RecheckVocalBank();
+
         void ScanCatalogue(object? sender, RoutedEventArgs e) {
             if (WindowHost is MainWindow main) main.OnRefreshSingers(sender, e);
         }
@@ -203,8 +225,7 @@ namespace OpenUtau.App.Views {
             dialog.ViewModel.SetSinger(viewModel.Singer!);
             dialog.RefreshSinger = () => viewModel.RefreshSinger();
             var playBack = PlaybackManager.Inst.AudioOutput;
-            var playbackState = playBack.PlaybackState;
-            if (playbackState == PlaybackState.Playing) {
+            if (playBack?.PlaybackState == PlaybackState.Playing) {
                 playBack.Stop();
             }
             await dialog.ShowDialog(WindowHost);
@@ -213,8 +234,7 @@ namespace OpenUtau.App.Views {
         void OnSelectedSingerChanged(object sender, SelectionChangedEventArgs e) {
             OtoPlot.WaveFile = null;
             var playBack = PlaybackManager.Inst.AudioOutput;
-            var playbackState = playBack.PlaybackState;
-            if (playbackState == PlaybackState.Playing) {
+            if (playBack?.PlaybackState == PlaybackState.Playing) {
                 playBack.Stop();
             }
         }

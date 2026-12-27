@@ -16,11 +16,39 @@ using OpenUtau.App.Views;
 using OpenUtau.Classic;
 using OpenUtau.Core;
 using OpenUtau.Core.Ustx;
+using OpenUtau.Core.UTVocal;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
 using Serilog;
 
 namespace OpenUtau.App.ViewModels {
+    public sealed class VocalBankDetails {
+        public string Engine { get; }
+        public string Runtime { get; }
+        public string? Problem { get; }
+        public bool HasProblem => !string.IsNullOrEmpty(Problem);
+        public string Voices { get; }
+        public string Protection { get; }
+        public string Controls { get; }
+        public string Description { get; }
+
+        public VocalBankDetails(UTVSinger singer) {
+            static string T(string key) => ThemeManager.GetString(key);
+            var capabilities = singer.Capabilities;
+            Engine = capabilities.DisplayName;
+            var status = UTVEngines.Inspect(capabilities.Version);
+            var location = T(status.IsBundled ? "utvocal.runtime.bundled" : "utvocal.runtime.local");
+            var device = status.Device == "auto" ? T("utvocal.runtime.auto") : status.Device.ToUpperInvariant();
+            Runtime = status.CanRender ? $"{location} · {device}" : T("utvocal.runtime.render");
+            Problem = status.CanRender ? null : string.Format(T("utvocal.runtime.missing"), Engine) + " " + status.RenderProblem;
+            Voices = string.Join("   /   ", singer.Info.Voices.Select(v => v.Id == singer.Info.DefaultVoice
+                ? string.Format(T("studio.details.default"), v.Name) : v.Name));
+            Protection = T(singer.Info.Protection == "none" ? "studio.portable" : "studio.protected");
+            Controls = string.Join("   /   ", capabilities.NoteKeys.Select(key => T("utvocal." + key)));
+            Description = singer.Info.Description;
+        }
+    }
+
     public class SingersViewModel : ViewModelBase, IDisposable {
         readonly CompositeDisposable subscriptions = new();
         readonly IEnumerable<USinger>? singerSource;
@@ -35,6 +63,11 @@ namespace OpenUtau.App.ViewModels {
         public int SingerCount => FilteredSingers.Count();
         public bool NoSingerMatches => SingerCount == 0;
         public bool HasSinger => Singer != null;
+        public bool IsVocalBank => Singer is UTVSinger;
+        [Reactive] public VocalBankDetails? VocalBank { get; private set; }
+        public void RecheckVocalBank() {
+            VocalBank = Singer is UTVSinger bank ? new VocalBankDetails(bank) : null;
+        }
         public bool HasDuplicateWarnings => SingerManager.Inst.DuplicateSingers.Count > 0;
         public string DuplicateSummary => string.Format(ThemeManager.GetString("singerpicker.duplicates"), SingerManager.Inst.DuplicateSingers.Count);
         public string DuplicateDetails => string.Join("\n\n", SingerManager.Inst.DuplicateSingers.Select(d =>
@@ -80,7 +113,7 @@ namespace OpenUtau.App.ViewModels {
 
         public SingersViewModel() : this(null) { }
 
-        public SingersViewModel(IEnumerable<USinger>? singers) {
+        public SingersViewModel(IEnumerable<USinger>? singers, bool selectFirst = true) {
             singerSource = singers;
 #if DEBUG
             Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
@@ -94,6 +127,8 @@ namespace OpenUtau.App.ViewModels {
             subscriptions.Add(this.WhenAnyValue(vm => vm.SearchSinger, vm => vm.EngineFilter).Subscribe(_ => RefreshSingerFilter()));
             subscriptions.Add(this.WhenAnyValue(vm => vm.Singer).Subscribe(singer => {
                 this.RaisePropertyChanged(nameof(HasSinger));
+                this.RaisePropertyChanged(nameof(IsVocalBank));
+                RecheckVocalBank();
                 if (singer == null) {
                     Avatar?.Dispose(); Avatar = null;
                     Otos.Clear(); DisplayedOtos.Clear(); Subbanks.Clear();
@@ -102,9 +137,7 @@ namespace OpenUtau.App.ViewModels {
                     this.RaisePropertyChanged(nameof(UseSearchAlias));
                 }
             }));
-            if (Singers.Count() > 0) {
-                Singer = Singers.FirstOrDefault();
-            }
+            if (selectFirst) Singer = Singers.FirstOrDefault();
             subscriptions.Add(this.WhenAnyValue(vm => vm.Singer)
                 .WhereNotNull()
                 .Subscribe(singer => {
@@ -133,6 +166,15 @@ namespace OpenUtau.App.ViewModels {
                         SelectedOto = null;
                         SelectedIndex = -1;
                         Otos.Clear();
+                        if (singer is UTVSinger) {
+                            DisplayedOtos.Clear();
+                            Subbanks.Clear();
+                            Info = singer.OtherInfo;
+                            HasWebsite = false;
+                            this.RaisePropertyChanged(nameof(IsClassic));
+                            this.RaisePropertyChanged(nameof(UseSearchAlias));
+                            return;
+                        }
                         Otos.AddRange(singer.Otos);
                         Search();
                         Info = $"Author: {singer.Author}\nVoice: {singer.Voice}\nWeb: {singer.Web}\nVersion: {singer.Version}\n{singer.OtherInfo}\n\n{string.Join("\n", singer.Errors)}";

@@ -59,9 +59,7 @@ public partial class MainWindow : IWorkspaceToolHost {
         toolPages = new ToolWorkspaceView {
             Navigate = page => {
                 switch (page) {
-                    case "render": ShowRenderWorkspace(); break;
                     case "ds": OnMenuExportDsTo(this, new RoutedEventArgs()); break;
-                    case "install": InstallSinger(); break;
                     default: ShowResourceCenter(page == "packages"); break;
                 }
             },
@@ -75,7 +73,7 @@ public partial class MainWindow : IWorkspaceToolHost {
         pianoRoll?.CancelActiveInput();
         ++pianoRollOpenGeneration;
         EnsureToolPages();
-        toolPages!.ShowPage(page);
+        toolPages!.ShowPage(page, Home != null || WelcomeHost.IsVisible);
         ToolWorkspaceHost.IsVisible = true;
         SetChromeForView(viewModel.ViewSwitcher.Chrome);
         ToolWorkspaceHost.Focus();
@@ -96,7 +94,7 @@ public partial class MainWindow : IWorkspaceToolHost {
             } else EnterToolWorkspace("packages");
         } else {
             if (singersTool == null || singersTool.IsClosed) {
-                singersTool = new SingersDialog { DataContext = new SingersViewModel() };
+                singersTool = new SingersDialog { DataContext = new SingersViewModel(null, selectFirst: false) };
                 singersTool.Show(this);
             } else EnterToolWorkspace("singers");
             singersTool.ShowCatalogue();
@@ -165,6 +163,7 @@ public partial class MainWindow : IWorkspaceToolHost {
     internal void HideToolWorkspace() {
         ToolWorkspaceHost.IsVisible = false;
         if (shellDisposed) return;
+        RefreshHomeSources();
         SetChromeForView(WelcomeHost.IsVisible ? ViewSwitcherPolicy.ChromeFor(AppSurface.Welcome) : viewModel.ViewSwitcher.Chrome);
         Focus();
     }

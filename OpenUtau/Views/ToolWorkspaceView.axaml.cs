@@ -1,9 +1,7 @@
 using System;
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml.MarkupExtensions;
-using OpenUtau.App.Controls;
 
 namespace OpenUtau.App.Views;
 
@@ -15,14 +13,14 @@ public partial class ToolWorkspaceView : UserControl {
     }
     void OnNavigate(object? sender, RoutedEventArgs e) { if (sender is Button { Tag: string page }) Navigate?.Invoke(page); }
     void OnBack(object? sender, RoutedEventArgs e) => ReturnToEditor?.Invoke();
-    public void ShowPage(string page) {
-        DsTab.IsVisible = RenderTab.IsVisible = page == "render";
-        SingersTab.IsVisible = InstallTab.IsVisible = PackagesTab.IsVisible = page != "render";
+    public void ShowPage(string page, bool fromHome = false) {
+        BackButton[!Button.ContentProperty] = new DynamicResourceExtension(fromHome ? "studio.backhome" : "workspace.return");
+        DsTab.IsVisible = RenderTitle.IsVisible = page == "render";
+        SingersTab.IsVisible = PackagesTab.IsVisible = page != "render";
         RenderContent.IsVisible = page == "render";
         ResourceContent.IsVisible = page != "render";
         SingersContent.IsVisible = page == "singers";
         PackagesContent.IsVisible = page == "packages";
-        RenderTab.Classes.Set("selected", page == "render");
         SingersTab.Classes.Set("selected", page == "singers");
         PackagesTab.Classes.Set("selected", page == "packages");
     }
@@ -36,7 +34,7 @@ public partial class ToolWorkspaceView : UserControl {
     public void SetJobStatus(string? status) => JobStatus.Text = status;
     public void SetEditingEnabled(bool enabled) {
         ResourceContent.IsEnabled = enabled;
-        InstallTab.IsEnabled = DsTab.IsEnabled = enabled;
+        DsTab.IsEnabled = enabled;
     }
     public void ReleaseContents() { RenderContent.Content = SingersContent.Content = PackagesContent.Content = null; }
 }
