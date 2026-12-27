@@ -1907,7 +1907,7 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="utvocal.uvx">尾息 *</system:String>
   <system:String x:Key="utvocal.uvi">换气 *</system:String>
   <system:String x:Key="utvocal.styles">自然|怒音 *|假声 *|混声 *|强声|气声</system:String>
-  <system:String x:Key="utvocal.levels">自动|弱|中|强</system:String>
+  <system:String x:Key="utvocal.levels">默认（中）|弱|中|强</system:String>
   <system:String x:Key="utvocal.switch">关闭|开启</system:String>
   <system:String x:Key="utvocal.tags">–|怒|假|混|强|气</system:String>
   <system:String x:Key="utvocal.error">转换失败</system:String>
@@ -2060,4 +2060,7 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="instrument.panel.emptylinked">本轨没有符合范围的其他片段，只会更新本段。</system:String>
   <system:String x:Key="studio.install.voice">将 {0} 安装到歌手库吗？</system:String>
   <system:String x:Key="studio.installed.voice">声库已安装，请重新扫描歌手库查看。</system:String>
+  <system:String x:Key="errors.audio.unavailable">以下音频片段无法读取，请恢复或重新关联文件后再导出。&#10;{0}</system:String>
+  <system:String x:Key="errors.audio.playback">以下音频片段无法播放，其他可用轨道仍可播放。&#10;{0}</system:String>
+  <system:String x:Key="utvocal.unavailablevoice">未找到声线 {0}</system:String>
 </ResourceDictionary>

@@ -1779,7 +1779,7 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="utvocal.uvx">Tail breath *</system:String>
   <system:String x:Key="utvocal.uvi">Inhale *</system:String>
   <system:String x:Key="utvocal.styles">Natural|Growl *|Falsetto *|Mixed *|Belt|Breathy</system:String>
-  <system:String x:Key="utvocal.levels">Auto|Low|Medium|High</system:String>
+  <system:String x:Key="utvocal.levels">Default (medium)|Low|Medium|High</system:String>
   <system:String x:Key="utvocal.switch">Off|On</system:String>
   <system:String x:Key="utvocal.tags">–|Gr|Fa|Mx|Bt|Br</system:String>
   <system:String x:Key="utvocal.error">Conversion failed</system:String>
@@ -1932,4 +1932,7 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="instrument.panel.emptylinked">No other clips match this scope. Only this clip will be updated.</system:String>
   <system:String x:Key="studio.install.voice">Install {0} in your voicebank library?</system:String>
   <system:String x:Key="studio.installed.voice">The voicebank was installed. Rescan the library to view it.</system:String>
+  <system:String x:Key="errors.audio.unavailable">Cannot read the following audio clips. Restore the files or relink them before exporting.&#10;{0}</system:String>
+  <system:String x:Key="errors.audio.playback">These audio clips could not be played. Other available tracks can still play.&#10;{0}</system:String>
+  <system:String x:Key="utvocal.unavailablevoice">Voice {0} not found</system:String>
 </ResourceDictionary>
