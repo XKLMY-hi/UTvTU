@@ -17,33 +17,47 @@ namespace OpenUtau.Test.Classic {
         [Fact]
         public async Task AnotherGenerationWaitsForTheWriterInsteadOfReadingItsPartialHeader() {
             string path = NewPath();
-            using var started = new ManualResetEventSlim();
+            var written = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var reading = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             using var release = new ManualResetEventSlim();
             var expected = new float[] { .1f, -.2f, .3f };
             int renders = 0;
-            var first = Task.Run(() => ClassicRenderCache.GetOrRender(path, CancellationToken.None, () => {
+            // Both calls deliberately block. Keep the writer and the reader off the pool
+            // used for phonemization and let the test runner yield while each starts.
+            static Task<float[]> RunGeneration(Func<float[]> action) => Task.Factory.StartNew(
+                action, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            var first = RunGeneration(() => ClassicRenderCache.GetOrRender(path, CancellationToken.None, () => {
                 Interlocked.Increment(ref renders);
                 File.WriteAllBytes(path, new byte[] { 1, 2 });
-                started.Set(); release.Wait();
+                written.SetResult();
+                release.Wait();
                 WriteWave(path, expected);
                 return expected;
             }));
             Task<float[]> second = null;
+            var timeout = TimeSpan.FromSeconds(10);
             try {
-                Assert.True(started.Wait(2000));
-                second = Task.Run(() => ClassicRenderCache.GetOrRender(path, CancellationToken.None, () => {
-                    Interlocked.Increment(ref renders);
-                    return Array.Empty<float>();
-                }));
+                await written.Task.WaitAsync(timeout);
+                second = RunGeneration(() => {
+                    reading.SetResult();
+                    return ClassicRenderCache.GetOrRender(path, CancellationToken.None, () => {
+                        Interlocked.Increment(ref renders);
+                        return Array.Empty<float>();
+                    });
+                });
+                await reading.Task.WaitAsync(timeout);
+                await Task.WhenAny(second, Task.Delay(75));
+                Assert.False(second.IsCompleted, "The reader must wait while only the partial header exists.");
+                Assert.Equal(1, Volatile.Read(ref renders));
                 release.Set();
-                Assert.Equal(expected, await first.WaitAsync(TimeSpan.FromSeconds(3)));
-                Assert.Equal(expected, await second.WaitAsync(TimeSpan.FromSeconds(3)));
+                Assert.Equal(expected, await first.WaitAsync(timeout));
+                Assert.Equal(expected, await second.WaitAsync(timeout));
                 Assert.Equal(1, renders);
             } finally {
                 release.Set();
-                await first;
-                if (second != null) await second;
-                File.Delete(path);
+                try {
+                    await Task.WhenAll(first, (Task)second ?? Task.CompletedTask).WaitAsync(timeout);
+                } finally { File.Delete(path); }
             }
         }
 
