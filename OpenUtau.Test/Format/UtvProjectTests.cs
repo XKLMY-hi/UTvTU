@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using OpenUtau.Core.Format;
+using OpenUtau.Test.TestSupport;
 using OpenUtau.Core;
 using OpenUtau.Core.Ustx;
 using OpenUtau.Core.Vst;
@@ -121,10 +122,10 @@ namespace OpenUtau.Test.Format {
                 }
                 var track = p.tracks[0];
                 Edit(TrackMixCommands.Volume(track,-1));
-                Edit(new BpmCommand(p,135));
+                Edit(new UnrecordedTimingEdit(p,135));
                 Edit(TrackMixCommands.Volume(track,-2));
                 Edit(TrackMixCommands.Volume(track,-3));
-                Edit(new BpmCommand(p,145));
+                Edit(new UnrecordedTimingEdit(p,145));
                 manager.Undo();
                 manager.Undo();
                 Assert.Equal((1,1,3),manager.GetUtvCopyCounts());
@@ -479,7 +480,7 @@ namespace OpenUtau.Test.Format {
                 manager.Undo(); Assert.Equal("entered",Part().notes.Single().lyric);
                 manager.Redo(); manager.Redo(); Reload(); manager.Undo();
                 var bytes=File.ReadAllBytes(path);
-                Edit(new BpmCommand(manager.Project,133));
+                Edit(new UnrecordedTimingEdit(manager.Project,133));
                 Assert.Throws<NotSupportedException>(()=>UtvProject.SaveExisting(path,manager.Project));
                 Assert.Equal(bytes,File.ReadAllBytes(path));
                 manager.Undo();
@@ -1025,7 +1026,7 @@ namespace OpenUtau.Test.Format {
                     Assert.Contains(Formats.ReadProject(new[]{manifest})!.parts.OfType<UVoicePart>().First().notes,n => n.lyric == "newer");
                     manager.StartUndoGroup();
                     manager.ExecuteCmd(TrackMixCommands.Volume(stale.tracks[0],-6));
-                    manager.ExecuteCmd(new BpmCommand(stale,133));
+                    manager.ExecuteCmd(new UnrecordedTimingEdit(stale,133));
                     manager.EndUndoGroup();
                     Assert.Throws<NotSupportedException>(() => UtvProject.SaveExisting(manifest,stale));
                     var fallback = Path.Combine(folder.FullName,"fallback.ustxp");
@@ -1180,7 +1181,7 @@ namespace OpenUtau.Test.Format {
                 part = manager.Project.parts.OfType<UVoicePart>().Single();
                 note = part.notes.Single(n => n.lyric == "deleted-track-note");
                 manager.StartUndoGroup();
-                manager.ExecuteCmd(new BpmCommand(manager.Project,134));
+                manager.ExecuteCmd(new UnrecordedTimingEdit(manager.Project,134));
                 manager.EndUndoGroup();
                 var unsupported = Path.Combine(folder.FullName,"unsupported");
                 Assert.Throws<NotSupportedException>(() => UtvProject.CreateCopy(unsupported,manager.Project));

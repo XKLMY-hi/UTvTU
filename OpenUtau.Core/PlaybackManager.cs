@@ -946,12 +946,7 @@ namespace OpenUtau.Core {
                 }
             } else if (cmd is MasterVolumeChangeNotification masterVol) {
                 ApplyMasterVolume(masterVol.Volume);
-            } else if (cmd is BpmCommand ||
-                cmd is TimeSignatureCommand ||
-                cmd is AddTempoChangeCommand ||
-                cmd is DelTempoChangeCommand ||
-                cmd is AddTimeSigCommand ||
-                cmd is DelTimeSigCommand) {
+            } else if (cmd is ProjectCommand { ChangesTiming: true }) {
                 if (PlayingMaster && Metronome) {
                     metronomeEngine.UpdateSchedule(DocManager.Inst.Project.timeAxis, DocManager.Inst.playPosTick);
                 }

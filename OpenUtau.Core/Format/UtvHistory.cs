@@ -50,6 +50,24 @@ namespace OpenUtau.Core.Format {
                 steps.Add(cmd,new Step(Guid.Empty,0,0,Array.Empty<Change>(),Import:import.Edit));
                 return;
             }
+            if (cmd is ProjectCommand { ChangesTiming: true } timing) {
+                // The v11 time-map operation already validates both sides before replay.
+                // Use the same operation for interactive tempo and meter edits.
+                var initialMap = ImportSettings.Read(timing.project);
+                cmd.Execute();
+                var after = ImportSettings.Read(timing.project);
+                ImportedTiming = true;
+                try {
+                    initialMap.Validate();
+                    after.Validate();
+                } catch (InvalidDataException) {
+                    // An unusual legacy map is still editable. Keep the explicit partial-history boundary.
+                    return;
+                }
+                var change = new ImportEdit(initialMap, after, Array.Empty<string>());
+                steps.Add(cmd, new Step(Guid.Empty, 0, 0, Array.Empty<Change>(), Import: change));
+                return;
+            }
             if (ExecuteParameters(cmd) || ExecuteVoiceMembership(cmd) || ExecuteArrangement(cmd)) return;
             if (cmd is not (MoveNoteCommand or ChangeNoteLyricCommand or AddNoteCommand or RemoveNoteCommand or ResizeNoteCommand or VibratoLengthCommand)) {
                 cmd.Execute();

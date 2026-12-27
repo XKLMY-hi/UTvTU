@@ -66,7 +66,7 @@ namespace OpenUtau.Test.App {
                 manager.ExecuteCmd(new SaveProjectNotification(""));
                 Assert.Equal(0,UtvProject.OpenCopy(path).tracks[0].Volume);
                 manager.Redo();
-                Edit(new BpmCommand(p,143));
+                Edit(new UnrecordedTimingEdit(p,143));
                 Edit(TrackMixCommands.Volume(p.tracks[0],-7));
                 Assert.Equal((1,0,2),manager.GetUtvCopyCounts());
                 var log = Preferences.Default.RecoveryPath;

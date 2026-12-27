@@ -5,6 +5,8 @@ using OpenUtau.Core.Ustx;
 namespace OpenUtau.Core {
     public abstract class ProjectCommand : UCommand {
         public readonly UProject project;
+        public bool ChangesTiming => this is BpmCommand or TimeSignatureCommand or AddTempoChangeCommand or
+            AddTimeSigCommand or ImportSettingsCommand { Edit.After: not null };
         public ProjectCommand(UProject project) {
             this.project = project;
         }
@@ -18,7 +20,7 @@ namespace OpenUtau.Core {
             oldBpm = project.tempos[0].bpm;
         }
         public override void Execute() => project.tempos[0].bpm = newBpm;
-        public override string ToString() => $"Change BPM from {newBpm} to {oldBpm}";
+        public override string ToString() => $"Change BPM from {oldBpm} to {newBpm}";
         public override void Unexecute() => project.tempos[0].bpm = oldBpm;
     }
 
@@ -37,7 +39,7 @@ namespace OpenUtau.Core {
                 bpm = bpm,
             };
             if (index >= 0) {
-                project.tempos.Insert(index - 1, tempo);
+                project.tempos.Insert(index, tempo);
             } else {
                 project.tempos.Add(tempo);
             }
@@ -86,7 +88,7 @@ namespace OpenUtau.Core {
                 beatUnit = beatUnit,
             };
             if (index >= 0) {
-                project.timeSignatures.Insert(index - 1, timeSig);
+                project.timeSignatures.Insert(index, timeSig);
             } else {
                 project.timeSignatures.Add(timeSig);
             }

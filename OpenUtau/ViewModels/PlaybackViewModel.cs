@@ -116,12 +116,7 @@ namespace OpenUtau.App.ViewModels {
         }
 
         public void OnNext(UCommand cmd, bool isUndo) {
-            if (cmd is BpmCommand ||
-                cmd is TimeSignatureCommand ||
-                cmd is AddTempoChangeCommand ||
-                cmd is DelTempoChangeCommand ||
-                cmd is AddTimeSigCommand ||
-                cmd is DelTimeSigCommand ||
+            if (cmd is ProjectCommand { ChangesTiming: true } ||
                 cmd is KeyCommand ||
                 cmd is LoadProjectNotification) {
                 this.RaisePropertyChanged(nameof(BeatPerBar));
