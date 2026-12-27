@@ -55,7 +55,7 @@ namespace OpenUtau.Core.Export {
             return Task.Run(() => {
                 // The render owner links the replacement source to the caller's token.
                 // Retiring a child never cancels its parent and releases the registration.
-                CancellationTokenSource cts = null;
+                CancellationTokenSource cts = null!;
                 int startTick = options.StartTick ?? 0;
                 int endTick = options.EndTick ?? -1;
                 try {
@@ -81,7 +81,7 @@ namespace OpenUtau.Core.Export {
                         using (RenderGate.Enter()) {
                             for (int i = 0; i < trackMixes.Count; ++i) {
                                 ct.ThrowIfCancellationRequested();
-                                if (trackMixes[i] == null || i >= total || project.tracks[i].Muted) continue;
+                                if (trackMixes[i] is not { } trackMix || i >= total || project.tracks[i].Muted) continue;
                                 if (options.TrackFilter != null && !options.TrackFilter.Contains(i)) continue;
 
                                 string file = PathManager.Inst.GetExportPath(basePath, project.tracks[i]);
@@ -89,7 +89,7 @@ namespace OpenUtau.Core.Export {
                                     TrackIndex = i, TrackCount = total,
                                     CurrentFile = file, Percent = 0.2 + 0.6 * i / Math.Max(1, total),
                                 });
-                                WriteWaveFile(file, trackMixes[i], ct);
+                                WriteWaveFile(file, trackMix, ct);
                             }
                         }
                         progress.Report(new ProgressInfo { TrackIndex = -1, TrackCount = total, Percent = 1.0 });

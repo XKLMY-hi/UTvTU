@@ -414,18 +414,18 @@ namespace OpenUtau.Core.Render {
             new RenderEngine(project, options.StartTick, options.EndTick).PrepareWaves(token, options.TrackIndices);
         }
 
-        public List<WaveMix> RenderTracks(TaskScheduler uiScheduler, ref CancellationTokenSource cancellation) =>
+        public List<WaveMix?> RenderTracks(TaskScheduler uiScheduler, ref CancellationTokenSource cancellation) =>
             RenderTracks(uiScheduler, ref cancellation, default);
 
-        public List<WaveMix> RenderTracks(TaskScheduler uiScheduler, ref CancellationTokenSource cancellation, CancellationToken cancellationToken) =>
+        public List<WaveMix?> RenderTracks(TaskScheduler uiScheduler, ref CancellationTokenSource cancellation, CancellationToken cancellationToken) =>
             RenderTracks(ref cancellation, cancellationToken, null);
 
-        private List<WaveMix> RenderTracks(ref CancellationTokenSource cancellation, CancellationToken cancellationToken,
+        private List<WaveMix?> RenderTracks(ref CancellationTokenSource cancellation, CancellationToken cancellationToken,
                 IReadOnlyCollection<int>? selected) {
             using var renderLifetime = RenderCancellationLease.Replace(ref cancellation, cancellationToken);
             var newCancellation = renderLifetime.Source;
             newCancellation.Token.ThrowIfCancellationRequested();
-            var trackMixes = new List<WaveMix>();
+            var trackMixes = new List<WaveMix?>();
             var requests = PrepareRequests(newCancellation.Token);
             var waves = PrepareWaves(newCancellation.Token, selected);
             // 遍历全部轨道——纯音频轨（UWavePart）/空轨也在列表中（null 或混入 wave part），
@@ -742,19 +742,19 @@ namespace OpenUtau.Core.Render {
         }
 
         /// <summary>逐轨混音渲染（分轨导出用）。</summary>
-        public static List<WaveMix> RenderTracks(
+        public static List<WaveMix?> RenderTracks(
             UProject project, TaskScheduler uiScheduler, ref CancellationTokenSource cancellation,
             int startTick = 0, int endTick = -1) =>
             RenderTracks(project, uiScheduler, ref cancellation, default, startTick, endTick);
 
-        public static List<WaveMix> RenderTracks(
+        public static List<WaveMix?> RenderTracks(
             UProject project, TaskScheduler uiScheduler, ref CancellationTokenSource cancellation,
             CancellationToken cancellationToken, int startTick = 0, int endTick = -1) {
             var engine = new RenderEngine(project, startTick, endTick, -1, phraseCache);
             return engine.RenderTracks(uiScheduler, ref cancellation, cancellationToken);
         }
 
-        internal static List<WaveMix> RenderSelectedTracks(UProject project, ref CancellationTokenSource cancellation,
+        internal static List<WaveMix?> RenderSelectedTracks(UProject project, ref CancellationTokenSource cancellation,
                 CancellationToken token, int startTick, int endTick, IReadOnlyCollection<int> selected) =>
             new RenderEngine(project, startTick, endTick, -1, phraseCache).RenderTracks(ref cancellation, token, selected);
 

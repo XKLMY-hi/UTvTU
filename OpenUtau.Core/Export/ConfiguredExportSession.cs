@@ -34,7 +34,7 @@ namespace OpenUtau.Core.Export {
                         Math.Clamp((i + fraction) / count, 0, 1), phase, target.Path, i + 1, count));
                     Directory.CreateDirectory(Path.GetDirectoryName(target.Path)!);
                     Report(0, "preparing");
-                    CancellationTokenSource cancellation = null;
+                    CancellationTokenSource cancellation = null!;
                     string floatPath = Path.Combine(Path.GetDirectoryName(target.Path)!, ".utvtu-render-" + Guid.NewGuid().ToString("N") + ".wav");
                     try {
                         using var effects = new ExportVstSession(snapshots, options, clock, resolution, bridge, ct);
