@@ -70,6 +70,12 @@ public sealed class NextSettingsTests {
             var path = view.FindControl<TextBox>("NewVstPath")!;
             var categories = view.FindControl<ScrollViewer>("CategoryScroll")!;
             var position = search.TranslatePoint(default, view);
+            search.Text = "no-result-fixture"; Settle(window);
+            view.ShowEngines(); Settle(window);
+            Assert.Empty(search.Text!);
+            Assert.True(view.FindControl<Border>("RuntimeSection")!.IsEffectivelyVisible);
+            Assert.Equal(ThemeManager.GetString("prefs.next.general"), view.FindControl<TextBlock>("PageHeading")!.Text);
+            Assert.False(page.IsVisible);
             view.ShowPlugIns(); Settle(window);
             Assert.True(nav.Classes.Contains("selected"));
             Assert.True(page.IsVisible);

@@ -127,6 +127,7 @@ namespace OpenUtau.App.Views {
         };
 
         public void ShowDefaultPage() => Navigate(NavAudio);
+        internal void ShowEngines() => Navigate(NavGeneral);
         internal void ShowPlugIns() => Navigate(NavPlugins);
         public void ShowShortcuts() => Navigate(NavShortcuts);
 
@@ -261,7 +262,7 @@ namespace OpenUtau.App.Views {
                 return;
             }
             var session = ViewModel;
-            string? path = await Host.PickFolder(ThemeManager.GetString("prefs.paths.addlsinger"));
+            string? path = await Host.PickFolder("prefs.paths.addlsinger");
             if (!ReferenceEquals(session, ViewModel) || session?.IsDisposed != false) return;
             if (!string.IsNullOrEmpty(path) && Directory.Exists(path)) {
                 ViewModel!.SetAddlSingersPath(path!);
@@ -273,7 +274,7 @@ namespace OpenUtau.App.Views {
                 return;
             }
             var session = ViewModel;
-            string? path = await Host.PickFolder(ThemeManager.GetString("prefs.paths.samples"));
+            string? path = await FilePicker.OpenFolder(Host, "prefs.paths.samples", session?.SamplesPath);
             if (!ReferenceEquals(session, ViewModel) || session?.IsDisposed != false) return;
             if (!string.IsNullOrEmpty(path) && Directory.Exists(path)) {
                 ViewModel!.SetSamplesPath(path!);

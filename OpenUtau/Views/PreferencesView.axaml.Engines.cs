@@ -98,7 +98,7 @@ namespace OpenUtau.App.Views {
         async void OnChooseRuntime(object? sender, RoutedEventArgs e) {
             if (Host is not { } host || !ChooseRuntime.IsEnabled) return;
             var session = ViewModel;
-            var folder = await host.PickFolder(ThemeManager.GetString("utvocal.runtime.trusted"));
+            var folder = await FilePicker.OpenFolder(host, "utvocal.runtime.folder", RuntimePath.Text);
             if (session == null || session != ViewModel || !PageGeneral.IsVisible || string.IsNullOrWhiteSpace(folder)) return;
             await CheckRuntimeAsync(folder, true);
         }
@@ -137,7 +137,7 @@ namespace OpenUtau.App.Views {
 
         async void OnBrowseVstPath(object? sender, RoutedEventArgs e) {
             if (Host is not { } host || ViewModel is not { } session) return;
-            var folder = await host.PickFolder(ThemeManager.GetString("prefs.vst.title"));
+            var folder = await FilePicker.OpenFolder(host, "prefs.vst.title", VstPathsList.SelectedItem as string);
             if (session != ViewModel || string.IsNullOrWhiteSpace(folder)) return;
             NewVstPath.Text = folder;
             AddVstPath();
