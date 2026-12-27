@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="clr-namespace:OpenUtau.App.Controls"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DesignWidth="7" d:DesignHeight="200"
@@ -15,10 +16,10 @@
       <Setter Property="HorizontalAlignment" Value="Center"/>
       <Setter Property="Background" Value="{DynamicResource Next.Line}"/>
     </Style>
-    <Style Selector="UserControl:pointerover Border.panelSplitterTrack">
+    <Style Selector="c|PanelSplitter:pointerover Border.panelSplitterTrack">
       <Setter Property="Background" Value="{DynamicResource Next.StudioAction}"/>
     </Style>
-    <Style Selector="UserControl.dragging Border.panelSplitterTrack">
+    <Style Selector="c|PanelSplitter.dragging Border.panelSplitterTrack">
       <Setter Property="Background" Value="{DynamicResource Next.StudioAction}"/>
     </Style>
   </UserControl.Styles>

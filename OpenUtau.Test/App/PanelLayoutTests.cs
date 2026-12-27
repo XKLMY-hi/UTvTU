@@ -8,6 +8,8 @@ using Avalonia.Data;
 using Avalonia.Layout;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using Avalonia.Styling;
+using UTvTU.Next.Theming;
 using Avalonia.VisualTree;
 using OpenUtau.App.Controls;
 using OpenUtau.App.ViewModels;
@@ -398,17 +400,35 @@ namespace OpenUtau.Test.App {
         }
 
         [AvaloniaFact]
-        public void Splitter_UsesMd3Language_AndWideHitArea() {
+        public void Splitter_UsesNextPalette_AndWideHitArea() {
             string xaml = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Controls", "PanelSplitter.axaml"));
             // 细轨 1px + 命中区 7px
             Assert.Contains("<Setter Property=\"Width\" Value=\"1\"/>", xaml);
             Assert.Contains("Width=\"7\"", xaml);
             Assert.Contains("Cursor=\"SizeWestEast\"", xaml);
-            // hover / 拖拽中走 md3.primary
-            Assert.Contains("UserControl:pointerover Border.panelSplitterTrack", xaml);
-            Assert.Contains("UserControl.dragging Border.panelSplitterTrack", xaml);
-            Assert.Contains("{DynamicResource md3.primary}", xaml);
-            Assert.Contains("{DynamicResource md3.outline-variant}", xaml);
+            // 悬停和拖拽均使用主操作色
+            Assert.Contains("c|PanelSplitter:pointerover Border.panelSplitterTrack", xaml);
+            Assert.Contains("c|PanelSplitter.dragging Border.panelSplitterTrack", xaml);
+            Assert.DoesNotContain("{DynamicResource md3.", xaml);
+            Assert.Contains("{DynamicResource Next.StudioAction}", xaml);
+            Assert.Contains("{DynamicResource Next.Line}", xaml);
+
+            using var fixture = new PanelFixture(1180, 640);
+            var splitter = fixture.TracksSplitter;
+            var track = splitter.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("panelSplitterTrack"));
+            Assert.Equal(7, splitter.FindControl<Border>("HitArea")!.Bounds.Width);
+            Assert.Equal(1, track.Bounds.Width);
+            foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark }) {
+                fixture.Window.RequestedThemeVariant = theme;
+                Pump();
+                Assert.Equal(splitter.Brush(NextColor.Line), track.Background);
+                splitter.Classes.Add("dragging");
+                Pump();
+                Assert.Equal(splitter.Brush(NextColor.StudioAction), track.Background);
+                splitter.Classes.Remove("dragging");
+                Pump();
+                Assert.Equal(splitter.Brush(NextColor.Line), track.Background);
+            }
         }
 
         // ══════════════════ 纵向模式（W20：PanelRow ≥ 0） ══════════════════
