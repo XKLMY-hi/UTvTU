@@ -515,6 +515,33 @@ namespace OpenUtau.App.ViewModels {
             foreach (var part in parts) TracksViewModel.SelectPart(part);
         }
 
+        static UWavePart ReadAudio(UProject project, string file, int tick) {
+            var part = new UWavePart { FilePath = file, position = Math.Max(0, tick) };
+            part.Load(project);
+            if (part.Missing || part.channels <= 0 || part.fileDurationMs <= 0) {
+                throw new InvalidDataException(ThemeManager.GetString("errors.failed.importaudio") + " " + file);
+            }
+            return part;
+        }
+
+        internal static bool CanPlaceAudio(UProject project, UPart part, bool insertAfter) =>
+            ReferenceEquals(project, DocManager.Inst.Project) && project.parts.Contains(part) &&
+            (insertAfter || part is UWavePart { instrument: null });
+
+        internal static void PlaceAudio(UProject project, UPart part, string file, bool insertAfter) {
+            if (!CanPlaceAudio(project, part, insertAfter)) return;
+            var replacement = ReadAudio(project, file, insertAfter ? part.End : part.position);
+            replacement.trackNo = part.trackNo;
+            var manager = DocManager.Inst;
+            manager.StartUndoGroup("command.import.audio");
+            try {
+                if (insertAfter) manager.ExecuteCmd(new AddPartCommand(project, replacement));
+                else manager.ExecuteCmd(new ReplacePartCommand(project, part, replacement));
+            } finally {
+                manager.EndUndoGroup();
+            }
+        }
+
         internal static void ImportAudioOnNewTrack(UProject project, string file) =>
             ImportWaveParts(project, [file], false, 0);
 
@@ -530,13 +557,7 @@ namespace OpenUtau.App.ViewModels {
             var manager = DocManager.Inst;
             if (files.Length == 0 || !ReferenceEquals(project, manager.Project)) return Array.Empty<UWavePart>();
             // Read all headers before the first edit. A failed import must not leave partial tracks behind.
-            var parts = files.Select(file => {
-                var part = new UWavePart { FilePath = file, position = Math.Max(0, tick) };
-                part.Load(project);
-                if (part.Missing || part.channels <= 0 || part.fileDurationMs <= 0)
-                    throw new InvalidDataException(ThemeManager.GetString("errors.failed.importaudio") + " " + file);
-                return part;
-            }).ToArray();
+            var parts = files.Select(file => ReadAudio(project, file, tick)).ToArray();
             bool reuse = initial && CanReuseInitialTrack(project);
             manager.StartUndoGroup("command.import.audio");
             try {

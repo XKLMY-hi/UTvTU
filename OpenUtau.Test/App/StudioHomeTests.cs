@@ -159,6 +159,90 @@ public sealed class StudioHomeTests : IDisposable {
     }
 
     [AvaloniaFact]
+    public async Task MultitrackClipboardKeepsWavePositionsAndIndependentInstrumentState() {
+        using var vm = new MainWindowViewModel();
+        vm.NewProject();
+        var project = Doc.Project;
+        var clipboard = Doc.PartsClipboard;
+        var parts = new System.Collections.Generic.List<UWavePart>();
+        try {
+            vm.ImportAudioFiles([AudioFile("pad.wav"), AudioFile("dry.wav")], initial: true, tick: 960);
+            parts.AddRange(project.parts.OfType<UWavePart>());
+            var original = parts[0];
+            original.name = "Warm pad";
+            original.comment = "intro";
+            original.skip = 40;
+            original.trim = 120;
+            original.fadein = 80;
+            original.fadeout = 60;
+            original.Unknown = new UnknownYaml();
+            original.Unknown.Add("future", new YamlDotNet.RepresentationModel.YamlScalarNode("value"));
+            original.instrument = new UInstrumentClip {
+                PluginUid = "vst3:test", PluginName = "Test", StateBase64 = "AQID",
+                Notes = [new UInstrumentNote { Key = 63, Tick = 33, Length = 480, Velocity = 88, Channel = 4 }],
+            };
+            parts[1].position = 1440;
+            vm.TracksViewModel.CopyParts();
+            parts.AddRange(Doc.PartsClipboard.OfType<UWavePart>());
+            vm.TracksViewModel.PasteParts();
+            var pasted = vm.TracksViewModel.SelectedParts.OfType<UWavePart>().OrderBy(p => p.trackNo).ToArray();
+            parts.AddRange(pasted);
+            Assert.Equal(2, pasted.Length);
+            Assert.Equal((2, 960, "Warm pad", "intro"), (pasted[0].trackNo, pasted[0].position, pasted[0].name, pasted[0].comment));
+            Assert.Equal((3, 1440, "dry.wav"), (pasted[1].trackNo, pasted[1].position, pasted[1].name));
+            Assert.Equal((40, 120, 80, 60), (pasted[0].skip, pasted[0].trim, pasted[0].fadein, pasted[0].fadeout));
+            Assert.True(pasted[0].Unknown!.Entries.Remove("future"));
+            Assert.True(original.Unknown.Entries.ContainsKey("future"));
+            var copy = Assert.IsType<UInstrumentClip>(pasted[0].instrument);
+            Assert.NotEqual(original.instrument.InstanceId, copy.InstanceId);
+            Assert.Equal(("vst3:test", "Test", "AQID"), (copy.PluginUid, copy.PluginName, copy.StateBase64));
+            var note = Assert.Single(copy.Notes);
+            Assert.Equal((63, 33, 480, 88, 4), (note.Key, note.Tick, note.Length, note.Velocity, note.Channel));
+            note.Velocity = 50;
+            Assert.Equal(88, original.instrument.Notes[0].Velocity);
+            Doc.Undo();
+            Assert.Equal(2, project.parts.Count);
+            Assert.Equal(2, project.tracks.Count);
+            Doc.Redo();
+            Assert.Equal(4, project.parts.Count);
+            Assert.Equal(4, project.tracks.Count);
+        } finally {
+            Doc.PartsClipboard = clipboard;
+            await Task.WhenAll(parts.Select(p => p.Peaks));
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task AudioReplacementProtectsInstrumentAndRejectsBrokenFilesBeforeEditing() {
+        using var vm = new MainWindowViewModel();
+        vm.NewProject();
+        var project = Doc.Project;
+        string path = AudioFile("raw.wav");
+        vm.ImportAudioFiles([path], initial: true, tick: 960);
+        var wave = Assert.IsType<UWavePart>(Assert.Single(project.parts));
+        await wave.Peaks;
+        wave.name = "Live take";
+        string file = Path.Combine(folder.FullName, "song.ustxp");
+        Assert.True(OpenUtau.Core.Format.Ustxp.Save(file, project));
+        var restored = Assert.IsType<UWavePart>(Assert.Single(OpenUtau.Core.Format.Ustxp.Load(file).parts));
+        await restored.Peaks;
+        Assert.Equal("Live take", restored.name);
+        string broken = Path.Combine(folder.FullName, "no.wav");
+        Assert.Throws<InvalidDataException>(() => MainWindowViewModel.PlaceAudio(project, wave, broken, false));
+        Assert.Same(wave, Assert.Single(project.parts));
+        Assert.Null(Doc.ActiveUndoGroup);
+        wave.instrument = new UInstrumentClip();
+        MainWindowViewModel.PlaceAudio(project, wave, path, false);
+        Assert.Same(wave, Assert.Single(project.parts));
+        MainWindowViewModel.PlaceAudio(project, wave, path, true);
+        var appended = project.parts.OfType<UWavePart>().Single(p => p != wave);
+        await appended.Peaks;
+        Assert.Equal((wave.trackNo, wave.End), (appended.trackNo, appended.position));
+        Doc.Undo();
+        Assert.Same(wave, Assert.Single(project.parts));
+    }
+
+    [AvaloniaFact]
     public async Task InvalidAudioNeverCreatesPhantomClipsOrMutatesAnEditedFirstTrack() {
         using var vm = new MainWindowViewModel();
         vm.NewProject();

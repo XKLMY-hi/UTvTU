@@ -33,6 +33,15 @@ namespace OpenUtau.Core.Ustx {
 
         public bool IsEmpty => Entries.Count == 0;
 
+        // Unknown nodes are opaque, read-only payloads. Each copied item owns its key map.
+        public UnknownYaml Copy() {
+            var result = new UnknownYaml();
+            foreach (var pair in Entries) {
+                result.Add(pair.Key, pair.Value);
+            }
+            return result;
+        }
+
         public void Add(string key, YamlNode node) => Entries[key] = node;
 
         public bool TryGet(string key, out YamlNode node) => Entries.TryGetValue(key, out node!);

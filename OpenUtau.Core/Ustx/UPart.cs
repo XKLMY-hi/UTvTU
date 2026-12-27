@@ -412,6 +412,7 @@ namespace OpenUtau.Core.Ustx {
 
         public override UPart Clone() {
             return new UVoicePart() {
+                Unknown = Unknown?.Copy(),
                 name = name,
                 comment = comment,
                 trackNo = trackNo,
@@ -479,6 +480,13 @@ namespace OpenUtau.Core.Ustx {
 
         public override UPart Clone() {
             var part = new UWavePart() {
+                Unknown = Unknown?.Copy(),
+                name = name,
+                comment = comment,
+                trackNo = trackNo,
+                position = position,
+                fileDurationMs = fileDurationMs,
+                duration = duration,
                 _filePath = _filePath,
                 instrument = instrument?.Copy(true),
                 relativePath = relativePath,
@@ -571,7 +579,11 @@ namespace OpenUtau.Core.Ustx {
 
         public override void AfterLoad(UProject project, UTrack track) {
             try {
-                FilePath = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(project.FilePath), relativePath ?? ""));
+                // A project may carry a renamed clip or a frozen instrument whose file name is a hash.
+                _filePath = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(project.FilePath), relativePath ?? ""));
+                if (string.IsNullOrWhiteSpace(name) || name == "New Part") {
+                    name = Path.GetFileName(_filePath);
+                }
             } catch {
                 if (string.IsNullOrWhiteSpace(FilePath)) {
                     throw;

@@ -2499,23 +2499,16 @@ namespace OpenUtau.App.Views {
             }
         }
 
-        async void ReplaceAudio(UPart part,bool insertAfter = false) {
+        async void ReplaceAudio(UPart part, bool insertAfter = false) {
             var project = DocManager.Inst.Project;
-            var file = await FilePicker.OpenFileAboutProject(
-                this, insertAfter ? "context.part.addaudioafter" : "context.part.replaceaudio", FilePicker.AudioFiles);
-            if (file == null || project != DocManager.Inst.Project || !project.parts.Contains(part)) {
-                return;
+            if (!MainWindowViewModel.CanPlaceAudio(project, part, insertAfter)) return;
+            try {
+                var file = await FilePicker.OpenFileAboutProject(
+                    this, insertAfter ? "context.part.addaudioafter" : "context.part.replaceaudio", FilePicker.AudioFiles);
+                if (file != null && !shellDisposed) MainWindowViewModel.PlaceAudio(project, part, file, insertAfter);
+            } catch (Exception e) {
+                await MessageBox.ShowError(this, new MessageCustomizableException("Failed to import audio", "<translate:errors.failed.importaudio>", e));
             }
-            UWavePart newPart = new UWavePart() {
-                FilePath = file,
-                trackNo = part.trackNo,
-                position = insertAfter ? part.End : part.position
-            };
-            newPart.Load(DocManager.Inst.Project);
-            DocManager.Inst.StartUndoGroup("command.import.audio");
-            if (insertAfter) DocManager.Inst.ExecuteCmd(new AddPartCommand(project,newPart));
-            else DocManager.Inst.ExecuteCmd(new ReplacePartCommand(project,part,newPart));
-            DocManager.Inst.EndUndoGroup();
         }
 
         async void Transcribe(UPart part) {
