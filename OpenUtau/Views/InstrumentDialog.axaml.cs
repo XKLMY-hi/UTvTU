@@ -19,6 +19,8 @@ using Serilog;
 namespace OpenUtau.App.Views;
 
 public partial class InstrumentDialog : WorkspaceToolView {
+    internal UWavePart? CommittedPart { get; private set; }
+
     readonly UProject project;
     readonly UWavePart? previous;
     readonly UTrack? placeholder;
@@ -553,9 +555,10 @@ public partial class InstrumentDialog : WorkspaceToolView {
                     request.Token.ThrowIfCancellationRequested();
                     if (!IsCurrent()) return;
                     var first = batch.Items[0];
-                    Publish(project, previous, first.Sound, first.Wave, origin, revision == initialRevision ? placeholder : null,
-                        destination, batch.Items.Skip(1).ToArray());
+                    var published = Publish(project, previous, first.Sound, first.Wave, origin,
+                        revision == initialRevision ? placeholder : null, destination, batch.Items.Skip(1).ToArray());
                     batch.Accept();
+                    CommittedPart = published;
                     Close();
                 } catch (InstrumentBatch.SilentClipException) {
                     SetStatus(ThemeManager.GetString("instrument.silent"), true);
@@ -595,7 +598,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
         return wave;
     }
 
-    internal static void Publish(UProject project, UWavePart? old, UInstrumentClip clip, string file,
+    internal static UWavePart Publish(UProject project, UWavePart? old, UInstrumentClip clip, string file,
             int startTick = 0, UTrack? initialTrack = null, UTrack? destinationTrack = null,
             IReadOnlyList<InstrumentBatch.Item>? linked = null) {
         var manager = DocManager.Inst;
@@ -625,5 +628,6 @@ public partial class InstrumentDialog : WorkspaceToolView {
             manager.RollBackUndoGroup();
             throw;
         } finally { manager.EndUndoGroup(); }
+        return wave;
     }
 }
