@@ -14,15 +14,17 @@ namespace OpenUtau.App.Views {
         readonly ObservableCollection<UInstrumentNote> notes = new();
         readonly UProject project;
         readonly UWavePart? previous;
+        readonly int origin;
         readonly CancellationTokenSource cancel = new();
         bool busy;
 
         public InstrumentDialog() : this(DocManager.Inst.Project,null) { }
 
-        public InstrumentDialog(UProject project,UWavePart? selected) {
+        public InstrumentDialog(UProject project,UWavePart? selected,string? initialPluginUid = null,int? startTick = null) {
             InitializeComponent();
             this.project = project;
             previous = selected;
+            origin = previous?.position ?? Math.Max(0,startTick ?? 0);
             Closed += (_,_) => cancel.Cancel();
             Notes.ItemsSource = notes;
             var choices = VstPluginRegistry.Inst.Instruments.Where(p => p.Type == VstPluginType.VST3).ToArray();
@@ -32,7 +34,8 @@ namespace OpenUtau.App.Views {
                 Plugins.SelectedItem = choices.FirstOrDefault(p => p.Uid == clip.PluginUid);
                 if (Plugins.SelectedItem == null) Status.Text = ThemeManager.GetString("instrument.missing") + clip.PluginName;
             } else {
-                Plugins.SelectedItem = choices.FirstOrDefault();
+                Plugins.SelectedItem = initialPluginUid == null ? choices.FirstOrDefault() :
+                    choices.FirstOrDefault(p => p.Uid == initialPluginUid);
                 if (choices.Length == 0) Status.Text = ThemeManager.GetString("instrument.scan");
             }
         }
@@ -77,7 +80,7 @@ namespace OpenUtau.App.Views {
             Freeze.IsEnabled = Add.IsEnabled = Remove.IsEnabled = Notes.IsEnabled = Plugins.IsEnabled = false;
             Status.Text = ThemeManager.GetString("instrument.busy");
             try {
-                var result = await InstrumentRender.RunAsync(clip,project.timeAxis,previous?.position ?? 0,
+                var result = await InstrumentRender.RunAsync(clip,project.timeAxis,origin,
                     Path.Combine(PathManager.Inst.DataPath,"InstrumentAudio"),cancel.Token);
                 void Discard() {
                     File.Delete(result.Wave);
@@ -93,7 +96,7 @@ namespace OpenUtau.App.Views {
                 }
                 if (result.Stats.Peak == 0) { Discard(); Status.Text = ThemeManager.GetString("instrument.silent"); return; }
                 clip.StateBase64 = result.Stats.State;
-                Publish(project,previous,clip,result.Wave);
+                Publish(project,previous,clip,result.Wave,origin);
                 Close();
             } catch (OperationCanceledException) { }
             catch (Exception ex) { Status.Text = ex.Message; }
@@ -103,11 +106,11 @@ namespace OpenUtau.App.Views {
             }
         }
 
-        internal static void Publish(UProject project,UWavePart? old,UInstrumentClip clip,string file) {
+        internal static void Publish(UProject project,UWavePart? old,UInstrumentClip clip,string file,int startTick = 0) {
             var manager = DocManager.Inst;
             var wave = new UWavePart {
                 FilePath=file, instrument=clip, name=old?.name ?? clip.PluginName,
-                comment=old?.comment ?? "",position=old?.position ?? 0,trackNo=old?.trackNo ?? project.tracks.Count,
+                comment=old?.comment ?? "",position=old?.position ?? startTick,trackNo=old?.trackNo ?? project.tracks.Count,
                 fadein=old?.fadein ?? 0,fadeout=old?.fadeout ?? 0,skip=old?.skip ?? 0,trim=old?.trim ?? 0
             };
             wave.Load(project);
