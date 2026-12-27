@@ -34,6 +34,8 @@ struct VstNoteEvent {
 VSTBRIDGE_API int vst_setup_instrument(VstBridgeInstance*, double, int, int);
 VSTBRIDGE_API int vst_bus_channels(VstBridgeInstance*, int media, int direction, int index);
 VSTBRIDGE_API int vst_render_notes(VstBridgeInstance*, const struct VstNoteEvent*, int, float*, int, long long);
+VSTBRIDGE_API int vst_render_notes_context(VstBridgeInstance*, const struct VstNoteEvent*, int, float*, int,
+    long long samplePosition, double quarterNotes, double tempo, int numerator, int denominator);
 
 /// Destroy the plugin instance and free all resources.
 VSTBRIDGE_API void vst_unload(VstBridgeInstance* inst);

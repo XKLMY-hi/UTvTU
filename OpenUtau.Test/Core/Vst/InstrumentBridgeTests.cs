@@ -20,13 +20,22 @@ namespace OpenUtau.Core.Vst {
                 var result = await InstrumentRender.RunWorker(request,dir.FullName,CancellationToken.None);
                 Assert.True(result.Stats.Peak > 0.001);
                 Assert.NotEmpty(result.Stats.State);
+                var project = new Ustx.UProject();
+                project.tempos.Add(new Ustx.UTempo(481, 91));
+                project.timeAxis.BuildSegments(project);
+                var clock = InstrumentClock.Capture(project.timeAxis, 480, 44100, project.resolution);
+                var synced = await InstrumentRender.RunWorker(request with {
+                    Clock = clock, State = result.Stats.State,
+                }, dir.FullName, CancellationToken.None);
+                Assert.True(synced.Stats.Peak > 0.001);
+                Assert.NotEmpty(synced.Stats.State);
                 using (var reader = new NAudio.Wave.WaveFileReader(result.Wave)) {
                     Assert.Equal(2,reader.WaveFormat.Channels);
                     Assert.Equal(2.5,reader.TotalTime.TotalSeconds,3);
                 }
                 await Assert.ThrowsAsync<InvalidOperationException>(() =>
                     InstrumentRender.RunWorker(request with { Uid="vst3:"+new string('0',32) },dir.FullName,CancellationToken.None));
-                Assert.Single(dir.GetDirectories());
+                Assert.Equal(2, dir.GetDirectories().Length);
             } finally { dir.Delete(true); }
         }
 

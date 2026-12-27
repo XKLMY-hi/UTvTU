@@ -11,19 +11,21 @@ using OpenUtau.Core.Ustx;
 
 namespace OpenUtau.Core.Vst {
     public static class InstrumentRender {
-        const int Rate = 44100;
-        const int Block = 512;
-        internal sealed record Request(string Path,string Uid,string? State,InstrumentNote[] Notes);
+        internal const int Rate = 44100;
+        internal const int Block = 512;
+        internal sealed record Request(string Path,string Uid,string? State,InstrumentNote[] Notes,
+            InstrumentClock? Clock = null);
         public sealed record Report(string? State,double StartupMs,double RenderMs,double AudioSeconds,
             double BlockP95Ms,double BlockMaxMs,int LateBlocks,long AllocatedBytes,long PeakWorkingSet,float Peak);
         public sealed record Result(string Wave, Report Stats);
 
         public static async Task<Result> RunAsync(UInstrumentClip clip,TimeAxis axis,int origin,string directory,
-                CancellationToken token) {
+                CancellationToken token,int resolution = 480) {
             var entry = VstPluginRegistry.Inst.TryGet(clip.PluginUid);
             if (entry == null || entry.Role != VstPluginRole.Instrument || entry.Type != VstPluginType.VST3)
                 throw new InvalidOperationException("Missing VST3 instrument: " + clip.PluginName);
-            var request = new Request(entry.Path,entry.Uid,clip.StateBase64,clip.Schedule(axis,origin,Rate));
+            var request = new Request(entry.Path,entry.Uid,clip.StateBase64,clip.Schedule(axis,origin,Rate),
+                InstrumentClock.Capture(axis,origin,Rate,resolution));
             return await RunWorker(request,directory,token).ConfigureAwait(false);
         }
 
@@ -79,7 +81,7 @@ namespace OpenUtau.Core.Vst {
                 if (length <= 0 || length > 3600L*Rate) return 2;
                 var timer = Stopwatch.StartNew();
                 using var instrument = new NativeInstrument(job.Path,job.Uid,Rate,Block,
-                    job.State == null ? null : Convert.FromBase64String(job.State),true);
+                    job.State == null ? null : Convert.FromBase64String(job.State),true,job.Clock);
                 var player = new InstrumentPlayer(instrument,job.Notes);
                 var state = instrument.SaveState();
                 var channels = new[] { new float[Block],new float[Block] };

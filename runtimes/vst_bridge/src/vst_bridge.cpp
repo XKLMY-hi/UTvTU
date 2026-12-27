@@ -197,6 +197,7 @@ struct VstBridgeInstance {
     std::vector<float> tmpCh0, tmpCh1;
 
     // Drain scratch (reused to avoid per-frame allocation)
+    Vst::ParameterChanges inputChanges;
     std::vector<std::pair<int,float>> drainedParams;
     std::vector<std::pair<int,float>> exportParams;
 };
@@ -322,6 +323,8 @@ extern "C" VstBridgeInstance* vst_load_class(const wchar_t* bundlePath, const ch
     // 7. Params
     inst->paramCount = inst->controller->getParameterCount();
     if (inst->paramCount < 0) inst->paramCount = 0;
+    inst->drainedParams.reserve(ParamQueue::kRingSize);
+    inst->inputChanges.setMaxParameters(std::min<int>(inst->paramCount, ParamQueue::kRingSize));
 
     return inst;
 }
@@ -432,9 +435,28 @@ extern "C" int vst_setup_instrument(VstBridgeInstance* inst, double sr, int bloc
     return 0;
 }
 
+// Effects and instruments both receive controller changes at the next block boundary.
+// The queue has one consumer, always on the audio processing side.
+static Vst::ParameterChanges* drainParameters(VstBridgeInstance* inst) {
+    auto& inputChanges = inst->inputChanges;
+    inputChanges.clearQueue();
+    inst->paramQueue.drain(inst->drainedParams);
+    auto append = [&](int pid, float value) {
+        int32 idx = 0;
+        if (auto* queue = inputChanges.addParameterData((Vst::ParamID)pid, idx)) {
+            int32 point = 0;
+            queue->addPoint(0, (Vst::ParamValue)value, point);
+        }
+    };
+    for (auto& [pid, value] : inst->drainedParams) append(pid, value);
+    for (auto& [pid, value] : inst->exportParams) append(pid, value);
+    inst->exportParams.clear();
+    return &inputChanges;
+}
+
 // Instrument source: feed silent auxiliary inputs and return the first output bus in stereo.
-extern "C" int vst_render_notes(VstBridgeInstance* inst, const VstNoteEvent* events, int count,
-        float* stereo, int frames, long long position) {
+static int renderNotes(VstBridgeInstance* inst, const VstNoteEvent* events, int count,
+        float* stereo, int frames, Vst::ProcessContext& ctx) {
     if (!inst || !inst->isActivated || !inst->notes || !stereo || frames <= 0 ||
         frames > inst->maxBlockSize || count < 0 || count > 4096 || (count && !events)) return -1;
     auto& pd = inst->instrument;
@@ -447,6 +469,8 @@ extern "C" int vst_render_notes(VstBridgeInstance* inst, const VstNoteEvent* eve
             n.bus >= inst->component->getBusCount(Vst::kEvent, Vst::kInput)) return -1;
         Vst::Event e {};
         e.busIndex = n.bus; e.sampleOffset = n.offset;
+        if (ctx.state & Vst::ProcessContext::kProjectTimeMusicValid)
+            e.ppqPosition = ctx.projectTimeMusic + n.offset * ctx.tempo / (60.0 * ctx.sampleRate);
         if (n.on) {
             e.type = Vst::Event::kNoteOnEvent;
             e.noteOn.channel = n.channel; e.noteOn.pitch = n.key;
@@ -470,13 +494,12 @@ extern "C" int vst_render_notes(VstBridgeInstance* inst, const VstNoteEvent* eve
         if (r != kResultOk && r != kNotImplemented) return -1;
         inst->isProcessing = true;
     }
-    Vst::ProcessContext ctx {};
-    ctx.sampleRate = inst->sampleRate; ctx.projectTimeSamples = position;
-    ctx.state = Vst::ProcessContext::kPlaying;
+    pd.inputParameterChanges = drainParameters(inst);
     pd.processContext = &ctx; pd.inputEvents = inst->notes.get();
     pd.processMode = inst->processMode; pd.numSamples = frames;
     auto result = call_process_safe(inst,pd);
     pd.processContext = nullptr;
+    pd.inputParameterChanges = nullptr;
     if (result != kResultOk) return -1;
     auto& main = pd.outputs[0];
     for (int i=0; i<frames; ++i) {
@@ -484,6 +507,15 @@ extern "C" int vst_render_notes(VstBridgeInstance* inst, const VstNoteEvent* eve
         stereo[i*2+1] = main.channelBuffers32[main.numChannels > 1 ? 1 : 0][i];
     }
     return 0;
+}
+
+extern "C" int vst_render_notes(VstBridgeInstance* inst, const VstNoteEvent* events, int count,
+        float* stereo, int frames, long long position) {
+    if (!inst) return -1;
+    Vst::ProcessContext ctx {};
+    ctx.sampleRate = inst->sampleRate; ctx.projectTimeSamples = position;
+    ctx.state = Vst::ProcessContext::kPlaying;
+    return renderNotes(inst, events, count, stereo, frames, ctx);
 }
 
 static int process_audio(VstBridgeInstance* inst, float* buffer, int frames, Vst::ProcessContext* context) {
@@ -507,34 +539,11 @@ static int process_audio(VstBridgeInstance* inst, float* buffer, int frames, Vst
     ib.numChannels = 2; ib.channelBuffers32 = inCh;
     ob.numChannels = 2; ob.channelBuffers32 = outCh;
 
-    // ── Drain param queue → inputParameterChanges ──────────
-    Vst::ParameterChanges inputChanges;
-    inst->drainedParams.clear();
-    inst->paramQueue.drain(inst->drainedParams);
-
-    for (auto& [pid, value] : inst->drainedParams) {
-        int32 idx = 0;
-        Vst::IParamValueQueue* q = inputChanges.addParameterData(
-            (Vst::ParamID)pid, idx);
-        if (q) {
-            int32 ptIdx = 0;
-            q->addPoint(0, (Vst::ParamValue)value, ptIdx);
-        }
-    }
-    for (auto& [pid, value] : inst->exportParams) {
-        int32 idx = 0;
-        if (auto* q = inputChanges.addParameterData((Vst::ParamID)pid, idx)) {
-            int32 point = 0;
-            q->addPoint(0, value, point);
-        }
-    }
-    inst->exportParams.clear();
-
     Vst::ProcessData pd {};
     pd.processMode = inst->processMode; pd.symbolicSampleSize = Vst::kSample32;
     pd.numSamples = nf; pd.numInputs = 1; pd.numOutputs = 1;
     pd.inputs = &ib; pd.outputs = &ob;
-    pd.inputParameterChanges = &inputChanges;
+    pd.inputParameterChanges = drainParameters(inst);
     pd.processContext = context;
 
     auto result = call_process_safe(inst, pd);
@@ -563,11 +572,10 @@ extern "C" int vst_setup_export(VstBridgeInstance* inst, double sr, int block, i
     return 0;
 }
 
-extern "C" int vst_process_export(VstBridgeInstance* inst, float* buffer, int frames,
+static bool fillClock(Vst::ProcessContext& context, VstBridgeInstance* inst, int frames,
     long long position, double quarters, double tempo, int numerator, int denominator) {
     if (!inst || frames > inst->maxBlockSize || !std::isfinite(quarters) || !std::isfinite(tempo)
-        || tempo <= 0 || numerator <= 0 || denominator <= 0) return -1;
-    Vst::ProcessContext context {};
+        || tempo <= 0 || numerator <= 0 || denominator <= 0) return false;
     context.state = Vst::ProcessContext::kPlaying | Vst::ProcessContext::kContTimeValid
         | Vst::ProcessContext::kProjectTimeMusicValid | Vst::ProcessContext::kTempoValid
         | Vst::ProcessContext::kTimeSigValid;
@@ -577,6 +585,21 @@ extern "C" int vst_process_export(VstBridgeInstance* inst, float* buffer, int fr
     context.tempo = tempo;
     context.timeSigNumerator = numerator;
     context.timeSigDenominator = denominator;
+    return true;
+}
+
+extern "C" int vst_render_notes_context(VstBridgeInstance* inst, const VstNoteEvent* events,
+    int count, float* stereo, int frames, long long position, double quarters, double tempo,
+    int numerator, int denominator) {
+    Vst::ProcessContext context {};
+    if (!fillClock(context, inst, frames, position, quarters, tempo, numerator, denominator)) return -1;
+    return renderNotes(inst, events, count, stereo, frames, context);
+}
+
+extern "C" int vst_process_export(VstBridgeInstance* inst, float* buffer, int frames,
+    long long position, double quarters, double tempo, int numerator, int denominator) {
+    Vst::ProcessContext context {};
+    if (!fillClock(context, inst, frames, position, quarters, tempo, numerator, denominator)) return -1;
     return process_audio(inst, buffer, frames, &context);
 }
 

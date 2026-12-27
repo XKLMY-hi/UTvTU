@@ -19,18 +19,26 @@ namespace OpenUtau.Core.Vst {
         [DllImport("vst_bridge", CallingConvention = CallingConvention.Cdecl)]
         static extern int vst_render_notes(IntPtr handle, [In] NoteEvent[] events, int count,
             [Out] float[] output, int frames, long position);
+        [DllImport("vst_bridge", CallingConvention = CallingConvention.Cdecl)]
+        static extern int vst_render_notes_context(IntPtr handle, [In] NoteEvent[] events, int count,
+            [Out] float[] output, int frames, long position, double quarters, double tempo, int numerator, int denominator);
 
         IntPtr handle;
         readonly NoteEvent[] buffer = new NoteEvent[4096];
         readonly float[] audio;
+        readonly InstrumentClock? clock;
         internal int InputBuses { get; }
         internal int OutputBuses { get; }
         internal int EventBuses { get; }
 
-        internal NativeInstrument(string path, string uid, int rate, int frames, byte[]? state, bool offline) {
+        internal NativeInstrument(string path, string uid, int rate, int frames, byte[]? state, bool offline,
+                InstrumentClock? clock = null) {
             if (!uid.StartsWith("vst3:",StringComparison.Ordinal) || uid.Length != 37 || frames <= 0)
                 throw new ArgumentException("Invalid VST3 class or block size.");
             audio = new float[checked(frames*2)];
+            if (clock != null && (clock.Rate != rate || clock.Changes.Length == 0))
+                throw new ArgumentException("Invalid instrument clock.", nameof(clock));
+            this.clock = clock;
             handle = VstBridge.vst_load_class(path,uid.Substring(5));
             if (handle == IntPtr.Zero) throw new InvalidOperationException(VstBridge.LastError());
             try {
@@ -56,17 +64,29 @@ namespace OpenUtau.Core.Vst {
             var channels = outputs[0].Channels;
             if (channels[0].Length < frames || channels[1].Length < frames)
                 throw new ArgumentException("Insufficient output buffer.");
-            for (int i=0;i<events.Length;i++) {
-                var e = events[i];
-                buffer[i] = new NoteEvent { Offset=e.Offset, Id=e.Id, On=e.On ? 1 : 0, Key=e.Key,
-                    Velocity=e.Velocity, Channel=e.Channel, Bus=e.Bus };
+            int cursor = 0;
+            for (int start = 0; start < frames;) {
+                int size = frames - start;
+                var context = clock?.At(samplePosition + start, ref size);
+                if (size <= 0) throw new InvalidOperationException("Invalid instrument timeline.");
+                int count = 0;
+                while (cursor < events.Length && events[cursor].Offset < start + size) {
+                    var e = events[cursor++];
+                    buffer[count++] = new NoteEvent { Offset=e.Offset-start, Id=e.Id, On=e.On ? 1 : 0,
+                        Key=e.Key, Velocity=e.Velocity, Channel=e.Channel, Bus=e.Bus };
+                }
+                int error = context is { } c
+                    ? vst_render_notes_context(handle, buffer, count, audio, size, c.SamplePosition, c.QuarterNotes,
+                        c.Tempo, c.Numerator, c.Denominator)
+                    : vst_render_notes(handle, buffer, count, audio, size, samplePosition + start);
+                if (error != 0) throw new InvalidOperationException(VstBridge.LastError() ?? "Instrument processing failed.");
+                for (int i = 0; i < size; i++) {
+                    channels[0][start+i] = audio[2*i];
+                    channels[1][start+i] = audio[2*i+1];
+                }
+                start += size;
             }
-            if (vst_render_notes(handle,buffer,events.Length,audio,frames,samplePosition) != 0)
-                throw new InvalidOperationException(VstBridge.LastError() ?? "Instrument processing failed.");
-            for (int i=0;i<frames;i++) {
-                channels[0][i] = audio[2*i];
-                channels[1][i] = audio[2*i+1];
-            }
+            if (cursor != events.Length) throw new ArgumentOutOfRangeException(nameof(events));
         }
 
         internal byte[]? SaveState() => VstBridge.SaveState(handle);
