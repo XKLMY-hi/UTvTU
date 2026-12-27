@@ -23,6 +23,9 @@ public partial class InstrumentRefreshDialog : WorkspaceToolView {
     static string Text(string key, params object[] values) =>
         string.Format(ThemeManager.GetString("instrument.timing." + key), values);
 
+    public InstrumentRefreshDialog() : this(DocManager.Inst.Project,
+        InstrumentTiming.StaleClips(DocManager.Inst.Project)) { }
+
     internal InstrumentRefreshDialog(UProject project, IReadOnlyList<UWavePart> parts,
             IReadOnlyList<VstPluginEntry>? instruments = null) {
         InitializeComponent();
