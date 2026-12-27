@@ -77,6 +77,29 @@ namespace OpenUtau.Test.App {
         }
 
         [AvaloniaFact]
+        public void PianoEntryFollowsInstrumentsAndNeverOpensANonSelectedVoiceForAudio() {
+            var project = Load();
+            using var nav = new PianoRollNavigationViewModel();
+            var instrument = new UWavePart { instrument = new UInstrumentClip() };
+            var audio = new UWavePart();
+            project.parts.AddRange(new UPart[] { instrument, audio });
+            Doc.ExecuteCmd(new LoadPartNotification(project.parts[0], project, 0));
+            Select(instrument);
+            Assert.True(nav.CanOpen);
+            Assert.Same(instrument, nav.TargetInstrument);
+            Assert.Null(nav.TargetPart);
+            Select(audio);
+            Assert.False(nav.CanOpen);
+            Assert.Null(nav.TargetInstrument);
+            Select();
+            Assert.Same(project.parts[0], nav.TargetPart);
+            Select(instrument);
+            Load();
+            Assert.False(nav.CanOpen);
+            Assert.Null(nav.TargetInstrument);
+        }
+
+        [AvaloniaFact]
         public void VoiceEntry_DeleteAndUndoUpdateAvailability() {
             var project = Load();
             using var nav = new PianoRollNavigationViewModel();

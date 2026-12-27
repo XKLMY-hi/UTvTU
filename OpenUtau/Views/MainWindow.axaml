@@ -202,9 +202,6 @@
                 <Border Height="24" VerticalAlignment="Center" PointerWheelChanged="ViewScalerPointerWheelChanged">
                   <c:ViewScaler Name="VScaler" DataContext="{Binding TracksViewModel}" Value="{Binding TrackHeight}" Min="{Binding TrackHeightMin}" Max="{Binding TrackHeightMax}"/>
                 </Border>
-                <Button Classes="topBtn" Click="OnMenuMixer" AutomationProperties.Name="{DynamicResource menu.tools.mixer}" ToolTip.Tip="{DynamicResource menu.tools.mixer}">
-                  <c:DawIcon Data="{StaticResource icon-sliders}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/>
-                </Button>
                 <Button Classes="topBtn" Click="OnOpenResources" AutomationProperties.Name="{DynamicResource workspace.resources}" ToolTip.Tip="{DynamicResource workspace.resources}">
                   <c:DawIcon Data="{StaticResource icon-folder-open}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/>
                 </Button>

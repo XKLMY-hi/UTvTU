@@ -1004,8 +1004,9 @@ namespace OpenUtau.App.Views {
             ++pianoRollOpenGeneration;
             switch (view) {
                 case AppSurface.PianoRoll:
-                    var part = viewModel.PianoRollNavigation.TargetPart;
-                    if (part != null) await OpenPianoRollPartAsync(part, part.position);
+                    var navigation = viewModel.PianoRollNavigation;
+                    if (navigation.TargetInstrument is { } instrument) await EditInstrumentAsync(instrument);
+                    else if (navigation.TargetPart is { } part) await OpenPianoRollPartAsync(part, part.position);
                     break;
                 case AppSurface.Mixer:
                     if (mixerWindow != null) {

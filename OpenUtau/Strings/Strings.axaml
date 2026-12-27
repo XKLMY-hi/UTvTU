@@ -1480,7 +1480,7 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="welcome.search.placeholder">Search recent projects…</system:String>
   <system:String x:Key="welcome.new.blank">New blank project</system:String>
   <!-- /welcome -->
-  <system:String x:Key="view.pianoroll.selectpart">Select a voice part in the arrangement to open the voice editor.</system:String>
+  <system:String x:Key="view.pianoroll.selectpart">Select a vocal or instrument clip in the arrangement.</system:String>
   <system:String x:Key="view.pianoroll.openpart">Open the selected or current voice part.</system:String>
   <system:String x:Key="controls.volume">Volume</system:String>
   <system:String x:Key="controls.fader.tip">Arrow keys: 1 dB · Shift: 0.1 dB · 0: unity gain</system:String>
