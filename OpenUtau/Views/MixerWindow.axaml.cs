@@ -12,6 +12,8 @@ namespace OpenUtau.App.Views;
 /// </summary>
 public partial class MixerWindow : WindowEx
 {
+    protected override bool RoundedWorkspace => true;
+
     private MixerControl? _mixerControl;
     private bool _released;
     private bool _detached;
@@ -22,7 +24,7 @@ public partial class MixerWindow : WindowEx
 
     public MixerWindow() {
         InitializeComponent();
-        OpenUtau.Theming.WorkspaceTheme.Attach(this, MixerContainer);
+        OpenUtau.Theming.WorkspaceTheme.Attach(this, ChildFrame);
     }
 
     public MixerWindow(MixerControl mixerControl) : this()

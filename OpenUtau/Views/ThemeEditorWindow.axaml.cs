@@ -13,6 +13,8 @@ using ReactiveUI;
 
 namespace OpenUtau.App.Views {
     public partial class ThemeEditorWindow : WindowEx {
+        protected override bool RoundedWorkspace => true;
+
 
         private static ThemeEditorWindow? _instance;
 
@@ -20,7 +22,7 @@ namespace OpenUtau.App.Views {
 
         internal ThemeEditorWindow(string customThemePath) {
             InitializeComponent();
-            OpenUtau.Theming.WorkspaceTheme.Attach(this, ThemeForm);
+            OpenUtau.Theming.WorkspaceTheme.Attach(this, ChildFrame);
             model = new ThemeEditorViewModel(customThemePath);
             DataContext = model;
             foreach (var role in featured) {

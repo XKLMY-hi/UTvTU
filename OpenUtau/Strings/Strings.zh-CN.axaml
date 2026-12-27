@@ -2125,4 +2125,8 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="studio.melody.hint">按片段裁剪范围提取每一刻最高的 MIDI 音，保留休止，略过不足 10 刻度的短音。</system:String>
   <system:String x:Key="studio.melody.title">复制旋律</system:String>
   <system:String x:Key="studio.melody.empty">当前片段范围内没有可用音符。歌声音符至少需要 10 个刻度。</system:String>
+  <system:String x:Key="studio.window.dock">停靠</system:String>
+  <system:String x:Key="studio.window.dockhint">将当前编辑器放回主窗口</system:String>
+  <system:String x:Key="vsteditor.retry">重试打开编辑器</system:String>
+  <system:String x:Key="vsteditor.stale">插件已变更，请从处理链重新打开。</system:String>
 </ResourceDictionary>

@@ -12,6 +12,8 @@ namespace OpenUtau.App.Views {
     /// 用户关窗 = 控件收回视图区（<see cref="ReturnToHost"/>）；宿主回收/退出走 <see cref="ReleaseControl"/>。
     /// </summary>
     public partial class PianoRollDetachedWindow : WindowEx {
+        protected override bool RoundedWorkspace => true;
+
         private readonly PianoRoll pianoRoll;
         private bool released;
         private bool detached;
@@ -22,7 +24,7 @@ namespace OpenUtau.App.Views {
 
         public PianoRollDetachedWindow(PianoRoll pianoRoll) {
             InitializeComponent();
-            OpenUtau.Theming.WorkspaceTheme.Attach(this, PianoRollContainer);
+            OpenUtau.Theming.WorkspaceTheme.Attach(this, ChildFrame);
             this.pianoRoll = pianoRoll;
             DataContext = pianoRoll.DataContext;
 

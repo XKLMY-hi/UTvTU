@@ -203,8 +203,10 @@ namespace OpenUtau.Test.App {
         /// 用户关分离窗口这条路：真实 <see cref="MixerWindow"/> 在 OnClosing 里摘控件 + 冲洗布局
         /// （窗口销毁后再摘就冲洗不到了），再经 ReturnToHost 把控件挂回视图区，全程不能触发布局异常。
         /// </summary>
-        [AvaloniaFact]
-        public void DetachedWindow_UserClose_ReturnsControlSafely() {
+        [AvaloniaTheory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void DetachedWindow_UserClose_ReturnsControlSafely(bool dock) {
             // MixerWindow.OnClosing 会 Preferences.Save()（写测试输出目录的 prefs.json）：
             // 跑完删掉，避免把本用例状态留给下一次测试会话（全仓测试不写 prefs）。
             string prefsPath = OpenUtau.Core.PathManager.Inst.PrefsFilePath;
@@ -229,7 +231,18 @@ namespace OpenUtau.Test.App {
 
             try {
                 var ex = Record.Exception(() => {
-                    winDetached.Close();    // 用户关窗
+                    if (dock) {
+                        var frame = winDetached.FindControl<WorkspaceChildFrame>("ChildFrame")!;
+                        var button = frame.FindControl<Button>("DockEditor")!;
+                        Assert.True(winDetached.UseWorkspaceChrome);
+                        Assert.True(button.IsEffectivelyVisible);
+                        Assert.True(button.Bounds.Width > 0);
+                        var pos = button.TranslatePoint(new Point(button.Bounds.Width, 0), winDetached);
+                        Assert.True(pos.HasValue && pos.Value.X <= winDetached.Bounds.Width - 128);
+                        button.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                    } else {
+                        winDetached.Close();
+                    }
                     Pump();
                     winMain.UpdateLayout();
                     Pump();

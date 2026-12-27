@@ -7,6 +7,7 @@
         x:Class="OpenUtau.App.Views.DebugWindow"
         x:DataType="vm:DebugViewModel"
         x:CompileBindings="True"
+        UseWorkspaceChrome="True" Win32Properties.WindowCornerPreference="Round"
         Icon="/Assets/brand/utvtu.ico"
         Title="{DynamicResource menu.tools.debugwindow}" Width="960" Height="640" MinWidth="720" MinHeight="480" Closed="OnClosed">
   <controls:WindowEx.Resources>
@@ -21,40 +22,44 @@
   <Design.DataContext>
     <vm:DebugViewModel/>
   </Design.DataContext>
-  <DockPanel>
-    <Menu DockPanel.Dock="Top" Height="24">
-      <MenuItem Header="{DynamicResource debug.packages}">
-        <MenuItem Header="{DynamicResource debug.livereload}" ToolTip.Tip="{DynamicResource debug.livereload.tooltip}"
-                  ToggleType="CheckBox" IsChecked="{Binding LiveReload}" Command="{Binding ToggleLiveReload}"/>
-        <MenuItem Header="{DynamicResource debug.packages.openlocation}" Click="OnMenuOpenPackagesLocation"/>
-        <MenuItem Header="{DynamicResource debug.packages.createphonemizer}" Click="OnMenuCreatePhonemizer"/>
-      </MenuItem>
-    </Menu>
-    <Grid Margin="10" RowDefinitions="*,10,Auto">
-      <ListBox Grid.Row="0" Focusable="False" ItemsSource="{Binding LogEvents}" Background="#404040">
-        <ListBox.ItemTemplate>
-          <DataTemplate>
-            <TextBlock Text="{Binding Converter={StaticResource logEventConverter}}" Foreground="White" TextWrapping="Wrap"/>
-          </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
-      <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Left" Spacing="10">
-        <TextBox Name="FilterTextBox" Margin="0" Width="240" Text="{Binding Filter}" PlaceholderText="{DynamicResource debug.filter}"/>
-        <ComboBox Margin="0" SelectedIndex="{Binding LogEventLevelIndex}" ToolTip.Tip="{DynamicResource debug.filter.level}">
-          <ComboBoxItem Content="Verbose"/>
-          <ComboBoxItem Content="Debug"/>
-          <ComboBoxItem Content="Information"/>
-          <ComboBoxItem Content="Warning"/>
-          <ComboBoxItem Content="Error"/>
-          <ComboBoxItem Content="Fatal"/>
-        </ComboBox>
-      </StackPanel>
-      <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10">
-        <Button Margin="0" Command="{Binding CopyLogCommand}" Content="{DynamicResource debug.copylog}" />
-        <Button Margin="0" Command="{Binding ReverseLogOrderCommand}" Content="{DynamicResource debug.reverselogorder}" />
-        <Button Margin="0" Command="{Binding Clear}" Content="{DynamicResource debug.clear}"/>
-      </StackPanel>
-        <TextBox Name="CopyTextBox" IsVisible="False" IsReadOnly="True" AcceptsReturn="True" Height="0" Width="0"></TextBox>
-    </Grid>
-  </DockPanel>
+  <controls:WorkspaceChildFrame Name="ChildFrame">
+    <controls:WorkspaceChildFrame.Body>
+      <DockPanel>
+        <Menu DockPanel.Dock="Top" Height="24">
+          <MenuItem Header="{DynamicResource debug.packages}">
+            <MenuItem Header="{DynamicResource debug.livereload}" ToolTip.Tip="{DynamicResource debug.livereload.tooltip}"
+                      ToggleType="CheckBox" IsChecked="{Binding LiveReload}" Command="{Binding ToggleLiveReload}"/>
+            <MenuItem Header="{DynamicResource debug.packages.openlocation}" Click="OnMenuOpenPackagesLocation"/>
+            <MenuItem Header="{DynamicResource debug.packages.createphonemizer}" Click="OnMenuCreatePhonemizer"/>
+          </MenuItem>
+        </Menu>
+        <Grid Margin="10" RowDefinitions="*,10,Auto">
+          <ListBox Grid.Row="0" Focusable="False" ItemsSource="{Binding LogEvents}" Background="{DynamicResource Next.StudioCanvas}">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <TextBlock Text="{Binding Converter={StaticResource logEventConverter}}" Foreground="{DynamicResource Next.StudioText}" TextWrapping="Wrap"/>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="{DynamicResource Next.Gap}">
+            <TextBox Name="FilterTextBox" Margin="0" MinWidth="80" Text="{Binding Filter}" PlaceholderText="{DynamicResource debug.filter}"/>
+            <ComboBox Grid.Column="1" Margin="0" SelectedIndex="{Binding LogEventLevelIndex}" ToolTip.Tip="{DynamicResource debug.filter.level}">
+              <ComboBoxItem Content="Verbose"/>
+              <ComboBoxItem Content="Debug"/>
+              <ComboBoxItem Content="Information"/>
+              <ComboBoxItem Content="Warning"/>
+              <ComboBoxItem Content="Error"/>
+              <ComboBoxItem Content="Fatal"/>
+            </ComboBox>
+            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="{DynamicResource Next.Gap}">
+              <Button Classes="nextAction compact" Command="{Binding CopyLogCommand}" Content="{DynamicResource debug.copylog}" />
+              <Button Classes="nextAction compact" Command="{Binding ReverseLogOrderCommand}" Content="{DynamicResource debug.reverselogorder}" />
+              <Button Classes="nextAction compact quiet" Command="{Binding Clear}" Content="{DynamicResource debug.clear}"/>
+            </StackPanel>
+          </Grid>
+          <TextBox Name="CopyTextBox" IsVisible="False" IsReadOnly="True" AcceptsReturn="True"/>
+        </Grid>
+      </DockPanel>
+    </controls:WorkspaceChildFrame.Body>
+  </controls:WorkspaceChildFrame>
 </controls:WindowEx>

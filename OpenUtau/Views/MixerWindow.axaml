@@ -6,15 +6,16 @@
         xmlns:controls="clr-namespace:OpenUtau.App.Controls"
         mc:Ignorable="d"
         x:Class="OpenUtau.App.Views.MixerWindow"
+        UseWorkspaceChrome="True" Win32Properties.WindowCornerPreference="Round"
         Icon="/Assets/brand/utvtu.ico"
         Title="{DynamicResource menu.tools.mixer}"
         Width="720" Height="480"
         MinWidth="640" MinHeight="360"
         WindowStartupLocation="CenterScreen">
 
-  <DockPanel LastChildFill="True">
-    <Border>
-      <ContentControl Name="MixerContainer"/>
-    </Border>
-  </DockPanel>
+  <controls:WorkspaceChildFrame Name="ChildFrame" CanDock="True">
+    <controls:WorkspaceChildFrame.Body>
+      <ContentControl Name="MixerContainer" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+    </controls:WorkspaceChildFrame.Body>
+  </controls:WorkspaceChildFrame>
 </controls:WindowEx>

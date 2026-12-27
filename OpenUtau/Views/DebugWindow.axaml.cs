@@ -8,10 +8,13 @@ using Serilog;
 
 namespace OpenUtau.App.Views {
     public partial class DebugWindow : OpenUtau.App.Controls.WindowEx {
+        protected override bool RoundedWorkspace => true;
+
         DebugViewModel viewModel;
 
         public DebugWindow() {
             InitializeComponent();
+            OpenUtau.Theming.WorkspaceTheme.Attach(this, ChildFrame);
             DataContext = viewModel = new DebugViewModel();
             viewModel.SetWindow(this);
             viewModel.Attach();

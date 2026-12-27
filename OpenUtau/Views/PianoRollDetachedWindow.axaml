@@ -8,11 +8,14 @@
         xmlns:controls="clr-namespace:OpenUtau.App.Controls"
         mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="650"
         x:Class="OpenUtau.App.Views.PianoRollDetachedWindow"
+        UseWorkspaceChrome="True" Win32Properties.WindowCornerPreference="Round"
         Icon="/Assets/brand/utvtu.ico"
         Title="{Binding NotesViewModel.WindowTitle}" MinWidth="300" MinHeight="200" Width="{Binding Width}" Height="{Binding Height}"
         Focusable="True" GotFocus="WindowGotFocus"
         Closing="WindowClosing" Deactivated="WindowDeactivated">
-  <DockPanel LastChildFill="True">
-    <ContentControl Name="PianoRollContainer"/>
-  </DockPanel>
+  <controls:WorkspaceChildFrame Name="ChildFrame" CanDock="True">
+    <controls:WorkspaceChildFrame.Body>
+      <ContentControl Name="PianoRollContainer" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+    </controls:WorkspaceChildFrame.Body>
+  </controls:WorkspaceChildFrame>
 </controls:WindowEx>

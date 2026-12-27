@@ -58,6 +58,54 @@ public sealed class StudioHomeTests : IDisposable {
     static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
     [AvaloniaFact]
+    public async Task DockPianoRollKeepsTheSelectionAndPluginHelpUsesTheSameWorkspace() {
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 910, Height = 610 };
+        try {
+            window.ShowStudioHome(initial: true);
+            window.Show();
+            await window.WriteFromResourceAsync(null);
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            var piano = Assert.Single(window.GetVisualDescendants().OfType<PianoRoll>());
+            var notes = piano.ViewModel.NotesViewModel;
+            var part = Assert.IsType<UVoicePart>(Assert.Single(Doc.Project.parts));
+            var note = Doc.Project.CreateNote(60, 0, 480);
+            part.notes.Add(note);
+            notes.SelectNote(note);
+            Preferences.Default.DetachPianoRoll = true;
+            window.SetPianoRollAttachment();
+            Dispatcher.UIThread.RunJobs();
+            var detached = Assert.IsType<PianoRollDetachedWindow>(TopLevel.GetTopLevel(piano));
+            Assert.Same(window, detached.WorkspaceOwner);
+            var frame = detached.FindControl<WorkspaceChildFrame>("ChildFrame")!;
+            Assert.Same(piano, Assert.IsType<ContentControl>(frame.Body).Content);
+            var title = frame.FindControl<TextBlock>("EditorTitle")!;
+            Assert.NotEmpty(title.Text ?? "");
+            Assert.Equal(detached.Title, title.Text);
+            Click(frame.FindControl<Button>("DockEditor")!);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(Preferences.Default.DetachPianoRoll);
+            Assert.Same(window, TopLevel.GetTopLevel(piano));
+            Assert.True(piano.IsEffectivelyVisible);
+            Assert.Same(part, notes.Part);
+            Assert.True(notes.Selection.Contains(note));
+
+            var info = new VstEditorWindow();
+            info.Show(window);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Same(window, TopLevel.GetTopLevel(info));
+            Assert.False(info.FindControl<Button>("OpenEditorBtn")!.IsEffectivelyEnabled);
+            Assert.Equal(ThemeManager.GetString("vsteditor.noplugin"),
+                info.FindControl<SelectableTextBlock>("NativeStatus")!.Text);
+            Click(info.FindControl<Button>("CloseButton")!);
+            Assert.True(info.IsClosed);
+            Assert.True(notes.Selection.Contains(note));
+        } finally {
+            Doc.ExecuteCmd(new LoadProjectNotification(new UProject { Saved = true }));
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public void StudioOnlyLoadsATemplateForAnExplicitNewProjectAndProtectsItsMetadata() {
         var template = OpenUtau.Core.Format.Ustx.Create();
         template.name = "Template Track";

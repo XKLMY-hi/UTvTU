@@ -1997,4 +1997,8 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="studio.melody.hint">Use the highest sounding MIDI note in the visible clip. Keep rests and skip fragments shorter than 10 ticks.</system:String>
   <system:String x:Key="studio.melody.title">Copy melody</system:String>
   <system:String x:Key="studio.melody.empty">No usable notes in the visible clip. Vocal notes need at least 10 ticks.</system:String>
+  <system:String x:Key="studio.window.dock">Dock</system:String>
+  <system:String x:Key="studio.window.dockhint">Return this editor to the main window</system:String>
+  <system:String x:Key="vsteditor.retry">Retry opening editor</system:String>
+  <system:String x:Key="vsteditor.stale">This plug-in has changed. Reopen it from the effects chain.</system:String>
 </ResourceDictionary>

@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:chrome="clr-namespace:Avalonia.Controls.Chrome;assembly=Avalonia.Controls"
+             x:Class="OpenUtau.App.Controls.WorkspaceChildFrame">
+  <Border Name="ChildSurface" CornerRadius="{DynamicResource Next.FrameRadius}" ClipToBounds="True"
+          Background="{DynamicResource Next.StudioBase}">
+    <Grid RowDefinitions="44,*">
+      <Grid Background="Transparent" Margin="{DynamicResource Md3WorkspaceCaptionInset}"
+            chrome:WindowDecorationProperties.ElementRole="TitleBar">
+        <Grid ColumnDefinitions="Auto,*,Auto" Margin="12,0,8,0" ColumnSpacing="{DynamicResource Next.Gap}">
+          <TextBlock Text="UTvTU" FontWeight="Black" FontSize="{DynamicResource Next.TitleSize}"
+                     Foreground="{DynamicResource Next.StudioText}" VerticalAlignment="Center" IsHitTestVisible="False"/>
+          <TextBlock Name="EditorTitle" Grid.Column="1" Classes="nextBody" Text="{Binding $parent[Window].Title}"
+                     VerticalAlignment="Center" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"/>
+          <Button Grid.Column="2" Name="DockEditor" Classes="nextAction compact"
+                  Content="{DynamicResource studio.window.dock}" ToolTip.Tip="{DynamicResource studio.window.dockhint}"
+                  chrome:WindowDecorationProperties.ElementRole="User" Click="Dock" IsVisible="False"/>
+        </Grid>
+      </Grid>
+      <ContentControl Name="BodyHost" Grid.Row="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+    </Grid>
+  </Border>
+</UserControl>

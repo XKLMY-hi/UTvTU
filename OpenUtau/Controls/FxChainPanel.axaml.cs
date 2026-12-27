@@ -275,10 +275,12 @@ namespace OpenUtau.App.Controls {
                 return;
             }
             bool opened = false;
+            string? failure = null;
             try {
                 var owner = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow ?? OwnerWindow;
                 opened = await fx.OpenNativeEditorAsync(owner?.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero);
             } catch (Exception ex) {
+                failure = ex.Message;
                 Log.Error(ex, $"[FxChain] native editor failed for {fx.DisplayName}");
             }
             if (!opened) {
@@ -286,7 +288,8 @@ namespace OpenUtau.App.Controls {
                 // await 之后的续体正常回到 UI 上下文；这里仍显式编组一次，
                 // 以便将来允许从后台线程调用而不用逐个补编组。
                 OnUi(() => {
-                    if (Current()) new VstEditorWindow(fx).Show();
+                    bool SameEffect() => Current() && ReferenceEquals(fx, VstPluginManager.Inst.GetEffect(track, slotIndex));
+                    if (SameEffect()) new VstEditorWindow(fx, SameEffect, failure).Show(OwnerWindow);
                 });
             }
         }
