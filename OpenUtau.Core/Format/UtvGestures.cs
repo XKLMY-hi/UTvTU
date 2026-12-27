@@ -7,6 +7,7 @@ namespace OpenUtau.Core.Format {
         // Freeze the portable gesture before the live undo queue merges commands.
         // A gesture without a replay codec defines a new snapshot boundary.
         internal void CompleteGesture(UCommandGroup group) {
+            if (CompleteLeadingEdgeDrag(group)) return;
             var result = new List<Step>();
             UCommand? previous = null;
             foreach (var cmd in group.Commands) {
@@ -45,7 +46,7 @@ namespace OpenUtau.Core.Format {
             if (first.Move is { } move && next.Move is { } destination &&
                     move.Part == destination.Part && move.After == destination.Before)
                 return first with { Move = move with { After = destination.After } };
-            if (cmd is MoveNoteCommand or ResizeNoteCommand or VibratoLengthCommand &&
+            if (cmd is MoveNoteCommand or ResizeNoteCommand or VibratoLengthCommand or ResizeVoicePartCommand &&
                     first.Part == next.Part && first.AfterLength == next.BeforeLength &&
                     first.Notes.Length == next.Notes.Length) {
                 var changes = new Change[first.Notes.Length];

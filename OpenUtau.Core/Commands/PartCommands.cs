@@ -54,44 +54,28 @@ namespace OpenUtau.Core {
 
     public class ResizeVoicePartCommand : PartCommand {
         public readonly new UVoicePart part;
-        readonly int deltaDur;
-        readonly bool fromStart;
+        internal int Delta { get; }
+        internal bool FromStart { get; }
         public ResizeVoicePartCommand(UProject project, UVoicePart part, int deltaDur, bool fromStart) : base(project, part) {
             this.part = part;
-            this.deltaDur = deltaDur;
-            this.fromStart = fromStart;
+            Delta = deltaDur;
+            FromStart = fromStart;
         }
         public override string ToString() => "Change parts duration";
-        public override void Execute() {
-            if (fromStart) {
-                part.position -= deltaDur;
-                part.Duration += deltaDur;
-                foreach (var note in part.notes) {
-                    note.position += deltaDur;
-                }
-                foreach (var curve in part.curves) {
-                    for (var i = 0; i < curve.xs.Count; i++) {
-                        curve.xs[i] += deltaDur;
-                    }
-                }
-            } else {
-                part.Duration += deltaDur;
+        public override void Execute() => Apply(Delta);
+        public override void Unexecute() => Apply(-Delta);
+
+        void Apply(int delta) {
+            part.Duration += delta;
+            if (!FromStart) return;
+            // The left edge changes the origin. All musical events stay at their project ticks.
+            part.position -= delta;
+            foreach (var note in part.notes) note.position += delta;
+            foreach (var curve in part.curves) {
+                for (int i = 0; i < curve.xs.Count; i++) curve.xs[i] += delta;
             }
-        }
-        public override void Unexecute() {
-            if (fromStart) {
-                part.position += deltaDur;
-                part.Duration -= deltaDur;
-                foreach (var note in part.notes) {
-                    note.position -= deltaDur;
-                }
-                foreach (var curve in part.curves) {
-                    for (var i = 0; i < curve.xs.Count; i++) {
-                        curve.xs[i] -= deltaDur;
-                    }
-                }
-            } else {
-                part.Duration -= deltaDur;
+            foreach (var curve in part.maskedCurves) {
+                foreach (var run in curve.runs) run.x += delta;
             }
         }
     }

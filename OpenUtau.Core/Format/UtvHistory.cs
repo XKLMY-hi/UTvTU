@@ -393,7 +393,10 @@ namespace OpenUtau.Core.Format {
                     UCommand cmd = step.Import is { } import ? new ImportSettingsCommand(p,import) :
                         step.Source is { } source ? source.Restore(p, ids.trackIds.Single(t => t.Value == source.Id).Key) :
                         RestoreParameters(p,step,byPart,byNote,ids.trackIds) ?? history.RestoreVoiceMembership(p,step) ??
-                        history.RestoreArrangement(p,step) ?? new Replay(byPart[step.Part],step.Notes.Select(n => byNote[n.Id]),step);
+                        history.RestoreArrangement(p,step) ??
+                        (step.Notes.Length == 0 && step.BeforeLength != step.AfterLength
+                            ? new ResizeVoicePartCommand(p, byPart[step.Part], checked(step.AfterLength - step.BeforeLength), false)
+                            : new Replay(byPart[step.Part], step.Notes.Select(n => byNote[n.Id]), step));
                     group.Commands.Add(cmd);
                 }
                 history.completed.Add(group,g);
