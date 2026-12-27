@@ -134,7 +134,7 @@ Do you want to continue by splitting at the nearest position after current playh
   <system:String x:Key="dialogs.noresampler.message">No resampler! Put your favourite resampler exe or dll in the Resamplers folder and choose it in Preferences!</system:String>
   <system:String x:Key="dialogs.recovery">Previously, UTvTU terminated abnormally. Click here to recover.</system:String>
   <system:String x:Key="dialogs.recovery.caption">Recovery project</system:String>
-  <system:String x:Key="dialogs.remaptimeaxis.message">This tool will change the tempo of the project without changing the actual positions and durations (in seconds) of notes.
+  <system:String x:Key="dialogs.remaptimeaxis.message">Replace all tempo changes with a single tempo (10–1000 BPM). Keep notes and clips at their current times, rounded to the nearest tick.
   New BPM:</system:String>
   <system:String x:Key="dialogs.timesig.caption">Time Signature</system:String>
   <system:String x:Key="dialogs.tracksettings.caption">Track Settings</system:String>
@@ -1983,4 +1983,6 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="studio.voice.problem.voiceHint">Select this note and choose an available voice in Note Properties. The saved voice number is unchanged.</system:String>
   <system:String x:Key="studio.voice.problem.runtime">Set up UTVocal</system:String>
   <system:String x:Key="studio.voice.problem.runtimeHint">Open engine preferences. {0}</system:String>
+  <system:String x:Key="errors.invalidtempo">Enter a tempo between 10 and 1000 BPM.</system:String>
+  <system:String x:Key="errors.remaptempo">Could not preserve timing at the new tempo. Check the tempo map and clips.</system:String>
 </ResourceDictionary>

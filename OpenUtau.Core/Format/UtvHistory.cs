@@ -69,14 +69,14 @@ namespace OpenUtau.Core.Format {
                 return;
             }
             if (ExecuteParameters(cmd) || ExecuteVoiceMembership(cmd) || ExecuteArrangement(cmd)) return;
-            if (cmd is not (MoveNoteCommand or ChangeNoteLyricCommand or AddNoteCommand or RemoveNoteCommand or ResizeNoteCommand or VibratoLengthCommand)) {
+            if (cmd is not (MoveNoteCommand or ChangeNoteLyricCommand or AddNoteCommand or RemoveNoteCommand or ResizeNoteCommand or RemapNotesCommand or VibratoLengthCommand)) {
                 cmd.Execute();
                 return;
             }
             var edit = (NoteCommand)cmd;
             var before = edit.Notes.Select(Value.Of).ToArray();
             var ticks = edit.Notes.Select(n => n.duration).ToArray();
-            bool resize = cmd is ResizeNoteCommand or VibratoLengthCommand;
+            bool resize = cmd is ResizeNoteCommand or RemapNotesCommand or VibratoLengthCommand;
             var vibrato = resize ? edit.Notes.Select(n => n.vibrato.length).ToArray() : null;
             bool? insert = cmd is AddNoteCommand ? true : cmd is RemoveNoteCommand ? false : null;
             int length = edit.Part.Duration;

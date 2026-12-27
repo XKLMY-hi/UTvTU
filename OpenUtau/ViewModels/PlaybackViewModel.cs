@@ -98,7 +98,7 @@ namespace OpenUtau.App.ViewModels {
         }
 
         public void SetBpm(double bpm) {
-            if (bpm == DocManager.Inst.Project.tempos[0].bpm) {
+            if (!double.IsFinite(bpm) || bpm is < 10 or > 1000 || bpm == DocManager.Inst.Project.tempos[0].bpm) {
                 return;
             }
             DocManager.Inst.StartUndoGroup("command.project.tempo");

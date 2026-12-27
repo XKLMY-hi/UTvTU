@@ -16,6 +16,7 @@ namespace OpenUtau.Core {
         public readonly double newBpm;
         public readonly double oldBpm;
         public BpmCommand(UProject project, double bpm) : base(project) {
+            if (!double.IsFinite(bpm)) throw new ArgumentOutOfRangeException(nameof(bpm));
             newBpm = Math.Clamp(bpm, 10, 1000);
             oldBpm = project.tempos[0].bpm;
         }
@@ -28,6 +29,8 @@ namespace OpenUtau.Core {
         protected int tick;
         protected double bpm;
         public AddTempoChangeCommand(UProject project, int tick, double bpm) : base(project) {
+            if (!double.IsFinite(bpm) || bpm <= 0) throw new ArgumentOutOfRangeException(nameof(bpm));
+            if (tick <= 0 || project.tempos.Any(t => t.position == tick)) throw new ArgumentOutOfRangeException(nameof(tick));
             this.tick = tick;
             this.bpm = bpm;
         }

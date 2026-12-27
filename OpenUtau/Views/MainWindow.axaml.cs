@@ -329,7 +329,7 @@ namespace OpenUtau.App.Views {
             dialog.Title = "BPM";
             dialog.SetText(project.tempos[0].bpm.ToString());
             dialog.onFinish = s => {
-                if (double.TryParse(s, out double bpm)) {
+                if (ReferenceEquals(project, DocManager.Inst.Project) && TryReadTempo(s, out double bpm)) {
                     viewModel.PlaybackViewModel.SetBpm(bpm);
                 }
             };
@@ -338,14 +338,22 @@ namespace OpenUtau.App.Views {
             args.Pointer.Capture(null);
         }
 
+        bool TryReadTempo(string input, out double bpm) {
+            if (double.TryParse(input, out bpm) && double.IsFinite(bpm) && bpm is >= 10 and <= 1000) return true;
+            MessageBox.ShowError(this, new MessageCustomizableException("Invalid tempo",
+                "<translate:errors.invalidtempo>", new FormatException("10–1000 BPM"), showStackTrace: false));
+            return false;
+        }
+
         private void AddTempoChange(int tick) {
             var project = DocManager.Inst.Project;
             var dialog = new TypeInDialog {
                 Title = "BPM"
             };
-            dialog.SetText(project.tempos[0].bpm.ToString());
+            dialog.SetText(project.timeAxis.GetBpmAtTick(tick).ToString());
             dialog.onFinish = s => {
-                if (double.TryParse(s, out double bpm)) {
+                if (ReferenceEquals(project, DocManager.Inst.Project) && tick > 0 &&
+                    !project.tempos.Any(t => t.position == tick) && TryReadTempo(s, out double bpm)) {
                     DocManager.Inst.StartUndoGroup("command.project.tempo");
                     DocManager.Inst.ExecuteCmd(new AddTempoChangeCommand(
                         project, tick, bpm));
@@ -371,22 +379,13 @@ namespace OpenUtau.App.Views {
             dialog.SetPrompt(ThemeManager.GetString("dialogs.remaptimeaxis.message"));
             dialog.SetText(project.tempos[0].bpm.ToString());
             dialog.onFinish = s => {
+                if (!ReferenceEquals(project, DocManager.Inst.Project)) return;
                 try {
-                    if (double.TryParse(s, out double bpm)) {
-                        DocManager.Inst.StartUndoGroup("command.project.tempo");
-                        var oldTimeAxis = project.timeAxis.Clone();
-                        DocManager.Inst.ExecuteCmd(new BpmCommand(
-                            project, bpm));
-                        foreach (var tempo in project.tempos.Skip(1)) {
-                            DocManager.Inst.ExecuteCmd(new DelTempoChangeCommand(
-                                project, tempo.position));
-                        }
-                        viewModel.RemapTimeAxis(oldTimeAxis, project.timeAxis.Clone());
-                        DocManager.Inst.EndUndoGroup();
-                    }
-                } catch (Exception e) {
-                    Log.Error(e, "Failed to open project location");
-                    MessageBox.ShowError(this, new MessageCustomizableException("Failed to open project location", "<translate:errors.failed.openlocation>: project location", e));
+                    if (TryReadTempo(s, out double bpm)) TempoRemap.Apply(DocManager.Inst, project, bpm);
+                } catch (Exception error) {
+                    Log.Error(error, "Failed to remap tempo");
+                    MessageBox.ShowError(this, new MessageCustomizableException("Failed to remap tempo",
+                        "<translate:errors.remaptempo>", error));
                 }
             };
             dialog.ShowDialog(this);
@@ -397,6 +396,8 @@ namespace OpenUtau.App.Views {
             var timeSig = project.timeAxis.TimeSignatureAtBar(bar);
             var dialog = new TimeSignatureDialog(timeSig.beatPerBar, timeSig.beatUnit);
             dialog.OnOk = (beatPerBar, beatUnit) => {
+                if (!ReferenceEquals(project, DocManager.Inst.Project) || bar <= 0 ||
+                    project.timeSignatures.Any(t => t.barPosition == bar)) return;
                 DocManager.Inst.StartUndoGroup("command.project.timesignature");
                 DocManager.Inst.ExecuteCmd(new AddTimeSigCommand(
                     project, bar, dialog.BeatPerBar, dialog.BeatUnit));

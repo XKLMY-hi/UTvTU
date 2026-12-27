@@ -64,7 +64,7 @@
   <system:String x:Key="dialogs.noresampler.message">无Resampler! 将你选择的resampler exe 或者 dll 文件放入 Resamplers 文件夹中并在使用偏好中选择它!</system:String>
   <system:String x:Key="dialogs.recovery">上一次 UTvTU 异常退出。你想要恢复吗？</system:String>
   <system:String x:Key="dialogs.recovery.caption">恢复项目</system:String>
-  <system:String x:Key="dialogs.remaptimeaxis.message">此工具会改变工程的曲速及各音符的tick时值，而不改变各音符的位置与时长（以秒为单位）
+  <system:String x:Key="dialogs.remaptimeaxis.message">将所有变速点替换为统一速度（10–1000 BPM）。歌声、乐器音符和片段按原时间对齐，取最近的刻度。
   新曲速：</system:String>
   <system:String x:Key="dialogs.timesig.caption">拍号</system:String>
   <system:String x:Key="dialogs.tracksettings.caption">音轨设置</system:String>
@@ -2111,4 +2111,6 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="studio.voice.problem.voiceHint">定位到问题音符后，可在音符属性中改选可用声线。工程仍保留原来的声线编号。</system:String>
   <system:String x:Key="studio.voice.problem.runtime">配置 UTVocal</system:String>
   <system:String x:Key="studio.voice.problem.runtimeHint">打开引擎设置。{0}</system:String>
+  <system:String x:Key="errors.invalidtempo">请输入 10 至 1000 之间的 BPM。</system:String>
+  <system:String x:Key="errors.remaptempo">无法按新速度保留原时间，请检查变速点和片段。</system:String>
 </ResourceDictionary>

@@ -480,7 +480,33 @@ namespace OpenUtau.Core.Ustx {
         }
 
         public override UPart Clone() {
-            var part = new UWavePart() {
+            var part = CopyMetadata(duplicate: true);
+            part.Load(DocManager.Inst.Project);
+            return part;
+        }
+
+        internal UWavePart CopyForTiming(UProject project) {
+            var part = CopyMetadata(duplicate: false);
+            lock (loadLockObj) {
+                // A clock change does not modify the audio file. Keep one decoded buffer in
+                // memory for the undo pair. Never share an in-flight load with another owner.
+                if (Samples != null && loadingPath == FilePath) {
+                    part.Samples = Samples;
+                    part.Peaks = Peaks;
+                    part.sampleRate = sampleRate;
+                    part.peaksSampleRate = peaksSampleRate;
+                    part.channels = channels;
+                    part.loadingPath = loadingPath;
+                    part.sampleLoad = sampleLoad;
+                    return part;
+                }
+            }
+            part.Load(project);
+            return part;
+        }
+
+        UWavePart CopyMetadata(bool duplicate) {
+            return new UWavePart() {
                 Unknown = Unknown?.Copy(),
                 name = name,
                 comment = comment,
@@ -489,7 +515,7 @@ namespace OpenUtau.Core.Ustx {
                 fileDurationMs = fileDurationMs,
                 duration = duration,
                 _filePath = _filePath,
-                instrument = instrument?.Copy(true),
+                instrument = instrument?.Copy(duplicate),
                 relativePath = relativePath,
                 skip = skip,
                 trim = trim,
@@ -497,8 +523,6 @@ namespace OpenUtau.Core.Ustx {
                 fadein = fadein,
                 fadeout = fadeout,
             };
-            part.Load(DocManager.Inst.Project);
-            return part;
         }
 
         readonly object loadLockObj = new();
