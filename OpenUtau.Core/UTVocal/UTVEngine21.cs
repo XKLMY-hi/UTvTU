@@ -13,7 +13,9 @@ internal sealed class UTVEngine21 : IUTVEngine {
     // Persisted IDs 1..3, uvx and uvi remain readable but the 2.1 worker cannot synthesize them.
     public UTVEngineCapabilities Capabilities { get; } = new("2.1", 32, 60, true,
         [Format.Ustx.DYN, Format.Ustx.PITD, Format.Ustx.TENC, Format.Ustx.GENC, Format.Ustx.BREC],
-        ["uvc", "uvs", "uvl", "uvt", "uve", "uvp", "uvg", "uvb"], [0, 4, 5]);
+        ["uvc", "uvs", "uvl", "uvt", "uve", "uvp", "uvg", "uvb"], [0, 4, 5],
+        // Low / default / high. Legacy level 2 and the default both have zero effort offset.
+        [1, 0, 3], (2, 0));
 
     public UTVEngineStatus Inspect() => UTVRuntime.Inspect();
 

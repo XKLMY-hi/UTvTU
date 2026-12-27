@@ -17,9 +17,13 @@ public sealed class UTVEngineCapabilities {
     public IReadOnlyList<string> CurveKeys { get; }
     public IReadOnlyList<string> NoteKeys { get; }
     public IReadOnlyList<int> StyleIds { get; }
+    public IReadOnlyList<int> LevelIds { get; }
+    readonly Dictionary<int, int> levelAliases;
+    public int DisplayLevel(int stored) => levelAliases.GetValueOrDefault(stored, stored);
 
     internal UTVEngineCapabilities(string version, int maxVoices, int maxPhraseSeconds, bool supportsPitchPreview,
-            string[] curveKeys, string[] noteKeys, int[] styleIds) {
+            string[] curveKeys, string[] noteKeys, int[] styleIds, int[]? levelIds = null,
+            params (int Stored, int Visible)[] aliases) {
         Version = version;
         MaxVoices = maxVoices;
         MaxPhraseSeconds = maxPhraseSeconds;
@@ -27,6 +31,8 @@ public sealed class UTVEngineCapabilities {
         CurveKeys = Array.AsReadOnly(curveKeys);
         NoteKeys = Array.AsReadOnly(noteKeys);
         StyleIds = Array.AsReadOnly(styleIds);
+        LevelIds = Array.AsReadOnly(levelIds ?? [0, 1, 2, 3]);
+        levelAliases = aliases.ToDictionary(alias => alias.Stored, alias => alias.Visible);
     }
 }
 

@@ -36,6 +36,7 @@ public partial class UTVocalTests {
             var note = project.CreateNote(60, 0, 480);
             var other = project.CreateNote(62, 480, 480);
             note.phonemeExpressions.Add(new UExpression(UTVControls.ByName["uvs"]) { value = 2, index = 0 });
+            note.phonemeExpressions.Add(new UExpression(UTVControls.ByName["uvl"]) { value = 2, index = 0 });
             note.phonemeExpressions.Add(new UExpression(UTVControls.ByName["uvx"]) { value = 1, index = 0 });
             note.phonemeExpressions.Add(new UExpression(UTVControls.ByName["uvt"]) { value = 36 });
             other.phonemeExpressions.Add(new UExpression(singer.VoiceSelector) { value = 1, index = 0 });
@@ -61,6 +62,27 @@ public partial class UTVocalTests {
             Assert.Contains("15", inspector.FindControl<TextBlock>("PitchEditStatus")!.Text);
             Assert.Equal(singer.Capabilities.NoteKeys, model.Expressions.Select(property => property.abbr));
             Assert.Equal(36, model.Expressions.Single(property => property.abbr == "uvt").Value);
+            var level = model.Expressions.Single(property => property.abbr == "uvl");
+            Assert.Equal(3, level.Options.Count);
+            Assert.Equal(new[] { 1, 0, 3 }, Enumerable.Range(0, 3).Select(level.OptionValue));
+            Assert.Equal(1, level.SelectedOption);
+            Assert.Null(level.OptionPlaceholder);
+            Assert.Equal(2, UTVControls.From(note).Layer);
+            var levelRow = inspector.GetVisualDescendants().OfType<NotePropertyExpression>()
+                .Single(control => control.DataContext == level);
+            levelRow.comboBox.IsDropDownOpen = true;
+            Dispatcher.UIThread.RunJobs();
+            levelRow.comboBox.SetCurrentValue(ComboBox.SelectedIndexProperty, 0);
+            Assert.Equal(1, UTVControls.From(note).Layer);
+            levelRow.comboBox.SetCurrentValue(ComboBox.SelectedIndexProperty, 2);
+            Assert.Equal(3, UTVControls.From(note).Layer);
+            levelRow.comboBox.SetCurrentValue(ComboBox.SelectedIndexProperty, 1);
+            levelRow.comboBox.IsDropDownOpen = false;
+            Assert.Null(UTVControls.Read(note, "uvl"));
+            DocManager.Inst.Undo();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(2, UTVControls.From(note).Layer);
+            Assert.Equal(1, level.SelectedOption);
             var style = model.Expressions.Single(property => property.abbr == "uvs");
             Assert.Equal(3, style.Options.Count);
             Assert.Equal(-1, style.SelectedOption);
@@ -84,6 +106,7 @@ public partial class UTVocalTests {
             Assert.True(reset.IsEnabled);
             reset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Assert.Equal(0, UTVControls.From(note).Tension);
+            Assert.Equal(0, UTVControls.From(note).Layer);
             Assert.Equal(0, UTVControls.From(note).Style);
             Assert.Equal(1, UTVControls.From(note).Tail);
             Assert.Equal(0, UTVControls.From(other).Voice);
@@ -92,6 +115,7 @@ public partial class UTVocalTests {
             Assert.Null(DocManager.Inst.ActiveUndoGroup);
             DocManager.Inst.Undo();
             Assert.Equal(36, UTVControls.From(note).Tension);
+            Assert.Equal(2, UTVControls.From(note).Layer);
             Assert.Equal(5, UTVControls.From(note).Style);
             Assert.Equal(1, UTVControls.From(other).Voice);
             DocManager.Inst.Undo();

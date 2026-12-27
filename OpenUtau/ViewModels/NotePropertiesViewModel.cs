@@ -937,6 +937,7 @@ namespace OpenUtau.App.ViewModels {
                 SelectedOption = value;
                 return;
             }
+            if (abbr == "uvl" && parentViewmodel.VocalEngine is { } engine) value = engine.DisplayLevel(value);
             SelectedOption = Array.IndexOf(optionValues, value);
             OptionPlaceholder = SelectedOption < 0 && allOptions != null && (uint)value < allOptions.Length
                 ? string.Format(ThemeManager.GetString("utvocal.stored"), allOptions[value].TrimEnd(' ', '*'))
@@ -954,6 +955,7 @@ namespace OpenUtau.App.ViewModels {
         internal readonly NotePropertiesViewModel parentViewmodel;
 
         public NotePropertyExpViewModel(UExpressionDescriptor descriptor, NotePropertiesViewModel parent) {
+            parentViewmodel = parent;
             IsVocal = parent.VocalEngine?.NoteKeys.Contains(descriptor.abbr) == true;
             Name = IsVocal ? ThemeManager.GetString("utvocal."+descriptor.abbr) : descriptor.name;
             defaultValue = descriptor.CustomDefaultValue;
@@ -972,8 +974,8 @@ namespace OpenUtau.App.ViewModels {
                     _=>descriptor.options,
                 };
                 if (options.Length != descriptor.options.Length) options = descriptor.options;
-                if (IsVocal && descriptor.abbr == "uvs") {
-                    optionValues = parent.VocalEngine!.StyleIds.ToArray();
+                if (IsVocal && descriptor.abbr is "uvs" or "uvl") {
+                    optionValues = (descriptor.abbr == "uvs" ? parent.VocalEngine!.StyleIds : parent.VocalEngine!.LevelIds).ToArray();
                     allOptions = options;
                     foreach (int index in optionValues) Options.Add(options[index].TrimEnd(' ', '*'));
                 } else {
@@ -981,8 +983,6 @@ namespace OpenUtau.App.ViewModels {
                 }
                 DisplayOption((int)defaultValue);
             }
-
-            parentViewmodel = parent;
 
             if (IsOptions) {
                 this.WhenAnyValue(vm => vm.SelectedOption)
