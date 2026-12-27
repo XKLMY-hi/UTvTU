@@ -55,6 +55,22 @@ public sealed class StudioHomeTests : IDisposable {
         folder.Delete(true);
     }
 
+    static void AssertShellDetached(MainWindow window) {
+        Assert.False(window.IsVisible);
+        var subscribers = (System.Collections.Generic.IEnumerable<ICmdSubscriber>)typeof(DocManager)
+            .GetField("subscribers", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(Doc)!;
+        Assert.DoesNotContain(window, subscribers);
+        Assert.DoesNotContain(window.ViewModel.TracksViewModel, subscribers);
+    }
+
+    // A dirty document makes Close() show the save prompt. Leaving that open leaks
+    // the shell into other document tests after the Avalonia dispatcher has stopped.
+    static void CloseTestShell(MainWindow window) {
+        Doc.ExecuteCmd(new LoadProjectNotification(new UProject { Saved = true }));
+        window.Close();
+        AssertShellDetached(window);
+    }
+
     static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
     [AvaloniaFact]
@@ -100,8 +116,7 @@ public sealed class StudioHomeTests : IDisposable {
             Assert.True(info.IsClosed);
             Assert.True(notes.Selection.Contains(note));
         } finally {
-            Doc.ExecuteCmd(new LoadProjectNotification(new UProject { Saved = true }));
-            window.Close();
+            CloseTestShell(window);
         }
     }
 
@@ -138,8 +153,7 @@ public sealed class StudioHomeTests : IDisposable {
             Assert.True(string.IsNullOrEmpty(Doc.Project.FilePath));
             Assert.DoesNotContain(path, Preferences.Default.RecentFiles);
         } finally {
-            Doc.ExecuteCmd(new LoadProjectNotification(new UProject { Saved = true }));
-            window.Close();
+            CloseTestShell(window);
         }
     }
 
@@ -233,8 +247,7 @@ public sealed class StudioHomeTests : IDisposable {
             Doc.Redo();
             Assert.Equal(2, project.parts.Count);
         } finally {
-            Doc.ExecuteCmd(new LoadProjectNotification(new UProject { Saved = true }));
-            window.Close();
+            CloseTestShell(window);
         }
     }
 
@@ -373,8 +386,7 @@ public sealed class StudioHomeTests : IDisposable {
             Doc.Redo();
             Assert.Equal(5, Assert.Single(Doc.Project.parts.OfType<UVoicePart>()).notes.Count);
         } finally {
-            Doc.ExecuteCmd(new LoadProjectNotification(new UProject { Saved = true }));
-            window.Close();
+            CloseTestShell(window);
         }
     }
 
@@ -469,8 +481,7 @@ public sealed class StudioHomeTests : IDisposable {
             Assert.Empty(project.parts);
             Assert.Single(project.tracks);
         } finally {
-            Doc.ExecuteCmd(new LoadProjectNotification(new UProject { Saved = true }));
-            window.Close();
+            CloseTestShell(window);
         }
     }
 
@@ -747,8 +758,7 @@ public sealed class StudioHomeTests : IDisposable {
             Assert.NotEqual(ThemeManager.GetString("studio.voice.problem.duration"),
                 button.IsVisible ? roll.FindControl<TextBlock>("VocalProblemLabel")!.Text : null);
         } finally {
-            Doc.ExecuteCmd(new LoadProjectNotification(new UProject { Saved = true }));
-            window.Close();
+            CloseTestShell(window);
         }
     }
 
@@ -794,8 +804,7 @@ public sealed class StudioHomeTests : IDisposable {
             Dispatcher.UIThread.RunJobs();
             Assert.True(button.IsVisible);
         } finally {
-            Doc.ExecuteCmd(new LoadProjectNotification(new UProject { Saved = true }));
-            window.Close();
+            CloseTestShell(window);
         }
     }
 
@@ -927,8 +936,7 @@ public sealed class StudioHomeTests : IDisposable {
             Assert.Equal(ThemeManager.GetString("tracks.selectsinger"), name.Text);
             Assert.Equal(0, Doc.GetUtvCopyCounts().Omitted);
         } finally {
-            Doc.ExecuteCmd(new LoadProjectNotification(new UProject { Saved = true }));
-            window.Close();
+            CloseTestShell(window);
             if (previousSinger == null) catalogue.Remove(singer.Id);
             else catalogue[singer.Id] = previousSinger;
         }
@@ -962,8 +970,7 @@ public sealed class StudioHomeTests : IDisposable {
             Assert.Empty(project.parts);
             Assert.Null(Assert.Single(project.tracks).Singer);
         } finally {
-            Doc.ExecuteCmd(new LoadProjectNotification(new UProject { Saved = true }));
-            window.Close();
+            CloseTestShell(window);
         }
     }
 
@@ -990,9 +997,21 @@ public sealed class StudioHomeTests : IDisposable {
             complete.SetResult();
             await pending;
             Assert.Same(part, Assert.Single(Doc.Project.parts));
+            Assert.False(Doc.ChangesSaved);
+
+            var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            window.Closed += (_, _) => closed.TrySetResult();
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+            var prompt = Assert.Single(window.GetVisualDescendants().OfType<ExitConfirmDialog>());
+            Assert.False(closed.Task.IsCompleted);
+            Click(prompt.GetVisualDescendants().OfType<Button>()
+                .Single(b => Equals(b.Content, ThemeManager.GetString("button.no"))));
+            await closed.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            AssertShellDetached(window);
         } finally {
             complete.TrySetResult();
-            window.Close();
+            if (window.IsVisible) CloseTestShell(window);
         }
     }
 
@@ -1049,8 +1068,7 @@ public sealed class StudioHomeTests : IDisposable {
             Doc.Undo();
             Assert.Empty(project.parts);
         } finally {
-            Doc.ExecuteCmd(new LoadProjectNotification(new UProject { Saved = true }));
-            window.Close();
+            CloseTestShell(window);
         }
     }
 }
