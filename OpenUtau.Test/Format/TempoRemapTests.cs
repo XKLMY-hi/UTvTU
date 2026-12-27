@@ -27,6 +27,8 @@ public class TempoRemapTests {
                 Assert.False(TempoRemap.Apply(doc, project, value));
             Assert.Throws<ArgumentOutOfRangeException>(() => new AddTempoChangeCommand(project, 0, 100));
             Assert.Throws<ArgumentOutOfRangeException>(() => new BpmCommand(project, double.NaN));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new DelTempoChangeCommand(project, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new DelTimeSigCommand(project, 0));
             Assert.False(doc.HasOpenUndoGroup);
             Assert.Equal((0, 0, 0), doc.GetUtvCopyCounts());
             Assert.Equal(120, Assert.Single(project.tempos).bpm);

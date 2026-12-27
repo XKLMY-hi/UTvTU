@@ -657,7 +657,9 @@ namespace OpenUtau.Core.Ustx {
         public override void AfterLoad(UProject project, UTrack track) {
             try {
                 // A project may carry a renamed clip or a frozen instrument whose file name is a hash.
-                _filePath = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(project.FilePath), relativePath ?? ""));
+                if (!string.IsNullOrWhiteSpace(relativePath) || string.IsNullOrEmpty(_filePath)) {
+                    _filePath = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(project.FilePath) ?? "", relativePath ?? ""));
+                }
                 if (string.IsNullOrWhiteSpace(name) || name == "New Part") {
                     name = Path.GetFileName(_filePath);
                 }

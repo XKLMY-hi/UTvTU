@@ -61,7 +61,9 @@ namespace OpenUtau.Core {
     public class DelTempoChangeCommand : AddTempoChangeCommand {
         public DelTempoChangeCommand(UProject project, int tick) : base(project) {
             this.tick = tick;
-            var tempo = project.tempos.Find(tempo => tempo.position == tick);
+            if (tick <= 0) throw new ArgumentOutOfRangeException(nameof(tick));
+            var tempo = project.tempos.Find(tempo => tempo.position == tick)
+                ?? throw new ArgumentOutOfRangeException(nameof(tick));
             bpm = tempo.bpm;
         }
         public override void Execute() {
@@ -110,7 +112,9 @@ namespace OpenUtau.Core {
     public class DelTimeSigCommand : AddTimeSigCommand {
         public DelTimeSigCommand(UProject project, int bar) : base(project) {
             this.bar = bar;
-            var timeSig = project.timeSignatures.Find(timSig => timSig.barPosition == bar);
+            if (bar <= 0) throw new ArgumentOutOfRangeException(nameof(bar));
+            var timeSig = project.timeSignatures.Find(timSig => timSig.barPosition == bar)
+                ?? throw new ArgumentOutOfRangeException(nameof(bar));
             beatPerBar = timeSig.beatPerBar;
             beatUnit = timeSig.beatUnit;
         }
