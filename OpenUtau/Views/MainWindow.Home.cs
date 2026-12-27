@@ -34,6 +34,11 @@ public partial class MainWindow {
             StartInstrument = () => RunHome(StartInstrumentAsync),
             ImportAudio = () => RunHome(ImportHomeAudioAsync),
             ManageVoices = () => ShowResourceCenter(false),
+            ManageEngines = () => {
+                ShowPreferences();
+                if (PreferencesHost.IsVisible) PreferencesHost.ShowEngines();
+            },
+            ManagePlugins = ShowPluginSettings,
             OpenDemo = () => RunHome(OpenDemoAsync),
         };
         StudioHomeHost.Content = home;
@@ -63,6 +68,10 @@ public partial class MainWindow {
         RefreshHomeSources();
     }
 
+    void OnHomePluginCountChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) {
+        if (e.PropertyName == nameof(viewModel.PluginBrowser.InstrumentCount)) RefreshHomeSources();
+    }
+
     void RefreshHomeSources() {
         if (Home is not { } home) return;
         var engine = UTVEngines.Default;
@@ -70,9 +79,10 @@ public partial class MainWindow {
         var count = SingerManager.Inst.Singers.Values.Count(s => s.Found && s.SingerType == USingerType.UTVocal);
         string available = state.CanRender ? string.Format(ThemeManager.GetString("studio.voices"), count)
             : ThemeManager.GetString("studio.noengine");
-        home.EngineState.Text = $"{engine.DisplayName} · {available}     /     " +
-            string.Format(ThemeManager.GetString("studio.synths"), viewModel.PluginBrowser.Instruments.Count);
-        ToolTip.SetTip(home.EngineState, state.RenderProblem ?? ThemeManager.GetString("studio.configured"));
+        home.EngineState.Text = $"{engine.DisplayName} · {available}";
+        home.PluginState.Text = string.Format(ThemeManager.GetString("studio.synths"), viewModel.PluginBrowser.InstrumentCount);
+        ToolTip.SetTip(home.EngineSettings, state.RenderProblem ?? ThemeManager.GetString("prefs.next.general"));
+        ToolTip.SetTip(home.PluginSettings, ThemeManager.GetString("prefs.next.plugins"));
     }
 
     internal void ExitStudioHome(bool resetView = false) {

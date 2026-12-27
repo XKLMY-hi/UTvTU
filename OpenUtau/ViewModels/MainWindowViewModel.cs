@@ -565,75 +565,69 @@ namespace OpenUtau.App.ViewModels {
         /// </summary>
         public void AddSingerTrack(USinger singer) {
             if (singer == null) return;
-            var project = DocManager.Inst.Project;
-            var track = new UTrack(project) { TrackNo = project.tracks.Count };
-            DocManager.Inst.StartUndoGroup("command.track.add");
+            var manager = DocManager.Inst;
+            var project = manager.Project;
+            var track = PrepareVoiceTrack(project, singer);
+            manager.StartUndoGroup("command.track.add");
             try {
-                DocManager.Inst.ExecuteCmd(new AddTrackCommand(project, track));
-                AssignSinger(project, track, singer);
+                manager.ExecuteCmd(new AddTrackCommand(project, track));
             } finally {
-                DocManager.Inst.EndUndoGroup();
+                manager.EndUndoGroup();
             }
         }
 
-        // A new project has one placeholder track. Never repurpose an existing arrangement track.
+        // Configure a new track before publishing it. The complete sound then travels with AddTrack
+        // in the UTV step log, even on versions without standalone singer-change gestures.
+        static UTrack PrepareVoiceTrack(UProject project, USinger? singer) {
+            var track = new UTrack(project) { TrackNo = project.tracks.Count };
+            if (singer == null) return track;
+            track.Singer = singer;
+            if (!string.IsNullOrWhiteSpace(singer.LocalizedName)) track.TrackName = singer.LocalizedName;
+            string? phonemizerId = !string.IsNullOrEmpty(singer.Id) &&
+                Preferences.Default.SingerPhonemizers.TryGetValue(singer.Id, out var preferred)
+                ? preferred : singer.DefaultPhonemizer;
+            if (!string.IsNullOrWhiteSpace(phonemizerId)) {
+                try {
+                    if (PhonemizerFactory.Get(phonemizerId)?.Create() is { } phonemizer)
+                        track.Phonemizer = phonemizer;
+                } catch (Exception e) {
+                    Log.Error(e, "Failed to load phonemizer {Phonemizer}", phonemizerId);
+                }
+            }
+            track.RendererSettings.Validate(track);
+            return track;
+        }
+
         internal UVoicePart StartVocalPart(USinger? singer, bool initial, int tick) {
             var manager = DocManager.Inst;
             var project = manager.Project;
-            bool useInitial = initial && CanReuseInitialTrack(project);
-            var track = useInitial ? project.tracks[0] : new UTrack(project) { TrackNo = project.tracks.Count };
+            var placeholder = initial && CanReuseInitialTrack(project) ? project.tracks[0] : null;
+            var track = placeholder != null && singer == null ? placeholder : PrepareVoiceTrack(project, singer);
             tick = Math.Max(0, tick);
             project.timeAxis.TickPosToBarBeat(tick, out int bar, out _, out _);
             int start = project.timeAxis.BarBeatToTickPos(bar, 0);
             var part = new UVoicePart {
                 name = singer?.LocalizedName ?? ThemeManager.GetString("studio.vocalpart"),
-                position = tick, trackNo = track.TrackNo,
+                position = tick,
                 Duration = project.timeAxis.BarBeatToTickPos(bar + 4, 0) - start,
             };
             manager.StartUndoGroup("command.part.add");
             try {
-                if (!useInitial) manager.ExecuteCmd(new AddTrackCommand(project, track));
-                if (singer != null) AssignSinger(project, track, singer);
+                if (track != placeholder) {
+                    manager.ExecuteCmd(new AddTrackCommand(project, track));
+                    if (placeholder != null) manager.ExecuteCmd(new RemoveTrackCommand(project, placeholder));
+                }
+                part.trackNo = track.TrackNo;
                 manager.ExecuteCmd(new AddPartCommand(project, part));
+            } catch {
+                manager.RollBackUndoGroup();
+                throw;
             } finally {
                 manager.EndUndoGroup();
             }
             TracksViewModel.DeselectParts();
             TracksViewModel.SelectPart(part);
             return part;
-        }
-
-        private void AssignSinger(UProject project, UTrack track, USinger singer) {
-            DocManager.Inst.ExecuteCmd(new TrackChangeSingerCommand(project, track, singer));
-            if (!string.IsNullOrEmpty(singer.Id) &&
-                Preferences.Default.SingerPhonemizers.TryGetValue(singer.Id, out var phonemizerName)) {
-                TryChangePhonemizer(track, phonemizerName);
-            } else if (!string.IsNullOrEmpty(singer.DefaultPhonemizer)) {
-                TryChangePhonemizer(track, singer.DefaultPhonemizer);
-            }
-            if (!singer.Found || singer.SingerType != track.RendererSettings.Renderer?.SingerType) {
-                var settings = new URenderSettings();
-                if (singer.Found) {
-                    settings = new URenderSettings {
-                        renderer = Core.Render.Renderers.GetDefaultRenderer(singer.SingerType),
-                    };
-                }
-                DocManager.Inst.ExecuteCmd(new TrackChangeRenderSettingCommand(project, track, settings));
-            }
-        }
-
-        private bool TryChangePhonemizer(UTrack track, string phonemizerName) {
-            try {
-                var factory = PhonemizerFactory.Get(phonemizerName);
-                var phonemizer = factory?.Create();
-                if (phonemizer != null) {
-                    DocManager.Inst.ExecuteCmd(new TrackChangePhonemizerCommand(DocManager.Inst.Project, track, phonemizer));
-                    return true;
-                }
-            } catch (Exception e) {
-                Log.Error(e, $"Failed to load phonemizer {phonemizerName}");
-            }
-            return false;
         }
 
         public void ImportMidi(string file) {
@@ -881,6 +875,7 @@ namespace OpenUtau.App.ViewModels {
         readonly IDisposable notificationSubscription;
         readonly List<VstPluginItem> allPlugins = new();
         readonly List<VstPluginItem> allInstruments = new();
+        public int InstrumentCount => allInstruments.Count;
         public ObservableCollection<VstPluginItem> Instruments { get; } = new();
         [Reactive] public string InstrumentSearch { get; set; } = string.Empty;
         [Reactive] public bool NoInstruments { get; private set; }
@@ -957,6 +952,7 @@ namespace OpenUtau.App.ViewModels {
             }
             ApplyFilter();
             FilterInstruments();
+            this.RaisePropertyChanged(nameof(InstrumentCount));
         }
 
         void FilterInstruments() {

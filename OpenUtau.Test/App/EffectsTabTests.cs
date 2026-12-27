@@ -71,9 +71,12 @@ namespace OpenUtau.Test.App {
             Assert.Equal("uid-reaeq", Assert.Single(browser.Plugins).Uid);
             browser.InstrumentSearch = "missing";
             Assert.True(browser.NoInstrumentMatch);
+            Assert.Equal(1, browser.InstrumentCount);
+            Assert.Empty(browser.Instruments);
             Assert.False(browser.NoInstruments);
             source.RemoveAll(p => !p.IsEffect);
             browser.RefreshPlugins();
+            Assert.Equal(0, browser.InstrumentCount);
             Assert.True(browser.NoInstruments);
             Assert.False(browser.NoInstrumentMatch);
             Assert.Single(browser.Plugins);

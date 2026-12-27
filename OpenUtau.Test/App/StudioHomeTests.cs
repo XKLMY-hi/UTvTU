@@ -241,6 +241,51 @@ public sealed class StudioHomeTests : IDisposable {
         } finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void StartingWithASingerKeepsTheWholeHistoryAcrossSaveReopenAndUndo(bool initial) {
+        var singer = UTVocalTests.CreateWorkspaceBank(folder.FullName);
+        var catalogue = SingerManager.Inst.Singers;
+        catalogue.TryGetValue(singer.Id, out var previousSinger);
+        catalogue[singer.Id] = singer;
+        try {
+            using var vm = new MainWindowViewModel();
+            var doc = Doc;
+            vm.NewProject();
+            if (!initial) {
+                doc.StartUndoGroup();
+                doc.ExecuteCmd(TrackMixCommands.Volume(doc.Project.tracks[0], -3));
+                doc.EndUndoGroup();
+            }
+            vm.StartVocalPart(singer, initial, 0);
+            Assert.Equal((initial ? 1 : 2, 0, 0), doc.GetUtvCopyCounts());
+            var path = Path.Combine(folder.FullName, "song.utv");
+            Assert.True(vm.SaveProject(path));
+            vm.OpenProject([path]);
+            Assert.True(doc.ChangesSaved);
+            Assert.Same(singer, doc.Project.tracks.Last().Singer);
+            Assert.Equal(USingerType.UTVocal, doc.Project.tracks.Last().RendererSettings.Renderer!.SingerType);
+            Assert.Single(doc.Project.parts);
+            doc.Undo();
+            Assert.Empty(doc.Project.parts);
+            Assert.Null(Assert.Single(doc.Project.tracks).Singer);
+            if (!initial) {
+                Assert.Equal(-3, doc.Project.tracks[0].Volume);
+                doc.Undo();
+                Assert.Equal(0, doc.Project.tracks[0].Volume);
+                doc.Redo();
+            }
+            doc.Redo();
+            Assert.Single(doc.Project.parts);
+            Assert.Same(singer, doc.Project.tracks.Last().Singer);
+            Assert.Equal(0, doc.GetUtvCopyCounts().Omitted);
+        } finally {
+            if (previousSinger == null) catalogue.Remove(singer.Id);
+            else catalogue[singer.Id] = previousSinger;
+        }
+    }
+
     [AvaloniaFact]
     public async Task VoicebankCanStartAnUndoableVocalWithoutGoingThroughANewProjectDialog() {
         var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 1200, Height = 740 };
@@ -272,6 +317,30 @@ public sealed class StudioHomeTests : IDisposable {
             Doc.ExecuteCmd(new LoadProjectNotification(new UProject { Saved = true }));
             window.Close();
         }
+    }
+
+    [AvaloniaFact]
+    public async Task HomeStatusLinksOpenTheRightSettingsAndReturnToTheSameSession() {
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 800, Height = 480 };
+        try {
+            window.ShowStudioHome(initial: true);
+            window.Show();
+            var home = window.Home!;
+            var project = Doc.Project;
+            foreach (string name in new[] { "EngineSettings", "PluginSettings" }) {
+                Click(home.FindControl<Button>(name)!);
+                await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+                var prefs = window.FindControl<PreferencesView>("PreferencesHost")!;
+                Assert.True(prefs.IsEffectivelyVisible);
+                Assert.False(home.IsEffectivelyVisible);
+                Assert.Equal(name == "PluginSettings", prefs.FindControl<AdaptiveColumns>("PagePlugins")!.IsVisible);
+                Assert.Equal(name == "EngineSettings", prefs.FindControl<AdaptiveColumns>("PageGeneral")!.IsVisible);
+                window.HidePreferences();
+                Assert.Same(home, window.Home);
+                Assert.True(home.IsEffectivelyVisible);
+                Assert.Same(project, Doc.Project);
+            }
+        } finally { window.Close(); }
     }
 
     [AvaloniaFact]

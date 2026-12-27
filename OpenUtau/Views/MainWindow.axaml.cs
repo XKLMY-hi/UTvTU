@@ -117,6 +117,7 @@ namespace OpenUtau.App.Views {
                 AskIfSaveAndContinue = AskIfSaveAndContinue
             };
             commandContext = new WorkspaceCommandContext(viewModel, this);
+            viewModel.PluginBrowser.PropertyChanged += OnHomePluginCountChanged;
             // 阶段 E4：侧栏素材库 VM（歌手列表 + 伴奏库）
             sidebarViewModel = new SidebarViewModel();
             SingersPanel.DataContext = sidebarViewModel;
@@ -505,7 +506,9 @@ namespace OpenUtau.App.Views {
             }
         }
 
-        private void OnInstrumentSettings(object? sender, RoutedEventArgs e) {
+        private void OnInstrumentSettings(object? sender, RoutedEventArgs e) => ShowPluginSettings();
+
+        private void ShowPluginSettings() {
             ShowPreferences();
             if (PreferencesHost.IsVisible) PreferencesHost.ShowPlugIns();
         }
@@ -1095,6 +1098,7 @@ namespace OpenUtau.App.Views {
                 return;
             }
             PreferencesHost.IsVisible = false;
+            RefreshHomeSources();
             PreferencesHost.ReleaseSession();
             bool backToWelcome = WelcomeHost.IsVisible;
             SetChromeForView(backToWelcome
@@ -2919,6 +2923,7 @@ namespace OpenUtau.App.Views {
             PreferencesHost.ReleaseSession();
             ShutdownTools();
             pianoRoll?.Dispose();
+            viewModel.PluginBrowser.PropertyChanged -= OnHomePluginCountChanged;
             sidebarViewModel.Dispose();
             viewModel.Dispose();
             DocManager.Inst.RemoveSubscriber(this);
@@ -2994,6 +2999,7 @@ namespace OpenUtau.App.Views {
         }
 
         public void OnNext(UCommand cmd, bool isUndo) {
+            if (cmd is SingersRefreshedNotification or SingersChangedNotification) RefreshHomeSources();
             if (cmd is LoadProjectNotification) {
                 if (Home != null) ExitStudioHome(resetView: true);
                 if (PreferencesHost.IsVisible) PreferencesHost.TryLeavePage();

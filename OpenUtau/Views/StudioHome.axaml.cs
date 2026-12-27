@@ -18,6 +18,7 @@ public partial class StudioHome : UserControl, IDisposable {
     bool disposed;
     internal Action? ReturnToProject, StartInstrument, ImportAudio, ManageVoices, OpenDemo;
     internal Action<USinger?>? StartVoice;
+    internal Action? ManageEngines, ManagePlugins;
     internal bool HasSession => Resume.IsVisible;
 
     public StudioHome() {
@@ -95,6 +96,8 @@ public partial class StudioHome : UserControl, IDisposable {
     void OnInstrument(object? sender, RoutedEventArgs args) => StartInstrument?.Invoke();
     void OnAudio(object? sender, RoutedEventArgs args) => ImportAudio?.Invoke();
     void OnDemo(object? sender, RoutedEventArgs args) => OpenDemo?.Invoke();
+    void OnEngines(object? sender, RoutedEventArgs args) => ManageEngines?.Invoke();
+    void OnPlugins(object? sender, RoutedEventArgs args) => ManagePlugins?.Invoke();
 
     public void Dispose() {
         if (disposed) return;
