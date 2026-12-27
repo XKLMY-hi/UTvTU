@@ -2118,4 +2118,6 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="instrument.panel.preparingmix">正在准备草稿，将和其他轨道一起播放…</system:String>
   <system:String x:Key="instrument.panel.playingmix">正在合奏试听，原片段保持不变。</system:String>
   <system:String x:Key="instrument.panel.stopmix">停止合奏</system:String>
+  <system:String x:Key="studio.voice.preparing">正在准备歌声…</system:String>
+  <system:String x:Key="studio.voice.preparehint">在后台渲染编辑结果。进入 UTVocal 歌声片段时提前加载本机模型。</system:String>
 </ResourceDictionary>

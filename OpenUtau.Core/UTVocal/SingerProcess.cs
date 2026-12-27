@@ -20,6 +20,7 @@ internal sealed class SingerProcess : IDisposable {
     readonly object gate = new();
     bool disposed;
     public JsonElement Ready { get; }
+    internal bool IsAlive => !disposed && !process.HasExited;
     public SingerProcess(string python, string worker, string device, CancellationToken token = default) {
         token.ThrowIfCancellationRequested();
         if (device is not ("cpu" or "cuda")) throw new ArgumentException(nameof(device));

@@ -1990,4 +1990,6 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="instrument.panel.preparingmix">Preparing this draft for playback with the other tracks…</system:String>
   <system:String x:Key="instrument.panel.playingmix">Playing in the project mix. The original clip is unchanged.</system:String>
   <system:String x:Key="instrument.panel.stopmix">Stop mix</system:String>
+  <system:String x:Key="studio.voice.preparing">Preparing voice…</system:String>
+  <system:String x:Key="studio.voice.preparehint">Render edits in the background and prepare the local model when editing a UTVocal part.</system:String>
 </ResourceDictionary>

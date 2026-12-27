@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Threading;
+using System.Threading.Tasks;
 using OpenUtau.Core.Render;
 
 namespace OpenUtau.Core.UTVocal;
@@ -95,6 +96,31 @@ public static class UTVRuntime {
         }
     }
 
+    // Always called while holding the same gate as synthesis. Opening a blank piano
+    // roll can start exactly one worker before the first phrase exists. A second singer
+    // reuses the model, and a settings change cannot interrupt a phrase in flight.
+    static SingerProcess EnsureReady(CancellationToken token) {
+        token.ThrowIfCancellationRequested();
+        var files = Files;
+        if (files != activeFiles || process is { IsAlive: false }) {
+            var previous = process;
+            process = null;
+            previous?.Dispose();
+            activeFiles = files;
+            token.ThrowIfCancellationRequested();
+        }
+        return process ??= Start(files, token);
+    }
+
+    internal static async Task PrepareAsync(CancellationToken token) {
+        await gate.WaitAsync(token).ConfigureAwait(false);
+        try {
+            await Task.Run(() => EnsureReady(token), token).ConfigureAwait(false);
+        } finally {
+            gate.Release();
+        }
+    }
+
     internal static T Run<T>(RenderPhrase phrase, CancellationToken token,
             Func<Bridge, string[], T> work, bool bindVoices = true) {
         token.ThrowIfCancellationRequested();
@@ -103,17 +129,7 @@ public static class UTVRuntime {
         gate.Wait(token);
         try {
             token.ThrowIfCancellationRequested();
-            // A path change during synthesis must not interrupt the active phrase or
-            // leave the next request connected to the old Python process.
-            var files = Files;
-            if (files != activeFiles) {
-                var previous = process;
-                process = null;
-                previous?.Dispose();
-                activeFiles = files;
-                token.ThrowIfCancellationRequested();
-            }
-            var worker = process ??= Start(files, token);
+            var worker = EnsureReady(token);
             try {
                 using var cancel = token.Register(worker.Abort);
                 string[] voices = bindVoices ? Array.ConvertAll(bank.Voices, voice => worker.Bind(voice)) : [];

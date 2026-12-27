@@ -164,7 +164,11 @@ public partial class UTVocalTests(ITestOutputHelper measurement) {
             var phrase = OneNote(singer);
             var renderer = Assert.IsType<UTVRenderer>(phrase.renderer);
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(150));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => singer.PrepareAsync(new CancellationToken(true)));
             var watch = Stopwatch.StartNew();
+            await Task.WhenAll(singer.PrepareAsync(cts.Token), singer.PrepareAsync(cts.Token));
+            double prepareMs = watch.Elapsed.TotalMilliseconds;
+            watch.Restart();
             var pitch = renderer.LoadRenderedPitch(phrase, cts.Token);
             var pitchMs = watch.Elapsed.TotalMilliseconds;
             Assert.Contains(true, pitch.voiced);
@@ -173,7 +177,7 @@ public partial class UTVocalTests(ITestOutputHelper measurement) {
             var result = await renderer.Render(phrase, new Progress(phrase.phones.Length), 0, cts);
             var renderMs = watch.Elapsed.TotalMilliseconds;
             measurement.WriteLine(FormattableString.Invariant(
-                $"UTVocal preview={pitchMs:F2}ms synthesis={renderMs:F2}ms samples={result.samples.Length} peak={result.samples.Max(s => Math.Abs(s)):F5}"));
+                $"UTVocal prepare={prepareMs:F2}ms preview={pitchMs:F2}ms synthesis={renderMs:F2}ms samples={result.samples.Length} peak={result.samples.Max(s => Math.Abs(s)):F5}"));
             Assert.All(result.samples, sample => Assert.True(float.IsFinite(sample)));
             Assert.Contains(result.samples, sample => Math.Abs(sample) > .0001f);
             Assert.Equal(renderer.Layout(phrase).leadingMs, result.leadingMs);

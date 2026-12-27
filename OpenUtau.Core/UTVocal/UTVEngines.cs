@@ -55,6 +55,8 @@ public sealed record UTVEngineStatus(bool IsBundled, string Device, string? Rend
 internal interface IUTVEngine {
     UTVEngineCapabilities Capabilities { get; }
     UTVEngineStatus Inspect();
+    // Optional. The editor supplies no project data or voice bytes during model warm-up.
+    Task PrepareAsync(CancellationToken token) => Task.CompletedTask;
     UTVPhraseProblem? InspectPhrase(RenderPhrase phrase);
     byte[] DecodeVoice(byte[] payload);
     byte[] EncodeVoice(byte[] parameters);

@@ -18,6 +18,7 @@ internal sealed class UTVEngine21 : IUTVEngine {
         [1, 0, 3], (2, 0));
 
     public UTVEngineStatus Inspect() => UTVRuntime.Inspect();
+    public Task PrepareAsync(CancellationToken token) => UTVRuntime.PrepareAsync(token);
     public UTVPhraseProblem? InspectPhrase(RenderPhrase phrase) => HostGrid.Inspect(phrase, out _, out _);
 
     sealed record Parameters(int Format, byte[] Color);

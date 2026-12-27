@@ -16,6 +16,7 @@ public partial class PianoRoll {
     string? runtimeProblem;
     int runtimeCheck;
     bool vocalStatusPending;
+    bool preparingVocal;
 
     void QueueVocalStatus() {
         if (vocalStatusPending) return;
@@ -33,14 +34,17 @@ public partial class PianoRoll {
         if (recheckRuntime || !ReferenceEquals(checkedBank, bank)) {
             checkedBank = bank;
             runtimeProblem = null;
+            preparingVocal = false;
             int check = ++runtimeCheck;
             if (bank != null) _ = InspectRuntimeAsync(bank, check);
         }
         if (part == null || bank == null) {
+            VocalPreparing.IsVisible = false;
             VocalProblemButton.IsVisible = false;
             return;
         }
         var problem = bank.FirstProblem(part);
+        VocalPreparing.IsVisible = preparingVocal && problem == null && runtimeProblem == null;
         if (problem == null && runtimeProblem == null) {
             VocalProblemButton.IsVisible = false;
             return;
@@ -61,14 +65,24 @@ public partial class PianoRoll {
     }
 
     async Task InspectRuntimeAsync(UTVSinger bank, int check) {
-        // Only probe the trusted component paths, never start the model on the UI thread.
+        bool Current() => !disposed && runtimeCheck == check && checkedBank == bank &&
+            ActiveVoiceTrack(DocManager.Inst.Project, ViewModel.NotesViewModel.Part)?.Singer == bank;
         string? result;
         try {
             result = await Task.Run(() => UTVEngines.Inspect(bank.Capabilities.Version).RenderProblem);
+            // Drawing the first note is often followed by an immediate play. Get the
+            // model ready in parallel with editing, without synthesising a dummy phrase.
+            if (result == null && Current() && Core.Util.Preferences.Default.PreRender &&
+                    !PlaybackManager.Inst.IsRecording && !PlaybackManager.Inst.PlayingMaster) {
+                preparingVocal = true;
+                RefreshVocalStatus();
+                await bank.PrepareAsync();
+            }
         } catch (Exception error) {
             result = error.Message;
         }
-        if (disposed || runtimeCheck != check || checkedBank != bank) return;
+        if (!Current()) return;
+        preparingVocal = false;
         runtimeProblem = result;
         RefreshVocalStatus();
     }

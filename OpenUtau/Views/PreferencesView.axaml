@@ -841,7 +841,10 @@
               <StackPanel Spacing="0">
                 <TextBlock Classes="sectionTitle" Text="{DynamicResource prefs.rendering}"/>
                 <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
-                  <TextBlock Grid.Column="0" Classes="fieldLabel" VerticalAlignment="Center" Text="{DynamicResource prefs.rendering.prerender}"/>
+                  <StackPanel VerticalAlignment="Center" Margin="0,4,12,4" Spacing="{DynamicResource Next.SmallGap}">
+                    <TextBlock Classes="fieldLabel" Text="{DynamicResource prefs.rendering.prerender}"/>
+                    <TextBlock Classes="nextHint" TextWrapping="Wrap" Text="{DynamicResource studio.voice.preparehint}"/>
+                  </StackPanel>
                   <ToggleSwitch Grid.Column="1" IsChecked="{Binding PreRender}"/>
                 </Grid>
                 <Border Classes="rowSeparator"/>

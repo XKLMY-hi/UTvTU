@@ -27,6 +27,8 @@ public sealed class UTVSinger : USinger {
     public override string Version => Info.Version;
     internal IUTVEngine Engine { get; }
     public UTVEngineCapabilities Capabilities => Engine.Capabilities;
+    public System.Threading.Tasks.Task PrepareAsync(System.Threading.CancellationToken token = default) =>
+        Engine.PrepareAsync(token);
     sealed record CheckedPhrase(UTVPhraseProblem? Problem);
     readonly System.Runtime.CompilerServices.ConditionalWeakTable<Render.RenderPhrase, CheckedPhrase> checks = new();
 
