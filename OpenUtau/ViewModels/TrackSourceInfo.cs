@@ -8,7 +8,7 @@ internal enum TrackSourceKind { Voice, Audio, Instrument }
 
 internal readonly record struct TrackSourceInfo(TrackSourceKind Kind, string? Label, int Count) {
     public static TrackSourceInfo Read(UProject project, UTrack track) {
-        if (track.Singer != null) return default;
+        if (track.Singer is { } singer && (singer.Found || !string.IsNullOrEmpty(singer.Name))) return default;
         int index = track.TrackNo;
         if (index < 0 || index >= project.tracks.Count || project.tracks[index] != track) return default;
         int audio = 0, clips = 0;

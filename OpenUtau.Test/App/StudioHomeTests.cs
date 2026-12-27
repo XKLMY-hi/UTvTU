@@ -598,6 +598,74 @@ public sealed class StudioHomeTests : IDisposable {
     }
 
     [AvaloniaFact]
+    public async Task PianoCanGiveAMelodyAVoiceAndRejectAnOldPickerAfterSwitchingParts() {
+        var singer = UTVocalTests.CreateWorkspaceBank(folder.FullName);
+        var catalogue = SingerManager.Inst.Singers;
+        catalogue.TryGetValue(singer.Id, out var previousSinger);
+        catalogue[singer.Id] = singer;
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 900, Height = 600 };
+        try {
+            window.ShowStudioHome(initial: true);
+            window.Show();
+            await window.WriteFromResourceAsync(null);
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            var piano = Assert.Single(window.GetVisualDescendants().OfType<PianoRoll>().Where(p => p.IsEffectivelyVisible));
+            var project = Doc.Project;
+            var first = Assert.Single(project.tracks);
+            var part = Assert.Single(project.parts);
+            var button = piano.FindControl<Button>("VoicePickerButton")!;
+            var name = piano.FindControl<TextBlock>("VoiceName")!;
+            Assert.True(button.IsEffectivelyVisible);
+            Assert.True(button.Bounds.Width > 40);
+            Assert.Equal(ThemeManager.GetString("tracks.selectsinger"), name.Text);
+            Flyout OpenPicker() {
+                Click(button);
+                Dispatcher.UIThread.RunJobs();
+                return Assert.IsType<Flyout>(typeof(PianoRoll).GetField("voicePicker",
+                    BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(piano));
+            }
+            var popup = OpenPicker();
+            var picker = Assert.IsType<SingerPicker>(popup.Content);
+            var pickerVm = Assert.IsType<SingerPickerViewModel>(picker.DataContext);
+            pickerVm.Selected = pickerVm.Rows.First(item => item.Singer == singer);
+            picker.FindControl<TextBox>("SearchBox")!.RaiseEvent(new KeyEventArgs {
+                RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter,
+            });
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            Assert.False(popup.IsOpen);
+            Assert.Same(singer, first.Singer);
+            Assert.Equal(USingerType.UTVocal, first.RendererSettings.Renderer!.SingerType);
+            Assert.Equal(singer.LocalizedName, name.Text);
+            Assert.Equal(singer.Id, Preferences.Default.RecentSingers[0]);
+            Doc.Undo();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Same(part, Assert.Single(project.parts));
+            Assert.Null(first.Singer);
+            Assert.Equal(ThemeManager.GetString("tracks.selectsinger"), name.Text);
+            Doc.Redo();
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(singer.LocalizedName, name.Text);
+            var previousPicker = OpenPicker();
+            var clear = ((SingerPicker)previousPicker.Content!).FindControl<Button>("ClearSingerButton")!;
+            Assert.True(clear.IsVisible);
+            var next = window.ViewModel.StartVocalPart(null, false, 0);
+            Doc.ExecuteCmd(new LoadPartNotification(next, project, 0));
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(previousPicker.IsOpen);
+            Click(clear);
+            Assert.Same(singer, first.Singer);
+            Assert.Null(project.tracks[next.trackNo].Singer);
+            Assert.Equal(ThemeManager.GetString("tracks.selectsinger"), name.Text);
+            Assert.Equal(0, Doc.GetUtvCopyCounts().Omitted);
+        } finally {
+            Doc.ExecuteCmd(new LoadProjectNotification(new UProject { Saved = true }));
+            window.Close();
+            if (previousSinger == null) catalogue.Remove(singer.Id);
+            else catalogue[singer.Id] = previousSinger;
+        }
+    }
+
+    [AvaloniaFact]
     public async Task VoicebankCanStartAnUndoableVocalWithoutGoingThroughANewProjectDialog() {
         var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 1200, Height = 740 };
         try {

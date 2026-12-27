@@ -2091,4 +2091,5 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="studio.midi.projectHint">按 MIDI 速度和拍号打开独立的歌声编排。</system:String>
   <system:String x:Key="studio.track.blank">空白轨道</system:String>
   <system:String x:Key="studio.voice.gesture">双击写歌声，拖入编排可添加空轨。</system:String>
+  <system:String x:Key="studio.voice.track">{0} · 更换本轨所有片段的歌手</system:String>
 </ResourceDictionary>

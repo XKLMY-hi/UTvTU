@@ -88,6 +88,8 @@ namespace OpenUtau.App.Controls {
             InitializeComponent();
             DataContext = ViewModel = model;
             InspectorContent.VocalPitchRequested += GenerateVocalPitch;
+            messageSubs.Add(model.NotesViewModel.WhenAnyValue(vm => vm.Part)
+                .Subscribe(_ => affinity.Post(RefreshVoice)));
             var smoothViewport = new SmoothViewport(this);
             hScroll = smoothViewport.Scroll(HScrollBar);
             vScroll = smoothViewport.Scroll(VScrollBar);
@@ -271,6 +273,7 @@ namespace OpenUtau.App.Controls {
                 return;
             }
             disposed = true;
+            voicePicker?.Hide();
             DetachInputWindow();
             CancelActiveInput();
             DocManager.Inst.RemoveSubscriber(this);
@@ -2398,7 +2401,48 @@ namespace OpenUtau.App.Controls {
             return false;
         }
 
+        Flyout? voicePicker;
+        UVoicePart? visibleVoicePart;
+        UTrack? visibleVoiceTrack;
+
+        UTrack? ActiveVoiceTrack(UProject project, UVoicePart? part) =>
+            !disposed && ReferenceEquals(project, DocManager.Inst.Project) && part != null &&
+            ReferenceEquals(part, ViewModel.NotesViewModel.Part) && project.parts.Contains(part) &&
+            (uint)part.trackNo < project.tracks.Count ? project.tracks[part.trackNo] : null;
+
+        void RefreshVoice() {
+            if (disposed) return;
+            var part = ViewModel.NotesViewModel.Part;
+            var track = ActiveVoiceTrack(DocManager.Inst.Project, part);
+            if (visibleVoicePart != part || visibleVoiceTrack != track) voicePicker?.Hide();
+            visibleVoicePart = part;
+            visibleVoiceTrack = track;
+            VoicePickerButton.IsVisible = track != null;
+            if (track == null) return;
+            var singer = track.Singer;
+            var name = singer?.LocalizedName;
+            VoiceName.Text = string.IsNullOrWhiteSpace(name) ? ThemeManager.GetString("tracks.selectsinger")
+                : singer!.Found ? name : name + " · " + ThemeManager.GetString("singerpicker.missing");
+            string hint = singer is Core.UTVocal.UTVSinger bank ? $"{name} · UTVocal {bank.Version}" : VoiceName.Text;
+            ToolTip.SetTip(VoicePickerButton, string.Format(ThemeManager.GetString("studio.voice.track"), hint));
+        }
+
+        void OnPickVoice(object? sender, RoutedEventArgs args) {
+            if (voicePicker?.IsOpen == true) { voicePicker.Hide(); return; }
+            var project = DocManager.Inst.Project;
+            var part = ViewModel.NotesViewModel.Part;
+            if (ActiveVoiceTrack(project, part) is not { } track) return;
+            voicePicker = SingerPicker.ShowAt(VoicePickerButton, RootWindow, track.Singer, false,
+                singer => {
+                    // Conversion can finish after switching parts, moving the part or opening a project.
+                    if (ActiveVoiceTrack(project, part) == track) TrackVoiceSelection.Select(project, track, singer);
+                }, () => _ = MainWindow?.OpenSingersWindowAsync(),
+                closed => { if (voicePicker == closed) voicePicker = null; });
+            args.Handled = true;
+        }
+
         public void AttachExpressions() {
+            RefreshVoice();
             if (expSelector1 == null) {
                 return;
             }
@@ -2436,12 +2480,21 @@ namespace OpenUtau.App.Controls {
                 (cmd is RemovePartCommand remove && ReferenceEquals(remove.part, ViewModel.NotesViewModel.Part))) {
                 CancelActiveInput();
             }
-            if (cmd is TrackChangeSingerCommand or ConfigureExpressionsCommand &&
-                    ViewModel.NotesViewModel.Part is { } active &&
-                    (uint)active.trackNo < ViewModel.NotesViewModel.Project.tracks.Count &&
-                    (ViewModel.NotesViewModel.Project.tracks[active.trackNo].Singer?.SingerType==USingerType.UTVocal ||
-                    expSelector1?.DataContext is ExpSelectorViewModel { VocalMode:true })) {
-                Avalonia.Threading.Dispatcher.UIThread.Post(()=>{ if (!disposed) AttachExpressions(); });
+            var active = ViewModel.NotesViewModel.Part;
+            if (cmd is LoadProjectNotification || cmd is RemovePartCommand removed && removed.part == active) {
+                voicePicker?.Hide();
+                RefreshVoice();
+            }
+            if (active != null && (cmd is ConfigureExpressionsCommand or SingersRefreshedNotification ||
+                    cmd is TrackChangeSingerCommand singer && singer.track.TrackNo == active.trackNo ||
+                    cmd is MovePartCommand move && move.part == active && move.oldTrackNo != move.newTrackNo)) {
+                voicePicker?.Hide();
+                Dispatcher.UIThread.Post(() => {
+                    if (disposed || ViewModel.NotesViewModel.Part != active) return;
+                    RefreshVoice();
+                    if (visibleVoiceTrack?.Singer is Core.UTVocal.UTVSinger ||
+                        expSelector1?.DataContext is ExpSelectorViewModel { VocalMode: true }) AttachExpressions();
+                });
             }
             if (cmd is LoadingNotification loadingNotif && loadingNotif.window == typeof(PianoRoll)) {
                 if (loadingNotif.startLoading) {

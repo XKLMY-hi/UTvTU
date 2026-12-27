@@ -590,11 +590,7 @@ namespace OpenUtau.App.ViewModels {
             return parts;
         }
 
-        /// <summary>
-        /// 侧栏素材库（E4）：新建轨道 + 添加歌手。命令链（可撤销）——
-        /// 建轨 → 设歌手 → 音素器（用户钉住项 → 歌手默认）→ 渲染设置。
-        /// 参照 TrackHeaderViewModel.ApplySingerToTrack。
-        /// </summary>
+        /// <summary>先配置完整声源，再以一步可撤销的编辑加入轨道。</summary>
         public void AddSingerTrack(USinger singer) {
             if (singer == null) return;
             var manager = DocManager.Inst;
@@ -606,6 +602,7 @@ namespace OpenUtau.App.ViewModels {
             } finally {
                 manager.EndUndoGroup();
             }
+            TrackVoiceSelection.Remember(singer);
         }
 
         // Configure a new track before publishing it. The complete sound then travels with AddTrack
@@ -615,17 +612,7 @@ namespace OpenUtau.App.ViewModels {
             if (singer == null) return track;
             track.Singer = singer;
             if (!string.IsNullOrWhiteSpace(singer.LocalizedName)) track.TrackName = singer.LocalizedName;
-            string? phonemizerId = !string.IsNullOrEmpty(singer.Id) &&
-                Preferences.Default.SingerPhonemizers.TryGetValue(singer.Id, out var preferred)
-                ? preferred : singer.DefaultPhonemizer;
-            if (!string.IsNullOrWhiteSpace(phonemizerId)) {
-                try {
-                    if (PhonemizerFactory.Get(phonemizerId)?.Create() is { } phonemizer)
-                        track.Phonemizer = phonemizer;
-                } catch (Exception e) {
-                    Log.Error(e, "Failed to load phonemizer {Phonemizer}", phonemizerId);
-                }
-            }
+            if (TrackVoiceSelection.PhonemizerFor(singer) is { } phonemizer) track.Phonemizer = phonemizer;
             track.RendererSettings.Validate(track);
             return track;
         }
@@ -659,6 +646,7 @@ namespace OpenUtau.App.ViewModels {
             }
             TracksViewModel.DeselectParts();
             TracksViewModel.SelectPart(part);
+            TrackVoiceSelection.Remember(singer);
             return part;
         }
 

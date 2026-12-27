@@ -283,6 +283,16 @@
                 <MenuItem Header="{DynamicResource pianoroll.menu.notedefaults}" Click="OnMenuNoteDefaults"/>
               </Menu>
             </Border>
+            <Button Name="VoicePickerButton" Click="OnPickVoice" Classes="nextAction compact" Margin="0,2,6,2"
+                    Height="28" MinHeight="0" Padding="8,0" IsVisible="False"
+                    AutomationProperties.Name="{DynamicResource tracks.selectsinger}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <c:DawIcon Data="{StaticResource icon-mic}" Width="13" Height="13" Fill="{Binding $parent[Button].Foreground}"/>
+                <TextBlock Name="VoiceName" MaxWidth="110" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                           Foreground="{Binding $parent[Button].Foreground}"/>
+                <c:DawIcon Data="{StaticResource icon-chevron-down}" Width="10" Height="10" Fill="{Binding $parent[Button].Foreground}"/>
+              </StackPanel>
+            </Button>
             <Border Classes="editorGroup" Margin="0,2,6,2">
               <StackPanel Orientation="Horizontal" Spacing="2">
                 <ToggleButton Classes="dawTool" Theme="{StaticResource DawTextToolToggleTheme}" Margin="0" Padding="0" Height="28" Width="28" IsChecked="{Binding NotesViewModel.ShowTips}" ToolTip.Tip="{DynamicResource pianoroll.toggle.tips}" Content="?" FontSize="{DynamicResource Md3TypeBodySmall}" FontWeight="SemiBold" Name="EditorAction0" MinHeight="0" CornerRadius="6">

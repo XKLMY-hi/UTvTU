@@ -125,18 +125,7 @@ namespace OpenUtau.App.ViewModels {
             mixEdits = new TrackMixEditSession(track);
             DocManager.Inst.AddSubscriber(this);
             SelectSingerCommand = ReactiveCommand.Create<USinger>(singer => {
-                if (!IsCurrent) return;
-                if (track.Singer != singer) {
-                    using var edits = BeginTrackEdit("command.track.singer");
-                    if (edits == null || !ApplySingerToTrack(track, singer, edits)) return;
-                    DocManager.Inst.ExecuteCmd(new VoiceColorRemappingNotification(track.TrackNo, true));
-                    edits.Dispose();
-                    if (!IsCurrent) return;
-                    UpdateRecentSingers(singer);
-                    Preferences.Save();
-                    MessageBus.Current.SendMessage(new PianorollRefreshEvent("Part"));
-                }
-                MessageBus.Current.SendMessage(new TracksRefreshEvent());
+                if (!IsCurrent || !TrackVoiceSelection.Select(project!, track, singer) || !IsCurrent) return;
                 this.RaisePropertyChanged(nameof(Singer));
                 this.RaisePropertyChanged(nameof(Renderer));
                 RefreshAvatar();
@@ -317,64 +306,12 @@ namespace OpenUtau.App.ViewModels {
         // batch while its document/track remain valid; disposed VMs cannot begin a new batch.
         bool ExecuteTrackCommand(DocumentEditGesture edits, UCommand command) => IsTrackCurrent && edits.Execute(command);
 
-        private bool ApplySingerToTrack(UTrack targetTrack, USinger? singer, DocumentEditGesture edits) {
-            if (singer is USinger selectedSinger) {
-                Log.Information($"Loading Singer: {selectedSinger.Name}");
-                if (!ExecuteTrackCommand(edits, new TrackChangeSingerCommand(project!, targetTrack, selectedSinger))) return false;
-                if (!IsTrackCurrent || !edits.CanExecute) return false;
-                if (!string.IsNullOrEmpty(selectedSinger.Id) &&
-                    Preferences.Default.SingerPhonemizers.TryGetValue(selectedSinger.Id, out var phonemizerName) &&
-                    TryChangePhonemizer(targetTrack, phonemizerName, edits)) {
-                } else if (!string.IsNullOrEmpty(selectedSinger.DefaultPhonemizer)) {
-                    TryChangePhonemizer(targetTrack, selectedSinger.DefaultPhonemizer, edits);
-                }
-                if (!selectedSinger.Found || targetTrack.RendererSettings.Renderer is Core.Render.SineRenderer || selectedSinger.SingerType != targetTrack.RendererSettings.Renderer?.SingerType) {
-                    var settings = new URenderSettings();
-                    if (selectedSinger.Found) {
-                        settings = new URenderSettings {
-                            renderer = Core.Render.Renderers.GetDefaultRenderer(selectedSinger.SingerType),
-                        };
-                    }
-                    if (!ExecuteTrackCommand(edits, new TrackChangeRenderSettingCommand(project!, targetTrack, settings))) return false;
-                }
-            } else {
-                if (!ExecuteTrackCommand(edits, new TrackChangeSingerCommand(project!, targetTrack, USinger.CreateMissing(string.Empty)))) return false;
-                var settings = new URenderSettings();
-                if (!ExecuteTrackCommand(edits, new TrackChangeRenderSettingCommand(project!, targetTrack, settings))) return false;
-            }
-            return IsTrackCurrent && edits.CanExecute;
-        }
-
-        private void UpdateRecentSingers(USinger? singer) {
-            if (!string.IsNullOrEmpty(singer?.Id) && singer.Found) {
-                Preferences.Default.RecentSingers.Remove(singer.Id);
-                Preferences.Default.RecentSingers.Insert(0, singer.Id);
-                if (Preferences.Default.RecentSingers.Count > 16) {
-                    Preferences.Default.RecentSingers.RemoveRange(
-                        16, Preferences.Default.RecentSingers.Count - 16);
-                }
-            }
-        }
-
         private SingerMenuItemViewModel CreateSingerMenuItem(USinger singer) {
             return new SingerMenuItemViewModel() {
                 Header = singer.LocalizedName,
                 Command = SelectSingerCommand,
                 CommandParameter = singer,
             };
-        }
-
-        private bool TryChangePhonemizer(UTrack targetTrack, string phonemizerName, DocumentEditGesture edits) {
-            try {
-                var factory = PhonemizerFactory.Get(phonemizerName);
-                var phonemizer = factory?.Create();
-                if (phonemizer != null) {
-                    return ExecuteTrackCommand(edits, new TrackChangePhonemizerCommand(project!, targetTrack, phonemizer));
-                }
-            } catch (Exception e) {
-                Log.Error(e, $"Failed to load phonemizer {phonemizerName}");
-            }
-            return false;
         }
 
         public void RefreshSingers() {
