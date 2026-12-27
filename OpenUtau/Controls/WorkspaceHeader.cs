@@ -19,27 +19,38 @@ namespace OpenUtau.App.Controls {
         enum Slot { Menu, Title, Transport, Actions, Views, Utilities, Rail }
         Control Item(Slot slot) => Children[(int)slot];
         double WidthOf(Slot slot) => Item(slot).DesiredSize.Width;
-        const double Inset = 16, Padding = 12, Gap = 10;
+        const double Inset = 16, Gap = 10;
+        const double CompactThreshold = 900;
+        static double TransportPadding(double width) => width < CompactThreshold ? 6 : 12;
+
+        public WorkspaceHeader() {
+            // Leave room for the clock at 800 DIP, including long localized render labels.
+            // Preserve the existing controls so their focus and menu state survive a resize.
+            SizeChanged += (_, args) => Classes.Set("compact", args.NewSize.Width < CompactThreshold);
+        }
+
         const double TitleY = 16, RailY = 62, NavigationY = 130, TotalHeight = 176;
 
         protected override Size MeasureOverride(Size availableSize) {
             double inner = Math.Max(0, availableSize.Width - 2 * Inset);
+            double padding = TransportPadding(availableSize.Width);
             double title = Math.Max(0, inner - CaptionInset);
             Item(Slot.Menu).Measure(new Size(title, 36));
             Item(Slot.Title).Measure(new Size(Math.Max(0, title - WidthOf(Slot.Menu) - Gap), 36));
             Item(Slot.Rail).Measure(new Size(inner, 58));
             Item(Slot.Actions).Measure(new Size(inner, 58));
-            Item(Slot.Transport).Measure(new Size(Math.Max(0, inner - WidthOf(Slot.Actions) - 2 * Padding - Gap), 58));
+            Item(Slot.Transport).Measure(new Size(Math.Max(0, inner - WidthOf(Slot.Actions) - 2 * padding - Gap), 58));
             Item(Slot.Utilities).Measure(new Size(inner, 36));
             Item(Slot.Views).Measure(new Size(Math.Max(0, inner - WidthOf(Slot.Utilities) - Gap), 36));
             double required = Math.Max(WidthOf(Slot.Menu) + CaptionInset,
-                Math.Max(WidthOf(Slot.Transport) + WidthOf(Slot.Actions) + 2 * Padding + Gap,
+                Math.Max(WidthOf(Slot.Transport) + WidthOf(Slot.Actions) + 2 * padding + Gap,
                     WidthOf(Slot.Views) + WidthOf(Slot.Utilities) + Gap));
             return new Size(Math.Min(availableSize.Width, required + 2 * Inset), HomeMode ? RailY : PageMode ? RailY + 58 : TotalHeight);
         }
 
         protected override Size ArrangeOverride(Size size) {
             double right = size.Width - Inset;
+            double padding = TransportPadding(size.Width);
             void Align(Slot slot, double y, double height, double? end = null) {
                 double w = WidthOf(slot);
                 Item(slot).Arrange(new Rect(end.HasValue ? end.Value - w : Inset, y, w, height));
@@ -47,9 +58,9 @@ namespace OpenUtau.App.Controls {
             Align(Slot.Menu, TitleY, 36);
             Align(Slot.Title, TitleY, 36, right - CaptionInset);
             Item(Slot.Rail).Arrange(new Rect(Inset, RailY, Math.Max(0, right - Inset), 58));
-            double space = Math.Max(0, right - Inset - 2 * Padding - Gap - WidthOf(Slot.Actions));
-            Item(Slot.Transport).Arrange(new Rect(Inset + Padding, RailY, Math.Min(space, 646), 58));
-            Align(Slot.Actions, RailY, 58, right - Padding);
+            double space = Math.Max(0, right - Inset - 2 * padding - Gap - WidthOf(Slot.Actions));
+            Item(Slot.Transport).Arrange(new Rect(Inset + padding, RailY, Math.Min(space, 646), 58));
+            Align(Slot.Actions, RailY, 58, right - padding);
             Align(Slot.Views, NavigationY, 36);
             Align(Slot.Utilities, NavigationY, 36, right);
             return size;

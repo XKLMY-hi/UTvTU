@@ -100,8 +100,8 @@ namespace OpenUtau.Test.App {
                     chip.IsChecked = true; Settle(window);
                     Assert.Equal(before, label.Bounds);
                     Assert.Equal(chip.Foreground, label.Foreground);
-                    Assert.Equal(ColorPool.Current.Color(Md3Role.OnSecondaryContainer), Assert.IsAssignableFrom<ISolidColorBrush>(chip.Foreground).Color);
-                    Assert.Equal(ColorPool.Current.Color(Md3Role.SecondaryContainer), Assert.IsAssignableFrom<ISolidColorBrush>(chip.Background).Color);
+                    Assert.Equal(chip.FindResource(chip.ActualThemeVariant, "Next.OnSelection"), chip.Foreground);
+                    Assert.Equal(chip.FindResource(chip.ActualThemeVariant, "Next.Selection"), chip.Background);
                     Assert.Single(chip.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "PART_StateLayer").Transitions!);
                     Assert.True(chip.GetVisualDescendants().OfType<DawIcon>().Single().IsVisible);
                     var center = label.TranslatePoint(new Point(label.Bounds.Width / 2, label.Bounds.Height / 2), chip)!.Value;
@@ -112,10 +112,10 @@ namespace OpenUtau.Test.App {
                 Assert.Same(left, page.Children[0]); Assert.Same(right, page.Children[1]);
                 Assert.True(left.Bounds.Width >= page.MinimumColumnWidth);
                 Assert.True(right.Bounds.Right <= page.Bounds.Width + 0.01);
-                foreach (var name in new[] { "NavAudio", "NavLibrary", "NavAppearance", "NavEditor", "NavMidi", "NavGeneral", "NavAbout" }) {
+                foreach (var name in new[] { "NavAudio", "NavLibrary", "NavAppearance", "NavEditor", "NavPlugins", "NavGeneral", "NavAbout" }) {
                     Activate(view.FindControl<Button>(name)!); Settle(window);
                     Assert.Single(view.GetVisualDescendants().OfType<Control>()
-                        .Where(c => c.Name is "PageAudio" or "PageLibrary" or "PagePlayback" or "PageAppearance" or "PageEditor" or "PageMidi" or "PageGeneral" or "PageAbout")
+                        .Where(c => c.Name is "PageAudio" or "PageLibrary" or "PagePlayback" or "PageAppearance" or "PageEditor" or "PagePlugins" or "PageGeneral" or "PageAbout")
                         .Where(c => c.IsVisible));
                 }
             } finally { window.Close(); view.ReleaseSession(); }

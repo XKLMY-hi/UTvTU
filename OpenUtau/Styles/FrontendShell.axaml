@@ -1,4 +1,5 @@
-<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:OpenUtau.App.Controls">
   <Style Selector="Border.shellRow">
     <Setter Property="Background" Value="{DynamicResource Next.StudioBase}"/>
     <Setter Property="BorderThickness" Value="0"/>
@@ -36,6 +37,13 @@
     <Setter Property="MinWidth" Value="86"/>
     <Setter Property="Height" Value="34"/>
     <Setter Property="Padding" Value="12,0"/>
+  </Style>
+  <Style Selector="c|WorkspaceHeader.compact Button.topBtn.shellPrimary TextBlock">
+    <Setter Property="Width" Value="46"/>
+    <Setter Property="TextAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="c|WorkspaceHeader.compact Menu.studioMenu > MenuItem">
+    <Setter Property="Padding" Value="8,4"/>
   </Style>
   <Style Selector="Button.topBtn.shellPrimary,Button.tpPlay.expressivePlay,ToggleButton.tpBtn:checked">
     <Setter Property="Background" Value="{DynamicResource Next.StudioAction}"/>

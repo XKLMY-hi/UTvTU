@@ -756,11 +756,18 @@ namespace OpenUtau.App.ViewModels {
             if (_vstScanPaths != null) _vstScanPaths.CollectionChanged -= OnVstScanPathsChanged;
         }
 
-        [Reactive] public int VstPluginCount { get; set; }
-        [Reactive] public int VstEffectCount { get; set; }
+        // Snapshot after the workspace's background scan. Both roles contribute to the
+        // displayed count, independent of the current library search and active tab.
+        internal VstPluginItem[] VstKnownPlugins => DescribePlugins(VstPluginRegistry.Inst.All);
 
-        public List<VstPluginEntry> VstKnownPlugins =>
-            VstPluginRegistry.Inst.All.ToList();
+        internal static VstPluginItem[] DescribePlugins(IEnumerable<VstPluginEntry> entries) =>
+            entries.Select(plugin => new VstPluginItem {
+                Uid = plugin.Uid,
+                Name = string.IsNullOrWhiteSpace(plugin.Name) ? plugin.Uid : plugin.Name,
+                Vendor = plugin.Vendor,
+                Path = plugin.Path,
+                Badge = PluginBrowserViewModel.BadgeFor(plugin.Type, plugin.IsEffect),
+            }).ToArray();
 
         public void AddVstScanPath(string path) {
             if (IsDisposed) return;
@@ -774,14 +781,5 @@ namespace OpenUtau.App.ViewModels {
             VstScanPaths.Remove(path);
         }
 
-        public void RefreshVstPlugins() {
-            if (IsDisposed) return;
-            VstPluginRegistry.Inst.Rescan();
-            VstPluginCount = VstPluginRegistry.Inst.Count;
-            VstEffectCount = VstPluginRegistry.Inst.EffectCount;
-            this.RaisePropertyChanged(nameof(VstKnownPlugins));
-            this.RaisePropertyChanged(nameof(VstPluginCount));
-            this.RaisePropertyChanged(nameof(VstEffectCount));
-        }
     }
 }

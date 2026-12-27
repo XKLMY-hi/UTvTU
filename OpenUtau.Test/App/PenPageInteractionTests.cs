@@ -69,17 +69,24 @@ namespace OpenUtau.Test.App {
         public void AppearanceSelection_UsesReadableRolePairs_AndPreviewUpdatesInPlace(bool dark) {
             ColorPool.Initialize(0xFF5B5BD6, Md3SchemeVariant.TonalSpot, dark);
             var view = new PreferencesView();
-            var window = new Window { Width = 1440, Height = 900, Content = view };
+            var window = new Window {
+                Width = 1440, Height = 900, Content = view,
+                RequestedThemeVariant = dark ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light
+            };
             try {
                 window.Show();
                 view.FindControl<Button>("NavAppearance")!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent)); Settle(window);
                 var page = view.FindControl<AdaptiveColumns>("PageAppearance")!;
                 var chip = page.GetVisualDescendants().OfType<RadioButton>().First(b => b.Classes.Contains("chip"));
                 chip.IsChecked = true; Settle(window);
-                Assert.Equal(ColorPool.Current.Color(Md3Role.SecondaryContainer), Assert.IsAssignableFrom<ISolidColorBrush>(chip.Background).Color);
-                Assert.Equal(ColorPool.Current.Color(Md3Role.OnSecondaryContainer), Assert.IsAssignableFrom<ISolidColorBrush>(chip.Foreground).Color);
+                Assert.Equal(chip.FindResource(chip.ActualThemeVariant, "Next.Selection"), chip.Background);
+                Assert.Equal(chip.FindResource(chip.ActualThemeVariant, "Next.OnSelection"), chip.Foreground);
                 var preview = view.FindControl<Border>("AppearancePreview")!;
-                ColorPool.Initialize(0xFF00897B, Md3SchemeVariant.Vibrant, !dark); Settle(window);
+                ColorPool.Initialize(0xFF00897B, Md3SchemeVariant.Vibrant, !dark);
+                window.RequestedThemeVariant = dark ? Avalonia.Styling.ThemeVariant.Light : Avalonia.Styling.ThemeVariant.Dark;
+                Settle(window);
+                Assert.Equal(chip.FindResource(chip.ActualThemeVariant, "Next.Selection"), chip.Background);
+                Assert.Equal(chip.FindResource(chip.ActualThemeVariant, "Next.OnSelection"), chip.Foreground);
                 Assert.Same(preview, view.FindControl<Border>("AppearancePreview"));
                 Assert.Equal(0, Assert.IsAssignableFrom<ISolidColorBrush>(preview.Background).Color.A);
                 var note = preview.GetVisualDescendants().OfType<TextBlock>()

@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.LogicalTree;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml.MarkupExtensions;
@@ -17,7 +18,7 @@ using Serilog;
 
 namespace OpenUtau.App.Views {
     /// <summary>
-    /// 全屏偏好设置（设计稿 6-Preferences）：左导航切页，右侧卡片式内容。
+    /// 工作区偏好设置。左侧搜索和导航，右侧按任务分组。
     ///
     /// - DataContext = <see cref="PreferencesViewModel"/>（设置项）
     /// - 检测到的音源列表由宿主把 <see cref="SidebarViewModel"/> 挂到 <c>SingerListHost</c>
@@ -39,7 +40,7 @@ namespace OpenUtau.App.Views {
 
         public PreferencesView() {
             InitializeComponent();
-            VstSettingsSection.IsVisible = OperatingSystem.IsWindows();
+            NewVstPath.TextChanged += (_, _) => InvalidVstPath.IsVisible = false;
             SettingsSearch.TextChanged += OnSettingsSearchChanged;
         }
 
@@ -47,6 +48,7 @@ namespace OpenUtau.App.Views {
         protected override void OnAttachedToVisualTree(Avalonia.VisualTreeAttachmentEventArgs e) {
             base.OnAttachedToVisualTree(e);
             int generation = ++attachmentGeneration;
+            if (PagePlugins.IsVisible) ObserveBrowser((Host?.DataContext as MainWindowViewModel)?.PluginBrowser);
             vstLibrarySubscription?.Dispose();
             vstLibrarySubscription = ReactiveUI.MessageBus.Current
                 .Listen<VstLibraryChangedNotification>()
@@ -55,6 +57,7 @@ namespace OpenUtau.App.Views {
                     Avalonia.Threading.Dispatcher.UIThread.Post(() => {
                         if (generation == attachmentGeneration && ReferenceEquals(session, ViewModel)) {
                             session?.SyncVstScanPathsFromStore();
+                            if (PagePlugins.IsVisible) UpdatePluginPage();
                         }
                     });
                 });
@@ -66,6 +69,7 @@ namespace OpenUtau.App.Views {
             ++attachmentGeneration;
             vstLibrarySubscription?.Dispose();
             vstLibrarySubscription = null;
+            ObserveBrowser(null);
         }
 
         protected override void OnPropertyChanged(Avalonia.AvaloniaPropertyChangedEventArgs change) {
@@ -76,6 +80,11 @@ namespace OpenUtau.App.Views {
         }
 
         public void ReleaseSession() {
+            ++inspectionGeneration;
+            ObserveBrowser(null);
+            KnownPlugins.ItemsSource = null;
+            NewVstPath.Text = string.Empty;
+            InvalidVstPath.IsVisible = false;
             if (PageShortcuts.Content is WorkspaceToolView tool) tool.Close();
             PageShortcuts.Content = null;
             DataContext = null;
@@ -104,89 +113,99 @@ namespace OpenUtau.App.Views {
         private PreferencesViewModel? ViewModel => DataContext as PreferencesViewModel;
         private Window? HostWindow => Host as Window;
 
-        /// <summary>打开时定位到音频页（稿子的默认页）。</summary>
-        public void ShowDefaultPage() {
-            SettingsSearch.Text = "";
-            ShowPage("audio", NavAudio);
-        }
-        internal void ShowPlugIns() {
-            SettingsSearch.Text = "";
-            ShowPage("general", NavGeneral);
-            Avalonia.Threading.Dispatcher.UIThread.Post(() => {
-                if (IsVisible && PageGeneral.IsVisible) VstSettingsSection.BringIntoView();
-            }, Avalonia.Threading.DispatcherPriority.Loaded);
-        }
+        // One route list keeps navigation, search, and workspace shortcuts in sync.
+        private (Button Nav, Control Page, string Label)[] Categories() => new[] {
+            (NavAudio, (Control)PageAudio, "prefs.nav.audio"),
+            (NavLibrary, PageLibrary, "prefs.nav.library"),
+            (NavPlayback, PagePlayback, "prefs.next.playback"),
+            (NavAppearance, PageAppearance, "prefs.next.appearance"),
+            (NavEditor, PageEditor, "prefs.next.editor"),
+            (NavGeneral, PageGeneral, "prefs.next.general"),
+            (NavPlugins, PagePlugins, "prefs.next.plugins"),
+            (NavShortcuts, PageShortcuts, "shortcut.caption"),
+            (NavAbout, PageAbout, "prefs.nav.about"),
+        };
 
-        public void ShowShortcuts() {
+        public void ShowDefaultPage() => Navigate(NavAudio);
+        internal void ShowPlugIns() => Navigate(NavPlugins);
+        public void ShowShortcuts() => Navigate(NavShortcuts);
+
+        private void Navigate(Button target) {
             SettingsSearch.Text = "";
-            ShowPage("shortcuts", NavShortcuts);
+            ShowPage(target);
         }
 
         private void OnNavClicked(object? sender, RoutedEventArgs e) {
-            if (sender is Button button) {
-                ShowPage(button.Tag as string ?? "audio", button);
-            }
+            if (sender is Button button) ShowPage(button);
         }
 
-        private void ShowPage(string tag, Button selected) {
+        private void ShowPage(Button selected) {
             SettingsScroll.Offset = default;
-            PageDescription[!TextBlock.TextProperty] = new DynamicResourceExtension("prefs.description." + tag);
-            // The page heading describes the selected configuration area, rather
-            // than repeating the generic screen caption for every category.
-            PageHeading[!TextBlock.TextProperty] = new DynamicResourceExtension(tag switch {
-                "audio" => "prefs.nav.audio",
-                "playback" => "prefs.next.playback",
-                "library" => "prefs.nav.library",
-                "appearance" => "prefs.next.appearance",
-                "editor" => "prefs.next.editor",
-                "general" => "prefs.next.general",
-                "midi" => "prefs.nav.midi",
-                "about" => "prefs.nav.about",
-                "shortcuts" => "shortcut.caption",
-                _ => "prefs.caption",
-            });
-            PageAudio.IsVisible = tag == "audio";
-            PagePlayback.IsVisible = tag == "playback";
-            PageLibrary.IsVisible = tag == "library";
-            PageAppearance.IsVisible = tag == "appearance";
-            PageEditor.IsVisible = tag == "editor";
-            PageGeneral.IsVisible = tag == "general";
-            PageMidi.IsVisible = tag == "midi";
-            PageAbout.IsVisible = tag == "about";
-            PageShortcuts.IsVisible = tag == "shortcuts";
-            if (tag == "shortcuts" && PageShortcuts.Content == null) PageShortcuts.Content = new ShortcutOverviewWindow { Width = double.NaN };
-            foreach (Button nav in new[] { NavAudio, NavLibrary, NavPlayback, NavAppearance, NavEditor, NavMidi, NavGeneral, NavShortcuts, NavAbout }) {
-                nav.Classes.Set("selected", nav == selected);
+            SettingsNoResults.IsVisible = false;
+            SettingsHeader.IsVisible = true;
+            foreach (var (nav, page, label) in Categories()) {
+                bool active = nav == selected;
+                page.IsVisible = active;
+                nav.Classes.Set("selected", active);
+                if (!active) continue;
+                PageDescription[!TextBlock.TextProperty] = new DynamicResourceExtension("prefs.description." + nav.Tag);
+                PageHeading[!TextBlock.TextProperty] = new DynamicResourceExtension(label);
             }
+            if (PageGeneral.IsVisible) _ = CheckRuntimeAsync();
+            if (PagePlugins.IsVisible) {
+                ObserveBrowser((Host?.DataContext as MainWindowViewModel)?.PluginBrowser);
+                if (activeBrowser == null) UpdatePluginPage();
+            } else {
+                ObserveBrowser(null);
+            }
+            if (PageShortcuts.IsVisible && PageShortcuts.Content == null)
+                PageShortcuts.Content = new ShortcutOverviewWindow { Width = double.NaN };
+            selected.BringIntoView();
         }
 
-        // Search the existing localized labels, rather than maintaining a second list
-        // of settings. A match opens its category; the complete category remains editable.
+        protected override void OnKeyDown(KeyEventArgs e) {
+            if (!e.Handled && e.Key == Key.F && e.KeyModifiers == KeyModifiers.Control) {
+                SettingsSearch.Focus();
+                SettingsSearch.SelectAll();
+                e.Handled = true;
+            } else if (!e.Handled && e.Key == Key.Escape && SettingsSearch.IsFocused &&
+                       !string.IsNullOrEmpty(SettingsSearch.Text)) {
+                SettingsSearch.Text = "";
+                e.Handled = true;
+            }
+            base.OnKeyDown(e);
+        }
+
+        // Include button labels and segmented choices as well as text blocks.
+        // Search the existing localized content without creating a second catalogue.
         private void OnSettingsSearchChanged(object? sender, TextChangedEventArgs e) {
-            string[] terms = (SettingsSearch.Text ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            var categories = new (Button Nav, Control Page)[] {
-                (NavAudio, PageAudio), (NavLibrary, PageLibrary), (NavPlayback, PagePlayback),
-                (NavAppearance, PageAppearance), (NavEditor, PageEditor), (NavMidi, PageMidi),
-                (NavGeneral, PageGeneral), (NavShortcuts, PageShortcuts), (NavAbout, PageAbout),
-            };
-            Button? firstMatch = null;
-            Button? selectedMatch = null;
-            foreach (var (nav, page) in categories) {
-                string labels = string.Join(" ", nav.GetLogicalDescendants().OfType<TextBlock>()
-                    .Concat(page.GetLogicalDescendants().OfType<TextBlock>()).Select(t => t.Text));
-                nav.IsVisible = terms.All(term => labels.Contains(term, StringComparison.CurrentCultureIgnoreCase));
-                if (nav.IsVisible) {
-                    firstMatch ??= nav;
-                    if (nav.Classes.Contains("selected")) selectedMatch = nav;
+            string? query = SettingsSearch.Text;
+            string[] terms = (query ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var categories = Categories();
+            Button? firstMatch = null, selectedMatch = null;
+            foreach (var (nav, page, label) in categories) {
+                if (terms.Length == 0) {
+                    nav.IsVisible = true;
+                } else {
+                    string labels = ThemeManager.GetString(label) + " " + string.Join(" ",
+                        page.GetLogicalDescendants().OfType<Control>().Select(control => control switch {
+                            TextBlock text => text.Text,
+                            ContentControl { Content: string caption } => caption,
+                            _ => null,
+                        }).Where(text => !string.IsNullOrWhiteSpace(text)));
+                    nav.IsVisible = terms.All(term => labels.Contains(term, StringComparison.CurrentCultureIgnoreCase));
                 }
+                if (!nav.IsVisible) continue;
+                firstMatch ??= nav;
+                if (nav.Classes.Contains("selected")) selectedMatch = nav;
             }
             SettingsNoResults.IsVisible = firstMatch == null;
             SettingsHeader.IsVisible = firstMatch != null;
             if (firstMatch == null) {
-                foreach (var (_, page) in categories) page.IsVisible = false;
+                foreach (var (_, page, _) in categories) page.IsVisible = false;
+                SettingsScroll.Offset = default;
             } else if (selectedMatch == null || !categories.Any(c => c.Page.IsVisible)) {
-                var target = selectedMatch ?? firstMatch;
-                ShowPage(target.Tag as string ?? "audio", target);
+                ShowPage(selectedMatch ?? firstMatch);
             }
         }
 
@@ -396,42 +415,6 @@ namespace OpenUtau.App.Views {
             if (!string.IsNullOrEmpty(winePath)) {
                 ViewModel!.SetWinePath(winePath);
             }
-        }
-
-        // ── 效果器（VST 插件路径） ───────────────────────────────
-        private void OnAddVstPath(object? sender, RoutedEventArgs e) {
-            var path = NewVstPath.Text?.Trim();
-            if (!string.IsNullOrWhiteSpace(path)) {
-                ViewModel!.AddVstScanPath(path!);
-                NewVstPath.Text = string.Empty;
-                // 广播：素材库「效果器」页签同一份数据即时同步
-                VstLibraryChangedNotification.Publish(VstLibraryChangedNotification.SourcePreferences);
-            }
-        }
-
-        private void OnRemoveVstPath(object? sender, RoutedEventArgs e) {
-            if (VstPathsList.SelectedItem is string path) {
-                ViewModel!.RemoveVstScanPath(path);
-                VstLibraryChangedNotification.Publish(VstLibraryChangedNotification.SourcePreferences);
-            }
-        }
-
-        private void OnRescanVstPlugins(object? sender, RoutedEventArgs e) {
-            ViewModel!.RefreshVstPlugins();
-            // 广播：素材库页签的列表面向同一注册表，重扫后一起刷新
-            VstLibraryChangedNotification.Publish(VstLibraryChangedNotification.SourcePreferences);
-        }
-
-        /// <summary>
-        /// W11：一键添加平台标准 VST3 扫描目录（幂等）+ 重扫。
-        /// 与素材库「效果器」空态按钮走**同一份 Core 命令**（<c>Preferences.AddStandardVstScanPaths</c>）：
-        /// 改完把本页列表从唯一存储重载，再广播给素材库侧，最后重扫刷新计数。
-        /// </summary>
-        private void OnAddStandardVstPaths(object? sender, RoutedEventArgs e) {
-            Preferences.AddStandardVstScanPaths();
-            SyncVstScanPathsFromStore();
-            VstLibraryChangedNotification.Publish(VstLibraryChangedNotification.SourcePreferences);
-            ViewModel!.RefreshVstPlugins();
         }
 
         private void OnOpenReadme(object? sender, RoutedEventArgs e) {

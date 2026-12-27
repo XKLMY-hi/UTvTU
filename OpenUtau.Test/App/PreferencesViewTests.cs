@@ -16,7 +16,7 @@ using Xunit;
 namespace OpenUtau.Test.App {
     /// <summary>
     /// 偏好设置契约（全屏视图，设计稿 6-Preferences）：
-    /// 几何（导航 232 / 内容 24 / 卡片 12）· 颜色只走颜色池 · 文案键可解析 · 分段控件与色板结构在位。
+    /// 检查实际工作区导航、NEXT 配色和可编辑分组。
     /// </summary>
     [Collection("Theme")]   // 会初始化颜色池，与其它主题用例串行
     public class PreferencesViewTests {
@@ -40,26 +40,27 @@ namespace OpenUtau.Test.App {
             Assert.DoesNotContain("supportCard", xaml);
             Assert.DoesNotContain("Classes=\"card\"", xaml);
             Assert.Contains("SecondaryColumnWidth=\"340\"", xaml);
-            Assert.Contains("<Setter Property=\"Height\" Value=\"{DynamicResource Md3WorkspaceControlHeight}\"/>", xaml);
-            // 分段控件 = 圆角胶囊容器 + 选中项 secondary-container + ✓
+            Assert.Contains("<Setter Property=\"Height\" Value=\"{DynamicResource Next.ControlHeight}\"/>", xaml);
+            // 选中项的颜色和图形均有区分。
             Assert.Contains("Selector=\"Border.segmented\"", xaml);
             Assert.Contains("WorkspaceSegmentTheme", xaml);
             Assert.Contains("<c:AdaptiveColumns x:Name=\"PagePlayback\"", xaml);
             Assert.Contains("RowDefinitions=\"56,*\"", xaml); // U4 settings app bar
             Assert.Contains("x:Name=\"SettingsSearch\"", xaml);
-            Assert.Contains("md3.secondary-container", File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Styles", "WorkspacePages.axaml")));
+            Assert.Contains("Next.Selection", File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Styles", "WorkspacePages.axaml")));
             Assert.DoesNotContain("OnPageTab", xaml);
             Assert.Contains("OnEditCustomTheme", xaml);
         }
 
         [AvaloniaFact]
-        public void PreferencesView_HasEightNavItems() {
+        public void PreferencesView_UsesActionablePages() {
             string xaml = ReadXaml();
             foreach (string nav in new[] {
-                "NavAudio", "NavLibrary", "NavPlayback", "NavAppearance", "NavEditor", "NavMidi", "NavGeneral", "NavAbout",
+                "NavAudio", "NavLibrary", "NavPlayback", "NavAppearance", "NavEditor", "NavPlugins", "NavGeneral", "NavAbout",
             }) {
                 Assert.Contains($"x:Name=\"{nav}\"", xaml);
             }
+            Assert.DoesNotContain("prefs.midi.empty", xaml);
             Assert.Contains("x:Name=\"ResetButton\"", xaml);        // 恢复默认设置
             Assert.Contains("PlusInfo.VersionString", xaml);        // 版本行（唯一格式串来源）
             Assert.Contains("prefs.about.credit", xaml);            // 关于页页尾署名
@@ -77,6 +78,7 @@ namespace OpenUtau.Test.App {
                 Assert.DoesNotContain(legacy, xaml);
             }
             Assert.DoesNotMatch("#[0-9A-Fa-f]{6}", xaml);
+            Assert.DoesNotContain("{DynamicResource md3.", xaml);
         }
 
         [AvaloniaFact]
