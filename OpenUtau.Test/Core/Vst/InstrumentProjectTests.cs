@@ -5,6 +5,7 @@ using OpenUtau.App.Views;
 using OpenUtau.Core;
 using OpenUtau.Core.Format;
 using OpenUtau.Core.Ustx;
+using OpenUtau.Core.Vst;
 using OpenUtau.Test.TestSupport;
 using Xunit;
 
@@ -60,6 +61,84 @@ public class InstrumentProjectTests {
             Assert.Null(InstrumentDialog.InitialTrack(manager.Project));
             manager.Redo();
             Check();
+        } finally {
+            manager.ExecuteCmd(new LoadProjectNotification(previous));
+            manager.Recovered = recovered;
+            folder.Delete(true);
+        }
+    }
+
+    [Fact]
+    public void BulkToneChangeIsOnePersistentUndoStepAndLeavesOtherTimbresIntact() {
+        using var dispatcher = DocManagerTestSetup.EnterScopedDispatcher(nullChannel: true, installScheduler: false);
+        var manager = DocManager.Inst;
+        var previous = manager.Project;
+        bool recovered = manager.Recovered;
+        var folder = Directory.CreateTempSubdirectory("utv-instrument-track-");
+        try {
+            var project = OpenUtau.Core.Format.Ustx.Create();
+            manager.ExecuteCmd(new LoadProjectNotification(project));
+            manager.Recovered = false;
+            var track = Assert.Single(project.tracks);
+            string Wave(int seed) {
+                string file = Path.Combine(folder.FullName, seed + ".wav");
+                using var writer = new WaveFileWriter(file, new WaveFormat(44100, 16, 1));
+                writer.Write(Enumerable.Repeat((byte)seed, 88200).ToArray(), 0, 88200);
+                return file;
+            }
+            var clips = Enumerable.Range(0, 4).Select(index => new UInstrumentClip {
+                PluginUid = index == 3 ? "Other" : "Poly", PluginName = index == 3 ? "Other" : "Poly",
+                StateBase64 = index == 2 ? "Ag==" : "AQ==",
+                Notes = { new UInstrumentNote { Key = 55 + index, Tick = 10 * index, Channel = 1 + index } },
+            }).ToArray();
+            for (int i = 0; i < clips.Length; i++)
+                InstrumentDialog.Publish(project, null, clips[i], Wave(i + 1), i * 1440, destinationTrack: track);
+            var parts = InstrumentTrack.Clips(project, track);
+            foreach (var part in parts) part.Peaks?.GetAwaiter().GetResult();
+            Assert.Equal(4, parts.Count);
+            var linked = InstrumentTrack.Related(project, track, parts[0], clips[0], "Poly", InstrumentScope.MatchingSound);
+            Assert.Same(parts[1], Assert.Single(linked));
+            var main = clips[0].Copy(false);
+            main.StateBase64 = "BA==";
+            main.Notes[0].Key = 78;
+            var other = clips[1].Copy(false);
+            other.StateBase64 = main.StateBase64;
+            InstrumentDialog.Publish(project, parts[0], main, Wave(5), destinationTrack: track,
+                linked: new[] { new InstrumentBatch.Item(parts[1], other, Wave(6)) });
+            void Check(bool changed) {
+                var current = manager.Project;
+                var waves = InstrumentTrack.Clips(current, Assert.Single(current.tracks));
+                Assert.Equal(4, waves.Count);
+                for (int i = 0; i < 4; i++) {
+                    var wave = waves[i];
+                    wave.Peaks?.GetAwaiter().GetResult();
+                    var note = Assert.Single(wave.instrument.Notes);
+                    Assert.Equal(clips[i].InstanceId, wave.instrument.InstanceId);
+                    Assert.Equal(clips[i].PluginUid, wave.instrument.PluginUid);
+                    Assert.Equal(changed && i < 2 ? "BA==" : clips[i].StateBase64, wave.instrument.StateBase64);
+                    Assert.Equal(changed && i == 0 ? 78 : 55 + i, note.Key);
+                    Assert.Equal(1 + i, note.Channel);
+                    Assert.Equal(i * 10, note.Tick);
+                    Assert.Equal(i * 1440, wave.position);
+                    using var reader = new WaveFileReader(wave.FilePath);
+                    var sample = new byte[reader.WaveFormat.BlockAlign];
+                    reader.ReadExactly(sample);
+                    Assert.Equal(changed && i < 2 ? i + 5 : i + 1, sample[0]);
+                }
+            }
+            Check(true);
+            Assert.Equal((5, 0, 0), manager.GetUtvCopyCounts());
+            manager.Undo();
+            Check(false);
+            manager.Redo();
+            Check(true);
+            string copy = UtvProject.CreateCopy(Path.Combine(folder.FullName, "copy"), project);
+            Formats.LoadProject(new[] { copy });
+            Check(true);
+            manager.Undo();
+            Check(false);
+            manager.Redo();
+            Check(true);
         } finally {
             manager.ExecuteCmd(new LoadProjectNotification(previous));
             manager.Recovered = recovered;

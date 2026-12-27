@@ -76,6 +76,42 @@ public class InstrumentPanelTests {
     }
 
     [AvaloniaFact]
+    public void NewClipOnTrackInheritsASnapshotWithoutItsScoreAndRequiresExplicitBulkConfirmation() {
+        var project = OpenUtau.Core.Format.Ustx.Create();
+        var track = Assert.Single(project.tracks);
+        var other = Synth("Other");
+        var current = Synth("Poly");
+        var source = new UInstrumentClip {
+            PluginUid = current.Uid, PluginName = current.Name, StateBase64 = "AQID",
+            Notes = { new UInstrumentNote { Key = 74, Tick = 300 } },
+        };
+        project.parts.Add(new UWavePart { instrument = source, trackNo = 0, position = 800 });
+        var editor = new InstrumentDialog(project, null, null, 1500, new[] { other, current }, destinationTrack: track);
+        try {
+            Assert.Same(current, editor.FindControl<ComboBox>("Plugins")!.SelectedItem);
+            Assert.Empty(editor.NewClip().Notes);
+            Assert.Equal("AQID", editor.NewClip().StateBase64);
+            Assert.NotEqual(source.InstanceId, editor.NewClip().InstanceId);
+            Assert.True(editor.FindControl<Grid>("TargetScope")!.IsVisible);
+            var scope = editor.FindControl<ComboBox>("ApplyScope")!;
+            Assert.Equal(0, scope.SelectedIndex);
+            Click(editor, "ListView");
+            Click(editor, "Add");
+            scope.SelectedIndex = (int)InstrumentScope.MatchingSound;
+            Click(editor, "Freeze");
+            Assert.True(editor.FindControl<Grid>("Confirmation")!.IsVisible);
+            Click(editor, "KeepButton");
+            Assert.False(editor.FindControl<Grid>("Confirmation")!.IsVisible);
+            editor.FindControl<ComboBox>("Plugins")!.SelectedItem = other;
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(editor.FindControl<Grid>("TargetScope")!.IsVisible);
+            Assert.Equal(0, scope.SelectedIndex);
+            Assert.Same(source, ((UWavePart)Assert.Single(project.parts)).instrument);
+            Assert.Equal(74, Assert.Single(source.Notes).Key);
+        } finally { editor.Close(); }
+    }
+
+    [AvaloniaFact]
     public void MissingPlugInKeepsTheFrozenPartAndMidiAvailableUntilExplicitReplacement() {
         var previous = new UWavePart {
             position = 120, skip = 60,

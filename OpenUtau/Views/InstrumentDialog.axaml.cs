@@ -22,6 +22,8 @@ public partial class InstrumentDialog : WorkspaceToolView {
     readonly UProject project;
     readonly UWavePart? previous;
     readonly UTrack? placeholder;
+    readonly UTrack? destination;
+    readonly UInstrumentClip? originalSound;
     readonly OpenUtau.Core.Pipeline.DocRevision initialRevision;
     readonly InstrumentDraft draft;
     readonly int origin;
@@ -33,7 +35,8 @@ public partial class InstrumentDialog : WorkspaceToolView {
     VstPluginEntry? plugin;
     InstrumentAudition? session;
     CancellationTokenSource? rendering;
-    bool busy, syncing, nativeEdited, soundChanged, confirmReset;
+    bool busy, syncing, nativeEdited, soundChanged;
+    Action? confirmed;
     double duration;
 
     static string Text(string key) => ThemeManager.GetString("instrument.panel." + key);
@@ -41,30 +44,43 @@ public partial class InstrumentDialog : WorkspaceToolView {
     public InstrumentDialog() : this(DocManager.Inst.Project, null) { }
 
     public InstrumentDialog(UProject project, UWavePart? selected, string? initialPluginUid = null,
-            int? startTick = null, bool reuseInitialTrack = false)
-        : this(project, selected, initialPluginUid, startTick, VstPluginRegistry.Inst.Instruments, reuseInitialTrack) { }
+            int? startTick = null, bool reuseInitialTrack = false, UTrack? destinationTrack = null)
+        : this(project, selected, initialPluginUid, startTick, VstPluginRegistry.Inst.Instruments,
+            reuseInitialTrack, destinationTrack) { }
 
     internal InstrumentDialog(UProject project, UWavePart? selected, string? initialPluginUid, int? startTick,
-            IReadOnlyList<VstPluginEntry> instruments, bool reuseInitialTrack = false) {
+            IReadOnlyList<VstPluginEntry> instruments, bool reuseInitialTrack = false, UTrack? destinationTrack = null) {
         InitializeComponent();
         this.project = project;
         previous = selected;
-        if (reuseInitialTrack && selected == null) {
+        destination = selected != null ? project.tracks.ElementAtOrDefault(selected.trackNo) : destinationTrack;
+        if (reuseInitialTrack && selected == null && destination == null) {
             placeholder = InitialTrack(project);
             initialRevision = DocManager.Inst.Revision;
         }
         origin = selected == null ? Math.Max(0, startTick ?? 0) : selected.position - selected.skip;
         draft = new InstrumentDraft(previous?.instrument);
-        if (previous?.instrument is { } old) {
-            sounds.Add(old.PluginUid, old.Copy(false));
-            Freeze.Content = Text("refresh");
-        } else Title = ThemeManager.GetString("studio.instrument.add");
+        originalSound = previous?.instrument ?? (destination == null ? null :
+            InstrumentTrack.Template(project, destination, origin, initialPluginUid)?.instrument);
+        if (originalSound is { } old) {
+            var sound = old.Copy(previous == null);
+            sound.Notes.Clear();
+            sounds.Add(old.PluginUid, sound);
+        }
+        if (previous != null) Freeze.Content = Text("refresh");
+        else Title = ThemeManager.GetString("studio.instrument.add");
         var choices = instruments.Where(p => p.Type == VstPluginType.VST3 && p.Role == VstPluginRole.Instrument).ToArray();
-        string? uid = previous?.instrument?.PluginUid ?? initialPluginUid;
+        string? uid = originalSound?.PluginUid ?? initialPluginUid;
         plugin = uid == null ? choices.FirstOrDefault() : choices.FirstOrDefault(p => p.Uid == uid);
         Plugins.ItemsSource = choices;
         Plugins.SelectedItem = plugin;
         Plugins.SelectionChanged += (_, _) => SwitchPlugin();
+        UpdateScope();
+        ApplyScope.SelectionChanged += (_, _) => {
+            if (ApplyScope.SelectedIndex > 0 && RelatedClips((InstrumentScope)ApplyScope.SelectedIndex).Count == 0)
+                SetStatus(Text("emptylinked"));
+            else ShowHint();
+        };
         project.timeAxis.TickPosToBarBeat(Math.Max(0, origin), out int bar, out int beat, out _);
         OriginLabel.Text = string.Format(Text("playfrom"), bar + 1, beat + 1);
         Piano.Initialize(draft, project, origin);
@@ -111,14 +127,15 @@ public partial class InstrumentDialog : WorkspaceToolView {
         EditPlugin.Click += (_, _) => EditSound();
         PreviewPlay.Click += (_, _) => TogglePreview();
         PreviewStop.Click += (_, _) => StopPreview();
-        ResetSound.Click += (_, _) => Confirm(true);
+        ResetSound.Click += (_, _) => Confirm(Text("keep"), Text("reset"), ResetPlugin);
         CancelButton.Click += (_, _) => RequestClose();
         KeepButton.Click += (_, _) => ContinueEditing();
         ConfirmButton.Click += (_, _) => {
-            if (!confirmReset) Close();
-            else { ContinueEditing(); ResetPlugin(); }
+            var action = confirmed;
+            ContinueEditing();
+            action?.Invoke();
         };
-        Freeze.Click += (_, _) => RenderClip();
+        Freeze.Click += (_, _) => RequestFreeze();
         transport.Tick += (_, _) => UpdateTransport();
         Closed += (_, _) => Shutdown();
         Opened += (_, _) => Dispatcher.UIThread.Post(() => {
@@ -209,7 +226,10 @@ public partial class InstrumentDialog : WorkspaceToolView {
             SetStatus(previous?.instrument != null ? Text("missingSound") :
                 ThemeManager.GetString("instrument.scan"), true);
         } else if (playback.IsRunning) SetStatus(Text("monitor"));
-        else SetStatus(Notes.IsVisible ? ThemeManager.GetString("instrument.help") : Text("ready"));
+        else if (Notes.IsVisible) SetStatus(ThemeManager.GetString("instrument.help"));
+        else if (!soundChanged && previous == null && originalSound?.PluginUid == plugin.Uid)
+            SetStatus(string.Format(Text("tracksource"), originalSound.PluginName) + " · " + Text("monitorhint"));
+        else SetStatus(Text("ready"));
     }
 
     void UpdateButtons() {
@@ -223,6 +243,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
         if (value) Piano.ReleaseKeys();
         busy = value;
         EditorBody.IsEnabled = !busy && !Confirmation.IsVisible;
+        TargetScope.IsEnabled = !busy;
         CancelButton.Content = rendering == null ? ThemeManager.GetString("button.cancel") : Text("stopper");
         CancelButton.IsEnabled = !busy || rendering != null;
         UpdateButtons();
@@ -258,11 +279,22 @@ public partial class InstrumentDialog : WorkspaceToolView {
         finally { SetBusy(false); }
     }
 
-    UInstrumentClip NewClip() {
+    internal UInstrumentClip NewClip() {
         var result = plugin != null && sounds.TryGetValue(plugin.Uid, out var sound) ? sound.Copy(false) :
             new UInstrumentClip { PluginUid = plugin?.Uid ?? "", PluginName = plugin?.Name ?? previous?.name ?? "MIDI" };
+        if (previous?.instrument is { } existing) result.InstanceId = existing.InstanceId;
         result.Notes = draft.Notes.Select(note => note.Copy()).ToList();
         return result;
+    }
+
+    IReadOnlyList<UWavePart> RelatedClips(InstrumentScope scope) => destination == null || plugin == null
+        ? Array.Empty<UWavePart>() : InstrumentTrack.Related(project, destination, previous, originalSound, plugin.Uid, scope);
+
+    void UpdateScope() {
+        ApplyScope.SelectedIndex = 0;
+        Matching.IsEnabled = RelatedClips(InstrumentScope.MatchingSound).Count != 0;
+        TargetScope.IsVisible = Matching.IsEnabled || RelatedClips(InstrumentScope.SamePlugin).Count != 0;
+        UnsavedHint.IsVisible = !TargetScope.IsVisible;
     }
 
     // Queue UI commands in order. A release sent while the synth is loading follows its note-on.
@@ -322,6 +354,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
                 if (!await SaveSound()) return;
                 await EndSession();
                 plugin = selected;
+                UpdateScope();
                 ShowHint();
             });
         } finally {
@@ -404,16 +437,17 @@ public partial class InstrumentDialog : WorkspaceToolView {
         Piano.Playhead = null;
     }
 
-    void Confirm(bool reset) {
-        confirmReset = reset;
-        Question.Text = Text(reset ? "keep" : "discard");
-        ConfirmButton.Content = Text(reset ? "reset" : "discardbutton");
+    void Confirm(string question, string button, Action action) {
+        confirmed = action;
+        Question.Text = question;
+        ConfirmButton.Content = button;
         Actions.IsVisible = EditorBody.IsEnabled = false;
         Confirmation.IsVisible = true;
         KeepButton.Focus();
     }
 
     void ContinueEditing() {
+        confirmed = null;
         Confirmation.IsVisible = false;
         Actions.IsVisible = EditorBody.IsEnabled = true;
     }
@@ -423,7 +457,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
         if (Confirmation.IsVisible) { ContinueEditing(); return; }
         if (Notes.IsVisible) Notes.CommitEdit();
         if (draft.HasChanges || soundChanged || previous?.instrument is { } old && plugin != null && old.PluginUid != plugin.Uid)
-            Confirm(false);
+            Confirm(Text("discard"), Text("discardbutton"), () => Close());
         else Close();
     }
 
@@ -437,8 +471,25 @@ public partial class InstrumentDialog : WorkspaceToolView {
         } catch (Exception ex) { Log.Warning(ex, "Unable to shut down instrument worker"); }
     }
 
-    async void RenderClip() {
+    void RequestFreeze() {
         if (busy || plugin == null || !CommitGrid() || draft.Notes.Count == 0) return;
+        var revision = DocManager.Inst.Revision;
+        var related = RelatedClips((InstrumentScope)ApplyScope.SelectedIndex);
+        if (related.Count == 0) RenderClip(related, revision);
+        else Confirm(string.Format(Text("applyconfirm"), related.Count), Text("applyall"), () => RenderClip(related, revision));
+    }
+
+    async void RenderClip(IReadOnlyList<UWavePart> related, OpenUtau.Core.Pipeline.DocRevision revision) {
+        var manager = DocManager.Inst;
+        bool IsCurrent() {
+            if (manager.Project == project && manager.Revision == revision && !manager.HasOpenUndoGroup &&
+                    (previous == null || project.parts.Contains(previous)) &&
+                    (destination == null || project.tracks.Contains(destination)) &&
+                    related.SequenceEqual(RelatedClips((InstrumentScope)ApplyScope.SelectedIndex))) return true;
+            SetStatus(ThemeManager.GetString("instrument.changed"), true);
+            return false;
+        }
+        if (busy || !IsCurrent()) return;
         using var request = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         rendering = request;
         SetBusy(true);
@@ -447,34 +498,24 @@ public partial class InstrumentDialog : WorkspaceToolView {
                 if (!await SaveSound()) return;
                 await EndSession();
                 request.Token.ThrowIfCancellationRequested();
-                var clip = NewClip();
-                var manager = DocManager.Inst;
-                var revision = manager.Revision;
+                if (!IsCurrent()) return;
                 SetStatus(ThemeManager.GetString("instrument.busy"));
-                var result = await InstrumentRender.RunAsync(clip, project.timeAxis, origin,
-                    Path.Combine(PathManager.Inst.DataPath, "InstrumentAudio"), request.Token, project.resolution);
-                bool keep = false;
+                var progress = new Progress<(int Index, int Count)>(p => {
+                    if (rendering == request && p.Count > 1) SetStatus(string.Format(Text("progress"), p.Index, p.Count));
+                });
                 try {
+                    using var batch = await InstrumentBatch.RenderAsync(NewClip(), previous, origin, related,
+                        project.timeAxis, project.resolution, Path.Combine(PathManager.Inst.DataPath, "InstrumentAudio"),
+                        progress, request.Token);
                     request.Token.ThrowIfCancellationRequested();
-                    if (manager.Project != project || manager.Revision != revision || manager.HasOpenUndoGroup ||
-                            previous != null && !project.parts.Contains(previous)) {
-                        SetStatus(ThemeManager.GetString("instrument.changed"), true);
-                        return;
-                    }
-                    if (result.Stats.Peak == 0) {
-                        SetStatus(ThemeManager.GetString("instrument.silent"), true);
-                        return;
-                    }
-                    clip.StateBase64 = result.Stats.State;
-                    Publish(project, previous, clip, result.Wave, origin, revision == initialRevision ? placeholder : null);
-                    keep = true;
+                    if (!IsCurrent()) return;
+                    var first = batch.Items[0];
+                    Publish(project, previous, first.Sound, first.Wave, origin, revision == initialRevision ? placeholder : null,
+                        destination, batch.Items.Skip(1).ToArray());
+                    batch.Accept();
                     Close();
-                } finally {
-                    if (!keep) {
-                        File.Delete(result.Wave);
-                        string folder = Path.GetDirectoryName(result.Wave)!;
-                        if (!Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder);
-                    }
+                } catch (InstrumentBatch.SilentClipException) {
+                    SetStatus(ThemeManager.GetString("instrument.silent"), true);
                 }
             });
         } finally {
@@ -498,26 +539,44 @@ public partial class InstrumentDialog : WorkspaceToolView {
         return track;
     }
 
-    internal static void Publish(UProject project,UWavePart? old,UInstrumentClip clip,string file,
-            int startTick = 0, UTrack? initialTrack = null) {
-        var manager = DocManager.Inst;
-        bool reuse = old == null && initialTrack != null && initialTrack == InitialTrack(project);
+    static UWavePart PrepareWave(UProject project, UWavePart? old, UInstrumentClip clip, string file,
+            int startTick, int target) {
         var wave = new UWavePart {
-            FilePath=file, instrument=clip, name=old?.name ?? clip.PluginName,
-            comment=old?.comment ?? "",position=old?.position ?? startTick,trackNo=old?.trackNo ?? (reuse ? 0 : project.tracks.Count),
-            fadein=old?.fadein ?? 0,fadeout=old?.fadeout ?? 0,skip=old?.skip ?? 0,trim=old?.trim ?? 0
+            FilePath = file, instrument = clip, name = old?.name ?? clip.PluginName, Unknown = old?.Unknown,
+            comment = old?.comment ?? "", position = old?.position ?? startTick, trackNo = old?.trackNo ?? target,
+            fadein = old?.fadein ?? 0, fadeout = old?.fadeout ?? 0, skip = old?.skip ?? 0, trim = old?.trim ?? 0,
         };
         wave.Load(project);
-        if (wave.Duration <= 0) throw new InvalidDataException(ThemeManager.GetString("instrument.empty"));
+        if (wave.Duration <= 0 || wave.channels == 0) throw new InvalidDataException(ThemeManager.GetString("instrument.empty"));
+        return wave;
+    }
+
+    internal static void Publish(UProject project, UWavePart? old, UInstrumentClip clip, string file,
+            int startTick = 0, UTrack? initialTrack = null, UTrack? destinationTrack = null,
+            IReadOnlyList<InstrumentBatch.Item>? linked = null) {
+        var manager = DocManager.Inst;
+        bool reuse = old == null && destinationTrack == null && initialTrack != null && initialTrack == InitialTrack(project);
+        int target = destinationTrack == null ? old?.trackNo ?? project.tracks.Count : project.tracks.IndexOf(destinationTrack);
+        linked ??= Array.Empty<InstrumentBatch.Item>();
+        if (target < 0 || manager.Project != project || manager.HasOpenUndoGroup ||
+                old != null && (old.trackNo != target || !project.parts.Contains(old)) ||
+                linked.Any(item => item.Previous == null || item.Previous == old || !project.parts.Contains(item.Previous) ||
+                    item.Previous.trackNo != target || item.Previous.instrument?.PluginUid != clip.PluginUid))
+            throw new InvalidOperationException(ThemeManager.GetString("instrument.changed"));
+        var wave = PrepareWave(project, old, clip, file, startTick, reuse ? 0 : target);
+        var replacements = linked.Select(item => new ReplacePartCommand(project, item.Previous!,
+            PrepareWave(project, item.Previous, item.Sound, item.Wave, startTick, target))).ToArray();
         manager.StartUndoGroup("instrument.render");
         try {
             if (old == null) {
                 // Adding the named instrument track and removing an untouched placeholder are
                 // both supported by UTV history. This avoids an unsupported rename step.
-                manager.ExecuteCmd(new AddTrackCommand(project,new UTrack(project) { TrackNo=project.tracks.Count,TrackName=clip.PluginName }));
+                if (destinationTrack == null)
+                    manager.ExecuteCmd(new AddTrackCommand(project,new UTrack(project) { TrackNo=project.tracks.Count,TrackName=clip.PluginName }));
                 if (reuse) manager.ExecuteCmd(new RemoveTrackCommand(project, initialTrack!));
                 manager.ExecuteCmd(new AddPartCommand(project,wave));
-            } else manager.ExecuteCmd(new ReplacePartCommand(project,old,wave));
+            } else manager.ExecuteCmd(new ReplacePartCommand(project, old, wave));
+            foreach (var replacement in replacements) manager.ExecuteCmd(replacement);
         } catch {
             manager.RollBackUndoGroup();
             throw;
