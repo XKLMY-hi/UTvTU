@@ -1,6 +1,6 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Reactive.Linq;
+using System;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
 using OpenUtau.Core;
 using OpenUtau.Core.Ustx;
 using OpenUtau.Core.Util;
@@ -25,214 +25,140 @@ namespace OpenUtau.App.ViewModels {
         [Reactive] public float CurrentVibratoVolLink { get; set; }
         [Reactive] public float AutoVibratoNoteLength { get; set; }
         [Reactive] public bool AutoVibratoToggle { get; set; }
-        public List<NotePresets.PortamentoPreset>? PortamentoPresets { get; }
-        public NotePresets.PortamentoPreset? ApplyPortamentoPreset {
-            get => appliedPortamentoPreset;
-            set => this.RaiseAndSetIfChanged(ref appliedPortamentoPreset, value);
+
+        public ObservableCollection<NotePresets.PortamentoPreset> PortamentoPresets { get; }
+        public ObservableCollection<NotePresets.VibratoPreset> VibratoPresets { get; }
+        [Reactive] public NotePresets.PortamentoPreset? ApplyPortamentoPreset { get; set; }
+        [Reactive] public NotePresets.VibratoPreset? ApplyVibratoPreset { get; set; }
+        public bool IsPortamentoApplied => ApplyPortamentoPreset != null;
+        public bool IsVibratoApplied => ApplyVibratoPreset != null;
+
+        readonly NotePresets.SerializableNotePresets settings;
+        readonly Action persist;
+        readonly Action presetsChanged;
+        bool dirty;
+
+        public NoteDefaultsViewModel() : this(NotePresets.Default, NotePresets.Save,
+            () => DocManager.Inst.ExecuteCmd(new NotePresetChangedNotification())) { }
+
+        internal NoteDefaultsViewModel(NotePresets.SerializableNotePresets settings, Action persist, Action presetsChanged) {
+            this.settings = settings;
+            this.persist = persist;
+            this.presetsChanged = presetsChanged;
+            DefaultLyric = settings.DefaultLyric;
+            SplittedLyric = settings.SplittedLyric;
+            CurrentPitchShape = (int)settings.DefaultPitchShape;
+            CurrentPortamentoLength = settings.DefaultPortamento.PortamentoLength;
+            CurrentPortamentoStart = settings.DefaultPortamento.PortamentoStart;
+            LoadVibrato(settings.DefaultVibrato);
+            AutoVibratoNoteLength = settings.AutoVibratoNoteDuration;
+            AutoVibratoToggle = settings.AutoVibratoToggle;
+            PortamentoPresets = new(settings.PortamentoPresets);
+            VibratoPresets = new(settings.VibratoPresets);
+            PropertyChanged += OnSettingChanged;
         }
-        public List<NotePresets.VibratoPreset>? VibratoPresets { get; }
-        public NotePresets.VibratoPreset? ApplyVibratoPreset {
-            get => appliedVibratoPreset;
-            set => this.RaiseAndSetIfChanged(ref appliedVibratoPreset, value);
+
+        void LoadVibrato(NotePresets.VibratoPreset preset) {
+            CurrentVibratoLength = Math.Clamp(preset.VibratoLength, 0, 100);
+            CurrentVibratoPeriod = Math.Clamp(preset.VibratoPeriod, 5, 500);
+            CurrentVibratoDepth = Math.Clamp(preset.VibratoDepth, 5, 200);
+            CurrentVibratoIn = Math.Clamp(preset.VibratoIn, 0, 100);
+            CurrentVibratoOut = Math.Clamp(preset.VibratoOut, 0, 100 - CurrentVibratoIn);
+            CurrentVibratoShift = Math.Clamp(preset.VibratoShift, 0, 100);
+            CurrentVibratoDrift = Math.Clamp(preset.VibratoDrift, -100, 100);
+            CurrentVibratoVolLink = Math.Clamp(preset.VibratoVolLink, -100, 100);
         }
 
-        private NotePresets.PortamentoPreset? appliedPortamentoPreset = NotePresets.Default.DefaultPortamento;
-        private NotePresets.VibratoPreset? appliedVibratoPreset = NotePresets.Default.DefaultVibrato;
-
-        public bool IsPortamentoApplied => appliedPortamentoPreset != null;
-        public bool IsVibratoApplied => appliedVibratoPreset != null;
-        public NoteDefaultsViewModel() {
-            DefaultLyric = NotePresets.Default.DefaultLyric;
-            SplittedLyric = NotePresets.Default.SplittedLyric;
-            CurrentPortamentoLength = NotePresets.Default.DefaultPortamento.PortamentoLength;
-            CurrentPortamentoStart = NotePresets.Default.DefaultPortamento.PortamentoStart;
-            CurrentPitchShape = (int)NotePresets.Default.DefaultPitchShape;
-            CurrentVibratoLength = NotePresets.Default.DefaultVibrato.VibratoLength;
-            CurrentVibratoPeriod = NotePresets.Default.DefaultVibrato.VibratoPeriod;
-            CurrentVibratoDepth = NotePresets.Default.DefaultVibrato.VibratoDepth;
-            CurrentVibratoIn = NotePresets.Default.DefaultVibrato.VibratoIn;
-            CurrentVibratoOut = NotePresets.Default.DefaultVibrato.VibratoOut;
-            CurrentVibratoShift = NotePresets.Default.DefaultVibrato.VibratoShift;
-            CurrentVibratoDrift = NotePresets.Default.DefaultVibrato.VibratoDrift;
-            CurrentVibratoVolLink = NotePresets.Default.DefaultVibrato.VibratoVolLink;
-            AutoVibratoNoteLength = NotePresets.Default.AutoVibratoNoteDuration;
-            AutoVibratoToggle = NotePresets.Default.AutoVibratoToggle;
-            PortamentoPresets = NotePresets.Default.PortamentoPresets;
-            VibratoPresets = NotePresets.Default.VibratoPresets;
-
-            this.WhenAnyValue(vm => vm.DefaultLyric)
-                    .Subscribe(defaultLyric => {
-                        if(defaultLyric == null){
-                            return;
-                        }
-                        NotePresets.Default.DefaultLyric = defaultLyric;
-                        NotePresets.Save();
-                    });
-            this.WhenAnyValue(vm => vm.SplittedLyric)
-                    .Subscribe(splittedLyric => {
-                        if(splittedLyric == null){
-                            return;
-                        }
-                        NotePresets.Default.SplittedLyric = splittedLyric;
-                        NotePresets.Save();
-                    });
-            this.WhenAnyValue(vm => vm.CurrentPortamentoLength)
-                    .Subscribe(portamentoLength => {
-                        NotePresets.Default.DefaultPortamento.PortamentoLength = portamentoLength;
-                        NotePresets.Save();
-                    });
-            this.WhenAnyValue(vm => vm.CurrentPortamentoStart)
-                    .Subscribe(portamentoStart => {
-                        NotePresets.Default.DefaultPortamento.PortamentoStart = portamentoStart;
-                        NotePresets.Save();
-                    });
-            this.WhenAnyValue(vm => vm.CurrentPitchShape)
-                    .Subscribe(pitchShape => {
-                        NotePresets.Default.DefaultPitchShape = (PitchPointShape)pitchShape;
-                        NotePresets.Save();
-                    });
-            this.WhenAnyValue(vm => vm.CurrentVibratoLength)
-                    .Subscribe(vibratoLength => {
-                        NotePresets.Default.DefaultVibrato.VibratoLength = Math.Max(0, Math.Min(100, vibratoLength));
-                        NotePresets.Save();
-                    });
-            this.WhenAnyValue(vm => vm.CurrentVibratoPeriod)
-                    .Subscribe(vibratoPeriod => {
-                        NotePresets.Default.DefaultVibrato.VibratoPeriod = Math.Max(5, Math.Min(500, vibratoPeriod));
-                        NotePresets.Save();
-                    });
-            this.WhenAnyValue(vm => vm.CurrentVibratoDepth)
-                    .Subscribe(vibratoDepth => {
-                        NotePresets.Default.DefaultVibrato.VibratoDepth = Math.Max(5, Math.Min(200, vibratoDepth));
-                        NotePresets.Save();
-                    });
-            this.WhenAnyValue(vm => vm.CurrentVibratoIn)
-                    .Subscribe(vibratoIn => {
-                        NotePresets.Default.DefaultVibrato.VibratoIn = Math.Max(0, Math.Min(100, vibratoIn));
-                        CurrentVibratoOut = (float)Math.Round(Math.Min(NotePresets.Default.DefaultVibrato.VibratoOut, 100 - NotePresets.Default.DefaultVibrato.VibratoIn), 1);
-                        NotePresets.Default.DefaultVibrato.VibratoOut = CurrentVibratoOut;
-                        NotePresets.Save();
-                    });
-            this.WhenAnyValue(vm => vm.CurrentVibratoOut)
-                    .Subscribe(vibratoOut => {
-                        NotePresets.Default.DefaultVibrato.VibratoOut = Math.Max(0, Math.Min(100, vibratoOut));
-                        CurrentVibratoIn = (float)Math.Round(Math.Min(NotePresets.Default.DefaultVibrato.VibratoIn, 100 - NotePresets.Default.DefaultVibrato.VibratoOut), 1);
-                        NotePresets.Default.DefaultVibrato.VibratoIn = CurrentVibratoIn;
-                        NotePresets.Save();
-                    });
-            this.WhenAnyValue(vm => vm.CurrentVibratoShift)
-                    .Subscribe(vibratoShift => {
-                        NotePresets.Default.DefaultVibrato.VibratoShift = Math.Max(0, Math.Min(100, vibratoShift));
-                        NotePresets.Save();
-                    });
-            this.WhenAnyValue(vm => vm.CurrentVibratoDrift)
-                    .Subscribe(vibratoDrift => {
-                        NotePresets.Default.DefaultVibrato.VibratoDrift = Math.Max(-100, Math.Min(100, vibratoDrift));
-                        NotePresets.Save();
-                    });
-            this.WhenAnyValue(vm => vm.CurrentVibratoVolLink)
-                    .Subscribe(vibratoVolLink => {
-                        NotePresets.Default.DefaultVibrato.VibratoVolLink = Math.Max(-100, Math.Min(100, vibratoVolLink));
-                        NotePresets.Save();
-                    });
-            this.WhenAnyValue(vm => vm.AutoVibratoToggle)
-                    .Subscribe(autoVibratoToggle => {
-                        NotePresets.Default.AutoVibratoToggle = autoVibratoToggle;
-                        NotePresets.Save();
-                    });
-            this.WhenAnyValue(vm => vm.AutoVibratoNoteLength)
-                    .Subscribe(autoVibratoNoteLength => {
-                        NotePresets.Default.AutoVibratoNoteDuration = (int)Math.Max(10, autoVibratoNoteLength);
-                        NotePresets.Save();
-                    });
-            this.WhenAnyValue(vm => vm.ApplyPortamentoPreset)
-                .WhereNotNull()
-                .Subscribe(portamentoPreset => {
-                    if (portamentoPreset != null) {
-                        CurrentPortamentoLength = portamentoPreset.PortamentoLength;
-                        CurrentPortamentoStart = portamentoPreset.PortamentoStart;
-                        NotePresets.Default.DefaultPortamento.PortamentoLength = CurrentPortamentoLength;
-                        NotePresets.Default.DefaultPortamento.PortamentoStart = CurrentPortamentoStart;
-                        NotePresets.Save();
+        // Keep editing responsive. The current values are available immediately in memory.
+        // Only close or an explicit preset operation writes the file.
+        void OnSettingChanged(object? sender, PropertyChangedEventArgs e) {
+            var vibrato = settings.DefaultVibrato;
+            switch (e.PropertyName) {
+                case nameof(ApplyPortamentoPreset):
+                    this.RaisePropertyChanged(nameof(IsPortamentoApplied));
+                    if (ApplyPortamentoPreset is { } portamento) {
+                        CurrentPortamentoLength = portamento.PortamentoLength;
+                        CurrentPortamentoStart = portamento.PortamentoStart;
                     }
-                });
-            this.WhenAnyValue(vm => vm.ApplyVibratoPreset)
-                .WhereNotNull()
-                .Subscribe(vibratoPreset => {
-                    if (vibratoPreset != null) {
-                        CurrentVibratoLength = Math.Max(0, Math.Min(100, vibratoPreset.VibratoLength));
-                        CurrentVibratoPeriod = Math.Max(5, Math.Min(500, vibratoPreset.VibratoPeriod));
-                        CurrentVibratoDepth = Math.Max(5, Math.Min(200, vibratoPreset.VibratoDepth));
-                        CurrentVibratoIn = Math.Max(0, Math.Min(100, vibratoPreset.VibratoIn));
-                        CurrentVibratoOut = Math.Max(0, Math.Min(100, vibratoPreset.VibratoOut));
-                        CurrentVibratoShift = Math.Max(0, Math.Min(100, vibratoPreset.VibratoShift));
-                        CurrentVibratoDrift = Math.Max(-100, Math.Min(100, vibratoPreset.VibratoDrift));
-                        CurrentVibratoVolLink = Math.Max(-100, Math.Min(100, vibratoPreset.VibratoVolLink));
-                        NotePresets.Default.DefaultVibrato.VibratoLength = CurrentVibratoLength;
-                        NotePresets.Default.DefaultVibrato.VibratoPeriod = CurrentVibratoPeriod;
-                        NotePresets.Default.DefaultVibrato.VibratoDepth = CurrentVibratoDepth;
-                        NotePresets.Default.DefaultVibrato.VibratoIn = CurrentVibratoIn;
-                        NotePresets.Default.DefaultVibrato.VibratoOut = CurrentVibratoOut;
-                        NotePresets.Default.DefaultVibrato.VibratoShift = CurrentVibratoShift;
-                        NotePresets.Default.DefaultVibrato.VibratoDrift = CurrentVibratoDrift;
-                        NotePresets.Default.DefaultVibrato.VibratoVolLink = CurrentVibratoVolLink;
-                        NotePresets.Save();
-                    }
-                });
+                    return;
+                case nameof(ApplyVibratoPreset):
+                    this.RaisePropertyChanged(nameof(IsVibratoApplied));
+                    if (ApplyVibratoPreset is { } preset) LoadVibrato(preset);
+                    return;
+                case nameof(DefaultLyric) when DefaultLyric != null: settings.DefaultLyric = DefaultLyric; break;
+                case nameof(SplittedLyric) when SplittedLyric != null: settings.SplittedLyric = SplittedLyric; break;
+                case nameof(CurrentPortamentoLength): settings.DefaultPortamento.PortamentoLength = CurrentPortamentoLength; break;
+                case nameof(CurrentPortamentoStart): settings.DefaultPortamento.PortamentoStart = CurrentPortamentoStart; break;
+                case nameof(CurrentPitchShape) when Enum.IsDefined((PitchPointShape)CurrentPitchShape):
+                    settings.DefaultPitchShape = (PitchPointShape)CurrentPitchShape;
+                    break;
+                case nameof(CurrentVibratoLength): vibrato.VibratoLength = Math.Clamp(CurrentVibratoLength, 0, 100); break;
+                case nameof(CurrentVibratoPeriod): vibrato.VibratoPeriod = Math.Clamp(CurrentVibratoPeriod, 5, 500); break;
+                case nameof(CurrentVibratoDepth): vibrato.VibratoDepth = Math.Clamp(CurrentVibratoDepth, 5, 200); break;
+                case nameof(CurrentVibratoIn):
+                    vibrato.VibratoIn = Math.Clamp(CurrentVibratoIn, 0, 100);
+                    if (vibrato.VibratoOut + vibrato.VibratoIn > 100)
+                        CurrentVibratoOut = MathF.Round(100 - vibrato.VibratoIn, 1);
+                    break;
+                case nameof(CurrentVibratoOut):
+                    vibrato.VibratoOut = Math.Clamp(CurrentVibratoOut, 0, 100);
+                    if (vibrato.VibratoOut + vibrato.VibratoIn > 100)
+                        CurrentVibratoIn = MathF.Round(100 - vibrato.VibratoOut, 1);
+                    break;
+                case nameof(CurrentVibratoShift): vibrato.VibratoShift = Math.Clamp(CurrentVibratoShift, 0, 100); break;
+                case nameof(CurrentVibratoDrift): vibrato.VibratoDrift = Math.Clamp(CurrentVibratoDrift, -100, 100); break;
+                case nameof(CurrentVibratoVolLink): vibrato.VibratoVolLink = Math.Clamp(CurrentVibratoVolLink, -100, 100); break;
+                case nameof(AutoVibratoToggle): settings.AutoVibratoToggle = AutoVibratoToggle; break;
+                case nameof(AutoVibratoNoteLength): settings.AutoVibratoNoteDuration = (int)Math.Max(10, AutoVibratoNoteLength); break;
+                default: return;
+            }
+            dirty = true;
+        }
+
+        internal void Flush() {
+            if (!dirty) return;
+            persist();
+            dirty = false;
+        }
+
+        void PublishPresets() {
+            dirty = true;
+            Flush();
+            presetsChanged();
         }
 
         public void SavePortamentoPreset(string name) {
-            if (string.IsNullOrEmpty(name)) {
-                return;
-            }
-            NotePresets.Default.PortamentoPresets.Add(new NotePresets.PortamentoPreset(name, CurrentPortamentoLength, CurrentPortamentoStart));
-            NotePresets.Save();
-            DocManager.Inst.ExecuteCmd(new NotePresetChangedNotification());
+            if (string.IsNullOrWhiteSpace(name)) return;
+            var preset = new NotePresets.PortamentoPreset(name.Trim(), CurrentPortamentoLength, CurrentPortamentoStart);
+            settings.PortamentoPresets.Add(preset);
+            PortamentoPresets.Add(preset);
+            ApplyPortamentoPreset = preset;
+            PublishPresets();
         }
 
         public void RemoveAppliedPortamentoPreset() {
-            if (appliedPortamentoPreset == null) {
-                return;
-            }
-            NotePresets.Default.PortamentoPresets.Remove(appliedPortamentoPreset);
-            NotePresets.Save();
-            DocManager.Inst.ExecuteCmd(new NotePresetChangedNotification());
+            if (ApplyPortamentoPreset is not { } preset || !settings.PortamentoPresets.Remove(preset)) return;
+            ApplyPortamentoPreset = null;
+            PortamentoPresets.Remove(preset);
+            PublishPresets();
         }
 
         public void SaveVibratoPreset(string name) {
-            if (string.IsNullOrEmpty(name)) {
-                return;
-            }
-            NotePresets.Default.VibratoPresets.Add(new NotePresets.VibratoPreset(name, CurrentVibratoLength, CurrentVibratoPeriod, CurrentVibratoDepth, CurrentVibratoIn, CurrentVibratoOut, CurrentVibratoShift, CurrentVibratoDrift, CurrentVibratoVolLink));
-            NotePresets.Save();
-            DocManager.Inst.ExecuteCmd(new NotePresetChangedNotification());
+            if (string.IsNullOrWhiteSpace(name)) return;
+            var v = settings.DefaultVibrato;
+            var preset = new NotePresets.VibratoPreset(name.Trim(), v.VibratoLength, v.VibratoPeriod, v.VibratoDepth,
+                v.VibratoIn, v.VibratoOut, v.VibratoShift, v.VibratoDrift, v.VibratoVolLink);
+            settings.VibratoPresets.Add(preset);
+            VibratoPresets.Add(preset);
+            ApplyVibratoPreset = preset;
+            PublishPresets();
         }
 
         public void RemoveAppliedVibratoPreset() {
-            if (appliedVibratoPreset == null) {
-                return;
-            }
-            NotePresets.Default.VibratoPresets.Remove(appliedVibratoPreset);
-            NotePresets.Save();
-            DocManager.Inst.ExecuteCmd(new NotePresetChangedNotification());
-        }
-
-        public void ResetSettings() {
-            DefaultLyric = NotePresets.Default.DefaultLyric;
-            SplittedLyric = NotePresets.Default.SplittedLyric;
-            CurrentPortamentoLength = NotePresets.Default.DefaultPortamento.PortamentoLength;
-            CurrentPortamentoStart = NotePresets.Default.DefaultPortamento.PortamentoStart;
-            CurrentPitchShape = (int)NotePresets.Default.DefaultPitchShape;
-            CurrentVibratoLength = NotePresets.Default.DefaultVibrato.VibratoLength;
-            CurrentVibratoPeriod = NotePresets.Default.DefaultVibrato.VibratoPeriod;
-            CurrentVibratoDepth = NotePresets.Default.DefaultVibrato.VibratoDepth;
-            CurrentVibratoIn = NotePresets.Default.DefaultVibrato.VibratoIn;
-            CurrentVibratoOut = NotePresets.Default.DefaultVibrato.VibratoOut;
-            CurrentVibratoShift = NotePresets.Default.DefaultVibrato.VibratoShift;
-            CurrentVibratoDrift = NotePresets.Default.DefaultVibrato.VibratoDrift;
-            CurrentVibratoVolLink = NotePresets.Default.DefaultVibrato.VibratoVolLink;
-            AutoVibratoNoteLength = NotePresets.Default.AutoVibratoNoteDuration;
-            AutoVibratoToggle = NotePresets.Default.AutoVibratoToggle;
+            if (ApplyVibratoPreset is not { } preset || !settings.VibratoPresets.Remove(preset)) return;
+            ApplyVibratoPreset = null;
+            VibratoPresets.Remove(preset);
+            PublishPresets();
         }
     }
 }
