@@ -2,8 +2,8 @@
   <UserControl.Styles>
     <StyleInclude Source="/Styles/PianoInspectorControls.axaml"/>
   </UserControl.Styles>
-  <Grid RowDefinitions="40,*" Background="{DynamicResource md3.surface-container-low}" Name="InspectorLayout">
-    <Border Name="InspectorHeading" Padding="14,0" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource md3.outline-variant}">
+  <Grid RowDefinitions="40,*" Background="{DynamicResource Next.StudioPanel}" Name="InspectorLayout">
+    <Border Name="InspectorHeading" Padding="14,0" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Next.Line}">
       <TextBlock Text="{Binding Title}" Height="NaN" Padding="0" HorizontalAlignment="Left" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold"/>
     </Border>
     <ScrollViewer Margin="0" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" AllowAutoHide="False" Grid.Row="1" Name="InspectorScroll" Padding="10,10,10,12">
@@ -14,9 +14,9 @@
               <Label Content="{DynamicResource notedefaults.lyric}" Grid.Column="0"/>
               <TextBox Text="{Binding Lyric, Mode=OneWay}" Grid.Column="2" Tag="Lyric" Margin="0"/>
             </Grid>
-            <Grid ColumnDefinitions="92,8,*" MinHeight="28">
+            <Grid ColumnDefinitions="92,8,*" MinHeight="28" IsVisible="{Binding !IsVocal}">
               <Label Content="{DynamicResource noteproperty.phonemizer}" Grid.Column="0"/>
-              <Button Grid.Column="2" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0" Content="{Binding PhonemizerOverrideText}" Click="OnPhonemizerButtonClicked" Height="28" MinHeight="0" Padding="8,0" CornerRadius="6" Classes="inspectorChoice" Background="{DynamicResource md3.surface-container-highest}">
+              <Button Grid.Column="2" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0" Content="{Binding PhonemizerOverrideText}" Click="OnPhonemizerButtonClicked" Height="28" MinHeight="0" Padding="8,0" CornerRadius="6" Classes="inspectorChoice" Background="{DynamicResource Next.StudioTab}">
                 <Button.ContextMenu>
                   <ContextMenu Name="PhonemizerMenu" ItemsSource="{Binding PhonemizerMenuItems}" Placement="Left">
                     <ContextMenu.Styles>
@@ -137,7 +137,13 @@
           </StackPanel>
         </Expander>
         <Expander Header="{DynamicResource exps.caption}" HorizontalAlignment="Stretch" Margin="0" Name="ExpressionGroup" Theme="{StaticResource PianoPropertyGroupTheme}" Padding="0" BorderThickness="0">
-          <StackPanel Name="ExpressionsPanel" Spacing="4"/>
+          <StackPanel Spacing="8">
+            <StackPanel Name="ExpressionsPanel" Spacing="4"/>
+            <Button IsVisible="{Binding IsVocal}" IsEnabled="{Binding CanResetPerformance}"
+                    Content="{DynamicResource utvocal.resetperformance}" Click="ResetPerformance"
+                    Classes="nextAction" HorizontalAlignment="Stretch"
+                    ToolTip.Tip="{DynamicResource utvocal.resethelp}"/>
+          </StackPanel>
         </Expander>
       </StackPanel>
     </ScrollViewer>

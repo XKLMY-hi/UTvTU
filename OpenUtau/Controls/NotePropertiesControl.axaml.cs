@@ -131,29 +131,32 @@ namespace OpenUtau.App.Controls {
             bool previousLoading = NotePropertiesViewModel.NoteLoading;
             NotePropertiesViewModel.NoteLoading = true;
             try {
-            ViewModel.LoadPart(part);
-            ExpressionsPanel.Children.Clear();
-            bool utv=ViewModel.Expressions.Exists(x=>x.abbr=="uvs");
-            if (ExpressionGroup.Parent is StackPanel groups) {
-                int destination=utv?1:groups.Children.Count-1;
-                if (groups.Children.IndexOf(ExpressionGroup)!=destination) {
-                    groups.Children.Remove(ExpressionGroup);
-                    groups.Children.Insert(destination,ExpressionGroup);
+                ViewModel.LoadPart(part);
+                ExpressionsPanel.Children.Clear();
+                if (ExpressionGroup.Parent is StackPanel groups) {
+                    int destination = ViewModel.IsVocal ? 1 : groups.Children.Count - 1;
+                    if (groups.Children.IndexOf(ExpressionGroup) != destination) {
+                        groups.Children.Remove(ExpressionGroup);
+                        groups.Children.Insert(destination, ExpressionGroup);
+                    }
                 }
-            }
-            if (utv) {
-                ExpressionGroup.IsExpanded=true;
-                ExpressionsPanel.Children.Add(new TextBlock { Text="UTVocal  ·  2.1", FontWeight=Avalonia.Media.FontWeight.Bold });
-                ExpressionsPanel.Children.Add(new TextBlock { Text=ThemeManager.GetString("utvocal.mark"),
-                    TextWrapping=Avalonia.Media.TextWrapping.Wrap, FontSize=11, Opacity=0.75, Margin=new Avalonia.Thickness(0,3,0,8) });
-            }
-            foreach (NotePropertyExpViewModel expVM in ViewModel.Expressions) {
-                var control = new NotePropertyExpression() { DataContext = expVM };
-                ExpressionsPanel.Children.Add(control);
-            }
-
+                if (ViewModel.VocalEngine is { } engine) {
+                    ExpressionGroup.Header = $"{engine.DisplayName} · {ThemeManager.GetString("utvocal.performance")}";
+                    ExpressionGroup.IsExpanded = true;
+                } else {
+                    ExpressionGroup[!Expander.HeaderProperty] =
+                        new Avalonia.Markup.Xaml.MarkupExtensions.DynamicResourceExtension("exps.caption");
+                }
+                foreach (var expression in ViewModel.Expressions) {
+                    var control = new NotePropertyExpression { DataContext = expression };
+                    if (expression.IsVocal && expression.abbr is "uvt" or "uvg" or "uvb")
+                        ToolTip.SetTip(control, ThemeManager.GetString("utvocal.curvehelp"));
+                    ExpressionsPanel.Children.Add(control);
+                }
             } finally { NotePropertiesViewModel.NoteLoading = previousLoading; }
         }
+
+        void ResetPerformance(object? sender, RoutedEventArgs e) => ViewModel.ResetPerformance();
 
         private string textBoxValue = string.Empty;
         void OnTextBoxGotFocus(object? sender, FocusChangedEventArgs args) {

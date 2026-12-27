@@ -8,6 +8,7 @@ using Avalonia.Media;
 using OpenUtau.Core;
 using OpenUtau.Core.Format;
 using OpenUtau.Core.Ustx;
+using OpenUtau.Core.UTVocal;
 using OpenUtau.Core.Util;
 using ReactiveUI;
 using ReactiveUI.Fody.Helpers;
@@ -27,7 +28,11 @@ namespace OpenUtau.App.ViewModels {
         readonly HashSet<NotePropertyEditSession> inputSessions = new();
         readonly Dictionary<string, NotePropertyEditSession> discreteInputs = new();
         public bool IsDisposed => disposed;
-        public string Title { get => ThemeManager.GetString("noteproperty") + " (" + selectedNotes.Count + " notes)"; }
+        public string Title => selectedNotes.Count == 0 ? ThemeManager.GetString("noteproperty")
+            : $"{ThemeManager.GetString("noteproperty")} · {selectedNotes.Count}";
+        public UTVEngineCapabilities? VocalEngine { get; private set; }
+        public bool IsVocal => VocalEngine != null;
+        [Reactive] public bool CanResetPerformance { get; private set; }
         [Reactive] public string Lyric { get; set; } = string.Empty;
         [Reactive] public string Tone { get; set; } = string.Empty;
         [Reactive] public int Tuning { get; set; }
@@ -247,12 +252,15 @@ namespace OpenUtau.App.ViewModels {
             selectionVersion++;
             foreach (var expression in Expressions) expression.Dispose();
             Expressions.Clear();
+            VocalEngine = null;
+            CanResetPerformance = false;
             if (part is UVoicePart && DocManager.Inst.Project.parts.Contains(part) &&
                 part.trackNo >= 0 && part.trackNo < DocManager.Inst.Project.tracks.Count) {
                 this.Part = part as UVoicePart;
                 selectedNotes.RemoveWhere(note => !this.Part!.notes.Contains(note));
                 IsNoteSelected = selectedNotes.Count > 0;
                 var track = DocManager.Inst.Project.tracks[part.trackNo];
+                VocalEngine = (track.Singer as UTVSinger)?.Capabilities;
                 foreach (var descriptor in track.GetSupportedExps(DocManager.Inst.Project)) {
                     if (descriptor.type is UExpressionType.Numerical or UExpressionType.Options) {
                         var viewModel = new NotePropertyExpViewModel(descriptor, this);
@@ -266,12 +274,24 @@ namespace OpenUtau.App.ViewModels {
                     }
                 }
                 AttachExpressions();
-                RefreshPhonemizers();
+                if (!IsVocal) RefreshPhonemizers();
             } else {
                 this.Part = null;
                 selectedNotes.Clear();
                 IsNoteSelected = false;
             }
+            this.RaisePropertyChanged(nameof(IsVocal));
+            this.RaisePropertyChanged(nameof(Title));
+        }
+
+        internal void ResetPerformance() {
+            if (!CanResetPerformance || !IsVocal || disposed || IsRefreshingInputs || NoteLoading) return;
+            using (var edit = BeginInputEdit()) {
+                foreach (var expression in Expressions.Where(e => e.IsVocal && e.HasValue)) {
+                    if (!edit.ApplyExpression(expression, null)) break;
+                }
+            }
+            RefreshInputs();
         }
 
         private string GetPhonemizerDisplayName(string? targetId) {
@@ -343,19 +363,20 @@ namespace OpenUtau.App.ViewModels {
 
                     foreach (NotePropertyExpViewModel exp in Expressions) {
                         exp.IsNoteSelected = true;
-                        var phonemeExpression = note.phonemeExpressions.FirstOrDefault(e => e.abbr == exp.abbr && e.index == 0);
+                        var phonemeExpression = note.phonemeExpressions.FirstOrDefault(e =>
+                            e.abbr == exp.abbr && (e.index == 0 || exp.IsVocal && e.index == null));
                         if (phonemeExpression != null) {
                             if (exp.IsNumerical) {
                                 exp.Value = phonemeExpression.value;
                             } else if (exp.IsOptions) {
-                                exp.SelectedOption = (int)phonemeExpression.value;
+                                exp.DisplayOption((int)phonemeExpression.value);
                             }
                             exp.HasValue = true;
                         } else {
                             if (exp.IsNumerical) {
                                 exp.Value = exp.defaultValue;
                             } else if (exp.IsOptions) {
-                                exp.SelectedOption = (int)exp.defaultValue;
+                                exp.DisplayOption((int)exp.defaultValue);
                             }
 
                             if (selectedNotes.Any(note => note.phonemeExpressions.FirstOrDefault(e => e.abbr == exp.abbr) != null)) {
@@ -372,11 +393,12 @@ namespace OpenUtau.App.ViewModels {
                         if (exp.IsNumerical) {
                             exp.Value = exp.defaultValue;
                         } else if (exp.IsOptions) {
-                            exp.SelectedOption = (int)exp.defaultValue;
+                            exp.DisplayOption((int)exp.defaultValue);
                         }
                     }
                 }
             }
+            CanResetPerformance = IsVocal && Expressions.Any(e => e.IsVocal && e.HasValue);
         }
 
         #region ICmdSubscriber
@@ -790,7 +812,7 @@ namespace OpenUtau.App.ViewModels {
                 if (!IsCurrent || owner.IsRefreshingInputs || NoteLoading || expression.IsDisposed ||
                     !ReferenceEquals(expression.parentViewmodel, owner) || !expression.IsOptions ||
                     index < 0 || index >= expression.Options.Count) return false;
-                return ApplyExpressionValue(expression, index, useCustomDefault: false);
+                return ApplyExpressionValue(expression, expression.OptionValue(index), useCustomDefault: false);
             }
 
             bool ApplyExpressionValue(NotePropertyExpViewModel expression, float? value, bool useCustomDefault) {
@@ -903,6 +925,22 @@ namespace OpenUtau.App.ViewModels {
         public float Max { get; set; }
         public ObservableCollection<string> Options { get; set; } = new ObservableCollection<string>();
         public string abbr;
+        public bool IsVocal { get; }
+        readonly int[]? optionValues;
+        string[]? allOptions;
+        [Reactive] public string? OptionPlaceholder { get; private set; }
+        internal int OptionValue(int index) => optionValues == null ? index : optionValues[index];
+        internal void DisplayOption(int value) {
+            // A stored marker (e.g. 2.1 falsetto) must not silently become another style.
+            if (optionValues == null) {
+                SelectedOption = value;
+                return;
+            }
+            SelectedOption = Array.IndexOf(optionValues, value);
+            OptionPlaceholder = SelectedOption < 0 && allOptions != null && (uint)value < allOptions.Length
+                ? string.Format(ThemeManager.GetString("utvocal.stored"), allOptions[value].TrimEnd(' ', '*'))
+                : null;
+        }
         public float defaultValue;
 
         [Reactive] public bool IsNoteSelected { get; set; } = false;
@@ -915,8 +953,8 @@ namespace OpenUtau.App.ViewModels {
         internal readonly NotePropertiesViewModel parentViewmodel;
 
         public NotePropertyExpViewModel(UExpressionDescriptor descriptor, NotePropertiesViewModel parent) {
-            bool utv = descriptor.abbr=="uvc" || OpenUtau.Core.UTVocal.UTVControls.ByName.ContainsKey(descriptor.abbr);
-            Name = utv ? ThemeManager.GetString("utvocal."+descriptor.abbr) : descriptor.name;
+            IsVocal = parent.VocalEngine?.NoteKeys.Contains(descriptor.abbr) == true;
+            Name = IsVocal ? ThemeManager.GetString("utvocal."+descriptor.abbr) : descriptor.name;
             defaultValue = descriptor.CustomDefaultValue;
             abbr = descriptor.abbr;
             if (descriptor.type == UExpressionType.Numerical) {
@@ -926,16 +964,21 @@ namespace OpenUtau.App.ViewModels {
                 Value = defaultValue;
             } else if (descriptor.type == UExpressionType.Options) {
                 IsOptions = true;
-                var options = descriptor.abbr switch {
+                var options = !IsVocal ? descriptor.options : descriptor.abbr switch {
                     "uvs"=>ThemeManager.GetString("utvocal.styles").Split('|'),
                     "uvl"=>ThemeManager.GetString("utvocal.levels").Split('|'),
                     "uvx" or "uvi"=>ThemeManager.GetString("utvocal.switch").Split('|'),
                     _=>descriptor.options,
                 };
-                foreach (var opt in options) {
-                    Options.Add(opt);
+                if (options.Length != descriptor.options.Length) options = descriptor.options;
+                if (IsVocal && descriptor.abbr == "uvs") {
+                    optionValues = parent.VocalEngine!.StyleIds.ToArray();
+                    allOptions = options;
+                    foreach (int index in optionValues) Options.Add(options[index].TrimEnd(' ', '*'));
+                } else {
+                    foreach (var option in options) Options.Add(option);
                 }
-                SelectedOption = (int)defaultValue;
+                DisplayOption((int)defaultValue);
             }
 
             parentViewmodel = parent;

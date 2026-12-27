@@ -1,0 +1,102 @@
+using System;
+using System.IO;
+using System.Linq;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using OpenUtau.App.Controls;
+using OpenUtau.App.ViewModels;
+using OpenUtau.Core;
+using OpenUtau.Core.Format;
+using OpenUtau.Core.Ustx;
+using OpenUtau.Core.UTVocal;
+using ReactiveUI;
+using Xunit;
+
+namespace OpenUtau.Test.App;
+
+public partial class UTVocalTests {
+    [AvaloniaFact]
+    public void VocalInspectorMapsAudibleStylesPreservesStoredMarkersAndResetsAsOneEdit() {
+        using var dispatcher = TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel: true, installScheduler: false);
+        var directory = Directory.CreateTempSubdirectory("utv-inspector-");
+        var previous = DocManager.Inst.Project;
+        var window = new Window { Width = 330, Height = 620 };
+        try {
+            var singer = new UTVSinger(UTVSinger.Save(directory.FullName, "test", "test", "", Pixel(), Pixel(),
+                [new ExtractedVoice("Soft", Parameter(1)), new ExtractedVoice("Power", Parameter(2))], false));
+            var project = Ustx.Create();
+            var track = project.tracks[0];
+            track.Singer = singer;
+            track.RendererSettings.Validate(track);
+            var part = new UVoicePart { trackNo = 0, Duration = 1920 };
+            var note = project.CreateNote(60, 0, 480);
+            var other = project.CreateNote(62, 480, 480);
+            note.phonemeExpressions.Add(new UExpression(UTVControls.ByName["uvs"]) { value = 2, index = 0 });
+            note.phonemeExpressions.Add(new UExpression(UTVControls.ByName["uvx"]) { value = 1, index = 0 });
+            note.phonemeExpressions.Add(new UExpression(UTVControls.ByName["uvt"]) { value = 36 });
+            other.phonemeExpressions.Add(new UExpression(singer.VoiceSelector) { value = 1, index = 0 });
+            other.tuning = 22;
+            part.notes.Add(note);
+            part.notes.Add(other);
+            project.parts.Add(part);
+            DocManager.Inst.ExecuteCmd(new LoadProjectNotification(project));
+            var inspector = new NotePropertiesControl();
+            using var model = (NotePropertiesViewModel)inspector.DataContext!;
+            window.Content = inspector;
+            window.Show();
+            DocManager.Inst.ExecuteCmd(new LoadPartNotification(part, project, 0));
+            var selection = new NoteSelectionViewModel();
+            selection.Add(note);
+            MessageBus.Current.SendMessage(new NotesSelectionEvent(selection));
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(model.IsVocal);
+            Assert.True(model.CanResetPerformance);
+            Assert.Equal(singer.Capabilities.NoteKeys, model.Expressions.Select(property => property.abbr));
+            Assert.Equal(36, model.Expressions.Single(property => property.abbr == "uvt").Value);
+            var style = model.Expressions.Single(property => property.abbr == "uvs");
+            Assert.Equal(3, style.Options.Count);
+            Assert.Equal(-1, style.SelectedOption);
+            Assert.False(string.IsNullOrWhiteSpace(style.OptionPlaceholder));
+            Assert.Equal(2, UTVControls.From(note).Style);
+            var row = inspector.GetVisualDescendants().OfType<NotePropertyExpression>()
+                .Single(control => control.DataContext == style);
+            row.comboBox.IsDropDownOpen = true;
+            Dispatcher.UIThread.RunJobs();
+            row.comboBox.SetCurrentValue(ComboBox.SelectedIndexProperty, 1);
+            Assert.Equal(4, UTVControls.From(note).Style);
+            row.comboBox.SetCurrentValue(ComboBox.SelectedIndexProperty, 2);
+            row.comboBox.IsDropDownOpen = false;
+            Assert.Equal(5, UTVControls.From(note).Style);
+            Assert.Equal(0, UTVControls.From(other).Style);
+            selection.Add(other);
+            MessageBus.Current.SendMessage(new NotesSelectionEvent(selection));
+            Dispatcher.UIThread.RunJobs();
+            var reset = inspector.GetVisualDescendants().OfType<Button>().Single(button =>
+                button.Content as string == OpenUtau.App.ThemeManager.GetString("utvocal.resetperformance"));
+            Assert.True(reset.IsEnabled);
+            reset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(0, UTVControls.From(note).Tension);
+            Assert.Equal(0, UTVControls.From(note).Style);
+            Assert.Equal(1, UTVControls.From(note).Tail);
+            Assert.Equal(0, UTVControls.From(other).Voice);
+            Assert.Equal(22, other.tuning);
+            Assert.False(model.CanResetPerformance);
+            Assert.Null(DocManager.Inst.ActiveUndoGroup);
+            DocManager.Inst.Undo();
+            Assert.Equal(36, UTVControls.From(note).Tension);
+            Assert.Equal(5, UTVControls.From(note).Style);
+            Assert.Equal(1, UTVControls.From(other).Voice);
+            DocManager.Inst.Undo();
+            Assert.Equal(2, UTVControls.From(note).Style);
+            Assert.Equal(1, UTVControls.From(note).Tail);
+        } finally {
+            window.Close();
+            DocManager.Inst.ExecuteCmd(new LoadProjectNotification(previous));
+            directory.Delete(true);
+        }
+    }
+}
