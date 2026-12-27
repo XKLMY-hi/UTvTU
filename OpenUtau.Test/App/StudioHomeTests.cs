@@ -158,6 +158,88 @@ public sealed class StudioHomeTests : IDisposable {
         return path;
     }
 
+    [AvaloniaTheory]
+    [InlineData(42, 192)]
+    [InlineData(63, 240)]
+    [InlineData(84, 192)]
+    [InlineData(105, 240)]
+    public async Task TrackHeaderAdaptsToSourceAndFollowsUndo(int height, int width) {
+        using var vm = new MainWindowViewModel();
+        vm.NewProject();
+        var project = Doc.Project;
+        var track = project.tracks[0];
+        vm.ImportAudioFiles([AudioFile("one.wav")], destination: track, tick: 240);
+        var original = Assert.IsType<UWavePart>(Assert.Single(project.parts));
+        await original.Peaks;
+        Assert.Single(project.tracks);
+        Assert.Equal(240, original.position);
+        var (win, _, header, items) = TrackHeaderLayoutTests.Setup(height, width, track);
+        try {
+            void Layout() { Dispatcher.UIThread.RunJobs(); win.UpdateLayout(); }
+            var model = header.ViewModel!;
+            Assert.True(model.IsAudioTrack);
+            Assert.Equal("one.wav", model.SourceLabel);
+            var button = header.FindControl<Button>(height < 84 ? "CompactSourcePart" : "AddSourcePart")!;
+            Assert.True(button.IsEffectivelyVisible && button.Bounds.Width > 0);
+            Assert.False(header.FindControl<Button>("RendererButton")!.IsVisible);
+            var synth = new UWavePart { FilePath = original.FilePath, position = 1920,
+                instrument = new UInstrumentClip { PluginName = "Wavetable", PluginUid = "vst3:test" } };
+            synth.Load(project);
+            await synth.Peaks;
+            Doc.StartUndoGroup();
+            Doc.ExecuteCmd(new AddPartCommand(project, synth));
+            Doc.EndUndoGroup();
+            Layout();
+            Assert.True(model.IsInstrumentTrack);
+            Assert.Equal("Wavetable", model.SourceLabel);
+            var instrument = header.FindControl<Button>("InstrumentTitle")!;
+            Assert.Equal(height >= 63, instrument.IsEffectivelyVisible);
+            if (height >= 63) Assert.True(instrument.Bounds.Width > 0);
+            Assert.True(button.IsEffectivelyVisible);
+            Doc.StartUndoGroup();
+            Doc.ExecuteCmd(new AddPartCommand(project, new UVoicePart { position = 3840, Duration = 1920 }));
+            Doc.EndUndoGroup();
+            Layout();
+            Assert.False(model.HasAudioSource);
+            Assert.True(header.FindControl<Button>("RendererButton")!.IsEffectivelyVisible);
+            Assert.False(button.IsEffectivelyVisible);
+            Doc.Undo();
+            Layout();
+            Assert.True(model.IsInstrumentTrack);
+            Doc.Undo();
+            Layout();
+            Assert.True(model.IsAudioTrack);
+            Doc.Redo();
+            Layout();
+            Assert.True(model.IsInstrumentTrack);
+        } finally {
+            items.Clear();
+            Dispatcher.UIThread.RunJobs();
+            win.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task CancellingTrackInstrumentCreationLeavesNoHiddenClipOrHistory() {
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false);
+        window.Show();
+        try {
+            var project = Doc.Project;
+            var pending = window.AddInstrumentOnTrackAsync(project.tracks[0], 240);
+            Dispatcher.UIThread.RunJobs();
+            var panel = Assert.Single(window.GetVisualDescendants().OfType<InstrumentDialog>());
+            Click(panel.FindControl<Button>("CancelButton")!);
+            Dispatcher.UIThread.RunJobs();
+            await pending.WaitAsync(TimeSpan.FromSeconds(3));
+            Assert.Empty(project.parts);
+            Assert.Single(project.tracks);
+            Assert.True(Doc.ChangesSaved);
+            Assert.False(Doc.GetUndoState(out _));
+        } finally {
+            window.Close();
+        }
+    }
+
     [AvaloniaFact]
     public async Task MultitrackClipboardKeepsWavePositionsAndIndependentInstrumentState() {
         using var vm = new MainWindowViewModel();

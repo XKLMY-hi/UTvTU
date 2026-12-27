@@ -53,7 +53,41 @@ namespace OpenUtau.App.ViewModels {
         /// 次行的 `⋯` 溢出按钮是否显示（W33）：歌手/音素器被按高裁掉时，仍能从那里进它们的菜单。
         /// **渲染器不再进溢出菜单** —— 它恒可见，避免同一入口两处（用户报的"渲染器被挤掉"）。
         /// </summary>
-        public bool ShowOverflow => !IsSingerVisible || !IsPhonemizerVisible;
+        public bool ShowOverflow => !HasAudioSource && (!IsSingerVisible || !IsPhonemizerVisible);
+        TrackSourceInfo source;
+        public bool HasAudioSource => source.Kind != TrackSourceKind.Voice;
+        public bool IsAudioTrack => source.Kind == TrackSourceKind.Audio;
+        public bool IsInstrumentTrack => source.Kind == TrackSourceKind.Instrument;
+        public bool ShowSourceShortcut => HasAudioSource && IsRendererInline;
+        public bool ShowVoiceRenderer => !HasAudioSource && IsRendererVisible;
+        public bool ShowVoiceSinger => !HasAudioSource && IsSingerVisible;
+        public bool ShowVoicePhonemizer => !HasAudioSource && IsPhonemizerVisible;
+        public string SourceLabel => !string.IsNullOrWhiteSpace(source.Label) ? source.Label
+            : ThemeManager.GetString(IsInstrumentTrack ? "studio.track.synths" : "studio.track.audioName");
+        public string SourceDetails => string.Format(ThemeManager.GetString(IsInstrumentTrack
+            ? "studio.track.midiCount" : "studio.track.audioCount"), source.Count);
+        public string SourceAction => ThemeManager.GetString(IsInstrumentTrack ? "studio.track.newMidi" : "studio.track.newAudio");
+
+        void RefreshSource() {
+            var next = project == null ? default : TrackSourceInfo.Read(project, track);
+            if (source == next) return;
+            source = next;
+            this.RaisePropertyChanged(nameof(HasAudioSource));
+            this.RaisePropertyChanged(nameof(IsInstrumentTrack));
+            this.RaisePropertyChanged(nameof(IsAudioTrack));
+            this.RaisePropertyChanged(nameof(SourceLabel));
+            this.RaisePropertyChanged(nameof(SourceDetails));
+            this.RaisePropertyChanged(nameof(SourceAction));
+            RaiseRoutingVisibility();
+        }
+
+        void RaiseRoutingVisibility() {
+            this.RaisePropertyChanged(nameof(ShowOverflow));
+            this.RaisePropertyChanged(nameof(ShowSourceShortcut));
+            this.RaisePropertyChanged(nameof(ShowVoiceRenderer));
+            this.RaisePropertyChanged(nameof(ShowVoiceSinger));
+            this.RaisePropertyChanged(nameof(ShowVoicePhonemizer));
+        }
         [Reactive] public bool MixFxEnabled { get; set; }
         [Reactive] public IBrush HeaderBorderBrush { get; set; } = ThemeManager.NeutralAccentBrushSemi;
 
@@ -208,8 +242,9 @@ namespace OpenUtau.App.ViewModels {
                     if (!_syncing) mixEdits.SetSolo(solo);
                 }).DisposeWith(subscriptions);
             // W33：次行 `⋯` 的显隐由"歌手/音素器是否被按高裁掉"派生 ⇒ 两者变了要通知它
-            this.WhenAnyValue(x => x.IsSingerVisible, x => x.IsPhonemizerVisible)
-                .Subscribe(_ => this.RaisePropertyChanged(nameof(ShowOverflow))).DisposeWith(subscriptions);
+            this.WhenAnyValue(x => x.IsSingerVisible, x => x.IsPhonemizerVisible, x => x.IsRendererVisible, x => x.IsRendererInline)
+                .Subscribe(_ => RaiseRoutingVisibility()).DisposeWith(subscriptions);
+            RefreshSource();
             this.WhenAnyValue(x => x.MixFxEnabled)
                 .Subscribe(enabled => {
                     if (_syncing || track.EffectRack != null || (track.MixFx?.Enabled ?? false) == enabled) return;
@@ -537,6 +572,7 @@ namespace OpenUtau.App.ViewModels {
         }
 
         public void ManuallyRaise() {
+            RefreshSource();
             SyncMixState();
             _syncing = true;
             TrackName = track.TrackName;
@@ -565,6 +601,17 @@ namespace OpenUtau.App.ViewModels {
         }
 
         public void OnNext(UCommand cmd, bool isUndo) {
+            if (!disposed && project != null) {
+                bool refresh = cmd switch {
+                    MovePartCommand move => move.oldTrackNo != move.newTrackNo &&
+                        (track.TrackNo == move.oldTrackNo || track.TrackNo == move.newTrackNo),
+                    ReplacePartCommand change => change.part.trackNo == track.TrackNo || change.newPart.trackNo == track.TrackNo,
+                    AddPartCommand or RemovePartCommand or RenamePartCommand => ((PartCommand)cmd).part.trackNo == track.TrackNo,
+                    TrackChangeSingerCommand assign => ReferenceEquals(assign.track, track),
+                    _ => false,
+                };
+                if (refresh) RefreshSource();
+            }
             if (!disposed && cmd is PackagesChangedNotification && IsCurrent) {
                 RefreshPhonemizers();
                 this.RaisePropertyChanged(nameof(Phonemizer));

@@ -507,9 +507,9 @@ namespace OpenUtau.App.ViewModels {
 
         public void ImportAudio(string file) => ImportAudioFiles([file]);
 
-        internal void ImportAudioFiles(string[] files, bool initial = false, int tick = 0) {
+        internal void ImportAudioFiles(string[] files, bool initial = false, int tick = 0, UTrack? destination = null) {
             var project = DocManager.Inst.Project;
-            var parts = ImportWaveParts(project, files, initial, tick);
+            var parts = ImportWaveParts(project, files, initial, tick, destination);
             if (parts.Length == 0) return;
             TracksViewModel.DeselectParts();
             foreach (var part in parts) TracksViewModel.SelectPart(part);
@@ -553,16 +553,19 @@ namespace OpenUtau.App.ViewModels {
                 project.tracks[0].Singer == null && project.tracks[0].VstSlots.Count == 0;
         }
 
-        static UWavePart[] ImportWaveParts(UProject project, string[] files, bool initial, int tick) {
+        static UWavePart[] ImportWaveParts(UProject project, string[] files, bool initial, int tick, UTrack? destination = null) {
             var manager = DocManager.Inst;
             if (files.Length == 0 || !ReferenceEquals(project, manager.Project)) return Array.Empty<UWavePart>();
+            if (destination != null && !project.tracks.Contains(destination)) return Array.Empty<UWavePart>();
             // Read all headers before the first edit. A failed import must not leave partial tracks behind.
             var parts = files.Select(file => ReadAudio(project, file, tick)).ToArray();
             bool reuse = initial && CanReuseInitialTrack(project);
             manager.StartUndoGroup("command.import.audio");
             try {
                 foreach (var part in parts) {
-                    if (reuse) {
+                    if (destination != null) {
+                        part.trackNo = destination.TrackNo;
+                    } else if (reuse) {
                         part.trackNo = 0;
                         reuse = false;
                     } else {

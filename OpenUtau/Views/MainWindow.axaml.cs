@@ -30,6 +30,7 @@ using OpenUtau.Core.Format;
 using OpenUtau.Core.Ustx;
 using OpenUtau.Core.Util;
 using OpenUtau.Core.UTVocal;
+using OpenUtau.Core.Vst;
 using OpenUtau.Core.Theming;
 using OpenUtau.Theming;
 using ReactiveUI;
@@ -491,19 +492,51 @@ namespace OpenUtau.App.Views {
         private async void AddInstrument(object? sender, RoutedEventArgs e) =>
             await EditInstrumentAsync(null, (sender as Control)?.DataContext is VstPluginItem item ? item.Uid : null);
 
-        private async Task EditInstrumentAsync(UWavePart? existing, string? uid = null) {
+        internal Task AddInstrumentOnTrackAsync(UTrack track, int? tick = null) =>
+            EditInstrumentAsync(null, destination: track, start: tick);
+
+        internal Task EditTrackInstrumentAsync(UTrack track) {
+            var doc = DocManager.Inst;
+            var clip = InstrumentTrack.Template(doc.Project, track, doc.playPosTick);
+            return clip == null ? Task.CompletedTask : EditInstrumentAsync(clip);
+        }
+
+        internal async Task AddAudioOnTrackAsync(UTrack track, int? start = null) {
+            var project = DocManager.Inst.Project;
+            if (!project.tracks.Contains(track) || shellDisposed || renderTool?.IsRendering == true) return;
+            int tick = start ?? DocManager.Inst.playPosTick;
+            try {
+                var file = await FilePicker.OpenFileAboutProject(this, "menu.file.importaudio", FilePicker.AudioFiles);
+                if (file == null || shellDisposed || project != DocManager.Inst.Project || !project.tracks.Contains(track)) return;
+                viewModel.ImportAudioFiles([file], tick: tick, destination: track);
+            } catch (Exception e) {
+                if (!shellDisposed) await MessageBox.ShowError(this, e);
+            }
+        }
+
+        private async Task<UWavePart?> EditInstrumentAsync(UWavePart? existing, string? uid = null,
+                UTrack? destination = null, int? start = null) {
             var project = DocManager.Inst.Project;
             if (shellDisposed || ToolDialogHost.HasDialogs || renderTool?.IsRendering == true ||
-                (existing != null && (existing.instrument == null || !project.parts.Contains(existing)))) return;
+                (destination != null && !project.tracks.Contains(destination)) ||
+                (existing != null && (existing.instrument == null || !project.parts.Contains(existing)))) return null;
             FinishPartEdit();
             pianoRoll?.CancelActiveInput();
             ++pianoRollOpenGeneration;
             try {
-                await new InstrumentDialog(project, existing, uid, Math.Max(0, DocManager.Inst.playPosTick),
-                    reuseInitialTrack: Home is { HasSession: false }).ShowDialog(this);
+                var dialog = new InstrumentDialog(project, existing, uid, Math.Max(0, start ?? DocManager.Inst.playPosTick),
+                    reuseInitialTrack: Home is { HasSession: false }, destinationTrack: destination);
+                await dialog.ShowDialog(this);
+                if (shellDisposed || project != DocManager.Inst.Project) return null;
+                if (dialog.CommittedPart is { } result && project.parts.Contains(result)) {
+                    viewModel.TracksViewModel.DeselectParts();
+                    viewModel.TracksViewModel.SelectPart(result);
+                    return result;
+                }
             } catch (Exception error) {
                 if (!shellDisposed) await MessageBox.ShowError(this, error);
             }
+            return null;
         }
 
         private void OnInstrumentSettings(object? sender, RoutedEventArgs e) => ShowPluginSettings();
@@ -589,14 +622,19 @@ namespace OpenUtau.App.Views {
             var dialog = new TypeInDialog();
             dialog.Title = ThemeManager.GetString("menu.file.savetemplate");
             dialog.SetText("default");
-            dialog.onFinish = file => {
-                if (string.IsNullOrEmpty(file)) {
-                    return;
+            dialog.onFinish = async file => {
+                if (string.IsNullOrWhiteSpace(file) || shellDisposed || project != DocManager.Inst.Project) return;
+                try {
+                    var name = Path.GetFileNameWithoutExtension(file);
+                    if (string.IsNullOrWhiteSpace(name)) return;
+                    file = Path.Combine(PathManager.Inst.TemplatesPath, name + Ustxp.Extension);
+                    if (File.Exists(file) && await MessageBox.Show(this,
+                            string.Format(ThemeManager.GetString("project.replace"), file), dialog.Title,
+                            MessageBox.MessageBoxButtons.YesNo) != MessageBox.MessageBoxResult.Yes) return;
+                    if (!shellDisposed && project == DocManager.Inst.Project) Ustxp.SaveTemplate(file, project);
+                } catch (Exception ex) {
+                    DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(ex));
                 }
-                file = Path.GetFileNameWithoutExtension(file);
-                file = $"{file}.ustxp";
-                file = Path.Combine(PathManager.Inst.TemplatesPath, file);
-                Ustxp.Save(file, project.CloneAsTemplate());
             };
             dialog.ShowDialog(this);
         }
@@ -753,10 +791,20 @@ namespace OpenUtau.App.Views {
         async void OnMenuExportCleanUstx(object sender, RoutedEventArgs args) {
             var project = DocManager.Inst.Project;
             var file = await FilePicker.SaveFileAboutProject(this, "menu.file.exportcleanustx", FilePicker.USTX);
-            if (string.IsNullOrEmpty(file)) {
-                return;
-            }
+            if (string.IsNullOrEmpty(file) || project != DocManager.Inst.Project || shellDisposed) return;
             try {
+                file = Path.GetFullPath(Path.ChangeExtension(file, Ustxp.LegacyExtension));
+                string title = ThemeManager.GetString("menu.file.exportcleanustx");
+                if (!string.IsNullOrEmpty(project.FilePath) &&
+                        string.Equals(file, Path.GetFullPath(project.FilePath), StringComparison.OrdinalIgnoreCase)) {
+                    await MessageBox.Show(this, ThemeManager.GetString("ustxp.exportclean.source"), title, MessageBox.MessageBoxButtons.Ok);
+                    return;
+                }
+                string warning = ThemeManager.GetString("ustxp.exportclean.confirm");
+                bool overwrite = File.Exists(file);
+                if (overwrite) warning += "\n\n" + string.Format(ThemeManager.GetString("project.replace"), file);
+                if (await MessageBox.Show(this, warning, title, MessageBox.MessageBoxButtons.YesNo) != MessageBox.MessageBoxResult.Yes ||
+                        project != DocManager.Inst.Project || shellDisposed || (!overwrite && File.Exists(file))) return;
                 Ustxp.ExportCleanUstx(file, project);
                 DocManager.Inst.ExecuteCmd(new ProgressBarNotification(0,
                     $"{ThemeManager.GetString("ustxp.exportclean.done")} {file}"));
@@ -2054,7 +2102,21 @@ namespace OpenUtau.App.Views {
                     Cursor = ViewConstants.cursorCross;
                 } else if (hitControl == control) {
                     viewModel.TracksViewModel.DeselectParts();
-                    var part = viewModel.TracksViewModel.MaybeAddPart(point.Position);
+                    var tracks = viewModel.TracksViewModel;
+                    var project = DocManager.Inst.Project;
+                    int index = tracks.PointToTrackNo(point.Position);
+                    if (index >= 0 && index < project.tracks.Count) {
+                        var track = project.tracks[index];
+                        var source = TrackSourceInfo.Read(project, track);
+                        if (source.Kind != TrackSourceKind.Voice) {
+                            tracks.PointToLineTick(point.Position, out int origin, out _);
+                            args.Handled = true;
+                            if (source.Kind == TrackSourceKind.Instrument) await AddInstrumentOnTrackAsync(track, origin);
+                            else await AddAudioOnTrackAsync(track, origin);
+                            return;
+                        }
+                    }
+                    var part = tracks.MaybeAddPart(point.Position);
                     if (part != null) {
                         // Start moving right away
                         partEditState = new PartMoveEditState(control, viewModel, part);

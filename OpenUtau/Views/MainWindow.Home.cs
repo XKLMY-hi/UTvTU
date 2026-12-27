@@ -140,12 +140,7 @@ public partial class MainWindow {
     }
 
     async Task StartInstrumentAsync() {
-        var project = DocManager.Inst.Project;
-        var previous = project.parts.ToHashSet();
-        await EditInstrumentAsync(null);
-        if (!shellDisposed && project == DocManager.Inst.Project &&
-                project.parts.Any(p => p is UWavePart { instrument: not null } && !previous.Contains(p)))
-            ExitStudioHome(resetView: true);
+        if (await EditInstrumentAsync(null) != null) ExitStudioHome(resetView: true);
     }
 
     async Task ImportHomeAudioAsync() {

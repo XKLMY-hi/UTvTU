@@ -60,14 +60,30 @@
               <TextBlock Name="TrackNumber" Text="{Binding TrackNo, StringFormat='{}{0:00}'}" FontSize="10" Foreground="{DynamicResource Next.StudioMuted}" VerticalAlignment="Center" FontFamily="{DynamicResource PlusFontFamilyMono}"/>
               <Button Name="TrackNameButton" Classes="trackHeaderText" Theme="{StaticResource TrackHeaderTextButtonTheme}" Grid.Row="0" Margin="0" Padding="2,0" Height="24" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Focusable="True" FontSize="13" FontWeight="Bold" Content="{Binding TrackName}" Click="TrackNameButtonClicked" Grid.Column="1"/>
               <Border Name="AvatarCard" Grid.Column="2" VerticalAlignment="Top" Margin="0" Width="24" Height="24" CornerRadius="4" ClipToBounds="True" BorderBrush="{DynamicResource md3.outline-variant}" BorderThickness="0">
-                <Image Source="{Binding Avatar}" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" ToolTip.Tip="{Binding Singer}"/>
+                <Grid>
+                  <Image Source="{Binding Avatar}" Stretch="Uniform" RenderOptions.BitmapInterpolationMode="HighQuality" ToolTip.Tip="{Binding Singer}"/>
+                  <c:DawIcon IsVisible="{Binding IsInstrumentTrack}" Width="15" Height="15" Data="{StaticResource icon-music}" Fill="{DynamicResource Next.StudioMuted}"/>
+                  <c:DawIcon IsVisible="{Binding IsAudioTrack}" Width="15" Height="15" Data="{StaticResource icon-headphones}" Fill="{DynamicResource Next.StudioMuted}"/>
+                </Grid>
               </Border>
             </Grid>
             <Grid Name="RoutingRow" Grid.Row="1" ColumnDefinitions="*,6,64">
-              <Button Classes="trackHeaderText" Theme="{StaticResource TrackHeaderTextButtonTheme}" Grid.Row="0" Margin="0" Padding="2,0" Height="18" FontSize="{DynamicResource Md3TypeLabelTiny}" IsVisible="{Binding IsSingerVisible}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Focusable="True" Content="{Binding Singer, TargetNullValue={StaticResource tracks.selectsinger}}" Click="SingerButtonClicked" ContextRequested="SingerButtonContextRequested" ToolTip.Tip="{Binding Singer}" Name="SingerButton" Grid.Column="0"/>
-              <Button Name="RendererButton" Classes="trackHeaderText" Theme="{StaticResource TrackHeaderTextButtonTheme}" Grid.Row="0" Margin="0" Padding="2,0" Height="18" FontSize="{DynamicResource Md3TypeLabelTiny}" IsVisible="{Binding IsRendererVisible}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Focusable="True" Content="{Binding Renderer}" Click="RendererButtonClicked" ContextRequested="RendererButtonContextRequested" ToolTip.Tip="{DynamicResource tracks.selectrenderer}" ContextMenu="{StaticResource RendererMenuRes}" Grid.Column="2" Background="{DynamicResource Next.TrackButton}"/>
+              <TextBlock Name="AudioTitle" IsVisible="{Binding IsAudioTrack}" Text="{Binding SourceLabel}" TextTrimming="CharacterEllipsis"
+                         FontSize="{DynamicResource Md3TypeLabelTiny}" Foreground="{DynamicResource Next.StudioText}" VerticalAlignment="Center" Margin="2,0"/>
+              <Button Name="InstrumentTitle" Classes="trackHeaderText" Theme="{StaticResource TrackHeaderTextButtonTheme}"
+                      Padding="2,0" Height="18" IsVisible="{Binding IsInstrumentTrack}" Click="EditTrackInstrument"
+                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" ToolTip.Tip="{DynamicResource studio.instrument.edit}">
+                <TextBlock Text="{Binding SourceLabel}" TextTrimming="CharacterEllipsis" FontSize="{DynamicResource Md3TypeLabelTiny}" Foreground="{Binding $parent[Button].Foreground}"/>
+              </Button>
+              <TextBlock Name="TrackSourceInfo" Grid.Column="2" IsVisible="{Binding HasAudioSource}" Text="{Binding SourceDetails}"
+                         TextTrimming="CharacterEllipsis" FontSize="{DynamicResource Md3TypeLabelTiny}" Foreground="{DynamicResource Next.StudioMuted}" VerticalAlignment="Center" HorizontalAlignment="Right"/>
+              <Button Classes="trackHeaderText" Theme="{StaticResource TrackHeaderTextButtonTheme}" Grid.Row="0" Margin="0" Padding="2,0" Height="18" FontSize="{DynamicResource Md3TypeLabelTiny}" IsVisible="{Binding ShowVoiceSinger}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Focusable="True" Content="{Binding Singer, TargetNullValue={StaticResource tracks.selectsinger}}" Click="SingerButtonClicked" ContextRequested="SingerButtonContextRequested" ToolTip.Tip="{Binding Singer}" Name="SingerButton" Grid.Column="0"/>
+              <Button Name="RendererButton" Classes="trackHeaderText" Theme="{StaticResource TrackHeaderTextButtonTheme}" Grid.Row="0" Margin="0" Padding="2,0" Height="18" FontSize="{DynamicResource Md3TypeLabelTiny}" IsVisible="{Binding ShowVoiceRenderer}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Focusable="True" Content="{Binding Renderer}" Click="RendererButtonClicked" ContextRequested="RendererButtonContextRequested" ToolTip.Tip="{DynamicResource tracks.selectrenderer}" ContextMenu="{StaticResource RendererMenuRes}" Grid.Column="2" Background="{DynamicResource Next.TrackButton}"/>
             </Grid>
             <Grid Name="ActionsRow" Grid.Row="2" ColumnDefinitions="*,Auto">
+              <Button Name="AddSourcePart" Classes="trackHeaderText" Theme="{StaticResource TrackHeaderTextButtonTheme}" Height="20"
+                      IsVisible="{Binding HasAudioSource}" Content="{Binding SourceAction}" Click="AddSourceClip"
+                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,0,4,0" Padding="2,0" FontSize="{DynamicResource Md3TypeLabelTiny}"/>
               <StackPanel Name="ActionRail" Grid.Column="1" Width="100" Spacing="4" VerticalAlignment="Center" Margin="0" Orientation="Horizontal">
                 <Button Name="OverflowButton" Classes="trackHeaderAction" Theme="{StaticResource TrackHeaderActionTheme}" Height="18" Width="17" Padding="0" Content="···" FontSize="10" VerticalAlignment="Top" IsVisible="{Binding ShowOverflow}">
                   <Button.Flyout>
@@ -104,7 +120,7 @@
                   <c:DawIcon Width="15" Height="15" Data="{StaticResource icon-settings}" Fill="{Binding $parent[Button].Foreground}"/>
                 </Button>
               </StackPanel>
-              <Button Classes="trackHeaderText" Theme="{StaticResource TrackHeaderTextButtonTheme}" Grid.Row="0" Margin="0,0,4,0" Padding="2,0" Height="20" FontSize="{DynamicResource Md3TypeLabelTiny}" IsVisible="{Binding IsPhonemizerVisible}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Focusable="True" Content="{Binding PhonemizerTag}" Click="PhonemizerButtonClicked" ContextRequested="PhonemizerButtonContextRequested" ToolTip.Tip="{Binding Phonemizer}" ContextMenu="{StaticResource PhonemizerMenuRes}" Name="PhonemizerButton" Grid.Column="0"/>
+              <Button Classes="trackHeaderText" Theme="{StaticResource TrackHeaderTextButtonTheme}" Grid.Row="0" Margin="0,0,4,0" Padding="2,0" Height="20" FontSize="{DynamicResource Md3TypeLabelTiny}" IsVisible="{Binding ShowVoicePhonemizer}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Focusable="True" Content="{Binding PhonemizerTag}" Click="PhonemizerButtonClicked" ContextRequested="PhonemizerButtonContextRequested" ToolTip.Tip="{Binding Phonemizer}" ContextMenu="{StaticResource PhonemizerMenuRes}" Name="PhonemizerButton" Grid.Column="0"/>
             </Grid>
             <Grid Name="LevelsRow" Grid.Row="3" ColumnDefinitions="*,48,6,40,28" Margin="0">
               <Grid.Styles>
@@ -114,6 +130,10 @@
                   <Setter Property="Height" Value="NaN"/>
                 </Style>
               </Grid.Styles>
+              <Button Name="CompactSourcePart" Classes="trackHeaderText" Theme="{StaticResource TrackHeaderTextButtonTheme}" Height="18"
+                      Grid.Column="5" IsVisible="{Binding ShowSourceShortcut}" Content="{Binding SourceAction}" Click="AddSourceClip"
+                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0" Padding="0" FontSize="{DynamicResource Md3TypeLabelTiny}"
+                      ToolTip.Tip="{Binding SourceLabel}" Background="{DynamicResource Next.TrackButton}"/>
               <Slider Grid.Column="0" Name="VolumeSlider" HorizontalAlignment="Stretch" Classes="trackHeaderFader" Theme="{StaticResource TrackHeaderFaderTheme}" Foreground="{Binding TrackColor.AccentColor}" Minimum="-24" Maximum="12" Value="{Binding Volume}" PointerPressed="VolumeFaderPointerPressed" ValueChanged="VolumeOrPanSliderValueChanged" ContextRequested="VolumeFaderContextRequested" IsEnabled="{Binding !Muted}"/>
               <TextBlock Grid.Column="1" HorizontalAlignment="Stretch" Background="Transparent" Margin="0" TextAlignment="Left" FontSize="11" Foreground="{DynamicResource md3.on-surface-variant}" FontFamily="{DynamicResource PlusFontFamilyMono}" PointerPressed="VolumePointerPressed" Name="VolumeReadout">
                 <TextBlock.Text>
@@ -143,7 +163,8 @@
               <MenuItem Classes="context" Header="{DynamicResource tracks.trackcolor}" Command="{Binding SelectTrackColor}"/>
               <MenuItem Classes="context" Header="{DynamicResource tracks.duplicate}" Command="{Binding Duplicate}"/>
               <MenuItem Classes="context" Header="{DynamicResource tracks.duplicatesettings}" Command="{Binding DuplicateSettings}"/>
-              <MenuItem Classes="context" Header="{DynamicResource dialogs.voicecolorremapping}" Command="{Binding VoiceColorRemapping}"/>
+              <MenuItem Classes="context" Header="{DynamicResource studio.track.midiHere}" Click="AddInstrumentHere"/>
+              <MenuItem Classes="context" Header="{DynamicResource dialogs.voicecolorremapping}" IsVisible="{Binding !HasAudioSource}" Command="{Binding VoiceColorRemapping}"/>
               <Separator/>
               <MenuItem Classes="context" Header="{DynamicResource tracks.tracksettings}" Click="TrackSettingsButtonClicked"/>
               <MenuItem Classes="context" Header="{DynamicResource tracks.mixfx}" Command="{Binding OpenMixFxDialog}"/>

@@ -191,6 +191,22 @@ namespace OpenUtau.App.Controls {
             }
         }
 
+        async void AddInstrumentHere(object? sender, RoutedEventArgs args) {
+            if (track != null && FindWindow(this) is Views.MainWindow main)
+                await main.AddInstrumentOnTrackAsync(track);
+        }
+
+        async void EditTrackInstrument(object? sender, RoutedEventArgs args) {
+            if (track != null && FindWindow(this) is Views.MainWindow main)
+                await main.EditTrackInstrumentAsync(track);
+        }
+
+        async void AddSourceClip(object? sender, RoutedEventArgs args) {
+            if (track == null || FindWindow(this) is not Views.MainWindow main) return;
+            if (ViewModel?.IsInstrumentTrack == true) await main.AddInstrumentOnTrackAsync(track);
+            else if (ViewModel?.IsAudioTrack == true) await main.AddAudioOnTrackAsync(track);
+        }
+
         void TrackNameButtonClicked(object sender, RoutedEventArgs args) {
             ViewModel?.Rename();
             args.Handled = true;
