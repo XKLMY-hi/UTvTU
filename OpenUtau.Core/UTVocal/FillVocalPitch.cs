@@ -30,7 +30,8 @@ public sealed class FillVocalPitch : BatchEdit {
         this.part = part;
         this.completed = completed;
         track = project.tracks[part.trackNo];
-        singer = (UTVSinger)track.Singer;
+        singer = track.Singer as UTVSinger
+            ?? throw new ArgumentException("The part must be assigned to a UTVocal singer.", nameof(part));
         offset = part.position;
         generation = Interlocked.Read(ref part.phraseGeneration);
         selectedPositions = selected.Where(part.notes.Contains).Select(note => note.position + offset).ToHashSet();

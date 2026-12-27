@@ -13,6 +13,16 @@ namespace OpenUtau.Test.App;
 
 public partial class UTVocalTests {
     [Fact]
+    public void PitchFillRequiresAVocalEngineBeforeSchedulingTheWorker() {
+        var project = Ustx.Create();
+        var part = new UVoicePart { trackNo = 0 };
+        project.tracks[0].Singer = null;
+        Assert.Throws<ArgumentException>(() => new FillVocalPitch(project, part, [], _ => { }));
+        project.tracks[0].Singer = new ClassicStub();
+        Assert.Throws<ArgumentException>(() => new FillVocalPitch(project, part, [], _ => { }));
+    }
+
+    [Fact]
     public void PitchFillKeepsExplicitZerosManualSegmentsAndMasks() {
         var project = Ustx.Create();
         var part = new UVoicePart { Duration = 480 };
