@@ -7,48 +7,51 @@
         mc:Ignorable="d"
         x:Class="OpenUtau.App.Views.EditSubbanksDialog"
         Title="{DynamicResource singers.subbanks.edit}" Focusable="True">
-<DockPanel LastChildFill="True">
-      <Border>
-  <Grid ColumnDefinitions="*,10,160" Margin="0">
-    <DataGrid Name="SuffixGrid" Grid.Column="0" SelectionMode="Extended" IsReadOnly="True"
-              CanUserReorderColumns="False" CanUserSortColumns="False" AutoGenerateColumns="False"
-              ItemsSource="{Binding Rows}" SelectionChanged="OnSelectionChanged">
-      <DataGrid.Columns>
-        <DataGridTextColumn Header="{DynamicResource singers.subbanks.tone}" Width="*" Binding="{Binding Tone}"/>
-        <DataGridTextColumn Header="{DynamicResource oto.prefix}" Width="*" Binding="{Binding Prefix}"/>
-        <DataGridTextColumn Header="{DynamicResource oto.suffix}" Width="*" Binding="{Binding Suffix}"/>
-      </DataGrid.Columns>
-    </DataGrid>
-    <Grid Grid.Column="2">
-      <Grid RowDefinitions="Auto,*,Auto,*,Auto">
-        <StackPanel VerticalAlignment="Top" Grid.Row="0">
-          <ComboBox HorizontalAlignment="Stretch" Margin="0,0,0,4"
-                    ItemsSource="{Binding Colors}" SelectedItem="{Binding SelectedColor}"/>
-          <Button Content="{DynamicResource singers.subbanks.color.add}" HorizontalAlignment="Stretch" Click="OnAdd"/>
-          <Button Content="{DynamicResource singers.subbanks.color.remove}" HorizontalAlignment="Stretch" Click="OnRemove"
-                  IsEnabled="{Binding IsEditableColor}"/>
-          <Button Content="{DynamicResource singers.subbanks.color.rename}" HorizontalAlignment="Stretch" Click="OnRename"
-                  IsEnabled="{Binding IsEditableColor}"/>
+  <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12" MaxHeight="560">
+    <StackPanel Spacing="6">
+      <TextBlock Classes="toolCaption" Text="{DynamicResource singers.subbanks.color}"/>
+      <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding Colors}" SelectedItem="{Binding SelectedColor}"
+                AutomationProperties.Name="{DynamicResource singers.subbanks.color}"/>
+      <WrapPanel ItemSpacing="{DynamicResource Next.Gap}" LineSpacing="6">
+        <Button Classes="nextAction compact" Content="{DynamicResource singers.subbanks.color.add}" Click="OnAdd"/>
+        <Button Classes="nextAction compact" Content="{DynamicResource singers.subbanks.color.rename}" Click="OnRename"
+                IsEnabled="{Binding IsEditableColor}"/>
+        <Button Classes="nextAction compact danger" Content="{DynamicResource singers.subbanks.color.remove}" Click="OnRemove"
+                IsEnabled="{Binding IsEditableColor}"/>
+      </WrapPanel>
+    </StackPanel>
+    <Grid Grid.Row="1" ColumnDefinitions="3*,2*" ColumnSpacing="{DynamicResource Next.SectionGap}">
+      <DataGrid Name="SuffixGrid" SelectionMode="Extended" IsReadOnly="True" CanUserReorderColumns="False"
+                CanUserSortColumns="False" AutoGenerateColumns="False" BorderThickness="0"
+                ItemsSource="{Binding Rows}" SelectionChanged="OnSelectionChanged"
+                Background="{DynamicResource Next.Insert}">
+        <DataGrid.Columns>
+          <DataGridTextColumn Header="{DynamicResource singers.subbanks.tone}" Width="*" Binding="{Binding Tone}"/>
+          <DataGridTextColumn Header="{DynamicResource oto.prefix}" Width="*" Binding="{Binding Prefix}"/>
+          <DataGridTextColumn Header="{DynamicResource oto.suffix}" Width="*" Binding="{Binding Suffix}"/>
+        </DataGrid.Columns>
+      </DataGrid>
+      <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="{DynamicResource Next.Gap}">
+          <Button Classes="nextAction" Content="{DynamicResource singers.subbanks.selectall}" HorizontalAlignment="Stretch" Click="OnSelectAll"/>
+          <TextBlock Classes="toolCaption" Text="{DynamicResource oto.prefix}"/>
+          <TextBox Text="{Binding Prefix}" AutomationProperties.Name="{DynamicResource oto.prefix}"/>
+          <TextBlock Classes="toolCaption" Text="{DynamicResource oto.suffix}"/>
+          <TextBox Text="{Binding Suffix}" AutomationProperties.Name="{DynamicResource oto.suffix}"/>
+          <Button Classes="nextAction" Content="{DynamicResource singers.subbanks.set}" HorizontalAlignment="Stretch" Click="OnSet"/>
+          <Button Classes="nextAction quiet" Content="{DynamicResource singers.subbanks.clear}" HorizontalAlignment="Stretch" Click="OnClear"/>
+          <Separator/>
+          <Button Classes="nextAction" Content="{DynamicResource singers.subbanks.import}" HorizontalAlignment="Stretch" Click="OnImportMap"/>
+          <Button Classes="nextAction" Content="{DynamicResource singers.subbanks.export}" HorizontalAlignment="Stretch" Click="OnExportMap"/>
         </StackPanel>
-        <StackPanel VerticalAlignment="Top" Grid.Row="2">
-          <Button Content="{DynamicResource singers.subbanks.selectall}" HorizontalAlignment="Stretch" Click="OnSelectAll"/>
-          <TextBlock Text="{DynamicResource oto.prefix}"/>
-          <TextBox Margin="0,4" Text="{Binding Prefix}"/>
-          <TextBlock Text="{DynamicResource oto.suffix}"/>
-          <TextBox Margin="0,4" Text="{Binding Suffix}"/>
-          <Button Content="{DynamicResource singers.subbanks.set}" HorizontalAlignment="Stretch" Click="OnSet"/>
-          <Button Content="{DynamicResource singers.subbanks.clear}" HorizontalAlignment="Stretch" Click="OnClear"/>
-          <Button Content="{DynamicResource singers.subbanks.import}" HorizontalAlignment="Stretch" Click="OnImportMap"/>
-        </StackPanel>
-        <StackPanel VerticalAlignment="Bottom" Grid.Row="4">
-          <Button Content="{DynamicResource button.reset}" HorizontalAlignment="Stretch" Command="{Binding LoadSubbanks}"/>
-          <Button Classes="primary dialogAction" Content="{DynamicResource button.save}" HorizontalAlignment="Stretch" Click="OnSave"/>
-          <Button Content="{DynamicResource singers.subbanks.export}" HorizontalAlignment="Stretch" Click="OnExportMap"/>
-          <Button Classes="text dialogAction" Content="{DynamicResource button.cancel}" Margin="0,4,0,0" HorizontalAlignment="Stretch" Click="OnCancel"/>
-        </StackPanel>
-      </Grid>
+      </ScrollViewer>
+    </Grid>
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="{DynamicResource Next.Gap}">
+      <Button Classes="nextAction quiet" Content="{DynamicResource button.reset}" HorizontalAlignment="Left" Command="{Binding LoadSubbanks}"/>
+      <StackPanel Grid.Column="1" Classes="dialogActions">
+        <Button Classes="text dialogAction" Content="{DynamicResource button.cancel}" Click="OnCancel"/>
+        <Button Classes="primary dialogAction" Content="{DynamicResource button.save}" Click="OnSave"/>
+      </StackPanel>
     </Grid>
   </Grid>
-      </Border>
-    </DockPanel>
 </controls:WorkspaceToolView>

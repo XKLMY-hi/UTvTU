@@ -6,178 +6,120 @@
         mc:Ignorable="d" d:DesignWidth="380" d:DesignHeight="320"
         x:Class="OpenUtau.App.Views.TranscribeDialog"
         Title="{DynamicResource dialogs.transcribe.caption}" Focusable="True">
-  <controls:WorkspaceToolView.Styles>
-    <Style Selector="TextBlock">
-      <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
-      <Setter Property="VerticalAlignment" Value="Center"/>
-    </Style>
-    <Style Selector="CheckBox">
-      <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
-    </Style>
-    <Style Selector="ComboBox">
-      <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
-    </Style>
-    <Style Selector="ComboBoxItem">
-      <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
-    </Style>
-    <Style Selector="Label">
-      <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
-      <Setter Property="VerticalAlignment" Value="Center"/>
-    </Style>
-  </controls:WorkspaceToolView.Styles>
-<DockPanel LastChildFill="True">
-      <Border>
-  <Border>
-    <StackPanel Margin="0" Spacing="{DynamicResource Md3Spacing2}">
+  <Grid RowDefinitions="*,Auto" RowSpacing="{DynamicResource Next.SectionGap}">
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+      <StackPanel Spacing="12">
+        <TextBlock Text="{DynamicResource dialogs.transcribe.midialgorithm}" Classes="nextHeading"/>
+        <WrapPanel ItemSpacing="{DynamicResource Next.SectionGap}" LineSpacing="{DynamicResource Next.Gap}">
+          <Panel ToolTip.Tip="{Binding GameNotFoundTip}">
+            <RadioButton Content="GAME" IsChecked="{Binding UseGame}" IsEnabled="{Binding GameAvailable}"/>
+          </Panel>
+          <Panel ToolTip.Tip="{Binding SomeNotFoundTip}">
+            <RadioButton Content="SOME" IsChecked="{Binding UseSome}" IsEnabled="{Binding SomeAvailable}"/>
+          </Panel>
+        </WrapPanel>
+        <WrapPanel ItemSpacing="{DynamicResource Next.Gap}" LineSpacing="6">
+          <Button Classes="nextAction" IsVisible="{Binding !GameAvailable}" Tag="game" Content="{DynamicResource packages.required.game}" Click="OnInstallModel"/>
+          <Button Classes="nextAction" IsVisible="{Binding !SomeAvailable}" Tag="some" Content="{DynamicResource packages.required.some}" Click="OnInstallModel"/>
+        </WrapPanel>
+        <CheckBox Name="RmvpeCheck" Content="{DynamicResource dialogs.transcribe.rmvpe}" IsChecked="{Binding PredictPitd}"
+                  IsVisible="{Binding RmvpeAvailable}"/>
+        <Button Classes="nextAction" IsVisible="{Binding !RmvpeAvailable}" Tag="rmvpe" ToolTip.Tip="{Binding RmvpeNotFoundTip}"
+                Content="{DynamicResource packages.required.rmvpe}" Click="OnInstallModel"/>
+        <Border IsVisible="{Binding GameOptionsVisible}" Classes="toolCard" Padding="12">
+          <StackPanel Spacing="6">
+            <TextBlock Text="{DynamicResource dialogs.transcribe.game.options}"
+                       Classes="nextHeading"/>
 
-      <!-- Algorithm selection -->
-      <TextBlock Text="{DynamicResource dialogs.transcribe.midialgorithm}"
-                 FontWeight="SemiBold"/>
-      <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Md3Spacing4}">
-        <Panel ToolTip.Tip="{Binding GameNotFoundTip}">
-          <RadioButton Content="GAME"
-                       IsChecked="{Binding UseGame}"
-                       IsEnabled="{Binding GameAvailable}"/>
-        </Panel>
-        <Panel ToolTip.Tip="{Binding SomeNotFoundTip}">
-          <RadioButton Content="SOME"
-                       IsChecked="{Binding UseSome}"
-                       IsEnabled="{Binding SomeAvailable}"/>
-        </Panel>
+            <!-- Language (only if config has languages) -->
+            <Grid ColumnDefinitions="3*,4*" IsVisible="{Binding GameHasLanguages}">
+              <TextBlock Classes="nextBody" VerticalAlignment="Center" TextWrapping="Wrap" Text="{DynamicResource dialogs.transcribe.game.language}"/>
+              <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                        ItemsSource="{Binding LanguageDisplayOptions}"
+                        SelectedIndex="{Binding LanguageDisplayIndex}"/>
+            </Grid>
+
+            <!-- Sampling Steps -->
+            <Grid ColumnDefinitions="3*,4*">
+              <TextBlock Classes="nextBody" VerticalAlignment="Center" TextWrapping="Wrap" Text="{DynamicResource dialogs.transcribe.game.steps}"/>
+              <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
+                        ItemsSource="{Binding SamplingStepsOptions}"
+                        SelectedIndex="{Binding SamplingStepsIndex}"/>
+            </Grid>
+
+            <!-- Boundary Threshold -->
+            <Grid ColumnDefinitions="3*,64,8,3*">
+              <TextBlock Classes="nextBody" VerticalAlignment="Center" TextWrapping="Wrap" Text="{DynamicResource dialogs.transcribe.game.segthreshold}"/>
+              <TextBox Grid.Column="1"
+                       Text="{Binding BoundaryThreshold, StringFormat=F2}"
+                       TextAlignment="Right"/>
+              <Slider Grid.Column="3" Classes="fader"
+                      Value="{Binding BoundaryThreshold}"
+                      Minimum="0.0" Maximum="1.0"
+                      TickFrequency="0.01" IsSnapToTickEnabled="True"
+                      TickPlacement="BottomRight"/>
+            </Grid>
+
+            <!-- Boundary Radius -->
+            <Grid ColumnDefinitions="3*,64,8,3*">
+              <TextBlock Classes="nextBody" VerticalAlignment="Center" TextWrapping="Wrap" Text="{DynamicResource dialogs.transcribe.game.segradius}"/>
+              <TextBox Grid.Column="1"
+                       Text="{Binding BoundaryRadius}"
+                       TextAlignment="Right"/>
+              <Slider Grid.Column="3" Classes="fader"
+                      Value="{Binding BoundaryRadius}"
+                      Minimum="0" Maximum="10"
+                      TickFrequency="1" IsSnapToTickEnabled="True"
+                      TickPlacement="BottomRight"/>
+            </Grid>
+
+            <!-- Score Threshold -->
+            <Grid ColumnDefinitions="3*,64,8,3*">
+              <TextBlock Classes="nextBody" VerticalAlignment="Center" TextWrapping="Wrap" Text="{DynamicResource dialogs.transcribe.game.estthreshold}"/>
+              <TextBox Grid.Column="1"
+                       Text="{Binding ScoreThreshold, StringFormat=F2}"
+                       TextAlignment="Right"/>
+              <Slider Grid.Column="3" Classes="fader"
+                      Value="{Binding ScoreThreshold}"
+                      Minimum="0.0" Maximum="1.0"
+                      TickFrequency="0.01" IsSnapToTickEnabled="True"
+                      TickPlacement="BottomRight"/>
+            </Grid>
+
+            <!-- Batch Size -->
+            <Grid ColumnDefinitions="3*,64,8,3*">
+              <TextBlock Classes="nextBody" VerticalAlignment="Center" TextWrapping="Wrap" Text="{DynamicResource dialogs.transcribe.game.batchsize}"/>
+              <TextBox Grid.Column="1"
+                       Text="{Binding BatchSize}"
+                       TextAlignment="Right"/>
+              <Slider Grid.Column="3" Classes="fader"
+                      Value="{Binding BatchSize}"
+                      Minimum="1" Maximum="32"
+                      TickFrequency="1" IsSnapToTickEnabled="True"
+                      TickPlacement="BottomRight"/>
+            </Grid>
+
+            <!-- Max Batch Duration -->
+            <Grid ColumnDefinitions="3*,64,8,3*">
+              <TextBlock Classes="nextBody" VerticalAlignment="Center" TextWrapping="Wrap" Text="{DynamicResource dialogs.transcribe.game.batchduration}"/>
+              <TextBox Grid.Column="1"
+                       Text="{Binding MaxBatchDuration, StringFormat=F0}"
+                       TextAlignment="Right"/>
+              <Slider Grid.Column="3" Classes="fader"
+                      Value="{Binding MaxBatchDuration}"
+                      Minimum="10" Maximum="600"
+                      TickFrequency="10" IsSnapToTickEnabled="True"
+                      TickPlacement="BottomRight"/>
+            </Grid>
+
+          </StackPanel>
+        </Border>
       </StackPanel>
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <Button IsVisible="{Binding !GameAvailable}" Tag="game" Theme="{StaticResource DawTextButtonTheme}" Content="{DynamicResource packages.required.game}" Click="OnInstallModel"/>
-        <Button IsVisible="{Binding !SomeAvailable}" Tag="some" Theme="{StaticResource DawTextButtonTheme}" Content="{DynamicResource packages.required.some}" Click="OnInstallModel"/>
-      </StackPanel>
-      <Panel ToolTip.Tip="{Binding RmvpeNotFoundTip}">
-        <Grid ColumnDefinitions="Auto,Auto"
-              Background="Transparent"
-              PointerPressed="OnRmvpeRowPressed">
-          <CheckBox Name="RmvpeCheck"
-                    Grid.Column="0"
-                    IsChecked="{Binding PredictPitd}"
-                    IsHitTestVisible="False"
-                    VerticalAlignment="Center"/>
-          <TextBlock Grid.Column="1"
-                     Margin="6,0,0,0"
-                     Text="{DynamicResource dialogs.transcribe.rmvpe}"
-                     VerticalAlignment="Center"
-                     IsVisible="{Binding RmvpeAvailable}"
-                     Foreground="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
-          <TextBlock Grid.Column="1"
-                     Margin="6,0,0,0"
-                     Text="{DynamicResource dialogs.transcribe.rmvpe}"
-                     VerticalAlignment="Center"
-                     IsVisible="{Binding !RmvpeAvailable}"
-                     Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"/>
-        </Grid>
-      </Panel>
-
-
-      <!-- GAME options panel, shown when GAME is selected and available -->
-      <Border IsVisible="{Binding GameOptionsVisible}"
-              BorderThickness="1" BorderBrush="{DynamicResource SystemControlForegroundBaseHighBrush}"
-              CornerRadius="5" Padding="8">
-        <StackPanel Spacing="6">
-          <TextBlock Text="{DynamicResource dialogs.transcribe.game.options}"
-                     FontWeight="SemiBold"/>
-
-          <!-- Language (only if config has languages) -->
-          <Grid ColumnDefinitions="160,*" IsVisible="{Binding GameHasLanguages}">
-            <Label Content="{DynamicResource dialogs.transcribe.game.language}"/>
-            <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
-                      ItemsSource="{Binding LanguageDisplayOptions}"
-                      SelectedIndex="{Binding LanguageDisplayIndex}"/>
-          </Grid>
-
-          <!-- Sampling Steps -->
-          <Grid ColumnDefinitions="160,*">
-            <Label Content="{DynamicResource dialogs.transcribe.game.steps}"/>
-            <ComboBox Grid.Column="1" HorizontalAlignment="Stretch"
-                      ItemsSource="{Binding SamplingStepsOptions}"
-                      SelectedIndex="{Binding SamplingStepsIndex}"/>
-          </Grid>
-
-          <!-- Boundary Threshold -->
-          <Grid ColumnDefinitions="160,60,8,*">
-            <Label Content="{DynamicResource dialogs.transcribe.game.segthreshold}"/>
-            <TextBox Grid.Column="1"
-                     Text="{Binding BoundaryThreshold, StringFormat=F2}"
-                     TextAlignment="Right"/>
-            <Slider Grid.Column="3" Classes="fader"
-                    Value="{Binding BoundaryThreshold}"
-                    Minimum="0.0" Maximum="1.0"
-                    TickFrequency="0.01" IsSnapToTickEnabled="True"
-                    TickPlacement="BottomRight"/>
-          </Grid>
-
-          <!-- Boundary Radius -->
-          <Grid ColumnDefinitions="160,60,8,*">
-            <Label Content="{DynamicResource dialogs.transcribe.game.segradius}"/>
-            <TextBox Grid.Column="1"
-                     Text="{Binding BoundaryRadius}"
-                     TextAlignment="Right"/>
-            <Slider Grid.Column="3" Classes="fader"
-                    Value="{Binding BoundaryRadius}"
-                    Minimum="0" Maximum="10"
-                    TickFrequency="1" IsSnapToTickEnabled="True"
-                    TickPlacement="BottomRight"/>
-          </Grid>
-
-          <!-- Score Threshold -->
-          <Grid ColumnDefinitions="160,60,8,*">
-            <Label Content="{DynamicResource dialogs.transcribe.game.estthreshold}"/>
-            <TextBox Grid.Column="1"
-                     Text="{Binding ScoreThreshold, StringFormat=F2}"
-                     TextAlignment="Right"/>
-            <Slider Grid.Column="3" Classes="fader"
-                    Value="{Binding ScoreThreshold}"
-                    Minimum="0.0" Maximum="1.0"
-                    TickFrequency="0.01" IsSnapToTickEnabled="True"
-                    TickPlacement="BottomRight"/>
-          </Grid>
-
-          <!-- Batch Size -->
-          <Grid ColumnDefinitions="160,60,8,*">
-            <Label Content="{DynamicResource dialogs.transcribe.game.batchsize}"/>
-            <TextBox Grid.Column="1"
-                     Text="{Binding BatchSize}"
-                     TextAlignment="Right"/>
-            <Slider Grid.Column="3" Classes="fader"
-                    Value="{Binding BatchSize}"
-                    Minimum="1" Maximum="32"
-                    TickFrequency="1" IsSnapToTickEnabled="True"
-                    TickPlacement="BottomRight"/>
-          </Grid>
-
-          <!-- Max Batch Duration -->
-          <Grid ColumnDefinitions="160,60,8,*">
-            <Label Content="{DynamicResource dialogs.transcribe.game.batchduration}"/>
-            <TextBox Grid.Column="1"
-                     Text="{Binding MaxBatchDuration, StringFormat=F0}"
-                     TextAlignment="Right"/>
-            <Slider Grid.Column="3" Classes="fader"
-                    Value="{Binding MaxBatchDuration}"
-                    Minimum="10" Maximum="600"
-                    TickFrequency="10" IsSnapToTickEnabled="True"
-                    TickPlacement="BottomRight"/>
-          </Grid>
-
-        </StackPanel>
-      </Border>
-
-      <!-- OK / Cancel -->
-      <Grid ColumnDefinitions="*,8,*" Margin="0,4,0,0">
-        <Button Classes="primary dialogAction" Grid.Column="2" Content="{DynamicResource button.ok}"
-                HorizontalAlignment="Stretch" Name="OkButton"
-                Click="OnOkClicked"
-                IsEnabled="{Binding CanRun}"/>
-        <Button Classes="text dialogAction" Grid.Column="0" Content="{DynamicResource button.cancel}"
-                HorizontalAlignment="Stretch"
-                Click="OnCancelClicked"/>
-      </Grid>
+    </ScrollViewer>
+    <StackPanel Grid.Row="1" Classes="dialogActions">
+      <Button Classes="text dialogAction" Content="{DynamicResource button.cancel}" Click="OnCancelClicked"/>
+      <Button Classes="primary dialogAction" Content="{DynamicResource button.ok}" Name="OkButton"
+              Click="OnOkClicked" IsEnabled="{Binding CanRun}"/>
     </StackPanel>
-  </Border>
-      </Border>
-    </DockPanel>
+  </Grid>
 </controls:WorkspaceToolView>

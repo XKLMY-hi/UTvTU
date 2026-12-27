@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using System.Linq;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -15,7 +16,7 @@ namespace OpenUtau.App.Views {
 
         public EditSubbanksDialog() {
             InitializeComponent();
-            Width = 500;
+            Width = 620;
             DataContext = ViewModel = new EditSubbanksViewModel();
         }
 
@@ -65,24 +66,14 @@ namespace OpenUtau.App.Views {
         }
 
         async void OnImportMap(object sender, RoutedEventArgs args) {
-            if (ViewModel.Singer == null || ViewModel.Rows == null) {
+            if (ViewModel.Singer == null || ViewModel.Rows is not { } rows) {
                 return;
             }
             var file = await FilePicker.OpenFile(WindowHost, "singers.subbanks.import", ViewModel.Singer.Location, FilePicker.PrefixMap);
             if (!string.IsNullOrEmpty(file)) {
                 try {
                     using (var reader = new StreamReader(file, ViewModel.Singer.TextFileEncoding)) {
-                        while (reader.Peek() != -1) {
-                            var line = reader.ReadLine()!.Trim();
-                            var s = line.Split('\t');
-                            if (s.Length == 3) {
-                                var row = ViewModel.Rows.First(row => row.Tone == s[0]);
-                                if (row != null) {
-                                    row.Prefix = s[1];
-                                    row.Suffix = s[2];
-                                }
-                            }
-                        }
+                        ImportMap(reader, rows);
                     }
                 } catch (Exception e) {
                     var customEx = new MessageCustomizableException("Failed to load prefix map", "<translate:errors.failed.load>: prefix map", e);
@@ -91,16 +82,32 @@ namespace OpenUtau.App.Views {
             }
         }
 
+        internal static void ImportMap(TextReader reader, IEnumerable<VoiceColorRow> rows) {
+            // Empty prefixes and suffixes are significant. Keep both tabs, including a final tab.
+            var byTone = rows.ToDictionary(row => row.Tone, StringComparer.OrdinalIgnoreCase);
+            var edits = new List<(VoiceColorRow Row, string Prefix, string Suffix)>();
+            while (reader.ReadLine() is { } line) {
+                var fields = line.Split('\t');
+                if (fields.Length == 3 && byTone.TryGetValue(fields[0].Trim(), out var row)) {
+                    edits.Add((row, fields[1], fields[2]));
+                }
+            }
+            foreach (var (row, prefix, suffix) in edits) {
+                row.Prefix = prefix;
+                row.Suffix = suffix;
+            }
+        }
+
         async void OnExportMap(object sender, RoutedEventArgs args) {
             if (ViewModel.Singer == null) {
                 return;
             }
-            if (ViewModel.Colors.Count > 0 && ViewModel.Colors.First(c => string.IsNullOrEmpty(c.Name)) is VoiceColor main) {
+            if (ViewModel.SelectedColor is VoiceColor color) {
                 var file = await FilePicker.SaveFile(WindowHost, "singers.subbanks.export", ViewModel.Singer.Location, "prefix.map", FilePicker.PrefixMap);
                 if (!string.IsNullOrEmpty(file)) {
                     try {
                         using (var writer = new StreamWriter(file, false, ViewModel.Singer.TextFileEncoding)) {
-                            foreach (var row in main.Rows) {
+                            foreach (var row in color.Rows) {
                                 writer.WriteLine($"{row.Tone}\t{row.Prefix}\t{row.Suffix}");
                             }
                         }

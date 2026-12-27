@@ -6,48 +6,20 @@
         mc:Ignorable="d" d:DesignWidth="380" d:DesignHeight="260"
         x:Class="OpenUtau.App.Views.DsScriptExportDialog"
         Title="{DynamicResource dialogs.exportds.caption}" Focusable="True">
-  <controls:WorkspaceToolView.Styles>
-    <Style Selector="TextBlock">
-      <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
-      <Setter Property="VerticalAlignment" Value="Center"/>
-    </Style>
-    <Style Selector="CheckBox">
-      <Setter Property="Foreground" Value="{DynamicResource SystemControlForegroundBaseHighBrush}"/>
-    </Style>
-  </controls:WorkspaceToolView.Styles>
-<DockPanel LastChildFill="True">
-      <Border>
-  <Border>
-    <StackPanel Margin="0" Spacing="{DynamicResource Md3Spacing2}">
-
-      <!-- Curves -->
-      <TextBlock Text="{DynamicResource dialogs.exportds.curves}"
-                 FontWeight="SemiBold"/>
-      <Grid ColumnDefinitions="Auto,Auto">
-        <CheckBox Grid.Column="0" IsChecked="{Binding ExportPitch}" VerticalAlignment="Center"/>
-        <TextBlock Grid.Column="1" Text="{DynamicResource dialogs.exportds.pitch}" Margin="6,0,0,0"/>
-      </Grid>
-      <Grid ColumnDefinitions="Auto,Auto">
-        <CheckBox Grid.Column="0" IsChecked="{Binding ExportVariance}" IsEnabled="{Binding TensorCacheEnabled}" VerticalAlignment="Center"/>
-        <TextBlock Grid.Column="1" Text="{DynamicResource dialogs.exportds.variance}" Margin="6,0,0,0"/>
-      </Grid>
-      <TextBlock Text="{DynamicResource dialogs.exportds.variance.hint}"
-                 FontSize="{DynamicResource Md3TypeBodySmall}"
-                 Foreground="{DynamicResource SystemControlForegroundBaseMediumBrush}"
-                 TextWrapping="Wrap"
-                 IsVisible="{Binding !TensorCacheEnabled}"/>
-
-      <!-- OK / Cancel -->
-      <Grid ColumnDefinitions="*,8,*" Margin="0,4,0,0">
-        <Button Classes="primary dialogAction" Grid.Column="2" Content="{DynamicResource button.ok}"
-                HorizontalAlignment="Stretch"
-                Click="OnOkClicked"/>
-        <Button Classes="text dialogAction" Grid.Column="0" Content="{DynamicResource button.cancel}"
-                HorizontalAlignment="Stretch"
-                Click="OnCancelClicked"/>
-      </Grid>
+  <Grid RowDefinitions="*,Auto" RowSpacing="{DynamicResource Next.SectionGap}">
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+      <StackPanel Spacing="{DynamicResource Next.Gap}">
+        <TextBlock Classes="nextHeading" Text="{DynamicResource dialogs.exportds.curves}"/>
+        <CheckBox IsChecked="{Binding ExportPitch}" Content="{DynamicResource dialogs.exportds.pitch}"/>
+        <CheckBox IsChecked="{Binding ExportVariance}" IsEnabled="{Binding TensorCacheEnabled}"
+                  Content="{DynamicResource dialogs.exportds.variance}"/>
+        <TextBlock Classes="toolHint" Text="{DynamicResource dialogs.exportds.variance.hint}" TextWrapping="Wrap"
+                   IsVisible="{Binding !TensorCacheEnabled}"/>
+      </StackPanel>
+    </ScrollViewer>
+    <StackPanel Grid.Row="1" Classes="dialogActions">
+      <Button Classes="text dialogAction" Content="{DynamicResource button.cancel}" Click="OnCancelClicked"/>
+      <Button Classes="primary dialogAction" Content="{DynamicResource button.ok}" Click="OnOkClicked"/>
     </StackPanel>
-  </Border>
-      </Border>
-    </DockPanel>
+  </Grid>
 </controls:WorkspaceToolView>
