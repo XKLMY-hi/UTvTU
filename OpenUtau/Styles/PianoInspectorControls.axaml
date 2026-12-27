@@ -7,10 +7,10 @@
             <StackPanel>
               <ToggleButton Name="ExpanderHeader" Theme="{StaticResource DawButtonTheme}" Height="36" MinHeight="0"
                             IsChecked="{TemplateBinding IsExpanded, Mode=TwoWay}" Padding="12,0" CornerRadius="12"
-                            HorizontalContentAlignment="Stretch" FontWeight="SemiBold" Foreground="{DynamicResource md3.on-surface}">
+                            HorizontalContentAlignment="Stretch" FontWeight="SemiBold" Foreground="{DynamicResource Next.StudioText}">
                 <Grid ColumnDefinitions="*,Auto">
                   <ContentPresenter Content="{TemplateBinding Header}" VerticalAlignment="Center"/>
-                  <c:DawIcon Name="GroupChevron" Grid.Column="1" Data="{StaticResource icon-chevron-down}" Width="12" Height="12" Margin="8,0,0,0" VerticalAlignment="Center" Fill="{DynamicResource md3.on-surface-variant}"/>
+                  <c:DawIcon Name="GroupChevron" Grid.Column="1" Data="{StaticResource icon-chevron-down}" Width="12" Height="12" Margin="8,0,0,0" VerticalAlignment="Center" Fill="{DynamicResource Next.StudioMuted}"/>
                 </Grid>
               </ToggleButton>
               <ContentPresenter Name="PART_ContentPresenter" Content="{TemplateBinding Content}"
@@ -27,7 +27,7 @@
       <Setter Property="MinHeight" Value="0"/>
       <Setter Property="Height" Value="28"/>
       <Setter Property="Foreground" Value="{DynamicResource Next.Selection}"/>
-      <Setter Property="Background" Value="{DynamicResource md3.outline-variant}"/>
+      <Setter Property="Background" Value="{DynamicResource Next.Line}"/>
       <Setter Property="Template">
         <ControlTemplate>
           <DataValidationErrors>
@@ -66,13 +66,13 @@
     <Setter Property="Height" Value="28"/>
     <Setter Property="Padding" Value="8,0"/>
     <Setter Property="CornerRadius" Value="6"/>
-    <Setter Property="Foreground" Value="{DynamicResource md3.on-surface}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
     <Setter Property="Focusable" Value="True"/>
   </Style>
   <Style Selector="Label">
     <Setter Property="Padding" Value="0"/>
     <Setter Property="VerticalAlignment" Value="Center"/>
-    <Setter Property="Foreground" Value="{DynamicResource md3.on-surface-variant}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Next.StudioMuted}"/>
   </Style>
   <Style Selector="Label TextBlock">
     <Setter Property="FontSize" Value="12"/>
@@ -85,7 +85,7 @@
     <Setter Property="CornerRadius" Value="6"/>
     <Setter Property="Background" Value="{DynamicResource Next.StudioKey}"/>
     <Setter Property="BorderThickness" Value="0,0,0,1"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource md3.outline-variant}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Next.Line}"/>
     <Setter Property="VerticalContentAlignment" Value="Center"/>
   </Style>
   <Style Selector="ComboBox">
@@ -94,10 +94,10 @@
     <Setter Property="Padding" Value="8,0"/>
     <Setter Property="CornerRadius" Value="6"/>
     <Setter Property="Background" Value="{DynamicResource Next.StudioKey}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource md3.outline-variant}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource Next.Line}"/>
     <Setter Property="HorizontalAlignment" Value="Stretch"/>
   </Style>
   <Style Selector="Slider.inspectorFader"><Setter Property="Theme" Value="{StaticResource PianoPropertySliderTheme}"/></Style>
   <Style Selector="ToggleButton#ExpanderHeader:checked c|DawIcon#GroupChevron"><Setter Property="RenderTransform"><RotateTransform Angle="180"/></Setter></Style>
-  <Style Selector="Expander"><Setter Property="FontWeight" Value="Normal"/><Setter Property="Foreground" Value="{DynamicResource md3.on-surface}"/></Style>
+  <Style Selector="Expander"><Setter Property="FontWeight" Value="Normal"/><Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/></Style>
 </Styles>

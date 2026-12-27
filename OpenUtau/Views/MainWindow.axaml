@@ -299,8 +299,8 @@
                   <Grid RowDefinitions="34,16,*">
                     <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" Margin="12,0">
                       <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                        <TextBlock Text="{DynamicResource tracks.panel.title}" FontSize="{DynamicResource Md3TypeLabelSmall}" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource md3.on-surface-variant}"/>
-                        <TextBlock Text="{Binding TracksViewModel.Tracks.Count}" FontSize="10" FontFamily="{DynamicResource PlusFontFamilyMono}" Foreground="{DynamicResource md3.primary}" VerticalAlignment="Center"/>
+                        <TextBlock Text="{DynamicResource tracks.panel.title}" FontSize="{DynamicResource Next.LabelSize}" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Next.StudioMuted}"/>
+                        <TextBlock Text="{Binding TracksViewModel.Tracks.Count}" FontSize="10" FontFamily="{DynamicResource PlusFontFamilyMono}" Foreground="{DynamicResource Next.StudioAction}" VerticalAlignment="Center"/>
                       </StackPanel>
                       <Button Name="AddTrackButton" Grid.Column="1" Classes="panelToggle" Width="24" Height="24" MinHeight="24" AutomationProperties.Name="{DynamicResource command.track.add}" ToolTip.Tip="{DynamicResource command.track.add}">
                         <Button.Flyout>
@@ -330,7 +330,7 @@
              左列标签贴左边、向右展开；右列标签贴右边、向左展开（与面板头 chevron 镜像）。
              不参与面板列测量 ⇒ 不吃布局、不留夹缝，`PanelSplitter` 五值一行未改。
              ⚠ **必须声明在中央区之后**（本文件靠后处）并带 `ZIndex`：z 序 = 声明顺序，而中央区是
-             不透明的 `Background=md3.surface`，声明在它前面的 overlay 会被整块盖住（真机表现：
+             不透明的 `Background=Next.StudioBase`，声明在它前面的 overlay 会被整块盖住（真机表现：
              标签既看不见、也命中不到 —— W44 验收 FAIL 的根因）。 ── -->
               <!-- 实际声明位置在本文件靠后（MainLayout 末尾），见那里的同名注释 -->
               <!-- ── 中：编排区（工作台视图：标尺 34 / 横向滚动 16 / 轨道区）── -->
@@ -344,7 +344,7 @@
                   </Grid.RowDefinitions>
                   <ScrollBar Name="HScrollBar" Classes="music" Grid.Row="1" Grid.Column="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="0,2,0,2" Orientation="Horizontal" AllowAutoHide="False" DataContext="{Binding TracksViewModel}" Maximum="{Binding HScrollBarMax, Mode=OneWay}" Value="{Binding TickOffset}" ViewportSize="{Binding ViewportTicks}" LargeChange="{Binding ViewportTicks}" SmallChange="{Binding SmallChangeX}" PointerWheelChanged="HScrollPointerWheelChanged"/>
                   <Canvas Name="TimelineCanvas" ZIndex="2" Grid.Row="0" Grid.Column="0" Background="Transparent" ClipToBounds="True" PointerWheelChanged="TimelinePointerWheelChanged" PointerPressed="TimelinePointerPressed" PointerMoved="TimelinePointerMoved" PointerReleased="TimelinePointerReleased" DoubleTapped="TimelineDoubleTapped">
-                    <Path Name="PlayPos" Canvas.Left="{Binding TracksViewModel.PlayPosX}" Canvas.Top="0" ZIndex="100" IsHitTestVisible="False" Fill="{DynamicResource md3.primary}" Data="M -6 0 L 6 0 L 6 5 L 0 11 L -6 5 Z"/>
+                    <Path Name="PlayPos" Canvas.Left="{Binding TracksViewModel.PlayPosX}" Canvas.Top="0" ZIndex="100" IsHitTestVisible="False" Fill="{DynamicResource Next.StudioAction}" Data="M -6 0 L 6 0 L 6 5 L 0 11 L -6 5 Z"/>
                     <Canvas.ContextMenu>
                       <ContextMenu Name="TimelineContextMenu" ItemsSource="{Binding TimelineContextMenuItems}">
                         <ContextMenu.Styles>
@@ -361,10 +361,10 @@
                   <c:TrackBackground IsArrangement="True" Grid.Row="2" Grid.Column="0" Margin="0" IsHitTestVisible="False" Foreground="{DynamicResource Next.GridAlt}" Background="{DynamicResource Next.StudioCanvas}" DataContext="{Binding TracksViewModel}" Bounds="{Binding Bounds, Mode=OneWayToSource}" TrackHeight="{Binding TrackHeight}" TrackOffset="{Binding TrackOffset}"/>
                   <c:TickBackground IsArrangement="True" Grid.Row="0" Grid.RowSpan="3" Grid.Column="0" Margin="0" IsHitTestVisible="False" Foreground="{DynamicResource Next.GridMajor}" Background="{DynamicResource Next.GridMinor}" Resolution="{Binding PlaybackViewModel.Resolution}" TickWidth="{Binding TracksViewModel.TickWidth}" TickOffset="{Binding TracksViewModel.TickOffset}" SnapDiv="{Binding TracksViewModel.SnapDiv}" SnapTicks="{Binding TracksViewModel.SnapTicks}" ShowBar="True"/>
                   <c:PartsCanvas x:Name="partsCanvas" Grid.Row="2" Grid.Column="0" ClipToBounds="True" Background="Transparent" DataContext="{Binding TracksViewModel}" TickWidth="{Binding TickWidth}" TrackHeight="{Binding TrackHeight}" TickOffset="{Binding TickOffset}" TrackOffset="{Binding TrackOffset}" PianoRollOpenPart="{Binding PianoRollOpenPart}" PianoRollViewTickOffset="{Binding PianoRollViewTickOffset}" PianoRollViewViewportTicks="{Binding PianoRollViewViewportTicks}" Items="{Binding Parts}" PointerPressed="PartsCanvasPointerPressed" PointerMoved="PartsCanvasPointerMoved" PointerReleased="PartsCanvasPointerReleased" PointerCaptureLost="PartsCanvasCaptureLost" DoubleTapped="PartsCanvasDoubleTapped" PointerWheelChanged="MainPagePointerWheelChanged">
-                    <Rectangle Name="PlayPosHighlight" Width="{Binding PlayPosHighlightWidth, Mode=OneWay}" Height="{Binding $parent.Bounds.Height, Mode=OneWay}" Canvas.Left="{Binding PlayPosHighlightX, Mode=OneWay}" Canvas.Top="0" Fill="{DynamicResource md3.primary}" Opacity="0.10" IsVisible="{Binding $parent[Window].DataContext.PlaybackViewModel.ShowPlayPosHighlight}" IsHitTestVisible="False"/>
-                    <Rectangle Name="PlayPosLine" Canvas.Left="{Binding PlayPosX}" Canvas.Top="0" Width="1" Height="{Binding $parent.Bounds.Height, Mode=OneWay}" ZIndex="99" IsHitTestVisible="False" IsVisible="{Binding $parent[Window].DataContext.PlaybackViewModel.IsPlaying}" Fill="{DynamicResource md3.primary}"/>
-                    <Rectangle Name="SelectionBox" StrokeThickness="1" Stroke="{DynamicResource md3.primary}" RadiusX="3" RadiusY="3" ZIndex="1000" IsHitTestVisible="False" IsVisible="False">
-                      <Rectangle.Fill><SolidColorBrush Color="{DynamicResource md3.color.primary}" Opacity="0.12"/></Rectangle.Fill>
+                    <Rectangle Name="PlayPosHighlight" Width="{Binding PlayPosHighlightWidth, Mode=OneWay}" Height="{Binding $parent.Bounds.Height, Mode=OneWay}" Canvas.Left="{Binding PlayPosHighlightX, Mode=OneWay}" Canvas.Top="0" Fill="{DynamicResource Next.StudioAction}" Opacity="0.10" IsVisible="{Binding $parent[Window].DataContext.PlaybackViewModel.ShowPlayPosHighlight}" IsHitTestVisible="False"/>
+                    <Rectangle Name="PlayPosLine" Canvas.Left="{Binding PlayPosX}" Canvas.Top="0" Width="1" Height="{Binding $parent.Bounds.Height, Mode=OneWay}" ZIndex="99" IsHitTestVisible="False" IsVisible="{Binding $parent[Window].DataContext.PlaybackViewModel.IsPlaying}" Fill="{DynamicResource Next.StudioAction}"/>
+                    <Rectangle Name="SelectionBox" StrokeThickness="1" Stroke="{DynamicResource Next.StudioAction}" RadiusX="3" RadiusY="3" ZIndex="1000" IsHitTestVisible="False" IsVisible="False">
+                      <Rectangle.Fill><SolidColorBrush Color="{Binding #SelectionBox.Stroke.Color}" Opacity="0.12"/></Rectangle.Fill>
                     </Rectangle>
                     <c:PartsCanvas.ContextMenu>
                       <ContextMenu Name="PartsContextMenu" Opening="PartsContextMenuOpening" Closing="PartsContextMenuClosing">
@@ -383,7 +383,7 @@
                   </c:PartsCanvas>
                   <Border Grid.Row="0" Grid.RowSpan="3" Grid.Column="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent" ClipToBounds="True" IsHitTestVisible="False">
                     <Border HorizontalAlignment="Center" VerticalAlignment="Center" Padding="10,5" IsVisible="{Binding TracksViewModel.PlayPosWaitingRendering}" Background="{DynamicResource BackgroundBrushSemi}">
-                      <TextBlock Text="{DynamicResource progress.waitingrendering}" FontSize="{DynamicResource Md3TypeTitleMedium}"/>
+                      <TextBlock Text="{DynamicResource progress.waitingrendering}" FontSize="{DynamicResource Next.HeadingSize}"/>
                     </Border>
                   </Border>
                 </Grid>
@@ -455,9 +455,6 @@
                                                    VerticalAlignment="Center" IsVisible="{Binding ShowAvatarFallback}"/>
                                       </Panel>
                                     </Border>
-                                    <Border IsVisible="{Binding IsUTV}" IsHitTestVisible="False" Background="{DynamicResource md3.primary}" HorizontalAlignment="Right" VerticalAlignment="Top" CornerRadius="4" Padding="3,1" Margin="0,0,-4,0">
-                    <TextBlock Text="UTV" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource md3.on-primary}"/>
-                  </Border>
                                     <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
                                       <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Next.StudioText}"
                                                  Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
@@ -502,14 +499,14 @@
                                     <Border Grid.Column="0" Width="26" Height="26" CornerRadius="5" Background="{DynamicResource Next.StudioTab}" HorizontalAlignment="Left">
                                       <c:DawIcon Data="{StaticResource icon-music}" Width="13" Height="13" Fill="{DynamicResource Next.StudioMuted}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Border>
-                                    <TextBlock Grid.Column="2" FontSize="{DynamicResource Md3TypeBodySmall}" VerticalAlignment="Center" Foreground="{DynamicResource Next.StudioText}" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
-                                    <Border Grid.Column="3" Background="{DynamicResource Next.StudioKey}" CornerRadius="{DynamicResource Md3ShapeExtraSmall}" Padding="4,1" VerticalAlignment="Center">
-                                      <TextBlock FontSize="{DynamicResource Md3DawTypeReadout}" FontWeight="SemiBold" Foreground="{DynamicResource Next.StudioText}" Text="{Binding Format}"/>
+                                    <TextBlock Grid.Column="2" FontSize="{DynamicResource Next.CaptionSize}" VerticalAlignment="Center" Foreground="{DynamicResource Next.StudioText}" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                                    <Border Grid.Column="3" Background="{DynamicResource Next.StudioKey}" CornerRadius="{DynamicResource Next.SmallRadius}" Padding="4,1" VerticalAlignment="Center">
+                                      <TextBlock FontSize="{DynamicResource Next.ReadoutSize}" FontWeight="SemiBold" Foreground="{DynamicResource Next.StudioText}" Text="{Binding Format}"/>
                                     </Border>
                                     <Button Grid.Column="5" Classes="iconBtn" Width="26" Height="26" MinHeight="26" Margin="4,0,0,0" IsVisible="{Binding CanPreview}" Click="OnSamplePlay" AutomationProperties.Name="{DynamicResource sidebar.play}" ToolTip.Tip="{DynamicResource sidebar.play}">
                                       <Panel>
                                         <c:DawIcon Data="{StaticResource icon-play}" Width="11" Height="11" Fill="{Binding $parent[Button].Foreground}" IsVisible="{Binding !IsPreviewing}"/>
-                                        <c:DawIcon Data="{StaticResource icon-stop}" Width="11" Height="11" Fill="{DynamicResource md3.primary}" IsVisible="{Binding IsPreviewing}"/>
+                                        <c:DawIcon Data="{StaticResource icon-stop}" Width="11" Height="11" Fill="{DynamicResource Next.StudioAction}" IsVisible="{Binding IsPreviewing}"/>
                                       </Panel>
                                     </Button>
                                   </Grid>
@@ -584,7 +581,7 @@
                           <!-- 搜索框 36 胶囊 + 重新扫描 -->
                           <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,2,0,6">
                             <Panel Grid.Column="0" Height="36">
-                              <TextBox x:Name="PluginSearchBox" Classes="studioSearch" Padding="30,0,10,0" FontSize="{DynamicResource Md3TypeLabelSmall}" VerticalContentAlignment="Center" Text="{Binding SearchText, Mode=TwoWay}" PlaceholderText="{DynamicResource sidebar.effects.search}"/>
+                              <TextBox x:Name="PluginSearchBox" Classes="studioSearch" Padding="30,0,10,0" FontSize="{DynamicResource Next.LabelSize}" VerticalContentAlignment="Center" Text="{Binding SearchText, Mode=TwoWay}" PlaceholderText="{DynamicResource sidebar.effects.search}"/>
                               <c:DawIcon Data="{StaticResource icon-search}" Width="13" Height="13" Fill="{DynamicResource Next.StudioMuted}" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="11,0,0,0"/>
                             </Panel>
                             <Button Grid.Column="1" Classes="iconBtn" Width="36" Height="36" MinHeight="36" Margin="6,0,0,0" Click="OnRescanVstFromLibrary" AutomationProperties.Name="{DynamicResource prefs.vst.rescan}" ToolTip.Tip="{DynamicResource prefs.vst.rescan}">
@@ -593,7 +590,7 @@
                           </Grid>
                           <!-- 插件数量、后台进度与设置入口 -->
                           <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,0,0,4">
-                            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="{DynamicResource Md3Spacing1}" IsVisible="{Binding ShowCount}">
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="{DynamicResource Next.SmallGap}" IsVisible="{Binding ShowCount}">
                               <TextBlock Classes="sideHeading" Text="{Binding PluginCount}"/>
                               <TextBlock Classes="sideHeading" Text="{DynamicResource sidebar.effects.countlabel}"/>
                             </StackPanel>
@@ -617,11 +614,11 @@
                                   <Border Classes="sideItem" Height="46" ToolTip.Tip="{Binding Path}" PointerPressed="OnPluginPointerPressed" PointerMoved="OnPluginPointerMoved">
                                     <Grid ColumnDefinitions="*,Auto">
                                       <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Name}" FontSize="{DynamicResource Md3TypeBodySmall}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Next.StudioText}"/>
-                                        <TextBlock Text="{Binding Vendor}" FontSize="{DynamicResource Md3TypeLabelTiny}" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasVendor}" Foreground="{DynamicResource Next.StudioMuted}"/>
+                                        <TextBlock Text="{Binding Name}" FontSize="{DynamicResource Next.CaptionSize}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Next.StudioText}"/>
+                                        <TextBlock Text="{Binding Vendor}" FontSize="{DynamicResource Next.ReadoutSize}" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" IsVisible="{Binding HasVendor}" Foreground="{DynamicResource Next.StudioMuted}"/>
                                       </StackPanel>
                                       <Border Grid.Column="1" CornerRadius="5" Padding="6,2" Margin="6,0,0,0" VerticalAlignment="Center" Background="{DynamicResource Next.StudioTab}">
-                                        <TextBlock Text="{Binding Badge}" FontSize="{DynamicResource Md3DawTypeReadout}" FontWeight="SemiBold" Foreground="{DynamicResource Next.StudioMuted}"/>
+                                        <TextBlock Text="{Binding Badge}" FontSize="{DynamicResource Next.ReadoutSize}" FontWeight="SemiBold" Foreground="{DynamicResource Next.StudioMuted}"/>
                                       </Border>
                                     </Grid>
                                   </Border>
@@ -632,10 +629,10 @@
                             <Grid IsVisible="{Binding ShowNoPlugins}">
                               <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                 <Border Classes="libraryEmpty">
-                                  <StackPanel Spacing="{DynamicResource Md3Spacing2}">
+                                  <StackPanel Spacing="{DynamicResource Next.Gap}">
                                     <c:DawIcon Data="{StaticResource icon-sliders}" Width="14" Height="14" Fill="{DynamicResource Next.StudioMuted}" HorizontalAlignment="Left" Margin="0,0,0,8"/>
                                     <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioText}" Text="{DynamicResource sidebar.effects.empty}" FontWeight="SemiBold"/>
-                                    <Button Height="28" MinHeight="28" FontSize="{DynamicResource Md3TypeLabelSmall}" Padding="10,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="{DynamicResource sidebar.effects.addstandard}" Click="OnAddStandardVstPathsFromLibrary"/>
+                                    <Button Height="28" MinHeight="28" FontSize="{DynamicResource Next.LabelSize}" Padding="10,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="{DynamicResource sidebar.effects.addstandard}" Click="OnAddStandardVstPathsFromLibrary"/>
                                   </StackPanel>
                                 </Border>
                               </ScrollViewer>
@@ -660,17 +657,17 @@
               </Border>
               <!-- ── 视图 2/3：钢琴卷帘（铺满工作区行；进入仍是双击片段 A5，返回走顶栏胶囊「工作台」）──
              宿主 Border 只负责「不透明底 + 可见性」。 -->
-              <Border Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="5" ZIndex="10" Background="{DynamicResource md3.surface}" IsVisible="{Binding ViewSwitcher.ShowPianoRoll}">
+              <Border Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="5" ZIndex="10" Background="{DynamicResource Next.StudioBase}" IsVisible="{Binding ViewSwitcher.ShowPianoRoll}">
                 <ContentControl x:Name="PianoRollContainer"/>
               </Border>
               <!-- ── 视图 3/3：混音台（不再停靠在编排区下方；Ctrl+M / 胶囊进入）──
              overlay 只铺前 4 列：最后 1 列留给素材库列，让「素材库 → 效果器 → 拖入链面板」可达（B3/B6）。 -->
-              <Border Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="4" ZIndex="10" Background="{DynamicResource md3.surface}" IsVisible="{Binding ViewSwitcher.ShowMixer}">
+              <Border Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="4" ZIndex="10" Background="{DynamicResource Next.StudioBase}" IsVisible="{Binding ViewSwitcher.ShowMixer}">
                 <ContentControl x:Name="MixerContainer"/>
               </Border>
               <!-- ── 折叠处「快捷展开」边缘标签（W34 / 设计稿 §8）：**overlay**。
              ⚠ **必须声明在 MainLayout 的最后**：z 序 = 声明顺序，而中央区/混音台覆盖层都是不透明的
-             （`Background=md3.surface`）—— 之前把这段放在中央区**之前**，标签被整块盖住：真机上
+             （`Background=Next.StudioBase`）—— 之前把这段放在中央区**之前**，标签被整块盖住：真机上
              既看不见、`InputHitTest` 也命不中（W44 验收 FAIL 的根因）。这里再加 `ZIndex` 双保险。
              标签 14×48 圆角 8，悬停/聚焦展开 92×48 显名；左列标签贴左、右列贴右（与面板头 chevron 镜像）。
              无背景 Panel ⇒ 自身不吃点击，只有标签可命中；不参与面板列测量 ⇒ 零布局占用。 ── -->
@@ -679,12 +676,12 @@
                 <c:PanelRevealTab x:Name="LibraryRevealTab" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8" IsVisible="{Binding ShowLibraryRevealTab}" AnchorRight="True" GlyphData="{StaticResource icon-folder-open}" PanelLabel="{DynamicResource panel.toggle.library}" Hint="{DynamicResource panel.expand.library}" HintSuffix="{DynamicResource panel.expand.hint}" ExpandRequested="OnRevealLibraryPanel"/>
               </Panel>
             </Grid>
-            <GridSplitter Name="ContextToolSplitter" Grid.Row="1" Height="6" HorizontalAlignment="Stretch" IsVisible="False" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" Background="{DynamicResource md3.outline-variant}"/>
-            <Border Name="ContextToolPanel" Grid.Row="2" IsVisible="False" Background="{DynamicResource md3.surface-container-low}">
+            <GridSplitter Name="ContextToolSplitter" Grid.Row="1" Height="6" HorizontalAlignment="Stretch" IsVisible="False" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" Background="{DynamicResource Next.Line}"/>
+            <Border Name="ContextToolPanel" Grid.Row="2" IsVisible="False" Background="{DynamicResource Next.StudioPanel}">
               <Grid RowDefinitions="40,*">
-                <Border BorderBrush="{DynamicResource md3.outline-variant}" BorderThickness="0,0,0,1" Padding="16,0">
+                <Border BorderBrush="{DynamicResource Next.Line}" BorderThickness="0,0,0,1" Padding="16,0">
                   <Grid ColumnDefinitions="*,Auto,Auto">
-                    <TextBlock Name="ContextToolTitle" FontSize="{DynamicResource Md3TypeBodyMedium}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    <TextBlock Name="ContextToolTitle" FontSize="{DynamicResource Next.BodySize}" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     <Button Name="CollapseContextButton" Grid.Column="1" Classes="toolAction" Theme="{StaticResource DawButtonTheme}" Height="32" Margin="0,0,8,0" Padding="12,0" Click="OnToggleContextTool">
                       <StackPanel Orientation="Horizontal" Spacing="6">
                         <c:DawIcon Name="ContextCollapseIcon" Data="{StaticResource icon-chevron-down}" Width="14" Height="14" Fill="{Binding $parent[Button].Foreground}"/>
@@ -703,15 +700,15 @@
           <!-- ══════════ 状态条 32：左侧引擎/进度 · 右侧版本 ══════════ -->
           <Border x:Name="ShellStatusRow" Grid.Row="2" Background="{DynamicResource Next.StudioBase}" BorderThickness="0">
             <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="16,0">
-              <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="{DynamicResource Md3Spacing2}" VerticalAlignment="Center">
-                <Border Width="7" Height="7" CornerRadius="{DynamicResource Md3ShapeFull}" VerticalAlignment="Center" Background="{DynamicResource md3.primary}"/>
-                <TextBlock VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource md3.on-surface-variant}" MaxWidth="400" TextTrimming="CharacterEllipsis" Text="{Binding ProgressText}"/>
+              <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="{DynamicResource Next.Gap}" VerticalAlignment="Center">
+                <Border Width="7" Height="7" CornerRadius="4" VerticalAlignment="Center" Background="{DynamicResource Next.StudioAction}"/>
+                <TextBlock VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource Next.StudioMuted}" MaxWidth="400" TextTrimming="CharacterEllipsis" Text="{Binding ProgressText}"/>
               </StackPanel>
               <ProgressBar Grid.Column="1" Height="4" VerticalAlignment="Center" Margin="16,0" Minimum="0" Maximum="100" Value="{Binding Progress}" Background="Transparent"/>
               <Button Name="DeliveryStatusButton" Grid.Column="2" Classes="toolAction" IsVisible="False" Height="28" MinHeight="28" Margin="8,0" Click="OnReturnToDelivery">
-                <TextBlock Name="DeliveryStatusText" FontSize="{DynamicResource Md3TypeLabelSmall}" MaxWidth="220" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Name="DeliveryStatusText" FontSize="{DynamicResource Next.LabelSize}" MaxWidth="220" TextTrimming="CharacterEllipsis"/>
               </Button>
-              <TextBlock Grid.Column="3" VerticalAlignment="Center" FontSize="{DynamicResource Md3TypeLabelTiny}" Foreground="{DynamicResource md3.on-surface-variant}" Text="{Binding AppVersion}"/>
+              <TextBlock Grid.Column="3" VerticalAlignment="Center" FontSize="{DynamicResource Next.ReadoutSize}" Foreground="{DynamicResource Next.StudioMuted}" Text="{Binding AppVersion}"/>
             </Grid>
           </Border>
           <ContentControl Name="StudioHomeHost" Grid.Row="1" Grid.RowSpan="2" IsVisible="False" Focusable="True"
@@ -724,13 +721,13 @@
       <views:WorkspaceDialogHost Name="ToolDialogHost" ZIndex="1200"/>
       <!-- Overlay layer: in-window modal dialog host -->
       <Grid Name="OverlayLayer" IsVisible="False" ZIndex="1000" Background="Transparent">
-        <Border Name="OverlayBackdrop" Background="{DynamicResource Md3DialogScrim}"/>
-        <Border Name="OverlayCard" HorizontalAlignment="Center" VerticalAlignment="Center" MinWidth="340" ClipToBounds="True" Background="{DynamicResource md3.surface-container-high}" BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}" BorderThickness="0" CornerRadius="{x:Static controls:WindowEx.WorkspaceRadius}" BoxShadow="{DynamicResource Md3ElevationLevel3}">
+        <Border Name="OverlayBackdrop" Background="{DynamicResource Next.DialogScrim}"/>
+        <Border Name="OverlayCard" HorizontalAlignment="Center" VerticalAlignment="Center" MinWidth="340" ClipToBounds="True" Background="{DynamicResource Next.StudioPanel}" BorderBrush="{DynamicResource Next.Line}" BorderThickness="0" CornerRadius="{x:Static controls:WindowEx.WorkspaceRadius}" BoxShadow="{DynamicResource Next.DialogShadow}">
           <Grid RowDefinitions="Auto,*">
             <!-- Optional dialog header (e.g. Preferences) -->
             <Border Name="OverlayHeader" Grid.Row="0" IsVisible="False" Padding="16,10" CornerRadius="11.5,11.5,0,0">
               <Grid ColumnDefinitions="*,Auto">
-                <TextBlock Name="OverlayHeaderTitle" Grid.Column="0" VerticalAlignment="Center" FontSize="{DynamicResource Md3TypeBodyLarge}" FontWeight="SemiBold"/>
+                <TextBlock Name="OverlayHeaderTitle" Grid.Column="0" VerticalAlignment="Center" FontSize="{DynamicResource Next.HeadingSize}" FontWeight="SemiBold"/>
                 <Button Name="OverlayHeaderClose" Grid.Column="1" Classes="dialogClose" Click="OnOverlayCloseClicked" Margin="8,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="{DynamicResource button.cancel}">
                   <c:DawIcon Data="{StaticResource icon-x}" Width="14" Height="14" Fill="{Binding $parent[Button].Foreground}"/>
                 </Button>

@@ -60,15 +60,17 @@ public class Md3DesignSystemTests {
                 var button = new Button { Content = new StackPanel { Children = { label } }, Classes = { "toolAction", "primary" } };
                 var tool = new WorkspaceToolView { Title = "Tool", Content = button };
                 var host = new WorkspaceDialogHost();
-                var window = new WindowEx { Width = 600, Height = 400, Content = host };
+                var window = new WindowEx { Width = 600, Height = 400, Content = host,
+                    RequestedThemeVariant = dark ? Avalonia.Styling.ThemeVariant.Dark : Avalonia.Styling.ThemeVariant.Light };
+                Color BrushColor(string key) => Assert.IsAssignableFrom<ISolidColorBrush>(host.FindResource(host.ActualThemeVariant, key)).Color;
                 window.Show(); host.Push(tool); Dispatcher.UIThread.RunJobs();
                 try {
-                    Assert.Equal(ColorPool.Current.Color(Md3Role.OnPrimary), Assert.IsAssignableFrom<ISolidColorBrush>(label.Foreground).Color);
-                    Assert.Equal(ColorPool.Current.Color(Md3Role.Primary), Assert.IsAssignableFrom<ISolidColorBrush>(button.Background).Color);
-                    Assert.Equal(40, button.Bounds.Height);
-                    var card = host.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("md3-pop"));
+                    Assert.Equal(BrushColor("Next.OnPrimary"), Assert.IsAssignableFrom<ISolidColorBrush>(label.Foreground).Color);
+                    Assert.Equal(BrushColor("Next.StudioAction"), Assert.IsAssignableFrom<ISolidColorBrush>(button.Background).Color);
+                    Assert.Equal(34, button.Bounds.Height);
+                    var card = host.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "DialogCard");
                     Assert.Equal(new CornerRadius(12), card.CornerRadius);
-                    Assert.Equal(ColorPool.Current.Color(Md3Role.SurfaceContainer), Assert.IsAssignableFrom<ISolidColorBrush>(card.Background).Color);
+                    Assert.Equal(BrushColor("Next.StudioPanel"), Assert.IsAssignableFrom<ISolidColorBrush>(card.Background).Color);
                     Assert.False(card.BoxShadow.Count == 0);
                 } finally { host.Shutdown(); window.Close(); }
             }

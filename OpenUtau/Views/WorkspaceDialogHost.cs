@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using OpenUtau.Core.Util;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -53,16 +52,15 @@ public sealed class WorkspaceDialogHost : UserControl {
             Source = new Uri("avares://OpenUtau/Styles/ToolWorkspace.axaml"),
         });
         IsVisible = false;
-        backdrop.Classes.Add("md3-fade");
-        card.Classes.Add("md3-pop");
-        card[!Border.BackgroundProperty] = new DynamicResourceExtension("md3.surface-container");
+        card.Name = "DialogCard";
+        card[!Border.BackgroundProperty] = new DynamicResourceExtension("Next.StudioPanel");
         card.CornerRadius = WindowEx.WorkspaceRadius;
-        card[!Border.BoxShadowProperty] = new DynamicResourceExtension("Md3ElevationLevel3");
-        backdrop[!Border.BackgroundProperty] = new DynamicResourceExtension("Md3DialogScrim");
-        title[!TextBlock.FontSizeProperty] = new DynamicResourceExtension("Md3TypeTitleMedium");
+        card[!Border.BoxShadowProperty] = new DynamicResourceExtension("Next.DialogShadow");
+        backdrop[!Border.BackgroundProperty] = new DynamicResourceExtension("Next.DialogScrim");
+        title[!TextBlock.FontSizeProperty] = new DynamicResourceExtension("Next.HeadingSize");
         var icon = new DawIcon { Width = 14, Height = 14 };
         icon[!DawIcon.DataProperty] = new DynamicResourceExtension("icon-x");
-        icon[!DawIcon.FillProperty] = new DynamicResourceExtension("md3.on-surface-variant");
+        icon[!DawIcon.FillProperty] = new DynamicResourceExtension("Next.StudioMuted");
         close.Content = icon;
         close.Classes.Add("dialogClose");
         close[!AutomationProperties.NameProperty] = new DynamicResourceExtension("button.cancel");
@@ -105,15 +103,10 @@ public sealed class WorkspaceDialogHost : UserControl {
     }
     void Refresh(IInputElement? focus) {
         int version = ++generation;
-        Classes.Set("no-motion", Preferences.Default.ReduceMotion);
         if (!HasDialogs) {
             card.IsEnabled = false;
             returnFocus = focus;
-            card.Classes.Set("shown", false);
-            backdrop.Classes.Set("shown", false);
-            UpdatePresentation();
-            if (shuttingDown || Preferences.Default.ReduceMotion) CompleteDismiss(version);
-            else DispatcherTimer.RunOnce(() => CompleteDismiss(version), OpenUtau.Theming.Md3Motion.EffectsDefault);
+            CompleteDismiss(version);
             return;
         }
         returnFocus = null;
@@ -132,8 +125,6 @@ public sealed class WorkspaceDialogHost : UserControl {
         body.Content = new ScrollViewer { Content = tool, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
         Dispatcher.UIThread.Post(() => {
             if (version != generation || tool.IsClosed || !HasDialogs || stack[^1].Tool != tool) return;
-            card.Classes.Set("shown", true);
-            backdrop.Classes.Set("shown", true);
             if (focus is InputElement input && input.IsEffectivelyEnabled && TopLevel.GetTopLevel(input) != null) input.Focus();
             else (tool.GetVisualDescendants().OfType<InputElement>().FirstOrDefault(c => c.Focusable && c.IsEffectivelyEnabled && c.IsVisible) ?? tool).Focus();
         });
@@ -145,7 +136,7 @@ public sealed class WorkspaceDialogHost : UserControl {
         UpdatePresentation();
         var focus = returnFocus;
         returnFocus = null;
-        if (shuttingDown || TopLevel.GetTopLevel(this) is not Window { IsVisible: true }) return;
+        if (version != generation || HasDialogs || shuttingDown || TopLevel.GetTopLevel(this) is not Window { IsVisible: true }) return;
         if (focus is InputElement input && input.IsEffectivelyEnabled && TopLevel.GetTopLevel(input) != null) input.Focus();
         else (TopLevel.GetTopLevel(this) as Window)?.Focus();
     }

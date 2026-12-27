@@ -32,7 +32,7 @@ public sealed class WorkspaceDialogPresentationTests : IDisposable {
             Dispatcher.UIThread.RunJobs();
             Assert.Same(host, dialog.WindowHost);
             Assert.False(host.Surface.IsEnabled);
-            var card = host.Dialogs.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("md3-pop"));
+            var card = host.Dialogs.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "DialogCard");
             Assert.Equal(WindowEx.WorkspaceRadius, card.CornerRadius);
             dialog.GetVisualDescendants().OfType<Button>().Single(b => b.Classes.Contains(role))
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -56,7 +56,7 @@ public sealed class WorkspaceDialogPresentationTests : IDisposable {
         public void PresentTool(WorkspaceToolView tool) => Dialogs.Push(tool);
     }
     [AvaloniaFact]
-    public async Task DismissalKeepsBlurAndInputBlockedUntilTheCardHasFinishedLeaving() {
+    public async Task ClosingLastDialogImmediatelyRestoresInputAndFocusWithoutALegacyDelay() {
         Preferences.Default.ReduceMotion = false;
         var host = new Host(); host.Show(); Dispatcher.UIThread.RunJobs(); host.Input.Focus();
         try {
@@ -66,9 +66,7 @@ public sealed class WorkspaceDialogPresentationTests : IDisposable {
             Assert.False(host.Surface.IsEnabled);
             tool.Close(); await result;
             Assert.False(host.Dialogs.HasDialogs);
-            Assert.True(host.Dialogs.IsBlocking);
-            Assert.False(host.Surface.IsEnabled);
-            await Task.Delay(250); Dispatcher.UIThread.RunJobs();
+            Assert.False(host.Dialogs.IsBlocking);
             Assert.False(host.Dialogs.IsVisible);
             Assert.True(host.Surface.IsEnabled);
             Assert.Null(host.Surface.Effect);
@@ -113,7 +111,7 @@ public sealed class WorkspaceDialogPresentationTests : IDisposable {
             var tool = new TypeInDialog { Title = "BPM" };
             tool.Show(host); Dispatcher.UIThread.RunJobs(); host.UpdateLayout();
             Assert.True(tool.Background == null || tool.Background is ISolidColorBrush { Color.A: 0 });
-            var card = host.Dialogs.GetVisualDescendants().OfType<Border>().Single(b => b.Classes.Contains("md3-pop"));
+            var card = host.Dialogs.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "DialogCard");
             var position = tool.TranslatePoint(default, card)!.Value;
             Assert.True(position.X >= card.Padding.Left);
             Assert.True(position.Y >= card.Padding.Top);

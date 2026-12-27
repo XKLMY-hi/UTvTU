@@ -1,255 +1,114 @@
-<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-
-  <!-- Original UTvTU shapes; short buttons still neutralize global density setters. -->
-  <Style Selector="Button.topBtn,Button.tpBtn,ToggleButton.tpBtn,Button.tpPlay,Button.brandBtn,Button.viewTab,Button.libTab,Button.panelToggle,Button.iconBtn">
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="clr-namespace:OpenUtau.App.Controls">
+  <Style Selector="Border.shellRow">
+    <Setter Property="Background" Value="{DynamicResource Next.StudioBase}"/>
+    <Setter Property="BorderThickness" Value="0"/>
+  </Style>
+  <!-- One geometry per button type. Responsive header rules only change content or spacing. -->
+  <Style Selector="Button.topBtn,Button.tpBtn,ToggleButton.tpBtn,Button.tpPlay,Button.viewTab,Button.libTab,Button.panelToggle,Button.iconBtn">
     <Setter Property="Theme" Value="{StaticResource DawButtonTheme}"/>
-  </Style>
-  <Style Selector="Button.viewTab,Button.libTab">
-    <Setter Property="Theme" Value="{StaticResource DawTextButtonTheme}"/>
-    <Setter Property="HorizontalContentAlignment" Value="Center"/>
-    <Setter Property="VerticalContentAlignment" Value="Center"/>
-  </Style>
-  <Style Selector="Button.topBtn">
-    <Setter Property="Foreground" Value="{DynamicResource md3.on-surface}"/>
     <Setter Property="Margin" Value="0"/>
     <Setter Property="MinWidth" Value="0"/>
-    <Setter Property="MinHeight" Value="36"/>
-    <Setter Property="Width" Value="36"/>
-    <Setter Property="Height" Value="36"/>
     <Setter Property="Padding" Value="0"/>
-    <Setter Property="Background" Value="Transparent"/>
     <Setter Property="BorderThickness" Value="0"/>
-    <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeFull}"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
+    <Setter Property="CornerRadius" Value="{DynamicResource Next.ControlRadius}"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="Focusable" Value="True"/>
     <Setter Property="HorizontalContentAlignment" Value="Center"/>
     <Setter Property="VerticalContentAlignment" Value="Center"/>
     <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style Selector="Border.shellRow">
+    <Setter Property="Background" Value="{DynamicResource Next.StudioBase}"/>
+    <Setter Property="BorderThickness" Value="0"/>
+  </Style>
+  <Style Selector="Button.panelToggle,Button.iconBtn">
+    <Setter Property="Width" Value="24"/>
+    <Setter Property="Height" Value="24"/>
+    <Setter Property="MinHeight" Value="24"/>
   </Style>
   <Style Selector="Button.tpBtn">
-    <Setter Property="Margin" Value="0"/>
-    <Setter Property="MinWidth" Value="0"/>
-    <Setter Property="MinHeight" Value="36"/>
-    <Setter Property="Width" Value="36"/>
+    <Setter Property="Width" Value="38"/>
     <Setter Property="Height" Value="36"/>
-    <Setter Property="Padding" Value="0"/>
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="BorderThickness" Value="0"/>
-    <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeFull}"/>
-    <Setter Property="Cursor" Value="Hand"/>
-    <Setter Property="Focusable" Value="True"/>
-    <Setter Property="HorizontalContentAlignment" Value="Center"/>
-    <Setter Property="VerticalContentAlignment" Value="Center"/>
-    <Setter Property="VerticalAlignment" Value="Center"/>
-  </Style>
-  <Style Selector="ToggleButton.tpBtn">
-    <Setter Property="Margin" Value="0"/>
-    <Setter Property="MinWidth" Value="0"/>
     <Setter Property="MinHeight" Value="36"/>
-    <Setter Property="Width" Value="36"/>
+    <Setter Property="Background" Value="{DynamicResource Next.StudioKey}"/>
+  </Style>
+  <Style Selector="ToggleButton.tpBtn:not(.metronome)">
+    <Setter Property="Width" Value="38"/>
     <Setter Property="Height" Value="36"/>
-    <Setter Property="Padding" Value="0"/>
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="BorderThickness" Value="0"/>
-    <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeFull}"/>
-    <Setter Property="Cursor" Value="Hand"/>
-    <Setter Property="Focusable" Value="True"/>
-    <Setter Property="HorizontalContentAlignment" Value="Center"/>
-    <Setter Property="VerticalContentAlignment" Value="Center"/>
-    <Setter Property="VerticalAlignment" Value="Center"/>
-  </Style>
-  <Style Selector="Button.panelToggle">
-    <Setter Property="Margin" Value="0"/>
-    <Setter Property="MinWidth" Value="0"/>
-    <Setter Property="MinHeight" Value="24"/>
-    <Setter Property="Width" Value="24"/>
-    <Setter Property="Height" Value="24"/>
-    <Setter Property="Padding" Value="0"/>
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="BorderThickness" Value="0"/>
-    <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeExtraSmall}"/>
-    <Setter Property="Cursor" Value="Hand"/>
-    <Setter Property="Focusable" Value="True"/>
-    <Setter Property="HorizontalContentAlignment" Value="Center"/>
-    <Setter Property="VerticalContentAlignment" Value="Center"/>
-    <Setter Property="VerticalAlignment" Value="Center"/>
-  </Style>
-  <Style Selector="Button.iconBtn">
-    <Setter Property="Margin" Value="0"/>
-    <Setter Property="MinWidth" Value="0"/>
-    <Setter Property="MinHeight" Value="24"/>
-    <Setter Property="Width" Value="24"/>
-    <Setter Property="Height" Value="24"/>
-    <Setter Property="Padding" Value="0"/>
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="BorderThickness" Value="0"/>
-    <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeExtraSmall}"/>
-    <Setter Property="Cursor" Value="Hand"/>
-    <Setter Property="Focusable" Value="True"/>
-    <Setter Property="HorizontalContentAlignment" Value="Center"/>
-    <Setter Property="VerticalContentAlignment" Value="Center"/>
-    <Setter Property="VerticalAlignment" Value="Center"/>
-  </Style>
-  <Style Selector="ToggleButton.tpBtn:checked">
-    <Setter Property="Foreground" Value="{DynamicResource md3.on-secondary-container}"/>
-    <Setter Property="Background" Value="{DynamicResource md3.secondary-container}"/>
+    <Setter Property="MinHeight" Value="36"/>
+    <Setter Property="Background" Value="{DynamicResource Next.StudioKey}"/>
   </Style>
   <Style Selector="Button.tpPlay">
-    <Setter Property="Foreground" Value="{DynamicResource md3.on-primary}"/>
-    <Setter Property="Margin" Value="0"/>
-    <Setter Property="MinWidth" Value="0"/>
+    <Setter Property="Width" Value="42"/>
+    <Setter Property="Height" Value="36"/>
     <Setter Property="MinHeight" Value="36"/>
-    <Setter Property="Width" Value="36"/>
-    <Setter Property="Height" Value="36"/>
-    <Setter Property="Padding" Value="0"/>
-    <Setter Property="Background" Value="{DynamicResource md3.primary}"/>
-    <Setter Property="BorderThickness" Value="0"/>
-    <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeFull}"/>
-    <Setter Property="Cursor" Value="Hand"/>
-    <Setter Property="Focusable" Value="True"/>
-    <Setter Property="HorizontalContentAlignment" Value="Center"/>
-    <Setter Property="VerticalContentAlignment" Value="Center"/>
-    <Setter Property="VerticalAlignment" Value="Center"/>
+    <Setter Property="Background" Value="{DynamicResource Next.StudioAction}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Next.OnPrimary}"/>
   </Style>
-  <Style Selector="Button.brandBtn">
-    <Setter Property="Margin" Value="0"/>
-    <Setter Property="MinHeight" Value="36"/>
-    <Setter Property="Height" Value="36"/>
-    <Setter Property="Padding" Value="4,0"/>
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="BorderThickness" Value="0"/>
-    <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeSmall}"/>
-    <Setter Property="Focusable" Value="True"/>
-    <Setter Property="VerticalAlignment" Value="Center"/>
+  <Style Selector="Button.topBtn,ToggleButton.metronome">
+    <Setter Property="Width" Value="34"/>
+    <Setter Property="Height" Value="32"/>
+    <Setter Property="MinHeight" Value="32"/>
+    <Setter Property="Background" Value="{DynamicResource Next.StudioTool}"/>
   </Style>
-  <!-- Fixed transport hit/layout box, state-specific expressive silhouette. -->
-  <Style Selector="Button.tpPlay.expressivePlay">
-    <Setter Property="CornerRadius" Value="18"/>
-    <Setter Property="Transitions"><Transitions>
-      <CornerRadiusTransition Property="CornerRadius" Duration="{DynamicResource Md3MotionSpatialFast}"
-                              Easing="{StaticResource Md3SpatialFastEasing}"/>
-    </Transitions></Setter>
+  <Style Selector="Button.topBtn.shellPrimary">
+    <Setter Property="Width" Value="NaN"/>
+    <Setter Property="MinWidth" Value="86"/>
+    <Setter Property="Height" Value="34"/>
+    <Setter Property="Padding" Value="12,0"/>
   </Style>
-  <Style Selector="Button.tpPlay.expressivePlay:playing">
-    <Setter Property="CornerRadius" Value="12"/>
-    <Setter Property="Background" Value="{DynamicResource md3.tertiary-container}"/>
-    <Setter Property="Foreground" Value="{DynamicResource md3.on-tertiary-container}"/>
-  </Style>
-  <Style Selector="Button.tpPlay.expressivePlay:pressed"><Setter Property="CornerRadius" Value="10"/></Style>
-  <Style Selector="Button.tpPlay.expressivePlay:playing:pressed"><Setter Property="CornerRadius" Value="8"/></Style>
-  <Style Selector="Button.tpPlay.expressivePlay:reduced-motion"><Setter Property="Transitions" Value="{x:Null}"/></Style>
-  <Style Selector="Border.shellRow">
-    <Setter Property="Background" Value="{DynamicResource md3.surface-container}"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource md3.outline-variant}"/>
-    <Setter Property="BorderThickness" Value="0,0,0,1"/>
-  </Style>
-  <Style Selector="Border.transportPill">
-    <Setter Property="Height" Value="40"/>
-    <Setter Property="Padding" Value="10,0"/>
-    <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeFull}"/>
-    <Setter Property="Background" Value="{DynamicResource md3.surface-container-high}"/>
-    <Setter Property="VerticalAlignment" Value="Center"/>
-  </Style>
-  <Style Selector="Border.tpChip">
-    <Setter Property="Height" Value="40"/>
-    <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeSmall}"/>
-    <Setter Property="Background" Value="{DynamicResource md3.surface-container-high}"/>
-    <Setter Property="VerticalAlignment" Value="Center"/>
-  </Style>
-  <Style Selector="Border.tpReadout">
-    <Setter Property="Height" Value="40"/>
-    <Setter Property="MinWidth" Value="100"/>
-    <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeSmall}"/>
-    <Setter Property="Background" Value="{DynamicResource md3.surface-container-high}"/>
-    <Setter Property="VerticalAlignment" Value="Center"/>
-  </Style>
-  <Style Selector="Border.viewSwitch">
-    <Setter Property="Height" Value="36"/>
-    <Setter Property="Padding" Value="3"/>
-    <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeFull}"/>
-    <Setter Property="Background" Value="{DynamicResource md3.surface-container-high}"/>
-    <Setter Property="VerticalAlignment" Value="Center"/>
+  <Style Selector="Button.topBtn.shellPrimary,ToggleButton.tpBtn:checked">
+    <Setter Property="Background" Value="{DynamicResource Next.StudioAction}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Next.OnPrimary}"/>
   </Style>
   <Style Selector="Button.viewTab">
+    <Setter Property="Width" Value="118"/>
+    <Setter Property="Height" Value="34"/>
+    <Setter Property="MinHeight" Value="34"/>
     <Setter Property="Margin" Value="0"/>
-    <Setter Property="MinWidth" Value="0"/>
-    <Setter Property="MinHeight" Value="30"/>
-    <Setter Property="Height" Value="30"/>
-    <Setter Property="Padding" Value="12,0"/>
-    <Setter Property="FontSize" Value="{DynamicResource Md3TypeLabelSmall}"/>
-    <Setter Property="FontWeight" Value="SemiBold"/>
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="BorderBrush" Value="Transparent"/>
-    <Setter Property="BorderThickness" Value="0"/>
-    <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeFull}"/>
-    <Setter Property="Foreground" Value="{DynamicResource md3.on-surface-variant}"/>
-    <Setter Property="Focusable" Value="True"/>
-    <Setter Property="VerticalContentAlignment" Value="Center"/>
-  </Style>
-  <Style Selector="Button.viewTab.selected">
-    <Setter Property="Background" Value="{DynamicResource md3.secondary-container}"/>
-    <Setter Property="BorderBrush" Value="Transparent"/>
-    <Setter Property="Foreground" Value="{DynamicResource md3.on-secondary-container}"/>
-  </Style>
-  <Style Selector="Button.viewTab TextBlock">
-    <Setter Property="FontSize" Value="{DynamicResource Md3TypeLabelSmall}"/>
-    <Setter Property="Foreground" Value="{Binding $parent[Button].Foreground}"/>
+    <Setter Property="Padding" Value="2,0"/>
+    <Setter Property="FontSize" Value="{DynamicResource Next.CaptionSize}"/>
   </Style>
   <Style Selector="Button.libTab">
-    <Setter Property="Margin" Value="0"/>
-    <Setter Property="MinWidth" Value="0"/>
-    <Setter Property="MinHeight" Value="28"/>
-    <Setter Property="Height" Value="28"/>
-    <Setter Property="Padding" Value="3,0"/>
-    <Setter Property="FontSize" Value="{DynamicResource Md3TypeLabelTiny}"/>
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="BorderBrush" Value="Transparent"/>
-    <Setter Property="BorderThickness" Value="0"/>
-    <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeFull}"/>
     <Setter Property="HorizontalAlignment" Value="Stretch"/>
-    <Setter Property="Foreground" Value="{DynamicResource md3.on-surface-variant}"/>
-    <Setter Property="Focusable" Value="True"/>
+    <Setter Property="Height" Value="30"/>
+    <Setter Property="MinHeight" Value="30"/>
+    <Setter Property="Margin" Value="0"/>
+    <Setter Property="Padding" Value="2,0"/>
+    <Setter Property="FontSize" Value="{DynamicResource Next.LabelSize}"/>
     <Setter Property="ClipToBounds" Value="True"/>
-    <Setter Property="FontWeight" Value="SemiBold"/>
   </Style>
-  <Style Selector="Button.libTab.selected">
-    <Setter Property="BorderBrush" Value="Transparent"/>
-    <Setter Property="Foreground" Value="{DynamicResource md3.on-secondary-container}"/>
-    <Setter Property="Background" Value="{DynamicResource md3.secondary-container}"/>
+  <Style Selector="Button.viewTab.selected,Button.libTab.selected">
+    <Setter Property="Background" Value="{DynamicResource Next.StudioTab}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
+    <Setter Property="FontWeight" Value="Bold"/>
   </Style>
-  <Style Selector="Button.libTab TextBlock">
-    <Setter Property="FontSize" Value="{DynamicResource Md3TypeLabelTiny}"/>
-    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+  <Style Selector="Button.viewTab TextBlock,Button.libTab TextBlock">
+    <Setter Property="FontSize" Value="{Binding $parent[Button].FontSize}"/>
     <Setter Property="Foreground" Value="{Binding $parent[Button].Foreground}"/>
+    <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
   </Style>
   <Style Selector="Border.sideItem">
-    <Setter Property="Height" Value="44"/>
-    <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeSmall}"/>
-    <Setter Property="Padding" Value="8,0"/>
+    <Setter Property="Height" Value="43"/>
+    <Setter Property="Background" Value="{DynamicResource Next.StudioPanel}"/>
+    <Setter Property="CornerRadius" Value="{DynamicResource Next.ControlRadius}"/>
+    <Setter Property="Padding" Value="7,5"/>
     <Setter Property="Margin" Value="0,1"/>
     <Setter Property="Cursor" Value="Hand"/>
   </Style>
   <Style Selector="Border.sideItem:pointerover">
-    <Setter Property="Background" Value="{DynamicResource md3.surface-container-high}"/>
+    <Setter Property="Background" Value="{DynamicResource Next.StudioTool}"/>
   </Style>
-  <Style Selector="Border.sideItem.small">
-    <Setter Property="Height" Value="34"/>
-  </Style>
-  <Style Selector="Border.sideItem.singer">
-    <Setter Property="Height" Value="56"/>
+  <Style Selector="ListBoxItem:selected Border.sideItem,ListBoxItem:focus-visible Border.sideItem">
+    <Setter Property="Background" Value="{DynamicResource Next.LibrarySelected}"/>
   </Style>
   <Style Selector="TextBlock.sideHeading">
-    <Setter Property="FontSize" Value="{DynamicResource Md3TypeLabelSmall}"/>
-    <Setter Property="Foreground" Value="{DynamicResource md3.on-surface-variant}"/>
-    <Setter Property="Margin" Value="2,4,0,4"/>
-  </Style>
-  <Style Selector="Border.sideCard">
-    <Setter Property="Background" Value="{DynamicResource md3.surface-container}"/>
-    <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeMedium}"/>
-    <Setter Property="Padding" Value="10,8"/>
-    <Setter Property="Margin" Value="0,6,0,0"/>
-    <Setter Property="BorderBrush" Value="{DynamicResource md3.outline-variant}"/>
-    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="FontSize" Value="{DynamicResource Next.CaptionSize}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Next.StudioMuted}"/>
+    <Setter Property="Margin" Value="2,6,0,8"/>
   </Style>
   <Style Selector="FlyoutPresenter.singerPickerHost">
     <Setter Property="Padding" Value="0"/>

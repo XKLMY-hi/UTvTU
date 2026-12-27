@@ -238,7 +238,7 @@ namespace OpenUtau.Test.App {
                     Assert.Equal(expected, bounds.Height, 3);
                     if (button.Name == "ShellRenderButton") {
                         Assert.True(bounds.Width >= 82);
-                        Assert.Equal(new CornerRadius(8), button.CornerRadius);
+                        Assert.Equal(new CornerRadius(6), button.CornerRadius);
                         Assert.Equal(default(Thickness), button.BorderThickness);
                         var fill = Assert.IsAssignableFrom<ISolidColorBrush>(button.Background);
                         Assert.Equal(theme == ThemeVariant.Dark ? 220 : 37, fill.Color.R);
@@ -283,9 +283,10 @@ namespace OpenUtau.Test.App {
             var tab = (Button)f.NamedControls["ViewTabWorkspace"];
             tab.Classes.Add("selected");
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal(new CornerRadius(8), tab.CornerRadius);
+            Assert.Equal(new CornerRadius(6), tab.CornerRadius);
             Assert.Equal(66, Assert.IsAssignableFrom<ISolidColorBrush>(tab.Background).Color.R);
-            Assert.Equal(242, Assert.IsAssignableFrom<ISolidColorBrush>(tab.Foreground).Color.R);
+            Assert.Equal(Assert.IsAssignableFrom<ISolidColorBrush>(tab.FindResource(tab.ActualThemeVariant, "Next.StudioText")).Color,
+                Assert.IsAssignableFrom<ISolidColorBrush>(tab.Foreground).Color);
             var text = tab.GetVisualDescendants().OfType<TextBlock>().Single();
             Assert.Equal(12, text.FontSize);
             Assert.Equal(tab.Foreground, text.Foreground);
@@ -350,7 +351,7 @@ namespace OpenUtau.Test.App {
                 double share = (tabs.Bounds.Width - tabs.ColumnSpacing * (buttons.Length - 1)) / buttons.Length;
                 Assert.InRange(button.Bounds.Width, Math.Floor(share), Math.Ceiling(share));
                 Assert.Equal(30, button.Bounds.Height, 3);
-                Assert.Equal(new CornerRadius(7), button.CornerRadius);
+                Assert.Equal(new CornerRadius(6), button.CornerRadius);
                 Assert.True(button.Bounds.Left >= next - 0.5);
                 Assert.True(button.Bounds.Right <= tabs.Bounds.Width + 0.5, $"tabs {tabs.Bounds}, buttons {string.Join(",", buttons.Select(b => b.Bounds))}");
                 next = button.Bounds.Right;

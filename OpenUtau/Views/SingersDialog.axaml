@@ -18,9 +18,9 @@
     <StyleInclude Source="/Styles/ResourceWorkspace.axaml"/>
   </controls:WorkspaceToolView.Styles>
   <Grid RowDefinitions="Auto,*">
-    <Border IsVisible="{Binding HasDuplicateWarnings}" Background="{DynamicResource md3.tertiary-container}" CornerRadius="16" Padding="12" Margin="0,0,0,12">
-      <Expander Header="{Binding DuplicateSummary}" Foreground="{DynamicResource md3.on-tertiary-container}" HorizontalAlignment="Stretch">
-        <ScrollViewer MaxHeight="120"><TextBlock Text="{Binding DuplicateDetails}" TextWrapping="Wrap" Foreground="{DynamicResource md3.on-tertiary-container}"/></ScrollViewer>
+    <Border IsVisible="{Binding HasDuplicateWarnings}" Background="{DynamicResource Next.StudioTool}" CornerRadius="16" Padding="12" Margin="0,0,0,12">
+      <Expander Header="{Binding DuplicateSummary}" Foreground="{DynamicResource Next.StudioText}" HorizontalAlignment="Stretch">
+        <ScrollViewer MaxHeight="120"><TextBlock Text="{Binding DuplicateDetails}" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioText}"/></ScrollViewer>
       </Expander>
     </Border>
   <Border Grid.Row="1" Name="Catalogue" IsVisible="False" Background="{DynamicResource Next.StudioCanvas}" CornerRadius="12" Padding="22">
@@ -137,9 +137,9 @@
             </Grid>
           </Border>
           <StackPanel Grid.Column="2" Spacing="3">
-            <TextBlock Text="{Binding Singer.LocalizedName}" FontSize="{DynamicResource Md3TypeTitleLarge}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+            <TextBlock Text="{Binding Singer.LocalizedName}" FontSize="{DynamicResource Next.TitleSize}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
             <TextBlock Text="{Binding Singer.SingerType}" Classes="toolHint"/>
-            <TextBlock Text="{Binding Singer.Location}" FontSize="{DynamicResource Md3TypeLabelSmall}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Singer.Location}" Foreground="{DynamicResource Next.StudioMuted}"/>
+            <TextBlock Text="{Binding Singer.Location}" FontSize="{DynamicResource Next.LabelSize}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Singer.Location}" Foreground="{DynamicResource Next.StudioMuted}"/>
           </StackPanel>
           <Button Name="SingerOptions" IsVisible="{Binding !IsVocalBank}" Grid.Column="3" Classes="toolAction toolClose" Width="32" Height="32" MinHeight="32" Click="OnSingerMenuButton" IsEnabled="{Binding HasSinger}" AutomationProperties.Name="{DynamicResource dialogs.tracksettings.caption}">
             <c:DawIcon Data="{StaticResource icon-settings}" Width="16" Height="16" Fill="{DynamicResource Next.StudioText}"/>
@@ -166,8 +166,8 @@
           <WrapPanel Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,12,0,0" IsEnabled="{Binding HasSinger}">
             <Button Classes="dialogAction primary" Name="WriteCurrent" Content="{DynamicResource studio.usevoice}" Click="WriteSinger" Margin="0,0,8,4"/>
             <Button Classes="dialogAction" Name="ConvertCurrent" Content="{DynamicResource studio.convert}" Click="ConvertSinger" Margin="0,0,8,4" IsVisible="{Binding IsClassic}"/>
-            <Button Classes="toolAction resourceAction" Theme="{StaticResource DawButtonTheme}" Padding="12,0" Command="{Binding OpenLocation}"><StackPanel Orientation="Horizontal" Spacing="{DynamicResource Md3Spacing2}"><c:DawIcon Data="{StaticResource icon-folder-open}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/><TextBlock Text="{DynamicResource singers.location}"/></StackPanel></Button>
-            <Button Classes="toolAction resourceAction" Theme="{StaticResource DawButtonTheme}" Padding="12,0" Click="OnPlayCharacterSample" IsVisible="{Binding !IsVocalBank}"><StackPanel Orientation="Horizontal" Spacing="{DynamicResource Md3Spacing2}"><c:DawIcon Data="{StaticResource icon-play}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/><TextBlock Text="{DynamicResource singers.playsample}"/></StackPanel></Button>
+            <Button Classes="toolAction resourceAction" Theme="{StaticResource DawButtonTheme}" Padding="12,0" Command="{Binding OpenLocation}"><StackPanel Orientation="Horizontal" Spacing="{DynamicResource Next.Gap}"><c:DawIcon Data="{StaticResource icon-folder-open}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/><TextBlock Text="{DynamicResource singers.location}"/></StackPanel></Button>
+            <Button Classes="toolAction resourceAction" Theme="{StaticResource DawButtonTheme}" Padding="12,0" Click="OnPlayCharacterSample" IsVisible="{Binding !IsVocalBank}"><StackPanel Orientation="Horizontal" Spacing="{DynamicResource Next.Gap}"><c:DawIcon Data="{StaticResource icon-play}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/><TextBlock Text="{DynamicResource singers.playsample}"/></StackPanel></Button>
           </WrapPanel>
         </Grid>
         </Border>
@@ -204,7 +204,7 @@
           </ScrollViewer>
         </Border>
         <Border Grid.Row="2" IsVisible="{Binding !IsVocalBank}" Background="{DynamicResource Next.StudioKey}" CornerRadius="7" Padding="3" Margin="0,0,0,12">
-          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Md3Spacing1}">
+          <StackPanel Orientation="Horizontal" Spacing="{DynamicResource Next.SmallGap}">
             <Button Name="OtoTab" Classes="resourceTab selected" Content="{DynamicResource workspace.singers.oto}" Tag="oto" Click="OnDetailTab"/>
             <Button Name="SubbanksTab" Classes="resourceTab" Content="{DynamicResource workspace.singers.subbanks}" Tag="subbanks" Click="OnDetailTab"/>
             <Button Name="InfoTab" Classes="resourceTab" Content="{DynamicResource workspace.singers.info}" Tag="info" Click="OnDetailTab"/>
@@ -284,7 +284,7 @@
     </DataGrid>
           </Grid>
           <ScrollViewer Name="InfoPage" IsVisible="False" Margin="0,16,0,0">
-            <StackPanel Spacing="{DynamicResource Md3Spacing3}">
+            <StackPanel Spacing="{DynamicResource Next.GroupGap}">
               <Grid ColumnDefinitions="80,*" RowDefinitions="Auto,Auto,Auto,Auto">
                 <TextBlock Classes="toolHint" Text="{DynamicResource workspace.singers.author}"/><TextBlock Grid.Column="1" Text="{Binding Singer.Author}" TextWrapping="Wrap"/>
                 <TextBlock Grid.Row="1" Classes="toolHint" Text="{DynamicResource workspace.singers.voice}"/><TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Singer.Voice}" TextWrapping="Wrap"/>
@@ -292,19 +292,19 @@
                 <TextBlock Grid.Row="3" Classes="toolHint" Text="{DynamicResource singers.visitwebsite}"/><TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Singer.Web}" TextWrapping="Wrap"/>
               </Grid>
               <TextBlock Text="{Binding Singer.OtherInfo}" TextWrapping="Wrap"/>
-              <ItemsControl ItemsSource="{Binding Singer.Errors}"><ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Foreground="{DynamicResource md3.error}"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+              <ItemsControl ItemsSource="{Binding Singer.Errors}"><ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Foreground="{DynamicResource Next.Warning}"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
               <Button Classes="toolAction" HorizontalAlignment="Left" Content="{DynamicResource singers.readme}" Click="OnOpenReadme" IsEnabled="{Binding HasSinger}"/>
             </StackPanel>
           </ScrollViewer>
         </Grid>
         </Border>
         <Border Grid.RowSpan="4" Background="{DynamicResource Next.StudioPanel}" CornerRadius="12" IsVisible="{Binding !HasSinger, FallbackValue=False}">
-          <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="{DynamicResource Md3Spacing3}" Margin="24" MaxWidth="360">
+          <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="{DynamicResource Next.GroupGap}" Margin="24" MaxWidth="360">
             <Grid Width="64" Height="64" HorizontalAlignment="Center">
               <Border Width="48" Height="48" CornerRadius="8" Background="{DynamicResource Next.StudioTab}"/>
               <c:DawIcon Data="{StaticResource icon-mic}" Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center" Fill="{DynamicResource Next.StudioText}"/>
             </Grid>
-            <TextBlock Text="{DynamicResource workspace.singers.empty.title}" FontSize="{DynamicResource Md3TypeTitleMedium}" FontWeight="Medium" TextAlignment="Center"/>
+            <TextBlock Text="{DynamicResource workspace.singers.empty.title}" FontSize="{DynamicResource Next.HeadingSize}" FontWeight="Medium" TextAlignment="Center"/>
             <TextBlock Text="{DynamicResource workspace.singers.empty.hint}" Classes="toolHint" TextAlignment="Center" TextWrapping="Wrap"/>
             <Button Classes="toolAction primary" HorizontalAlignment="Center" Content="{DynamicResource workspace.singers.install}" Click="OnInstallSinger"/>
           </StackPanel>

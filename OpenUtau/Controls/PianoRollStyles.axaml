@@ -44,7 +44,7 @@
   </Style>
 
   <Style Selector="ListBox.toolbar">
-    <Setter Property="FontSize" Value="{DynamicResource Md3TypeBodySmall}"/>
+    <Setter Property="FontSize" Value="{DynamicResource Next.CaptionSize}"/>
     <Setter Property="Background" Value="{DynamicResource SystemControlBackgroundAltHighBrush}" />
   </Style>
 
@@ -70,7 +70,7 @@
     <Setter Property="Padding" Value="0"/>
     <Setter Property="Margin" Value="0"/>
     <Setter Property="BorderThickness" Value="0"/>
-    <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeSmall}"/>
+    <Setter Property="CornerRadius" Value="{DynamicResource Next.ControlRadius}"/>
     <Setter Property="Background" Value="Transparent"/>
     <Setter Property="ContextFlyout" Value="{Binding $self.(FlyoutBase.AttachedFlyout)}"/>
     <Style Selector="^:pointerover /template/ Border#PART_HoverOverlay">
@@ -118,13 +118,13 @@
     <Setter Property="Template">
       <ControlTemplate>
         <Border Name="PART_LayoutRoot"
-                CornerRadius="{DynamicResource Md3ShapeSmall}"
+                CornerRadius="{DynamicResource Next.ControlRadius}"
                 Background="{TemplateBinding Background}"
                 BorderBrush="{TemplateBinding BorderBrush}"
                 BorderThickness="{TemplateBinding BorderThickness}"
                 ClipToBounds="True">
           <Grid>
-            <Border Name="PART_HoverOverlay" CornerRadius="{DynamicResource Md3ShapeSmall}" Opacity="0"
+            <Border Name="PART_HoverOverlay" CornerRadius="{DynamicResource Next.ControlRadius}" Opacity="0"
                     Background="{DynamicResource Next.Selection}"/>
             <Grid Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center">
               <c:DawIcon Name="PART_ToolIcon" Classes="filled" Width="18" Height="18"/>
@@ -150,7 +150,7 @@
     <Style Selector="^ FlyoutPresenter">
       <Setter Property="Padding" Value="4"/>
       <Setter Property="MinWidth" Value="0"/>
-      <Setter Property="CornerRadius" Value="{DynamicResource Md3ShapeMedium}"/>
+      <Setter Property="CornerRadius" Value="{DynamicResource Next.PanelRadius}"/>
       <Setter Property="Background" Value="{DynamicResource Next.StudioPanel}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource Next.Line}"/>
       <Setter Property="BorderThickness" Value="1"/>
@@ -318,7 +318,7 @@
 
   <Style Selector="RadioButton">
     <Setter Property="Padding" Value="0"/>
-    <Setter Property="FontSize" Value="{DynamicResource Md3TypeBodySmall}"/>
+    <Setter Property="FontSize" Value="{DynamicResource Next.CaptionSize}"/>
     <Setter Property="Template">
       <ControlTemplate TargetType="RadioButton">
         <StackPanel Orientation="Horizontal">

@@ -97,7 +97,7 @@
             <ListBox Classes="toolRail" SelectedIndex="{Binding ToolIndex}">
               <ListBox.ItemsPanel>
                 <ItemsPanelTemplate>
-                  <StackPanel Orientation="Vertical" Spacing="{DynamicResource Md3Spacing1}"/>
+                  <StackPanel Orientation="Vertical" Spacing="{DynamicResource Next.SmallGap}"/>
                 </ItemsPanelTemplate>
               </ListBox.ItemsPanel>
               <ListBox.Items>
@@ -109,7 +109,7 @@
                         <ListBox SelectedIndex="{Binding PenToolIndex}" Background="Transparent" PointerReleased="PenToolListBox_PointerReleased">
                           <ListBox.ItemsPanel>
                             <ItemsPanelTemplate>
-                              <StackPanel Orientation="Vertical" Spacing="{DynamicResource Md3Spacing1}"/>
+                              <StackPanel Orientation="Vertical" Spacing="{DynamicResource Next.SmallGap}"/>
                             </ItemsPanelTemplate>
                           </ListBox.ItemsPanel>
                           <ListBoxItem Classes="railTool penTool" ToolTip.Tip="{DynamicResource pianoroll.tool.penv2}"/>
@@ -138,7 +138,7 @@
         <Rectangle Name="SelectionBox" StrokeThickness="2" Stroke="{DynamicResource SystemControlForegroundBaseHighBrush}" Fill="{DynamicResource Next.GridMinor}" ZIndex="1000" IsHitTestVisible="False" IsVisible="False"/>
         <Polyline Name="PitchPreviewLine" StrokeThickness="2" Stroke="{DynamicResource Next.ChannelAccent}" StrokeDashArray="4,2" IsHitTestVisible="False" IsVisible="False" ZIndex="999"/>
       </Canvas>
-      <Border Name="EditorToolbar" Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="5" Background="{DynamicResource md3.surface-container-low}" BorderBrush="{DynamicResource md3.outline-variant}" BorderThickness="0,0,0,1" Padding="8,4">
+      <Border Name="EditorToolbar" Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="5" Background="{DynamicResource Next.StudioPanel}" BorderBrush="{DynamicResource Next.Line}" BorderThickness="0,0,0,1" Padding="8,4">
         <Grid ColumnDefinitions="*,Auto">
           <Border Grid.Column="0" Background="Transparent" DoubleTapped="OnHidePianoRoll"/>
           <WrapPanel Name="EditorGroups" Orientation="Horizontal" VerticalAlignment="Center">
@@ -295,7 +295,7 @@
             </Button>
             <Border Classes="editorGroup" Margin="0,2,6,2">
               <StackPanel Orientation="Horizontal" Spacing="2">
-                <ToggleButton Classes="dawTool" Theme="{StaticResource DawTextToolToggleTheme}" Margin="0" Padding="0" Height="28" Width="28" IsChecked="{Binding NotesViewModel.ShowTips}" ToolTip.Tip="{DynamicResource pianoroll.toggle.tips}" Content="?" FontSize="{DynamicResource Md3TypeBodySmall}" FontWeight="SemiBold" Name="EditorAction0" MinHeight="0" CornerRadius="6">
+                <ToggleButton Classes="dawTool" Theme="{StaticResource DawTextToolToggleTheme}" Margin="0" Padding="0" Height="28" Width="28" IsChecked="{Binding NotesViewModel.ShowTips}" ToolTip.Tip="{DynamicResource pianoroll.toggle.tips}" Content="?" FontSize="{DynamicResource Next.CaptionSize}" FontWeight="SemiBold" Name="EditorAction0" MinHeight="0" CornerRadius="6">
 
             </ToggleButton>
                 <ToggleButton Classes="dawTool" Theme="{StaticResource DawToolToggleTheme}" Margin="0" Padding="0" Height="28" Width="28" IsChecked="{Binding PitchOverwrite}" ToolTip.Tip="{DynamicResource pianoroll.toggle.overwritepitch}" Name="EditorAction1" MinHeight="0" CornerRadius="6">
@@ -354,12 +354,12 @@
                 <ToggleButton Name="SnapToggle" Classes="dawTool" Theme="{StaticResource DawToolToggleTheme}" Margin="0" Padding="0" Height="28" IsChecked="{Binding NotesViewModel.IsSnapOn}" ToolTip.Tip="{DynamicResource pianoroll.toggle.snap}" Width="28" MinHeight="0" CornerRadius="6">
                   <c:DawIcon Width="14" Height="14" Stroke="{Binding $parent[ToggleButton].Foreground}" Data="M 4.5 13.5 L 7.5 13.5 L 7.5 9.5 A 1,1 0 1 1 10.5,9.5 L 10.5 13.5 L 13.5 13.5 L 13.5 8.5 A 1,1 0 1 0 4.5,8.5 Z"/>
                 </ToggleButton>
-                <Button Margin="0" Padding="0" Height="28" Width="48" Background="Transparent" Click="OnSnapDivMenuButton" ToolTip.Tip="{DynamicResource pianoroll.snapdiv}" Theme="{StaticResource DawTextButtonTheme}" Content="{Binding NotesViewModel.SnapDivText}" FontSize="{DynamicResource Md3TypeLabelTiny}" FontFamily="{DynamicResource PlusFontFamilyMono}" Name="EditorAction11" MinHeight="0" CornerRadius="6">
+                <Button Margin="0" Padding="0" Height="28" Width="48" Background="Transparent" Click="OnSnapDivMenuButton" ToolTip.Tip="{DynamicResource pianoroll.snapdiv}" Theme="{StaticResource DawTextButtonTheme}" Content="{Binding NotesViewModel.SnapDivText}" FontSize="{DynamicResource Next.ReadoutSize}" FontFamily="{DynamicResource PlusFontFamilyMono}" Name="EditorAction11" MinHeight="0" CornerRadius="6">
                   <Button.ContextMenu>
                     <ContextMenu Name="SnapDivMenu" Classes="WithCommand" Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding NotesViewModel.SnapDivs}" KeyDown="OnSnapDivKeyDown"/>
                   </Button.ContextMenu>
                 </Button>
-                <Button Margin="0" Padding="0" Height="28" Width="48" Background="Transparent" Click="OnKeyMenuButton" ToolTip.Tip="{DynamicResource pianoroll.key}" Theme="{StaticResource DawTextButtonTheme}" Content="{Binding NotesViewModel.KeyText}" FontSize="{DynamicResource Md3TypeLabelTiny}" FontFamily="{DynamicResource PlusFontFamilyMono}" Name="EditorAction12" MinHeight="0" CornerRadius="6">
+                <Button Margin="0" Padding="0" Height="28" Width="48" Background="Transparent" Click="OnKeyMenuButton" ToolTip.Tip="{DynamicResource pianoroll.key}" Theme="{StaticResource DawTextButtonTheme}" Content="{Binding NotesViewModel.KeyText}" FontSize="{DynamicResource Next.ReadoutSize}" FontFamily="{DynamicResource PlusFontFamilyMono}" Name="EditorAction12" MinHeight="0" CornerRadius="6">
                   <Button.ContextMenu>
                     <ContextMenu Name="KeyMenu" Classes="WithCommand" Placement="BottomEdgeAlignedLeft" ItemsSource="{Binding NotesViewModel.Keys}" KeyDown="OnKeyKeyDown"/>
                   </Button.ContextMenu>
@@ -391,14 +391,6 @@
           <c:SearchBar Name="SearchBar"/>
         </Border>
       </StackPanel>
-      <Rectangle Grid.Row="3" Grid.Column="2" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Margin="0,0,0,60" Height="6" Opacity="0.15" IsVisible="{Binding NotesViewModel.ShowPhoneme}">
-        <Rectangle.Fill>
-          <LinearGradientBrush StartPoint="0,0" EndPoint="0,6">
-            <GradientStop Color="Transparent" Offset="0"/>
-            <GradientStop Color="{DynamicResource md3.color.surface}" Offset="1"/>
-          </LinearGradientBrush>
-        </Rectangle.Fill>
-      </Rectangle>
       <c:PhonemeCanvas Grid.Row="3" Grid.Column="2" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Margin="0" Height="60" Background="{DynamicResource BackgroundBrushSemi}" TickWidth="{Binding NotesViewModel.TickWidth}" TickOffset="{Binding NotesViewModel.TickOffset}" Part="{Binding NotesViewModel.Part}" IsVisible="{Binding NotesViewModel.ShowPhoneme}" DoubleTapped="PhonemeCanvasDoubleTapped" PointerPressed="PhonemeCanvasPointerPressed" PointerMoved="PhonemeCanvasPointerMoved" PointerReleased="PhonemeCanvasPointerReleased" PointerCaptureLost="InputCaptureLost"/>
       <!-- 频谱条：音素带位置（比曲线编辑器高一点），z 序在音素带之上、35% 透明——
            音素文字依然清晰，视觉上是音素显示下方的动态背景层。仅播放时显示 -->
@@ -438,7 +430,7 @@
       <TextBlock Classes="tips" Grid.Row="5" Grid.Column="2" IsHitTestVisible="False" VerticalAlignment="Bottom" Margin="10,5" IsVisible="{Binding NotesViewModel.PrimaryKeyNotSupported}" Text="{DynamicResource tip.exps.notsupported}"/>
       <Border Name="NoteInspector" Grid.Column="0" Grid.Row="1" Grid.RowSpan="6"
               IsEnabled="{Binding NotesViewModel.ShowNoteParams}" IsVisible="{Binding NotesViewModel.ShowNoteParams}"
-              BorderBrush="{DynamicResource md3.outline-variant}" BorderThickness="0,0,1,0" ClipToBounds="True">
+              BorderBrush="{DynamicResource Next.Line}" BorderThickness="0,0,1,0" ClipToBounds="True">
         <c:NotePropertiesControl Name="InspectorContent" Width="300"/>
       </Border>
       <Border Grid.Row="2" Grid.RowSpan="2" Grid.Column="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" BoxShadow="inset 0 0 5 1 #3F808080" ClipToBounds="True" IsHitTestVisible="False">
@@ -453,7 +445,7 @@
             <TextBlock Classes="tips" Text="{DynamicResource tip.notes.zoomy}"/>
           </Border>
           <Border HorizontalAlignment="Center" VerticalAlignment="Center" Padding="10,5" IsVisible="{Binding NotesViewModel.PlayPosWaitingRendering}" Background="{DynamicResource BackgroundBrushSemi}">
-            <TextBlock Text="{DynamicResource progress.waitingrendering}" FontSize="{DynamicResource Md3TypeTitleMedium}"/>
+            <TextBlock Text="{DynamicResource progress.waitingrendering}" FontSize="{DynamicResource Next.HeadingSize}"/>
           </Border>
         </Grid>
       </Border>
