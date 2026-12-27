@@ -267,6 +267,16 @@ public sealed class WavePreparationTests : IDisposable {
         var previous = player.AudioOutput;
         var doc = DocManager.Inst;
         var previousProject = doc.Project;
+        var previousPosition = doc.playPosTick;
+        var recovered = doc.Recovered;
+        // Continuations may be running on a different xUnit worker after audio decoding.
+        // Execute each synchronous document transaction on the current test dispatcher.
+        void Load(UProject value, int position) {
+            using var ui = DocManagerTestSetup.EnterScopedDispatcher(installScheduler: false);
+            doc.ExecuteCmd(new LoadProjectNotification(value));
+            doc.ExecuteCmd(new SetPlayPosTickNotification(position));
+            Assert.Same(value, doc.Project);
+        }
         var output = new ProbeOutput { Hold = cancel };
         wave.Load(project);
         var draft = new UWavePart {
@@ -280,8 +290,7 @@ public sealed class WavePreparationTests : IDisposable {
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         try {
             player.AudioOutput = output;
-            doc.ExecuteCmd(new LoadProjectNotification(project));
-            doc.ExecuteCmd(new SetPlayPosTickNotification(73));
+            Load(project, 73);
             var counts = doc.GetUtvCopyCounts();
             var revision = doc.Revision;
             var audition = player.AuditionInstrumentAsync(project, wave, draft, _ => { }, stop.Token);
@@ -303,7 +312,8 @@ public sealed class WavePreparationTests : IDisposable {
         } finally {
             player.StopPlayback();
             player.AudioOutput = previous;
-            doc.ExecuteCmd(new LoadProjectNotification(previousProject));
+            Load(previousProject, previousPosition);
+            doc.Recovered = recovered;
         }
     }
 
