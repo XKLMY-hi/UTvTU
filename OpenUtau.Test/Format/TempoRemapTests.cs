@@ -29,6 +29,11 @@ public class TempoRemapTests {
             Assert.Throws<ArgumentOutOfRangeException>(() => new BpmCommand(project, double.NaN));
             Assert.Throws<ArgumentOutOfRangeException>(() => new DelTempoChangeCommand(project, 0));
             Assert.Throws<ArgumentOutOfRangeException>(() => new DelTimeSigCommand(project, 0));
+            var shortPart = new UVoicePart { Duration = 1920 };
+            shortPart.notes.Add(project.CreateNote(60, 0, 10));
+            project.parts.Add(shortPart);
+            Assert.Throws<InvalidDataException>(() => TempoRemap.Apply(doc, project, 10));
+            Assert.Equal(10, Assert.Single(shortPart.notes).duration);
             Assert.False(doc.HasOpenUndoGroup);
             Assert.Equal((0, 0, 0), doc.GetUtvCopyCounts());
             Assert.Equal(120, Assert.Single(project.tempos).bpm);

@@ -119,7 +119,11 @@ internal sealed class RemapNotesCommand : NoteCommand {
         before = Notes.Select(n => new Timing(n.position, n.duration)).ToArray();
         after = Notes.Select(n => {
             int tick = map(n.position);
-            return new Timing(tick, Math.Max(1, checked(map(checked(n.position + n.duration)) - tick)));
+            int duration = checked(map(checked(n.position + n.duration)) - tick);
+            // UNote.Validate enforces ten ticks. Letting it lengthen a note after the
+            // command is captured would change its end and break cross-session replay.
+            if (duration < 10) throw new InvalidDataException("A vocal note would be shorter than ten ticks.");
+            return new Timing(tick, duration);
         }).ToArray();
         // UVoicePart.AfterLoad also extends to the next beat. Store that boundary now so
         // the identity table and the reloaded clip agree even for a very short final note.
