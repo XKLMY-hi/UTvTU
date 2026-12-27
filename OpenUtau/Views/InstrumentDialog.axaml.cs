@@ -26,6 +26,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
     readonly UTrack? placeholder;
     readonly UTrack? destination;
     readonly UInstrumentClip? originalSound;
+    readonly string? requestedUid;
     readonly OpenUtau.Core.Pipeline.DocRevision initialRevision;
     readonly InstrumentDraft draft;
     readonly int origin;
@@ -77,11 +78,18 @@ public partial class InstrumentDialog : WorkspaceToolView {
         }
         if (previous != null) Freeze.Content = Text("refresh");
         else Title = ThemeManager.GetString("studio.instrument.add");
-        var choices = instruments.Where(p => p.Type == VstPluginType.VST3 && p.Role == VstPluginRole.Instrument).ToArray();
-        string? uid = originalSound?.PluginUid ?? initialPluginUid;
-        plugin = uid == null ? choices.FirstOrDefault() : choices.FirstOrDefault(p => p.Uid == uid);
-        Plugins.ItemsSource = choices;
-        Plugins.SelectedItem = plugin;
+        requestedUid = originalSound?.PluginUid ?? initialPluginUid;
+        SetChoices(instruments);
+        ScanInstruments.Click += async (_, _) => {
+            if (WindowHost is not MainWindow main || busy || plugin != null) return;
+            ScanInstruments.IsEnabled = false;
+            SetStatus(ThemeManager.GetString("sidebar.effects.scanning"));
+            try {
+                await main.ViewModel.PluginBrowser.RescanInBackgroundAsync();
+                if (!IsClosed && plugin == null && !busy) RefreshMissingSound(VstPluginRegistry.Inst.Instruments);
+            } catch (Exception ex) { ShowError(ex); }
+            finally { if (!IsClosed) ScanInstruments.IsEnabled = true; }
+        };
         Plugins.SelectionChanged += (_, _) => SwitchPlugin();
         UpdateScope();
         ApplyScope.SelectionChanged += (_, _) => {
@@ -229,6 +237,25 @@ public partial class InstrumentDialog : WorkspaceToolView {
         Status[!TextBlock.ForegroundProperty] = new DynamicResourceExtension(error ? "Next.Warning" : "Next.StudioMuted");
     }
 
+    void SetChoices(IReadOnlyList<VstPluginEntry> instruments) {
+        var choices = instruments.Where(p => p.Type == VstPluginType.VST3 && p.Role == VstPluginRole.Instrument).ToArray();
+        // Never replace a missing patch with the first available instrument.
+        plugin = requestedUid == null ? choices.FirstOrDefault() : choices.FirstOrDefault(p => p.Uid == requestedUid);
+        syncing = true;
+        try {
+            Plugins.ItemsSource = choices;
+            Plugins.SelectedItem = plugin;
+        } finally { syncing = false; }
+    }
+
+    internal void RefreshMissingSound(IReadOnlyList<VstPluginEntry> instruments) {
+        if (IsClosed || plugin != null || busy) return;
+        SetChoices(instruments);
+        UpdateScope();
+        ShowHint();
+        UpdateButtons();
+    }
+
     void ShowHint() {
         if (plugin == null) {
             SetStatus(previous?.instrument != null ? Text("missingSound") :
@@ -241,6 +268,8 @@ public partial class InstrumentDialog : WorkspaceToolView {
     }
 
     void UpdateButtons() {
+        ScanInstruments.IsVisible = plugin == null;
+        EditPlugin.IsVisible = plugin != null;
         EditPlugin.IsEnabled = ResetSound.IsEnabled = plugin != null;
         PreviewPlay.IsEnabled = plugin != null && draft.Notes.Count != 0;
         PreviewStop.IsEnabled = session != null;

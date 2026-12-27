@@ -14,25 +14,62 @@ public partial class VstPluginRegistry {
     internal sealed record StartupIndex(Dictionary<string, VstPluginEntry> Entries,
         Dictionary<string, string> Stamps, int Inspected, int Reused, int Failed);
 
-    // Runs before the editor owns the registry. Never publish a partially scanned dictionary.
+    // Both the automatic check and manual scan build a private index. Playback, track headers
+    // and open plug-in pickers can keep reading the previous complete dictionary during a scan.
+    readonly SemaphoreSlim scanGate = new(1, 1);
+
+    static string[] SearchRoots() => DefaultVst3Paths.Concat(DefaultVst2Paths)
+        .Concat(Preferences.Default.VstScanPaths).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+
+    public void ScanAll() {
+        if (!_scanned) ScanSynchronously(force: false);
+    }
+
+    public void Rescan() => ScanSynchronously(force: true);
+
+    void ScanSynchronously(bool force) {
+        if (!OperatingSystem.IsWindows()) return;
+        scanGate.Wait();
+        try {
+            if (!force && _scanned) return;
+            var timer = Stopwatch.StartNew();
+            var stamps = new Dictionary<string, string>(Preferences.Default.VstScanStamps, StringComparer.OrdinalIgnoreCase);
+            var result = BuildIndex(SearchRoots(), _entries.Values, stamps, CancellationToken.None, force);
+            PublishIndex(result, stamps, timer, manual: true);
+        } finally {
+            scanGate.Release();
+        }
+    }
+
     public async Task RefreshAtStartupAsync(CancellationToken token) {
         if (!OperatingSystem.IsWindows()) return;
-        var timer = Stopwatch.StartNew();
-        var prefs = Preferences.Default;
-        var roots = DefaultVst3Paths.Concat(DefaultVst2Paths).Concat(prefs.VstScanPaths)
-            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        var previous = _entries.Values.ToArray();
-        var stamps = new Dictionary<string, string>(prefs.VstScanStamps, StringComparer.OrdinalIgnoreCase);
-        var result = await Task.Run(() => BuildIndex(roots, previous, stamps, token), token);
-        token.ThrowIfCancellationRequested();
+        await scanGate.WaitAsync(token).ConfigureAwait(false);
+        try {
+            var timer = Stopwatch.StartNew();
+            var roots = SearchRoots();
+            var previous = _entries.Values.ToArray();
+            var stamps = new Dictionary<string, string>(Preferences.Default.VstScanStamps, StringComparer.OrdinalIgnoreCase);
+            var result = await Task.Run(() => BuildIndex(roots, previous, stamps, token), token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            PublishIndex(result, stamps, timer, manual: false);
+        } finally {
+            scanGate.Release();
+        }
+    }
+
+    void PublishIndex(StartupIndex result, Dictionary<string, string> stamps, Stopwatch timer, bool manual) {
+        int oldCount = Count;
         _entries = result.Entries;
         _scanned = true;
-        LastScanSummary = $"[VST] Startup: {Count} plugins, {result.Inspected} inspected, " +
-            $"{result.Reused} reused, {result.Failed} failed in {timer.ElapsedMilliseconds} ms";
+        LastScanSummary = $"[VST] {(manual ? "Rescan" : "Startup")}: {Count} plugins ({EffectCount} effects, " +
+            $"{Instruments.Count} instruments), {result.Inspected} inspected, {result.Reused} reused, " +
+            $"{result.Failed} failed in {timer.ElapsedMilliseconds} ms" +
+            (ProbeAvailable ? "" : $" | vst_probe missing: {ProbeExePath}");
         Log.Information(LastScanSummary);
         if (result.Inspected == 0 && stamps.Count == result.Stamps.Count &&
-            previous.Length == Count && result.Stamps.All(pair => stamps.GetValueOrDefault(pair.Key) == pair.Value))
+            oldCount == Count && result.Stamps.All(pair => stamps.GetValueOrDefault(pair.Key) == pair.Value))
             return;
+        var prefs = Preferences.Default;
         prefs.VstCachedPlugins = result.Entries.Values.Select(ToCache).ToList();
         prefs.VstScanStamps = result.Stamps;
         Preferences.Save();
@@ -52,7 +89,7 @@ public partial class VstPluginRegistry {
     }
 
     internal static StartupIndex BuildIndex(IEnumerable<string> roots, IEnumerable<VstPluginEntry> previous,
-        IReadOnlyDictionary<string, string> stamps, CancellationToken token) {
+        IReadOnlyDictionary<string, string> stamps, CancellationToken token, bool force = false) {
         var comparer = StringComparer.OrdinalIgnoreCase;
         var old = previous.ToLookup(x => x.Path, comparer);
         var next = new Dictionary<string, VstPluginEntry>();
@@ -69,7 +106,7 @@ public partial class VstPluginRegistry {
             if (files.ContainsKey(path)) return;
             try {
                 string stamp = Fingerprint(item);
-                if (stamps.TryGetValue(path, out var cached) && cached == stamp) {
+                if (!force && stamps.TryGetValue(path, out var cached) && cached == stamp) {
                     Keep(path);
                     files[path] = stamp;
                     reused++;
@@ -80,6 +117,8 @@ public partial class VstPluginRegistry {
                 if (item is DirectoryInfo) worker.ScanVst3Bundle(path);
                 else if (item.Extension.Equals(".vst3", StringComparison.OrdinalIgnoreCase))
                     worker.ScanVst3SingleFile(path);
+                // A manual scan preserves the legacy metadata fallback for newly found VST2 files.
+                else if (force && !old.Contains(path)) worker.ScanVst2Dll(path);
                 else if (VstProbeProcess.ProbeVst2(path) is { } plugin)
                     worker._entries[plugin.Uid] = plugin;
                 if (worker.Count == 0) {

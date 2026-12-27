@@ -112,6 +112,35 @@ public class InstrumentPanelTests {
     }
 
     [AvaloniaFact]
+    public void RescanRestoresOnlyTheRequestedInstrumentAndKeepsUncommittedNotes() {
+        var target = Synth("Target");
+        var previous = new UWavePart {
+            instrument = new UInstrumentClip {
+                PluginUid = target.Uid, PluginName = target.Name, StateBase64 = "AQID",
+                Notes = { new UInstrumentNote { Key = 42 } },
+            },
+        };
+        var editor = new InstrumentDialog(new UProject(), previous, null, null, Array.Empty<VstPluginEntry>());
+        try {
+            Assert.True(editor.FindControl<Button>("ScanInstruments")!.IsVisible);
+            Click(editor, "ListView");
+            Click(editor, "Add");
+            var other = Synth("Other");
+            editor.RefreshMissingSound([other]);
+            Assert.Null(editor.FindControl<ComboBox>("Plugins")!.SelectedItem);
+            Assert.False(editor.FindControl<Button>("Freeze")!.IsEnabled);
+            editor.RefreshMissingSound([other, target]);
+            Assert.Same(target, editor.FindControl<ComboBox>("Plugins")!.SelectedItem);
+            Assert.False(editor.FindControl<Button>("ScanInstruments")!.IsVisible);
+            Assert.True(editor.FindControl<Button>("Freeze")!.IsEnabled);
+            Assert.Equal("AQID", editor.NewClip().StateBase64);
+            Assert.Equal(2, editor.NewClip().Notes.Count);
+            Assert.Single(previous.instrument.Notes);
+            Assert.Equal(previous.instrument.InstanceId, editor.NewClip().InstanceId);
+        } finally { editor.Close(); }
+    }
+
+    [AvaloniaFact]
     public void MissingPlugInKeepsTheFrozenPartAndMidiAvailableUntilExplicitReplacement() {
         var previous = new UWavePart {
             position = 120, skip = 60,

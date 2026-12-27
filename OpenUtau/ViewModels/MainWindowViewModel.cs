@@ -1034,13 +1034,18 @@ namespace OpenUtau.App.ViewModels {
         /// 重扫插件（后台线程扫描 → 回 UI 线程刷新 + 广播）。
         /// 扫描是秒级阻塞（目录遍历 + 读 PE 头），绝不能放 UI 线程。
         /// </summary>
-        public async Task RescanInBackgroundAsync() {
-            if (IsScanning) {
-                return;
-            }
+        Task? scan;
+        public Task RescanInBackgroundAsync() {
+            if (disposed) return Task.CompletedTask;
+            if (scan is { IsCompleted: false }) return scan;
+            return scan = RunScan();
+        }
+
+        async Task RunScan() {
             IsScanning = true;
             try {
                 await Task.Run(rescanAction);   // 只有扫描在后台
+                if (disposed) return;
                 RefreshPlugins();               // 续体在 UI 线程 ⇒ 动集合安全
                 VstLibraryChangedNotification.Publish(VstLibraryChangedNotification.SourceLibrary);
             } catch (Exception e) {

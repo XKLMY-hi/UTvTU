@@ -30,13 +30,7 @@ namespace OpenUtau.Core.Vst {
         public static VstPluginRegistry Inst { get; } = new();
 
         private volatile Dictionary<string, VstPluginEntry> _entries = new();
-        private bool _scanned;
-
-        // ── W12：扫描统计（"为什么扫得少"必须可读，不能吞成空列表）──
-        private int statBundles, statBundlesModuleInfo, statBundlesFallback, statBundlesFailed;
-        private int statSingleFiles, statSingleRegistered, statSingleFailed;
-        private int statVst2, statVst2Registered;
-        private bool statProbeMissing;
+        private volatile bool _scanned;
 
         /// <summary>最近一次扫描的可读摘要（诊断/报告/测试都取它）。</summary>
         public string LastScanSummary { get; private set; } = string.Empty;
@@ -68,101 +62,6 @@ namespace OpenUtau.Core.Vst {
         public int Count => _entries.Count;
         public int EffectCount => Effects.Count;
 
-        public void ScanAll() {
-            if (!OperatingSystem.IsWindows()) {
-                _entries.Clear();
-                _scanned = true;
-                LastScanSummary = "VST hosting is unavailable on this platform.";
-                return;
-            }
-            if (_scanned) return;
-            _scanned = true;
-            _entries.Clear();
-            ResetScanStats();
-
-            var paths = new List<string>();
-            paths.AddRange(DefaultVst3Paths);
-            paths.AddRange(DefaultVst2Paths);
-            if (Preferences.Default.VstScanPaths?.Count > 0)
-                paths.AddRange(Preferences.Default.VstScanPaths);
-
-            // W12：探针缺失是"环境问题"而不是"没有插件"——先喊一声，摘要里也标注
-            statProbeMissing = !VstProbeProcess.IsAvailable;
-            if (statProbeMissing) {
-                Log.Warning($"[VST] vst_probe.exe not found at '{VstProbeProcess.ExePath}' — " +
-                            "single-file .vst3 probing and legacy-bundle fallback are UNAVAILABLE in this environment; " +
-                            "only moduleinfo bundles and VST2 DLLs can be registered.");
-            }
-
-            int found = 0;
-            foreach (var path in paths.Distinct()) {
-                if (!Directory.Exists(path)) continue;
-                // Default VST3 paths: only scan top-level single-file .vst3
-                // (avoids loading huge plugins in vendor subdirectories)
-                bool isDefaultPath = DefaultVst3Paths.Contains(path);
-                found += ScanDirectory(path, isDefaultPath ? SearchOption.TopDirectoryOnly : SearchOption.AllDirectories);
-            }
-            SaveToPreferences();
-            LastScanSummary = BuildScanSummary(found);
-            Log.Information(LastScanSummary);
-        }
-
-        private void ResetScanStats() {
-            statBundles = statBundlesModuleInfo = statBundlesFallback = statBundlesFailed = 0;
-            statSingleFiles = statSingleRegistered = statSingleFailed = 0;
-            statVst2 = statVst2Registered = 0;
-            statProbeMissing = false;
-        }
-
-        private string BuildScanSummary(int found) {
-            var sb = new StringBuilder();
-            sb.Append($"[VST] Registry: {found} plugins ({Effects.Count} effects)");
-            sb.Append($" | VST3 bundles {statBundles}: moduleinfo {statBundlesModuleInfo}, fallback {statBundlesFallback}, failed {statBundlesFailed}");
-            sb.Append($" | VST3 single-file {statSingleFiles}: registered {statSingleRegistered}, failed {statSingleFailed}");
-            sb.Append($" | VST2 {statVst2}: registered {statVst2Registered}");
-            sb.Append(statProbeMissing
-                ? $" | vst_probe: MISSING ({VstProbeProcess.ExePath})"
-                : " | vst_probe: ok");
-            return sb.ToString();
-        }
-
-        public void Rescan() { _entries.Clear(); _scanned = false; ScanAll(); }
-
-        // ── Scanning ────────────────────────────────────────────
-
-        private int ScanDirectory(string dir, SearchOption searchOpt) {
-            int count = 0;
-            try {
-                foreach (var vst3Dir in Directory.GetDirectories(dir, "*.vst3", searchOpt)) {
-                    statBundles++;
-                    try { if (ScanVst3Bundle(vst3Dir)) count++; }
-                    catch (Exception ex) {
-                        statBundlesFailed++;
-                        Log.Warning($"[VST] Bundle scan failed '{vst3Dir}': {ex.Message}");
-                    }
-                }
-                foreach (var vst3File in Directory.GetFiles(dir, "*.vst3", searchOpt)) {
-                    statSingleFiles++;
-                    try {
-                        if (ScanVst3SingleFile(vst3File)) { count++; statSingleRegistered++; }
-                        else { statSingleFailed++; }
-                    } catch (Exception ex) {
-                        statSingleFailed++;
-                        Log.Warning($"[VST] Single-file scan failed '{vst3File}': {ex.Message}");
-                    }
-                }
-                foreach (var dll in Directory.GetFiles(dir, "*.dll", searchOpt)) {
-                    statVst2++;
-                    try { if (ScanVst2Dll(dll)) { count++; statVst2Registered++; } }
-                    catch (Exception ex) {
-                        // W12：原来是 catch {} —— 环境问题与坏插件都被吞成"没扫到"
-                        Log.Warning($"[VST] VST2 scan failed '{dll}': {ex.Message}");
-                    }
-                }
-            } catch (Exception ex) { Log.Warning($"[VST] Failed {dir}: {ex.Message}"); }
-            return count;
-        }
-
         /// <summary>
         /// 扫描一个 VST3 bundle：
         /// ① 有 <c>Contents/Resources/moduleinfo.json</c> → 解析（**容错**：尾逗号/注释）；
@@ -177,7 +76,6 @@ namespace OpenUtau.Core.Vst {
                     var entries = ParseVst3Classes(File.ReadAllText(moduleInfoPath), bundleDir).ToArray();
                     if (entries.Length > 0) {
                         foreach (var entry in entries) _entries[entry.Uid] = entry;
-                        statBundlesModuleInfo++;
                         return true;
                     }
                     Log.Warning($"[VST] moduleinfo.json has no usable 'Audio Module Class' — falling back to inner binary: {bundleDir}");
@@ -189,12 +87,7 @@ namespace OpenUtau.Core.Vst {
             } else {
                 Log.Information($"[VST] Legacy bundle (no moduleinfo.json) — probing inner binary: {bundleDir}");
             }
-            if (ScanVst3BundleFallback(bundleDir)) {
-                statBundlesFallback++;
-                return true;
-            }
-            statBundlesFailed++;
-            return false;
+            return ScanVst3BundleFallback(bundleDir);
         }
 
         /// <summary>
@@ -325,7 +218,6 @@ namespace OpenUtau.Core.Vst {
         /// </summary>
         private bool ProbeVst3Binary(string probePath, string entryPath, string? nameFallback, string? vendorFallback) {
             if (!VstProbeProcess.IsAvailable) {
-                statProbeMissing = true;
                 Log.Warning($"[VST] Probe unavailable — cannot inspect '{probePath}' " +
                             $"(expected vst_probe.exe at '{VstProbeProcess.ExePath}')");
                 return false;
@@ -489,12 +381,6 @@ namespace OpenUtau.Core.Vst {
                     _entries[cached.Uid] = FromCache(cached);
                 _scanned = true;
             }
-        }
-
-        private void SaveToPreferences() {
-            Preferences.Default.VstScanStamps.Clear();
-            Preferences.Default.VstCachedPlugins = _entries.Values.Select(ToCache).ToList();
-            Preferences.Save();
         }
 
         static readonly string[] DefaultVst3Paths = {

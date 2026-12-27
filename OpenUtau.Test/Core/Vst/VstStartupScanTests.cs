@@ -81,6 +81,29 @@ public sealed class VstStartupScanTests : IDisposable {
     }
 
     [Fact]
+    public void ExplicitScanRefreshesNestedPluginsWithoutInvalidatingReadersOrWarmStamps() {
+        var info = Bundle("Echo", "abcd");
+        var first = Scan();
+        var entries = first.Entries.Values;
+        var timestamp = File.GetLastWriteTimeUtc(info);
+        File.WriteAllText(info, File.ReadAllText(info).Replace("Echo", "Room"));
+        File.SetLastWriteTimeUtc(info, timestamp);
+        var refresh = VstPluginRegistry.BuildIndex([root.FullName], entries, first.Stamps,
+            CancellationToken.None, force: true);
+        Assert.Equal(1, refresh.Inspected);
+        Assert.Equal(2, entries.Count);
+        Assert.Contains(entries, plugin => plugin.Name == "Echo");
+        Assert.Contains(refresh.Entries.Values, plugin => plugin.Name == "Room");
+        Assert.Equal(0, Scan(refresh).Inspected);
+        File.WriteAllText(info, "{}");
+        var failed = VstPluginRegistry.BuildIndex([root.FullName], refresh.Entries.Values, refresh.Stamps,
+            CancellationToken.None, force: true);
+        Assert.Equal(1, failed.Failed);
+        Assert.Contains(failed.Entries.Values, plugin => plugin.Name == "Room");
+        Assert.Equal(1, Scan(failed).Inspected);
+    }
+
+    [Fact]
     public void CancelStopsBeforeEnumeration() {
         Assert.Throws<OperationCanceledException>(() => VstPluginRegistry.BuildIndex(new[] { root.FullName },
             Array.Empty<VstPluginEntry>(), new Dictionary<string,string>(), new CancellationToken(true)));

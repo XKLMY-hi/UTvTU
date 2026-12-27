@@ -126,6 +126,7 @@ public sealed class NextSettingsTests {
             var rescan = view.FindControl<Button>("RefreshPlugins")!;
             Assert.True(rescan.IsEnabled);
             var task = browser.RescanInBackgroundAsync();
+            Assert.Same(task, browser.RescanInBackgroundAsync());
             Assert.False(rescan.IsEnabled);
             Assert.False(view.FindControl<Border>("VstSettingsSection")!.IsEnabled);
             Assert.Equal(ThemeManager.GetString("sidebar.effects.scanning"), view.FindControl<TextBlock>("PluginCount")!.Text);

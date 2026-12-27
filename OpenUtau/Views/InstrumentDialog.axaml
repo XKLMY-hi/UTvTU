@@ -18,6 +18,7 @@
             </DataTemplate>
           </ComboBox.ItemTemplate>
         </ComboBox>
+        <Button Grid.Column="1" Name="ScanInstruments" Classes="nextAction" Content="{DynamicResource prefs.vst.rescan}"/>
         <Button Grid.Column="1" Name="EditPlugin" Classes="nextAction" Content="{DynamicResource instrument.panel.editor}"/>
         <Button Grid.Column="2" Name="ResetSound" Classes="nextAction quiet" Content="{DynamicResource instrument.panel.reset}"/>
         <Button Grid.Column="3" Name="PreviewPlay" Classes="nextAction" Content="{DynamicResource instrument.panel.audition}"/>
