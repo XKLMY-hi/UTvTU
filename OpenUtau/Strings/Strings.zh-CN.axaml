@@ -2120,4 +2120,9 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="instrument.panel.stopmix">停止合奏</system:String>
   <system:String x:Key="studio.voice.preparing">正在准备歌声…</system:String>
   <system:String x:Key="studio.voice.preparehint">在后台渲染编辑结果。进入 UTVocal 歌声片段时提前加载本机模型。</system:String>
+  <system:String x:Key="studio.melody.instrument">复制旋律到新乐器…</system:String>
+  <system:String x:Key="studio.melody.vocal">提取最高声部到歌声轨</system:String>
+  <system:String x:Key="studio.melody.hint">按片段裁剪范围提取每一刻最高的 MIDI 音，保留休止，略过不足 10 刻度的短音。</system:String>
+  <system:String x:Key="studio.melody.title">复制旋律</system:String>
+  <system:String x:Key="studio.melody.empty">当前片段范围内没有可用音符。歌声音符至少需要 10 个刻度。</system:String>
 </ResourceDictionary>

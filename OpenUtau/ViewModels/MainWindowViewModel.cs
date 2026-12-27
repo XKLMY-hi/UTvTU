@@ -25,6 +25,9 @@ namespace OpenUtau.App.ViewModels {
         public bool IsVoicePart => Part is UVoicePart;
         public bool IsWavePart => Part is UWavePart;
         public bool IsInstrument => Part is UWavePart { instrument: not null };
+        public bool HasVocalNotes => Part is UVoicePart { notes.Count: > 0 };
+        public bool HasMidiNotes => Part is UWavePart { instrument.Notes.Count: > 0 };
+        public ReactiveCommand<UPart, Unit>? CopyMelodyCommand { get; set; }
         public bool CanReplaceAudio => Part is UWavePart { instrument: null };
         public ReactiveCommand<UPart, Unit>? EditInstrumentCommand { get; set; }
         public ReactiveCommand<UPart, Unit>? PartDeleteCommand { get; set; }
@@ -617,7 +620,8 @@ namespace OpenUtau.App.ViewModels {
             return track;
         }
 
-        internal UVoicePart StartVocalPart(USinger? singer, bool initial, int tick) {
+        internal UVoicePart StartVocalPart(USinger? singer, bool initial, int tick,
+                IReadOnlyList<UInstrumentNote>? melody = null, int length = 0) {
             var manager = DocManager.Inst;
             var project = manager.Project;
             var placeholder = initial && CanReuseInitialTrack(project) ? project.tracks[0] : null;
@@ -628,8 +632,12 @@ namespace OpenUtau.App.ViewModels {
             var part = new UVoicePart {
                 name = singer?.LocalizedName ?? ThemeManager.GetString("studio.vocalpart"),
                 position = tick,
-                Duration = project.timeAxis.BarBeatToTickPos(bar + 4, 0) - start,
+                Duration = length > 0 ? length : project.timeAxis.BarBeatToTickPos(bar + 4, 0) - start,
             };
+            if (melody != null) {
+                foreach (var note in melody) part.notes.Add(project.CreateNote(note.Key, note.Tick, note.Length));
+                part.Duration = Math.Max(part.Duration, part.GetMinDurTick(project));
+            }
             manager.StartUndoGroup("command.part.add");
             try {
                 if (track != placeholder) {

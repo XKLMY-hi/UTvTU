@@ -81,6 +81,7 @@ namespace OpenUtau.App.Views {
         private bool shouldOpenPartsContextMenu;
 
         private readonly ReactiveCommand<UPart, Unit> EditInstrumentCommand;
+        private readonly ReactiveCommand<UPart, Unit> CopyMelodyCommand;
         private readonly ReactiveCommand<UPart, Unit> PartRenameCommand;
         private readonly ReactiveCommand<UPart, Unit> PartGotoFileCommand;
         private readonly ReactiveCommand<UPart, Unit> PartReplaceAudioCommand;
@@ -174,6 +175,7 @@ namespace OpenUtau.App.Views {
             autosaveTimer.Start();
 
             EditInstrumentCommand = ReactiveCommand.CreateFromTask<UPart>(part => EditInstrumentAsync(part as UWavePart));
+            CopyMelodyCommand = ReactiveCommand.CreateFromTask<UPart>(CopyMelodyAsync);
             PartRenameCommand = ReactiveCommand.Create<UPart>(part => RenamePart(part));
             PartGotoFileCommand = ReactiveCommand.Create<UPart>(part => GotoFile(part));
             PartReplaceAudioCommand = ReactiveCommand.Create<UPart>(part => ReplaceAudio(part));
@@ -2201,6 +2203,7 @@ namespace OpenUtau.App.Views {
                             PartReplaceAudioCommand = PartReplaceAudioCommand,
                             PartAddAudioCommand = PartAddAudioCommand,
                             EditInstrumentCommand = EditInstrumentCommand,
+                            CopyMelodyCommand = CopyMelodyCommand,
                             PartRenameCommand = PartRenameCommand,
                             PartTranscribeCommand = PartTranscribeCommand,
                             PartMergeCommand = PartMergeCommand,
@@ -3018,6 +3021,8 @@ namespace OpenUtau.App.Views {
             pianoRoll?.Dispose();
             viewModel.PluginBrowser.PropertyChanged -= OnHomePluginCountChanged;
             sidebarViewModel.Dispose();
+            EditInstrumentCommand.Dispose();
+            CopyMelodyCommand.Dispose();
             viewModel.Dispose();
             DocManager.Inst.RemoveSubscriber(this);
         }

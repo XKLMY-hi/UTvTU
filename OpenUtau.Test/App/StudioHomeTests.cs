@@ -270,6 +270,67 @@ public sealed class StudioHomeTests : IDisposable {
     }
 
     [AvaloniaFact]
+    public async Task MelodyCopiesBetweenAClippedOfflineInstrumentAndThePianoWithoutReplacingTheSource() {
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false);
+        window.Show();
+        try {
+            var project = Doc.Project;
+            var original = new UInstrumentClip {
+                PluginUid = "test:offline", PluginName = "Pads",
+                Notes = [
+                    new() { Key = 48, Tick = 0, Length = 540, Velocity = 82, Channel = 3 },
+                    new() { Key = 67, Tick = 240, Length = 120 },
+                    new() { Key = 67, Tick = 360, Length = 60 },
+                    new() { Key = 64, Tick = 600, Length = 300 },
+                    new() { Key = 59, Tick = 890, Length = 60 },
+                ],
+            };
+            var wave = InstrumentDialog.Publish(project, null, original, AudioFile("top.wav"), 960);
+            await wave.Peaks;
+            Doc.StartUndoGroup();
+            Doc.ExecuteCmd(new ResizeWavePartCommand(project, wave, -120, true));
+            Doc.ExecuteCmd(new ResizeWavePartCommand(project, wave, -120, false));
+            Doc.EndUndoGroup();
+            Assert.Equal((1080, 720), (wave.position, wave.Duration));
+            var before = Doc.GetUtvCopyCounts();
+            await window.CopyMelodyAsync(wave);
+            var voice = Assert.Single(project.parts.OfType<UVoicePart>());
+            Assert.Equal(wave.position, voice.position);
+            Assert.Equal(new[] { (0, 120, 48), (120, 120, 67), (240, 60, 67), (300, 120, 48), (480, 240, 64) },
+                voice.notes.Select(n => (n.position, n.duration, n.tone)));
+            Assert.All(voice.notes, n => Assert.False(n.OverlapError));
+            Assert.Equal(5, wave.instrument!.Notes.Count);
+            Assert.Equal((82, 3), (wave.instrument.Notes[0].Velocity, wave.instrument.Notes[0].Channel));
+            Assert.Equal((before.Item1 + 1, 0, 0), Doc.GetUtvCopyCounts());
+            var counts = Doc.GetUtvCopyCounts();
+            var operation = window.CopyMelodyAsync(voice);
+            Dispatcher.UIThread.RunJobs();
+            var editor = Assert.Single(window.GetVisualDescendants().OfType<InstrumentDialog>());
+            var draft = editor.FindControl<DataGrid>("Notes")!.ItemsSource.Cast<UInstrumentNote>().ToArray();
+            Assert.Equal(voice.notes.Select(n => (n.position, n.duration, n.tone)), draft.Select(n => (n.Tick, n.Length, n.Key)));
+            Assert.All(draft, n => Assert.Equal(100, n.Velocity));
+            Click(editor.FindControl<Button>("CancelButton")!);
+            await operation.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Equal(counts, Doc.GetUtvCopyCounts());
+            Assert.Same(wave, Assert.Single(project.parts.OfType<UWavePart>()));
+            string path = OpenUtau.Core.Format.UtvProject.CreateCopy(Path.Combine(folder.FullName, "top"), project);
+            OpenUtau.Core.Format.Formats.LoadProject([path]);
+            Assert.Equal(counts, Doc.GetUtvCopyCounts());
+            var reopened = Assert.Single(Doc.Project.parts.OfType<UWavePart>());
+            await reopened.Peaks;
+            Doc.Undo();
+            Assert.Same(reopened, Assert.Single(Doc.Project.parts));
+            await window.CopyMelodyAsync(voice); // stale selection from a previous session
+            Assert.Same(reopened, Assert.Single(Doc.Project.parts));
+            Doc.Redo();
+            Assert.Equal(5, Assert.Single(Doc.Project.parts.OfType<UVoicePart>()).notes.Count);
+        } finally {
+            Doc.ExecuteCmd(new LoadProjectNotification(new UProject { Saved = true }));
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task DropMidiKeepsIndependentInstrumentNotesOffTheTimelineUntilConfirmed() {
         var window = new MainWindow(skipWelcome: true, checkForUpdates: false);
         window.Show();

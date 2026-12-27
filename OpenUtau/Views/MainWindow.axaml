@@ -370,6 +370,10 @@
                       <ContextMenu Name="PartsContextMenu" Opening="PartsContextMenuOpening" Closing="PartsContextMenuClosing">
                         <MenuItem Header="{DynamicResource context.part.delete}" Command="{Binding PartDeleteCommand}" CommandParameter="{Binding Part}"/>
                         <MenuItem Header="{DynamicResource context.part.gotofile}" IsVisible="{Binding IsWavePart}" Command="{Binding PartGotoFileCommand}" CommandParameter="{Binding Part}"/>
+                        <MenuItem Header="{DynamicResource studio.melody.instrument}" IsVisible="{Binding HasVocalNotes}"
+                                  Command="{Binding CopyMelodyCommand}" CommandParameter="{Binding Part}"/>
+                        <MenuItem Header="{DynamicResource studio.melody.vocal}" IsVisible="{Binding HasMidiNotes}"
+                                  ToolTip.Tip="{DynamicResource studio.melody.hint}" Command="{Binding CopyMelodyCommand}" CommandParameter="{Binding Part}"/>
                         <MenuItem Header="{DynamicResource studio.instrument.edit}" IsVisible="{Binding IsInstrument}" Command="{Binding EditInstrumentCommand}" CommandParameter="{Binding Part}"/>
                         <MenuItem Header="{DynamicResource context.part.replaceaudio}" IsVisible="{Binding CanReplaceAudio}" Command="{Binding PartReplaceAudioCommand}" CommandParameter="{Binding Part}"/>
                         <MenuItem Header="{DynamicResource context.part.addaudioafter}" Command="{Binding PartAddAudioCommand}" CommandParameter="{Binding Part}"/>
