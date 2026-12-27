@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using NWaves.Operations;
 using NWaves.Signals;
@@ -500,66 +501,109 @@ namespace OpenUtau.Core.Ustx {
             return part;
         }
 
-        private readonly object loadLockObj = new object();
-        public void Load(UProject project) {
-            try {
-                using (var waveStream = Format.Wave.OpenFile(FilePath)) {
-                    fileDurationMs = waveStream.TotalTime.TotalMilliseconds;
-                    channels = waveStream.WaveFormat.Channels;
-                    Missing = false;
-                }
-            } catch (Exception e) {
-                Log.Error(e, $"Failed to load wave part {FilePath}");
-                Missing = true;
-                if (fileDurationMs == 0) {
-                    fileDurationMs = 10000;
-                }
+        readonly object loadLockObj = new();
+        TaskCompletionSource<Exception?>? sampleLoad;
+        string? loadingPath;
+
+        // A consumer can abandon its wait without cancelling a decode shared by other jobs.
+        // The editor's waveform peaks are independent of playback readiness.
+        internal Exception? WaitForSamples(CancellationToken token) {
+            while (Volatile.Read(ref sampleLoad) is { } load) {
+                token.ThrowIfCancellationRequested();
+                var failure = load.Task.WaitAsync(token).GetAwaiter().GetResult();
+                if (ReferenceEquals(load, Volatile.Read(ref sampleLoad))) return failure;
             }
+            return null; // In-memory sources need no decode.
+        }
+
+        public void Load(UProject project) => Load(project, Format.Wave.OpenFile);
+
+        internal void Load(UProject project, Func<string, NAudio.Wave.WaveStream> open) {
+            string path = FilePath;
             lock (loadLockObj) {
-                if (Samples != null || Missing) {
-                    Peaks = Task.FromResult<DiscreteSignal[]>(null);
+                if (loadingPath == path && sampleLoad != null && !Missing &&
+                    (Samples != null || !sampleLoad.Task.IsCompleted)) {
+                    UpdateDuration(project);
                     return;
                 }
+                var ready = new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
+                var previous = Interlocked.Exchange(ref sampleLoad, ready);
+                previous?.TrySetResult(null); // Wake consumers so they observe the replacement.
+                loadingPath = path;
+                Missing = false;
+                Samples = null!;
+                sampleRate = peaksSampleRate = channels = 0;
+                try {
+                    using var wave = open(path);
+                    fileDurationMs = wave.TotalTime.TotalMilliseconds;
+                    channels = Math.Min(wave.WaveFormat.Channels, 2);
+                    if (channels <= 0 || fileDurationMs <= 0)
+                        throw new InvalidDataException("Empty audio stream.");
+                    UpdateDuration(project);
+                } catch (Exception error) {
+                    Log.Error(error, "Failed to open wave part {Path}", path);
+                    Missing = true;
+                    if (fileDurationMs <= 0) fileDurationMs = 10000;
+                    Peaks = Task.FromResult<DiscreteSignal[]>(null!);
+                    ready.TrySetResult(error);
+                    return;
+                }
+                int channelCount = channels;
+                Peaks = Task.Run(() => LoadSamples(path, open, channelCount, ready));
             }
-            UpdateDuration(project);
-            Peaks = Task.Run(() => {
-                var stopwatch = Stopwatch.StartNew();
-                using (var waveStream = Format.Wave.OpenFile(FilePath)) {
-                    var samples = Format.Wave.GetStereoSamples(waveStream);
-                    lock (loadLockObj) {
-                        sampleRate = 44100; // GetStereoSamples resamples waveStream.
-                        Samples = samples;
-                    }
-                }
-                stopwatch.Stop();
-                Log.Information($"Loaded {FilePath} {stopwatch.Elapsed}");
+        }
 
-                stopwatch.Restart();
-                float[][] channelSamples = new float[channels][];
-                int length = Samples.Length / channels;
-                for (int i = 0; i < channels; ++i) {
-                    channelSamples[i] = new float[length];
+        DiscreteSignal[] LoadSamples(string path, Func<string, NAudio.Wave.WaveStream> open, int channelCount,
+                TaskCompletionSource<Exception?> ready) {
+            var timer = Stopwatch.StartNew();
+            float[] samples;
+            try {
+                using (var wave = open(path)) {
+                    if (Math.Min(wave.WaveFormat.Channels, 2) != channelCount)
+                        throw new InvalidDataException("Audio channels changed while loading.");
+                    samples = Format.Wave.GetStereoSamples(wave);
+                    if (samples.Length == 0 || samples.Length % channelCount != 0)
+                        throw new InvalidDataException("Audio could not be decoded into complete frames.");
                 }
-                int pos = 0;
-                for (int i = 0; i < length; ++i) {
-                    for (int j = 0; j < channels; ++j) {
-                        channelSamples[j][i] = Samples[pos++];
-                    }
+            } catch (Exception error) {
+                lock (loadLockObj) {
+                    if (sampleLoad == ready) Missing = true;
+                    ready.TrySetResult(error);
                 }
-                DiscreteSignal[] peaks = new DiscreteSignal[channels];
+                Log.Error(error, "Failed to decode wave part {Path}", path);
+                return null!;
+            }
+            const int rate = 44100;
+            lock (loadLockObj) {
+                if (sampleLoad != ready) return null!;
+                sampleRate = rate;
+                Samples = samples;
+                ready.TrySetResult(null);
+            }
+            Log.Information("Loaded {Path} {Elapsed}", path, timer.Elapsed);
+            try {
+                timer.Restart();
+                int length = samples.Length / channelCount;
+                var peaks = new DiscreteSignal[channelCount];
                 var resampler = new Resampler();
-                for (int i = 0; i < channels; ++i) {
-                    peaks[i] = new DiscreteSignal(sampleRate, channelSamples[i], false);
-                    peaks[i] = resampler.Decimate(peaks[i], 10);
-                    for (int j = 0; j < peaks[i].Samples.Length; ++j) {
-                        peaks[i].Samples[j] = Math.Clamp(peaks[i].Samples[j], -1, 1);
-                    }
+                for (int i = 0; i < channelCount; ++i) {
+                    if (Volatile.Read(ref sampleLoad) != ready) return null!;
+                    var channel = new float[length];
+                    for (int j = 0; j < length; ++j) channel[j] = samples[j * channelCount + i];
+                    peaks[i] = resampler.Decimate(new DiscreteSignal(rate, channel, false), 10);
+                    var values = peaks[i].Samples;
+                    for (int j = 0; j < values.Length; ++j) values[j] = Math.Clamp(values[j], -1, 1);
                 }
-                peaksSampleRate = sampleRate / 10;
-                stopwatch.Stop();
-                Log.Information($"Built peaks {FilePath} {stopwatch.Elapsed}");
+                lock (loadLockObj) {
+                    if (sampleLoad != ready) return null!;
+                    peaksSampleRate = rate / 10;
+                }
+                Log.Information("Built peaks {Path} {Elapsed}", path, timer.Elapsed);
                 return peaks;
-            });
+            } catch (Exception error) {
+                Log.Warning(error, "Waveform preview failed for {Path}", path);
+                return null!;
+            }
         }
 
         public override void Validate(ValidateOptions options, UProject project, UTrack track) {

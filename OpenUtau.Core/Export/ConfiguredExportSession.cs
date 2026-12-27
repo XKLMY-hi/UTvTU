@@ -24,6 +24,7 @@ namespace OpenUtau.Core.Export {
             var bridge = VstPluginManager.Inst.Bridge;
             await Task.Run(async () => {
                 int count = plan.PerTrack ? plan.Targets.Count : 1;
+                if (count > 1) RenderEngine.ValidateExportWaves(plan.Project, plan.Audio, ct);
                 for (int i = 0; i < count; i++) {
                     ct.ThrowIfCancellationRequested();
                     plan.ValidateTargets();

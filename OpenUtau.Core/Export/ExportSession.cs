@@ -73,9 +73,10 @@ namespace OpenUtau.Core.Export {
                         }
                         progress.Report(new ProgressInfo { Percent = 1.0, CurrentFile = basePath });
                     } else {
-                        var trackMixes = RenderEngine.RenderTracks(
-                            project, DocManager.Inst.MainScheduler, ref cts,
-                            startTick: startTick, endTick: endTick, cancellationToken: ct);
+                        var selected = Enumerable.Range(0, project.tracks.Count)
+                            .Where(i => !project.tracks[i].Muted &&
+                                (options.TrackFilter == null || options.TrackFilter.Contains(i))).ToArray();
+                        var trackMixes = RenderEngine.RenderSelectedTracks(project, ref cts, ct, startTick, endTick, selected);
                         int total = project.tracks.Count;
                         using (RenderGate.Enter()) {
                             for (int i = 0; i < trackMixes.Count; ++i) {

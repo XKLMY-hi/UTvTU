@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -133,7 +134,8 @@ namespace OpenUtau.Core.Render {
             // AudioOutput 回调线程已退出（B1 竞态）。Flush 收敛到安全点：
             // StopPlayback / StartPlayback（Stop+drain 后）/ 渲染与导出段尾部。
             var requests = FilterRequests(PrepareRequests(newCancellation.Token), startMs, endMs);
-            var trackOutputs = BuildTrackOutputs(requests, mode, faders);
+            var waves = PrepareWaves(newCancellation.Token);
+            var trackOutputs = BuildTrackOutputs(requests, waves, mode, faders);
             var renderOperation = renderLifetime.Acquire();
             var task = Task.Run(async () => {
                 using var operation = renderOperation;
@@ -176,16 +178,22 @@ namespace OpenUtau.Core.Render {
         }
 
         public Tuple<MasterAdapter, List<Fader>>? RenderProject(TaskScheduler uiScheduler, ref CancellationTokenSource cancellation, CancellationToken cancellationToken) {
+            using var renderLifetime = RenderCancellationLease.Replace(ref cancellation, cancellationToken);
+            return RenderProject(renderLifetime, null);
+        }
+
+        private Tuple<MasterAdapter, List<Fader>>? RenderProject(RenderCancellationLease renderLifetime,
+                Action<MessageCustomizableException>? reportMissing) {
             double startMs = project.timeAxis.TickPosToMsPos(startTick);
             double endMs = endTick == -1 ? double.PositiveInfinity : project.timeAxis.TickPosToMsPos(endTick);
-            using var renderLifetime = RenderCancellationLease.Replace(ref cancellation, cancellationToken);
             var newCancellation = renderLifetime.Source;
             newCancellation.Token.ThrowIfCancellationRequested();
 
             var faders = new List<Fader>();
             var requests = FilterRequests(PrepareRequests(newCancellation.Token), startMs, endMs);
+            var waves = PrepareWaves(newCancellation.Token, reportMissing: reportMissing, hasVoice: requests.Length > 0);
             // 播放：内置三件套走实时包装（逐块跟随 UTrack.MixFx），VST 链在其上。
-            var trackOutputs = BuildTrackOutputs(requests, MixFxMode.Live, faders);
+            var trackOutputs = BuildTrackOutputs(requests, waves, MixFxMode.Live, faders);
 
             // master 峰值由 MasterAdapter.Read 统计（主推子 Scale 应用之后 = 实际输出）
             var master = new MasterAdapter(new WaveMix(trackOutputs));
@@ -206,11 +214,56 @@ namespace OpenUtau.Core.Render {
                 .ToArray();
         }
 
+        // Wait on the render worker, outside the project lock. The audio callback only receives
+        // ready sample buffers. Cancelling a consumer never cancels decoding for other consumers.
+        private ILookup<int, UWavePart> PrepareWaves(CancellationToken token,
+                IReadOnlyCollection<int>? selected = null, Action<MessageCustomizableException>? reportMissing = null,
+                bool hasVoice = false) {
+            UWavePart[] parts;
+            lock (project) {
+                parts = project.parts.OfType<UWavePart>()
+                    .Where(p => (trackNo == -1 || p.trackNo == trackNo) &&
+                        (selected == null || selected.Contains(p.trackNo)) &&
+                        (endTick == -1 || p.position < endTick) && (p.Duration <= 0 || p.End > startTick))
+                    .ToArray();
+            }
+            var ready = new List<UWavePart>(parts.Length);
+            var unavailable = new List<string>();
+            Exception? first = null;
+            foreach (var part in parts) {
+                token.ThrowIfCancellationRequested();
+                var error = part.WaitForSamples(token);
+                if (error == null && !part.Missing && part.Samples is { Length: > 0 }) {
+                    ready.Add(part);
+                    continue;
+                }
+                error ??= new InvalidDataException("Audio is unavailable: " + part.FilePath);
+                Log.Warning(error, "Cannot read clip {Name} at {Path}", part.name, part.FilePath);
+                first ??= error;
+                unavailable.Add(string.IsNullOrEmpty(part.FilePath) ? part.name : $"{part.name} — {part.FilePath}");
+            }
+            token.ThrowIfCancellationRequested();
+            if (first != null) {
+                var names = unavailable.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+                string files = string.Join(Environment.NewLine, names.Take(8));
+                if (names.Length > 8) files += Environment.NewLine + $"+{names.Length - 8}";
+                var message = new MessageCustomizableException("Audio unavailable: " + files,
+                    reportMissing == null ? "<translate:errors.audio.unavailable>" : "<translate:errors.audio.playback>",
+                    first, showStackTrace: false, replaces: new object[] { files });
+                // A live preview can keep playing the other tracks after an explicit warning.
+                // Recording and file export are always strict, even when using the live chain.
+                if (reportMissing == null || (ready.Count == 0 && !hasVoice)) throw message;
+                reportMissing(message);
+            }
+            return ready.ToLookup(p => p.trackNo);
+        }
+
         /// <summary>
         /// 逐轨构建信号链（WaveMix → Fader → MixFxSource(内置三件套) → EffectChain(VST) → LevelTracker）。
         /// 同步操作，不含任何渲染。播放与导出共用，效果接线由 <paramref name="mode"/> 决定。
         /// </summary>
-        private List<ISignalSource> BuildTrackOutputs(RenderPartRequest[] requests, MixFxMode mode, List<Fader> faders,
+        private List<ISignalSource> BuildTrackOutputs(RenderPartRequest[] requests, ILookup<int, UWavePart> waves,
+            MixFxMode mode, List<Fader> faders,
             ExportAudioOptions export = null) {
             // 每轨各自持有 UMixFx（没有全局 FX 总线）。Off 时整条效果链不接；
             // Snapshot/Live 下轨道空转（无 FX / 主开关关 / 模块全透传）原样透传。
@@ -229,11 +282,7 @@ namespace OpenUtau.Core.Render {
                 var trackSources = trackRequests.Select(req => req.mix)
                     .OfType<ISignalSource>()
                     .ToList();
-                trackSources.AddRange(project.parts
-                    .Where(part => part is UWavePart && part.trackNo == i)
-                    .Select(part => part as UWavePart)
-                    .Where(part => part.Samples != null)
-                    .Select(part => part.TrimSamples(project)));
+                trackSources.AddRange(waves[i].Select(part => part.TrimSamples(project)));
                 ISignalSource trackMix = new WaveMix(trackSources);
                 if (export != null) {
                     int end = checked((int)Math.Round(project.timeAxis.TickPosToMsPos(export.EndTick) * AudioSettings.SampleRate / 1000)) * AudioSettings.Channels;
@@ -328,28 +377,43 @@ namespace OpenUtau.Core.Render {
             var engine = new RenderEngine(project, options.StartTick, options.EndTick);
             using var lifetime = RenderCancellationLease.Replace(ref cancellation, token);
             token.ThrowIfCancellationRequested();
-            var requests = engine.PrepareRequests(token)
+            var requests = engine.PrepareRequests(lifetime.Source.Token)
                 .Where(r => options.TrackIndices == null || options.TrackIndices.Contains(r.trackNo)).ToArray();
-            var outputs = engine.BuildTrackOutputs(requests, MixFxMode.Snapshot, new List<Fader>(), options);
+            var waves = engine.PrepareWaves(lifetime.Source.Token, options.TrackIndices);
+            var outputs = engine.BuildTrackOutputs(requests, waves, MixFxMode.Snapshot, new List<Fader>(), options);
             // Every delivery starts with empty time-domain state; configured jobs own their VST instances.
             foreach (var output in outputs) output.Reset();
             engine.RenderRequestsAsync(requests, lifetime.Source).GetAwaiter().GetResult();
-            token.ThrowIfCancellationRequested();
+            lifetime.Source.Token.ThrowIfCancellationRequested();
             return new WaveMix(outputs);
+        }
+
+        // Validate the whole selection before replacing the first file of a multi-stem delivery.
+        internal static void ValidateExportWaves(UProject project, ExportAudioOptions options, CancellationToken token) {
+            new RenderEngine(project, options.StartTick, options.EndTick).PrepareWaves(token, options.TrackIndices);
         }
 
         public List<WaveMix> RenderTracks(TaskScheduler uiScheduler, ref CancellationTokenSource cancellation) =>
             RenderTracks(uiScheduler, ref cancellation, default);
 
-        public List<WaveMix> RenderTracks(TaskScheduler uiScheduler, ref CancellationTokenSource cancellation, CancellationToken cancellationToken) {
+        public List<WaveMix> RenderTracks(TaskScheduler uiScheduler, ref CancellationTokenSource cancellation, CancellationToken cancellationToken) =>
+            RenderTracks(ref cancellation, cancellationToken, null);
+
+        private List<WaveMix> RenderTracks(ref CancellationTokenSource cancellation, CancellationToken cancellationToken,
+                IReadOnlyCollection<int>? selected) {
             using var renderLifetime = RenderCancellationLease.Replace(ref cancellation, cancellationToken);
             var newCancellation = renderLifetime.Source;
             newCancellation.Token.ThrowIfCancellationRequested();
             var trackMixes = new List<WaveMix>();
             var requests = PrepareRequests(newCancellation.Token);
+            var waves = PrepareWaves(newCancellation.Token, selected);
             // 遍历全部轨道——纯音频轨（UWavePart）/空轨也在列表中（null 或混入 wave part），
             // 此前只覆盖"有 voice part 的轨道"→ 分轨导出静默丢轨
             for (int i = 0; i < project.tracks.Count; ++i) {
+                if (selected != null && !selected.Contains(i)) {
+                    trackMixes.Add(null);
+                    continue;
+                }
                 var trackRequests = requests.Where(req => req.trackNo == i).ToArray();
                 newCancellation.Token.ThrowIfCancellationRequested();
                 if (trackRequests.Length > 0) {
@@ -358,9 +422,7 @@ namespace OpenUtau.Core.Render {
                 }
                 // A voice request does not replace imported audio on the same track.
                 var sources = trackRequests.Select(req => req.mix).OfType<ISignalSource>().ToList();
-                sources.AddRange(project.parts.OfType<UWavePart>()
-                    .Where(part => part.trackNo == i && part.Samples != null)
-                    .Select(part => part.TrimSamples(project)));
+                sources.AddRange(waves[i].Select(part => part.TrimSamples(project)));
                 trackMixes.Add(sources.Count > 0 ? new WaveMix(sources) : null);
             }
             return trackMixes;
@@ -634,6 +696,11 @@ namespace OpenUtau.Core.Render {
             return engine.RenderProject(uiScheduler, ref cancellation, cancellationToken);
         }
 
+        internal static Tuple<MasterAdapter, List<Fader>>? RenderPlayback(UProject project,
+                RenderCancellationLease lifetime, int startTick, int endTick, int trackNo,
+                Action<MessageCustomizableException> reportMissing) =>
+            new RenderEngine(project, startTick, endTick, trackNo, phraseCache).RenderProject(lifetime, reportMissing);
+
         /// <summary>
         /// 离线混音渲染（导出用；固定快照，导出确定）。导出干轨传 applyMixFx:false。
         /// 播放走 <see cref="RenderProject"/>（MixFxMode.Live）。
@@ -665,6 +732,10 @@ namespace OpenUtau.Core.Render {
             var engine = new RenderEngine(project, startTick, endTick, -1, phraseCache);
             return engine.RenderTracks(uiScheduler, ref cancellation, cancellationToken);
         }
+
+        internal static List<WaveMix> RenderSelectedTracks(UProject project, ref CancellationTokenSource cancellation,
+                CancellationToken token, int startTick, int endTick, IReadOnlyCollection<int> selected) =>
+            new RenderEngine(project, startTick, endTick, -1, phraseCache).RenderTracks(ref cancellation, token, selected);
 
         /// <summary>整体失效短语缓存（编辑/换工程/清缓存用）。</summary>
         public static void InvalidatePhraseCache() {

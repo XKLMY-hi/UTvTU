@@ -532,6 +532,8 @@ namespace OpenUtau.Core {
         }
 
         public void StopPlayback() {
+            Interlocked.Increment(ref renderEpoch);
+            RenderCancellationLease.Retire(ref renderCancellation);
             AudioOutput.Stop();
             // 旧回调线程退出后才允许释放其引用的资源（VST 延迟销毁的 Flush 安全点之一）
             WaitForCallbackDrain();
@@ -551,6 +553,10 @@ namespace OpenUtau.Core {
         }
 
         public void PausePlayback() {
+            if (StartingToPlay) {
+                StopPlayback();
+                return;
+            }
             AudioOutput.Pause();
             // 暂停期间回调已停——清频谱，避免恢复时显示旧帧
             SignalChain.SpectrumBus.Inst.Reset();
@@ -580,14 +586,17 @@ namespace OpenUtau.Core {
         }
 
         private void Render(UProject project, int tick, int endTick, int trackNo) {
+            // Own the request before queuing it. A stop or another play can then cancel a
+            // pending decode even if this worker has not started yet.
+            int myEpoch = Interlocked.Increment(ref renderEpoch);
+            var lifetime = RenderCancellationLease.Replace(ref renderCancellation);
             Task.Run(() => {
+                using var operation = lifetime;
+                var token = lifetime.Source.Token;
                 try {
-                    // 周期号：并发/连续 Play 时，旧周期晚到不得覆盖新周期（TOCTOU）
-                    int myEpoch = Interlocked.Increment(ref renderEpoch);
-                    // 合成层静态门面：不构造引擎、不持有缓存（两批策略在合成层内部）
-                    var result = RenderEngine.RenderProject(
-                        project, DocManager.Inst.MainScheduler, ref renderCancellation,
-                        startTick: tick, endTick: endTick, trackNo: trackNo);
+                    if (token.IsCancellationRequested || myEpoch != Volatile.Read(ref renderEpoch)) return;
+                    var result = RenderEngine.RenderPlayback(project, lifetime, tick, endTick, trackNo,
+                        error => RenderNotificationPublisher.Queue(project, token, new ErrorMessageNotification(error)));
                     if (result == null) {
                         // 被新渲染周期取消——不启动旧链（C-3 两批策略的取消保护）
                         return;
@@ -602,6 +611,7 @@ namespace OpenUtau.Core {
                     StartPlayback(project.timeAxis.TickPosToMsPos(tick), result.Item1);
                     StartingToPlay = false;
                 } catch (Exception e) {
+                    if (token.IsCancellationRequested || myEpoch != Volatile.Read(ref renderEpoch)) return;
                     Log.Error(e, "Failed to render.");
                     StopPlayback();
                     var customEx = new MessageCustomizableException("Failed to render.", "<translate:errors.failed.render>", e);
@@ -947,7 +957,6 @@ namespace OpenUtau.Core {
                 }
             } else if (cmd is LoadProjectNotification) {
                 StopPlayback();
-                RenderCancellationLease.Retire(ref renderCancellation);
                 // 工程切换：合成层短语缓存整体失效（hash 含 Timestamp 已兜底，这里显式清空防膨胀）
                 RenderEngine.InvalidatePhraseCache();
                 // 工程切换卸载全部槽位实例（延迟销毁：无 UI 线程原生 Dispose——
