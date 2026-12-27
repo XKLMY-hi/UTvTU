@@ -1,14 +1,17 @@
-<controls:WorkspaceToolView xmlns="https://github.com/avaloniaui" xmlns:controls="clr-namespace:OpenUtau.App.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="http://schemas.microsoft.com/expression/blend/2008" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="d" x:Class="OpenUtau.App.Views.LyricsDialog" Width="640" Title="{DynamicResource lyrics.caption}" Opened="OnOpened" Focusable="True" Classes="refinedTool">
-  <controls:WorkspaceToolView.Styles>
-    <StyleInclude Source="/Controls/PianoRollStyles.axaml"/>
-  </controls:WorkspaceToolView.Styles>
-  <DockPanel LastChildFill="True">
-    <Border>
-      <Grid Margin="0" RowDefinitions="Auto,*,Auto" RowSpacing="12">
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Grid.Row="0">
-          <TextBlock Text="{DynamicResource frontend.lyrics.hint}" Classes="toolHint" TextWrapping="Wrap" VerticalAlignment="Center"/>
-          <Border Classes="toolChip" Background="{DynamicResource Next.LibrarySelected}" Padding="10,6" Grid.Column="1">
-            <TextBlock Margin="0" HorizontalAlignment="Right" FontSize="12">
+<controls:WorkspaceToolView xmlns="https://github.com/avaloniaui"
+    xmlns:controls="clr-namespace:OpenUtau.App.Controls"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="d"
+    x:Class="OpenUtau.App.Views.LyricsDialog" Width="640"
+    Title="{DynamicResource lyrics.caption}" Opened="OnOpened" Focusable="True" Classes="refinedTool">
+  <Grid RowDefinitions="*,Auto" RowSpacing="{DynamicResource Next.SectionGap}">
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+      <StackPanel Spacing="12">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+          <TextBlock Classes="toolHint" Text="{DynamicResource frontend.lyrics.hint}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+          <Border Classes="toolChip" Background="{DynamicResource Next.LibrarySelected}" Grid.Column="1" VerticalAlignment="Center">
+            <TextBlock>
               <TextBlock.Text>
                 <MultiBinding StringFormat="{}{0}/{1}">
                   <Binding Path="CurrentCount"/>
@@ -18,51 +21,29 @@
             </TextBlock>
           </Border>
         </Grid>
-        <TextBox Name="DIALOG_Box" Grid.Row="1" VerticalAlignment="Stretch" HorizontalAlignment="Stretch" AcceptsReturn="True" AcceptsTab="False" TextWrapping="Wrap" Height="NaN" Text="{Binding Text}" Focusable="True" MinHeight="106" MaxHeight="240" Padding="14" CornerRadius="8" Background="{DynamicResource Next.Insert}" Classes="lyricsEditor"/>
-        <StackPanel Spacing="10" Grid.Row="2">
-          <WrapPanel Orientation="Horizontal">
-            <TextBlock Text="{StaticResource lyrics.separators}" Margin="0,2"/>
-            <Border CornerRadius="5" Background="{DynamicResource MenuFlyoutItemBackgroundPointerOver}">
-              <TextBlock Text="Space" FontFamily="{DynamicResource PlusFontFamilyMono}" Margin="0" Padding="4,2"/>
-            </Border>
-            <Border CornerRadius="5" Background="{DynamicResource MenuFlyoutItemBackgroundPointerOver}">
-              <TextBlock Text="," FontFamily="{DynamicResource PlusFontFamilyMono}" Margin="0" Padding="4,2"/>
-            </Border>
-            <Border CornerRadius="5" Background="{DynamicResource MenuFlyoutItemBackgroundPointerOver}">
-              <TextBlock Text="&quot;" FontFamily="{DynamicResource PlusFontFamilyMono}" Margin="0" Padding="4,2"/>
-            </Border>
-            <Border CornerRadius="5" Background="{DynamicResource MenuFlyoutItemBackgroundPointerOver}">
-              <TextBlock Text="Enter" FontFamily="{DynamicResource PlusFontFamilyMono}" Margin="0" Padding="4,2"/>
-            </Border>
-            <Border CornerRadius="5" Background="{DynamicResource MenuFlyoutItemBackgroundPointerOver}">
-              <TextBlock Text="字" FontFamily="{DynamicResource PlusFontFamilyMono}" Margin="0" Padding="4,2"/>
-            </Border>
-          </WrapPanel>
-          <WrapPanel Orientation="Horizontal">
-            <TextBlock Text="{StaticResource lyrics.livepreview}" Margin="0,8"/>
-            <ToggleSwitch Margin="0" IsChecked="{Binding LivePreview}">
-              <ToggleSwitch.Styles>
-                <Style Selector="TextBlock">
-                  <Setter Property="IsVisible" Value="False"/>
-                </Style>
-              </ToggleSwitch.Styles>
-            </ToggleSwitch>
-            <TextBlock Text="{StaticResource lyrics.applyselected}" Margin="0,8"/>
-            <ToggleSwitch Margin="0" IsChecked="{Binding ApplySelection}">
-              <ToggleSwitch.Styles>
-                <Style Selector="TextBlock">
-                  <Setter Property="IsVisible" Value="False"/>
-                </Style>
-              </ToggleSwitch.Styles>
-            </ToggleSwitch>
-          </WrapPanel>
-          <WrapPanel HorizontalAlignment="Right">
-            <Button Content="{DynamicResource button.reset}" Margin="8,0,0,6" Command="{Binding Reset}" Classes="tonal dialogAction"/>
-            <Button Classes="text dialogAction" Content="{DynamicResource button.cancel}" Margin="8,0,0,6" Click="OnCancel"/>
-            <Button Classes="primary dialogAction" Content="{DynamicResource button.apply}" Margin="8,0,0,6" Click="OnFinish"/>
-          </WrapPanel>
-        </StackPanel>
-      </Grid>
-    </Border>
-  </DockPanel>
+        <TextBox Name="DIALOG_Box" AutomationProperties.Name="{DynamicResource lyrics.caption}" Classes="lyricsEditor"
+                 AcceptsReturn="True" AcceptsTab="False" TextWrapping="Wrap" Text="{Binding Text}"
+                 Height="NaN" MinHeight="130" MaxHeight="240" Padding="12" FontSize="15"
+                 ScrollViewer.VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"/>
+        <WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="6">
+          <TextBlock Classes="toolCaption" Text="{DynamicResource lyrics.separators}" VerticalAlignment="Center"/>
+          <Border Classes="toolChip"><TextBlock Text="Space"/></Border>
+          <Border Classes="toolChip"><TextBlock Text=","/></Border>
+          <Border Classes="toolChip"><TextBlock Text="&quot;"/></Border>
+          <Border Classes="toolChip"><TextBlock Text="Enter"/></Border>
+          <Border Classes="toolChip"><TextBlock Text="字"/></Border>
+          <TextBlock Classes="toolHint" Margin="6,0" Text="{DynamicResource next.lyrics.newline}" VerticalAlignment="Center"/>
+        </WrapPanel>
+        <WrapPanel Orientation="Horizontal" ItemSpacing="{DynamicResource Next.SectionGap}" LineSpacing="4">
+          <CheckBox Content="{DynamicResource lyrics.livepreview}" IsChecked="{Binding LivePreview}"/>
+          <CheckBox Content="{DynamicResource lyrics.applyselected}" IsChecked="{Binding ApplySelection}"/>
+        </WrapPanel>
+      </StackPanel>
+    </ScrollViewer>
+    <WrapPanel Grid.Row="1" HorizontalAlignment="Right" ItemSpacing="{DynamicResource Next.Gap}" LineSpacing="6">
+      <Button Classes="nextAction quiet" Content="{DynamicResource button.reset}" Command="{Binding Reset}"/>
+      <Button Classes="text dialogAction" Content="{DynamicResource button.cancel}" Click="OnCancel"/>
+      <Button Classes="primary dialogAction" Content="{DynamicResource button.apply}" Click="OnFinish"/>
+    </WrapPanel>
+  </Grid>
 </controls:WorkspaceToolView>

@@ -7,27 +7,30 @@
         x:Class="OpenUtau.App.Views.TrackColorDialog"
         Title="{DynamicResource tracks.trackcolor}"
         KeyDown="OnKeyDown" Focusable="True">
-<DockPanel LastChildFill="True">
-      <Border>
-  <Grid RowDefinitions="Auto,Auto" RowSpacing="14" >
-    <ListBox ItemsSource="{Binding TrackColors}" SelectedValue="{Binding SelectedColor}"
-             Grid.Row="0" VerticalAlignment="Center" Background="Transparent" MinHeight="82" Margin="0">
+  <Grid RowDefinitions="*,Auto" RowSpacing="{DynamicResource Next.SectionGap}">
+    <ListBox ItemsSource="{Binding TrackColors}" SelectedItem="{Binding SelectedColor}"
+             SelectionMode="AlwaysSelected" AutomationProperties.Name="{DynamicResource tracks.trackcolor}"
+             ScrollViewer.VerticalScrollBarVisibility="Auto">
       <ListBox.ItemTemplate>
         <DataTemplate>
-          <Border Background="{Binding AccentColor}" CornerRadius="2" Width="25"/>
+          <Border Background="{Binding AccentColor}" CornerRadius="3" MinHeight="24"/>
         </DataTemplate>
       </ListBox.ItemTemplate>
       <ListBox.ItemsPanel>
         <ItemsPanelTemplate>
-          <UniformGrid Rows="2" />
+          <UniformGrid Rows="2"/>
         </ItemsPanelTemplate>
       </ListBox.ItemsPanel>
       <ListBox.Styles>
         <Style Selector="ListBoxItem">
           <Setter Property="ToolTip.Tip" Value="{Binding Name}"/>
+          <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+          <Setter Property="Padding" Value="4"/>
+          <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+          <Setter Property="VerticalContentAlignment" Value="Stretch"/>
         </Style>
-        <Style Selector="ListBoxItem:selected /template/ ContentPresenter">
-          <Setter Property="Background" Value="{Binding AccentColorLightSemi}"/>
+        <Style Selector="ListBoxItem:selected">
+          <Setter Property="Background" Value="{DynamicResource Next.StudioText}"/>
         </Style>
       </ListBox.Styles>
     </ListBox>
@@ -36,6 +39,4 @@
       <Button Classes="primary dialogAction" Content="{DynamicResource button.apply}" Click="OnFinish"/>
     </StackPanel>
   </Grid>
-      </Border>
-    </DockPanel>
 </controls:WorkspaceToolView>

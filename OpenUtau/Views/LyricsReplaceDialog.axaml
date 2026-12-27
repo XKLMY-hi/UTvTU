@@ -1,30 +1,41 @@
-<controls:WorkspaceToolView xmlns="https://github.com/avaloniaui" xmlns:controls="clr-namespace:OpenUtau.App.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="http://schemas.microsoft.com/expression/blend/2008" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="d" x:Class="OpenUtau.App.Views.LyricsReplaceDialog" Title="{DynamicResource lyricsreplace.replace}" Focusable="True" Classes="refinedTool">
-  <controls:WorkspaceToolView.Styles>
-    <StyleInclude Source="/Controls/PianoRollStyles.axaml"/>
-  </controls:WorkspaceToolView.Styles>
-  <DockPanel LastChildFill="True">
-    <Border>
-      <Grid Margin="0" RowDefinitions="auto,10,Auto,10,Auto,10,*,10,Auto">
-        <StackPanel Orientation="Horizontal" Grid.Row="0">
-          <TextBlock Text="{DynamicResource lyricsreplace.before}"/>
-          <TextBox Text="{Binding OldValue}" MinWidth="200" Margin="10,0" PlaceholderText="{DynamicResource lyricsreplace.regex}"/>
+<controls:WorkspaceToolView xmlns="https://github.com/avaloniaui"
+    xmlns:controls="clr-namespace:OpenUtau.App.Controls"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="d"
+    x:Class="OpenUtau.App.Views.LyricsReplaceDialog"
+    Title="{DynamicResource lyricsreplace.replace}" Focusable="True" Classes="refinedTool">
+  <Grid RowDefinitions="*,Auto" RowSpacing="{DynamicResource Next.SectionGap}">
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+      <StackPanel Spacing="12">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="toolCaption" Text="{DynamicResource lyricsreplace.before}"/>
+          <TextBox Name="FindField" Text="{Binding OldValue}" PlaceholderText="{DynamicResource lyricsreplace.regex}"
+                   AutomationProperties.Name="{DynamicResource lyricsreplace.before}" KeyDown="OnKeyDown"/>
         </StackPanel>
-        <StackPanel Orientation="Horizontal" Grid.Row="2">
-          <TextBlock Text="{DynamicResource lyricsreplace.after}"/>
-          <TextBox Text="{Binding NewValue}" MinWidth="200" Margin="10,0"/>
+        <StackPanel Spacing="6">
+          <TextBlock Classes="toolCaption" Text="{DynamicResource lyricsreplace.after}"/>
+          <TextBox Name="ReplacementField" Text="{Binding NewValue}"
+                   AutomationProperties.Name="{DynamicResource lyricsreplace.after}" KeyDown="OnKeyDown"/>
         </StackPanel>
-        <StackPanel Grid.Row="4">
-          <TextBlock Text="{DynamicResource lyricsreplace.preview}"/>
-          <Border Classes="toolCard" Padding="12" MinHeight="70"><TextBlock Text="{Binding Preview}" TextWrapping="Wrap"/></Border>
+        <StackPanel Spacing="6">
+          <TextBlock Classes="toolCaption" Text="{DynamicResource lyricsreplace.presets}"/>
+          <ComboBox Name="PresetPicker" ItemsSource="{Binding PresetList}" SelectedItem="{Binding SelectedPreset}"
+                    AutomationProperties.Name="{DynamicResource lyricsreplace.presets}" HorizontalAlignment="Stretch"/>
         </StackPanel>
-        <StackPanel Grid.Row="6">
-          <TextBlock Text="{DynamicResource lyricsreplace.presets}"/>
-          <ListBox ItemsSource="{Binding PresetList}" SelectedItem="{Binding SelectedPreset}" SelectionMode="Single" Margin="5"/>
+        <StackPanel Spacing="6">
+          <TextBlock Classes="toolCaption" Text="{DynamicResource lyricsreplace.preview}"/>
+          <Border Classes="toolCard" Padding="12">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MinHeight="48" MaxHeight="128">
+              <TextBlock Classes="nextBody" Text="{Binding Preview}" TextWrapping="Wrap"/>
+            </ScrollViewer>
+          </Border>
         </StackPanel>
-        <StackPanel Grid.Row="8" Classes="dialogActions">
-          <Button Classes="primary dialogAction" Content="{DynamicResource button.apply}" Click="OnFinish"/>
-        </StackPanel>
-      </Grid>
-    </Border>
-  </DockPanel>
+      </StackPanel>
+    </ScrollViewer>
+    <StackPanel Grid.Row="1" Classes="dialogActions">
+      <Button Classes="text dialogAction" Content="{DynamicResource button.cancel}" Click="OnCancel"/>
+      <Button Classes="primary dialogAction" Content="{DynamicResource button.apply}" Click="OnFinish"/>
+    </StackPanel>
+  </Grid>
 </controls:WorkspaceToolView>

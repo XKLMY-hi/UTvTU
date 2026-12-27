@@ -6,74 +6,56 @@
         mc:Ignorable="d"
         x:Class="OpenUtau.App.Views.ShortcutOverviewWindow"
         Title="{DynamicResource shortcut.caption}" Focusable="True">
-  <!-- ═══════════════════════════════════════════════════════════════════════
-       快捷键总览（W28 / 产品设计 M11 的只读前置）
-       数据全部来自 OpenUtau/Commands/CommandRegistry.cs（单一事实来源）：
-       本页显示的"名称/手势"与键盘实际分发读的是同一张表 ⇒ 不会再有两套不一致。
-       只读：搜索 + 按分组 + 自动冲突标记；改绑与命令面板属后续阶段。
-       ═══════════════════════════════════════════════════════════════════════ -->
   <controls:WorkspaceToolView.Styles>
     <Style Selector="TextBlock.groupTitle">
-      <Setter Property="FontSize" Value="{DynamicResource Md3TypeBodySmall}"/>
+      <Setter Property="FontSize" Value="{DynamicResource Next.CaptionSize}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="LetterSpacing" Value="1"/>
       <Setter Property="Margin" Value="0,0,0,6"/>
-      <Setter Property="Foreground" Value="{DynamicResource md3.primary}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
     </Style>
     <Style Selector="TextBlock.rowName">
-      <Setter Property="FontSize" Value="{DynamicResource Md3TypeBodyMedium}"/>
+      <Setter Property="FontSize" Value="{DynamicResource Next.BodySize}"/>
       <Setter Property="VerticalAlignment" Value="Center"/>
       <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-      <Setter Property="Foreground" Value="{DynamicResource md3.on-surface}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
     </Style>
     <Style Selector="TextBlock.rowGesture">
-      <Setter Property="FontSize" Value="{DynamicResource Md3TypeBodySmall}"/>
+      <Setter Property="FontSize" Value="{DynamicResource Next.CaptionSize}"/>
       <Setter Property="FontFamily" Value="{DynamicResource PlusFontFamilyMono}"/>
       <Setter Property="VerticalAlignment" Value="Center"/>
-      <Setter Property="Foreground" Value="{DynamicResource md3.primary}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
     </Style>
     <Style Selector="TextBlock.rowMeta">
-      <Setter Property="FontSize" Value="{DynamicResource Md3TypeLabelSmall}"/>
+      <Setter Property="FontSize" Value="{DynamicResource Next.CaptionSize}"/>
       <Setter Property="VerticalAlignment" Value="Center"/>
-      <Setter Property="Foreground" Value="{DynamicResource md3.on-surface-variant}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.StudioMuted}"/>
     </Style>
     <Style Selector="Border.row">
       <Setter Property="Padding" Value="10,6"/>
       <Setter Property="Margin" Value="0,0,0,2"/>
       <Setter Property="CornerRadius" Value="6"/>
-      <Setter Property="Background" Value="{DynamicResource md3.surface-container}"/>
+      <Setter Property="Background" Value="{DynamicResource Next.StudioTool}"/>
     </Style>
     <Style Selector="Border.conflictBadge">
       <Setter Property="Padding" Value="6,2"/>
       <Setter Property="CornerRadius" Value="6"/>
       <Setter Property="VerticalAlignment" Value="Center"/>
-      <Setter Property="Background" Value="{DynamicResource md3.error-container}"/>
+      <Setter Property="Background" Value="{DynamicResource Next.StudioPanel}"/>
     </Style>
     <Style Selector="TextBlock.conflictText">
-      <Setter Property="FontSize" Value="{DynamicResource Md3TypeLabelTiny}"/>
+      <Setter Property="FontSize" Value="{DynamicResource Next.CaptionSize}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="Foreground" Value="{DynamicResource md3.on-error-container}"/>
-    </Style>
-    <Style Selector="Border.summary">
-      <Setter Property="Padding" Value="10,6"/>
-      <Setter Property="CornerRadius" Value="6"/>
-      <Setter Property="Background" Value="{DynamicResource md3.surface-container-high}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.Warning}"/>
     </Style>
   </controls:WorkspaceToolView.Styles>
 
   <DockPanel Margin="0" LastChildFill="True">
-    <!-- 顶部：标题 + 冲突摘要 -->
-    <Border DockPanel.Dock="Top" Classes="summary" Margin="0,0,0,10">
-      <Grid ColumnDefinitions="*,Auto">
-        <TextBlock Grid.Column="0" Classes="rowName" FontWeight="Medium" FontSize="{DynamicResource Md3TypeBodyLarge}"
-                   Text="{DynamicResource shortcut.caption}"/>
-        <TextBlock Grid.Column="1" x:Name="ConflictLabel" Classes="rowMeta"/>
-      </Grid>
-    </Border>
-
-    <!-- 搜索 -->
-    <TextBox DockPanel.Dock="Top" x:Name="SearchBox" Margin="0,0,0,10"
-             PlaceholderText="{DynamicResource shortcut.search}"/>
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,0,0,12">
+      <TextBox x:Name="SearchBox" PlaceholderText="{DynamicResource shortcut.search}"
+               AutomationProperties.Name="{DynamicResource shortcut.search}"/>
+      <TextBlock Grid.Column="1" x:Name="ConflictLabel" Classes="rowMeta"/>
+    </Grid>
 
     <!-- 底部提示 -->
     <TextBlock DockPanel.Dock="Bottom" Classes="rowMeta" Margin="0,10,0,0"

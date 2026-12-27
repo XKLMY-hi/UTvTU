@@ -1,9 +1,19 @@
-<controls:WorkspaceToolView xmlns="https://github.com/avaloniaui" xmlns:controls="clr-namespace:OpenUtau.App.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="http://schemas.microsoft.com/expression/blend/2008" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="d" x:Class="OpenUtau.App.Views.TimeSignatureDialog" Title="{DynamicResource dialogs.timesig.caption}" Focusable="True" Classes="refinedTool">
-  <StackPanel Spacing="14">
-    <Grid ColumnDefinitions="*,Auto,*" ColumnSpacing="10">
-      <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding BeatPerBars}" SelectedItem="{Binding BeatPerBar}"/>
-      <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="/" Foreground="{DynamicResource Next.StudioMuted}"/>
-      <ComboBox Grid.Column="2" HorizontalAlignment="Stretch" ItemsSource="{Binding BeatUnits}" SelectedItem="{Binding BeatUnit}"/>
+<controls:WorkspaceToolView xmlns="https://github.com/avaloniaui"
+    xmlns:controls="clr-namespace:OpenUtau.App.Controls"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="d"
+    x:Class="OpenUtau.App.Views.TimeSignatureDialog"
+    Title="{DynamicResource dialogs.timesig.caption}" Focusable="True" Classes="refinedTool">
+  <StackPanel Spacing="{DynamicResource Next.SectionGap}">
+    <Grid ColumnDefinitions="*,Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="6">
+      <TextBlock Classes="toolCaption" Text="{DynamicResource next.time.beats}"/>
+      <TextBlock Classes="toolCaption" Grid.Column="2" Text="{DynamicResource next.time.unit}"/>
+      <ComboBox Grid.Row="1" HorizontalAlignment="Stretch" ItemsSource="{Binding BeatPerBars}" SelectedItem="{Binding BeatPerBar}"
+                AutomationProperties.Name="{DynamicResource next.time.beats}"/>
+      <TextBlock Grid.Row="1" Grid.Column="1" Classes="nextHeading" VerticalAlignment="Center" Text="/"/>
+      <ComboBox Grid.Row="1" Grid.Column="2" HorizontalAlignment="Stretch" ItemsSource="{Binding BeatUnits}" SelectedItem="{Binding BeatUnit}"
+                AutomationProperties.Name="{DynamicResource next.time.unit}"/>
     </Grid>
     <StackPanel Classes="dialogActions">
       <Button Classes="text dialogAction" Content="{DynamicResource button.cancel}" Click="Dismiss"/>

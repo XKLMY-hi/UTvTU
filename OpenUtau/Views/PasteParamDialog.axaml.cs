@@ -12,6 +12,8 @@ namespace OpenUtau.App.Views {
             Width = 380;
         }
 
+        private void OnCancel(object? sender, RoutedEventArgs e) => Close();
+
         private void OkButtonClick(object? sender, RoutedEventArgs e) {
             Finish();
         }

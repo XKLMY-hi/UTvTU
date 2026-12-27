@@ -13,6 +13,7 @@ namespace OpenUtau.App.Views {
         }
 
         public void OnCopy(object sender, RoutedEventArgs e) {
+            if (string.IsNullOrEmpty(viewModel.Phonemes)) return;
             var data = new Avalonia.Input.DataTransfer();
             data.Add(Avalonia.Input.DataTransferItem.CreateText(viewModel.Phonemes));
             _ = WindowHost.Clipboard?.SetDataAsync(data);

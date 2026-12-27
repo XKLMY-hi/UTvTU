@@ -15,13 +15,12 @@ namespace OpenUtau.App.Views {
             InitializeComponent();
             Width = 340;
         }
-        public SliderDialog(string title, double value, double min, double max, double tick) {
-            InitializeComponent();
+        public SliderDialog(string title, double value, double min, double max, double tick) : this() {
             Title = title;
-            Slider.Value = value;
             Slider.Minimum = min;
             Slider.Maximum = max;
             Slider.TickFrequency = tick;
+            Slider.Value = value;
 
             this.WhenAnyValue(d => d.Slider.Value)
                     .Subscribe(value => {

@@ -1,7 +1,7 @@
 <controls:WorkspaceToolView xmlns="https://github.com/avaloniaui" xmlns:controls="clr-namespace:OpenUtau.App.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="http://schemas.microsoft.com/expression/blend/2008" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" mc:Ignorable="d" x:Class="OpenUtau.App.Views.TypeInDialog" Title="UTvTU" Focusable="True" Classes="refinedTool">
-  <StackPanel Spacing="14">
-    <TextBlock Name="Prompt" IsVisible="False" TextWrapping="Wrap" MaxWidth="560"/>
-    <TextBox Name="TextBox"/>
+  <StackPanel Spacing="{DynamicResource Next.SectionGap}">
+    <TextBlock Name="Prompt" Classes="nextBody" IsVisible="False" TextWrapping="Wrap" MaxWidth="560"/>
+    <TextBox Name="TextBox" AutomationProperties.Name="{Binding $parent[controls:WorkspaceToolView].Title}"/>
     <StackPanel Classes="dialogActions">
       <Button Classes="text dialogAction" Content="{DynamicResource button.cancel}" Click="Dismiss"/>
       <Button Classes="primary dialogAction" Content="{DynamicResource button.ok}" Name="OkButton"/>

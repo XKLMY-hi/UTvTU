@@ -9,6 +9,7 @@ using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using OpenUtau.App.Controls;
+using OpenUtau.App.Views;
 using OpenUtau.Theming;
 using UTvTU.Next.Theming;
 using Xunit;
@@ -86,5 +87,40 @@ public sealed class NextStudioDesignTests {
                 Assert.Equal(window.Brush(NextColor.StudioMuted), samples[^1].Foreground);
             }
         } finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(380, 300)]
+    [InlineData(640, 540)]
+    public void EditorToolsKeepTheirActionsVisibleAndInputsReadable(int width, int height) {
+        foreach (var tool in new WorkspaceToolView[] {
+            new LyricsDialog(), new LyricsReplaceDialog(), new PasteParamDialog(), new TimeSignatureDialog(),
+            new VoiceColorMappingDialog(), new TypeInDialog(), new SliderDialog("Tempo", 137, 20, 300, 1)
+        }) {
+            tool.Width = tool.Height = double.NaN;
+            var window = new Window { Content = tool, Width = width, Height = height };
+            try {
+                WorkspaceTheme.Attach(window, tool);
+                window.Show();
+                foreach (var mode in new[] { ThemeVariant.Light, ThemeVariant.Dark }) {
+                    window.RequestedThemeVariant = mode;
+                    Dispatcher.UIThread.RunJobs();
+                    window.UpdateLayout();
+                    var descendants = tool.GetVisualDescendants().ToList();
+                    var apply = descendants.OfType<Button>().Single(b => b.Classes.Contains("primary") && b.Classes.Contains("dialogAction"));
+                    var point = apply.TranslatePoint(default, window)!.Value;
+                    Assert.InRange(point.Y, 0, window.Bounds.Height - apply.Bounds.Height + .5);
+                    Assert.InRange(point.X, 0, window.Bounds.Width - apply.Bounds.Width + .5);
+                    foreach (var field in descendants.OfType<TextBox>().Where(b => b.IsEffectivelyVisible)) {
+                        Assert.Equal(tool.Brush(NextColor.Insert), field.Background);
+                        AssertLegible(field.Foreground, field.Background);
+                        AssertLegible(field.SelectionForegroundBrush, field.SelectionBrush);
+                    }
+                }
+                if (tool is SliderDialog) {
+                    Assert.Equal(137, tool.FindControl<Slider>("Slider")!.Value);
+                }
+            } finally { window.Close(); }
+        }
     }
 }

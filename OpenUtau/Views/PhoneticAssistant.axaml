@@ -1,21 +1,34 @@
 <controls:WorkspaceToolView Classes="refinedTool" xmlns="https://github.com/avaloniaui"
         xmlns:controls="clr-namespace:OpenUtau.App.Controls"
+        xmlns:data="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d" d:DesignWidth="400" d:DesignHeight="136"
         x:Class="OpenUtau.App.Views.PhoneticAssistant"
         Title="{DynamicResource phoneticassistant.caption}" Focusable="True">
-<DockPanel LastChildFill="True">
-      <Border>
-  <Grid>
-    <StackPanel Margin="0">
-      <ComboBox HorizontalAlignment="Stretch" Margin="0,0,0,4" ItemsSource="{Binding G2ps}" SelectedItem="{Binding G2p}"/>
-      <TextBox HorizontalAlignment="Stretch" AcceptsReturn="False" AcceptsTab="False" Text="{Binding Grapheme}"/>
-      <TextBox Name="PhonemesText" HorizontalAlignment="Stretch" TextWrapping="Wrap" Height="40" IsReadOnly="True" Text="{Binding Phonemes}"></TextBox>
-      <Button HorizontalAlignment="Stretch" Content="{DynamicResource phoneticassistant.copy}" Click="OnCopy"/>
+  <Grid RowDefinitions="*,Auto" RowSpacing="{DynamicResource Next.SectionGap}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="12">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="toolCaption" Text="{DynamicResource next.phonetics.method}"/>
+          <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding G2ps}" SelectedItem="{Binding G2p}"
+                    AutomationProperties.Name="{DynamicResource next.phonetics.method}"/>
+        </StackPanel>
+        <StackPanel Spacing="6">
+          <TextBlock Classes="toolCaption" Text="{DynamicResource next.phonetics.input}"/>
+          <TextBox Name="GraphemeField" Text="{Binding Grapheme}" AutomationProperties.Name="{DynamicResource next.phonetics.input}"/>
+        </StackPanel>
+        <StackPanel Spacing="6">
+          <TextBlock Classes="toolCaption" Text="{DynamicResource next.phonetics.output}"/>
+          <TextBox Name="PhonemesText" TextWrapping="Wrap" Height="NaN" MinHeight="64" MaxHeight="140" Padding="10,8"
+                   IsReadOnly="True" Text="{Binding Phonemes}" VerticalContentAlignment="Top"
+                   AutomationProperties.Name="{DynamicResource next.phonetics.output}"/>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+    <StackPanel Grid.Row="1" Classes="dialogActions">
+      <Button Classes="primary dialogAction" Content="{DynamicResource phoneticassistant.copy}" Click="OnCopy" IsEnabled="{Binding Phonemes, Converter={x:Static data:StringConverters.IsNotNullOrEmpty}}"/>
     </StackPanel>
   </Grid>
-      </Border>
-    </DockPanel>
 </controls:WorkspaceToolView>

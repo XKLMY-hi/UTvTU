@@ -6,21 +6,20 @@
         mc:Ignorable="d"
         x:Class="OpenUtau.App.Views.PasteParamDialog"
         Title="{DynamicResource context.note.pasteparameters}" Focusable="True">
-<DockPanel LastChildFill="True">
-      <Border>
-  <Grid RowDefinitions="*, 40" >
-    <ListBox SelectionMode="Multiple,Toggle" ItemsSource="{Binding Params}"
-             Grid.Row="0" Margin="10" ScrollViewer.VerticalScrollBarVisibility="Auto" Background="Transparent" >
+  <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
+    <TextBlock Classes="toolHint" TextWrapping="Wrap" Text="{DynamicResource next.paste.instructions}"/>
+    <ListBox Name="ParamList" Grid.Row="1" MaxHeight="350" SelectionMode="Multiple,Toggle"
+             ItemsSource="{Binding Params}" AutomationProperties.Name="{DynamicResource context.note.pasteparameters}"
+             ScrollViewer.VerticalScrollBarVisibility="Auto">
       <ListBox.Styles>
         <Style Selector="ListBoxItem">
           <Setter Property="IsSelected" Value="{Binding IsSelected}"/>
-          <Setter Property="Focusable" Value="False"/>
         </Style>
       </ListBox.Styles>
     </ListBox>
-
-    <Button Classes="primary dialogAction" Content="{DynamicResource button.ok}" Click="OkButtonClick" Grid.Row="1" HorizontalAlignment="Right" Margin="16,0"/>
+    <StackPanel Grid.Row="2" Classes="dialogActions">
+      <Button Classes="text dialogAction" Content="{DynamicResource button.cancel}" Click="OnCancel"/>
+      <Button Classes="primary dialogAction" Content="{DynamicResource button.apply}" Click="OkButtonClick"/>
+    </StackPanel>
   </Grid>
-      </Border>
-    </DockPanel>
 </controls:WorkspaceToolView>

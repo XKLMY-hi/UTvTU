@@ -6,12 +6,12 @@
         mc:Ignorable="d"
         x:Class="OpenUtau.App.Views.SliderDialog"
         Title="UTvTU" Focusable="True">
-  <StackPanel Spacing="14">
+  <StackPanel Spacing="{DynamicResource Next.SectionGap}">
     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
       <Slider Name="Slider" Classes="fader" TickPlacement="BottomRight" IsSnapToTickEnabled="true"
               Value="50" Minimum="0" Maximum="100" TickFrequency="1"/>
-      <Border Grid.Column="1" Background="{DynamicResource Next.Insert}" CornerRadius="5" Padding="10,6">
-        <TextBlock Name="TextBlock" MinWidth="44" TextAlignment="Center" VerticalAlignment="Center"/>
+      <Border Grid.Column="1" Background="{DynamicResource Next.Insert}" CornerRadius="{DynamicResource Next.ControlRadius}" Padding="10,6">
+        <TextBlock Name="TextBlock" Classes="nextHeading" MinWidth="44" TextAlignment="Center" VerticalAlignment="Center"/>
       </Border>
     </Grid>
     <StackPanel Classes="dialogActions">

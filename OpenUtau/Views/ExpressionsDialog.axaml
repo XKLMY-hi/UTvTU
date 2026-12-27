@@ -1,20 +1,17 @@
-<controls:WorkspaceToolView xmlns="https://github.com/avaloniaui" xmlns:controls="clr-namespace:OpenUtau.App.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="http://schemas.microsoft.com/expression/blend/2008" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:vm="using:OpenUtau.App.ViewModels" xmlns:c="using:OpenUtau.Controls" mc:Ignorable="d" x:Class="OpenUtau.App.Views.ExpressionsDialog" Title="{Binding WindowTitle}" Focusable="True" Classes="refinedTool">
+<controls:WorkspaceToolView xmlns="https://github.com/avaloniaui" xmlns:controls="clr-namespace:OpenUtau.App.Controls" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="http://schemas.microsoft.com/expression/blend/2008" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:vm="using:OpenUtau.App.ViewModels" xmlns:c="using:OpenUtau.Controls" mc:Ignorable="d" x:Class="OpenUtau.App.Views.ExpressionsDialog" Width="720" Title="{Binding WindowTitle}" Focusable="True" Classes="refinedTool">
   <Design.DataContext>
     <vm:ExpressionsViewModel/>
   </Design.DataContext>
-  <controls:WorkspaceToolView.Styles>
-    <StyleInclude Source="/Controls/PianoRollStyles.axaml"/>
-  </controls:WorkspaceToolView.Styles>
-  <TabControl Margin="8" Name="ExpressionPages">
+  <TabControl Margin="0" Name="ExpressionPages">
     <TabItem Header="{DynamicResource exps.caption}">
   <DockPanel LastChildFill="True">
     <Border>
-      <Grid RowDefinitions="Auto,*,Auto" Margin="16" RowSpacing="12">
+      <Grid RowDefinitions="Auto,*,Auto" Margin="0,12,0,0" RowSpacing="12">
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="10" IsVisible="{Binding IsSwitchVisible}">
           <ToggleButton Content="{DynamicResource exps.project}" IsChecked="{Binding !IsTrackOverride}" CornerRadius="5,0,0,5" Classes="switch" Command="{Binding OnClickProject}"/>
           <ToggleButton Content="{DynamicResource exps.track}" IsChecked="{Binding IsTrackOverride}" CornerRadius="0,5,5,0" Classes="switch" Command="{Binding OnClickTrack}"/>
         </StackPanel>
-        <Grid ColumnDefinitions="172,*" ColumnSpacing="16" Grid.Row="1">
+        <Grid ColumnDefinitions="2*,5*" ColumnSpacing="16" Grid.Row="1">
           <Border Margin="0" HorizontalAlignment="Stretch" Grid.Column="0" Classes="toolCard" Padding="4">
             <ListBox ItemsSource="{Binding Expressions}" SelectedItem="{Binding Expression}" SelectedItems="{Binding SelectExpressions}" SelectionMode="Multiple">
               <ListBox.ItemTemplate>
@@ -84,13 +81,13 @@
           </ScrollViewer>
         </Grid>
         <WrapPanel HorizontalAlignment="Right" Grid.Row="2">
-          <Grid Margin="0,0,12,6" Width="150" Height="32" HorizontalAlignment="Left">
+          <Grid Margin="0,0,12,6" Width="166" Height="34" HorizontalAlignment="Left">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="1*"/>
               <ColumnDefinition Width="10"/>
               <ColumnDefinition Width="1*"/>
             </Grid.ColumnDefinitions>
-            <Button Grid.Column="0" HorizontalAlignment="Stretch" Click="AddButtonClicked" Classes="toolAction" Margin="4,0">+
+            <Button Grid.Column="0" HorizontalAlignment="Stretch" Click="AddButtonClicked" Classes="nextAction" Content="{DynamicResource prefs.vst.add}">
         <Button.ContextMenu>
                 <ContextMenu Placement="Top" ItemsSource="{Binding AddMenuItems}">
                   <ContextMenu.Styles>
@@ -103,10 +100,10 @@
                 </ContextMenu>
               </Button.ContextMenu>
             </Button>
-            <Button Grid.Column="2" HorizontalAlignment="Stretch" Command="{Binding Remove}" IsEnabled="{Binding Expression.IsRemovable}" Classes="toolAction" Margin="4,0">-</Button>
+            <Button Grid.Column="2" HorizontalAlignment="Stretch" Command="{Binding Remove}" IsEnabled="{Binding Expression.IsRemovable}" Classes="nextAction danger" Content="{DynamicResource button.remove}"/>
           </Grid>
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,12,6">
-            <Button Margin="4,0" HorizontalAlignment="Right" IsEnabled="{Binding !IsTrackOverride}" Content="{DynamicResource exps.getsuggestions}" Command="{Binding GetSuggestions}" Classes="toolAction"/>
+            <Button Margin="4,0" HorizontalAlignment="Right" IsEnabled="{Binding !IsTrackOverride}" Content="{DynamicResource exps.getsuggestions}" Command="{Binding GetSuggestions}" Classes="nextAction"/>
             <Button Classes="primary dialogAction" Margin="4,0" HorizontalAlignment="Right" Content="{DynamicResource button.apply}" Click="ApplyButtonClicked"/>
           </StackPanel>
         </WrapPanel>
