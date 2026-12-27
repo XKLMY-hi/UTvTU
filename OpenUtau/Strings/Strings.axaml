@@ -1453,7 +1453,7 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="command.group.help">Help</system:String>
   <!-- /cmd -->
   <!-- ⚠ welcome: W36 欢迎页重设计（几何/专业/克制）—— EN/zh 成对 -->
-  <system:String x:Key="welcome.brand.tagline">UTAU · DiffSinger workstation</system:String>
+  <system:String x:Key="welcome.brand.tagline">Classic workspace</system:String>
   <system:String x:Key="welcome.brand.headline">Give every song a voice.</system:String>
   <system:String x:Key="welcome.brand.description">Write melodies and lyrics, then shape an expressive performance with UTAU and DiffSinger voicebanks.</system:String>
   <system:String x:Key="welcome.feature.voicebank">UTAU and DiffSinger voicebanks</system:String>
@@ -1463,7 +1463,7 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="welcome.copyright">© 2026</system:String>
   <system:String x:Key="welcome.greeting.sub">Start a new vocal project, or pick up where you left off.</system:String>
   <system:String x:Key="welcome.recent.viewall">View all</system:String>
-  <system:String x:Key="welcome.drop.hint">Drop a .ustx or .ust project here to import</system:String>
+  <system:String x:Key="welcome.drop.hint">Drop a project here to open it</system:String>
   <system:String x:Key="welcome.import.description">Add a track from an audio file</system:String>
   <system:String x:Key="welcome.template.description">Start from a saved template</system:String>
   <system:String x:Key="welcome.template.tip">Pick a template</system:String>
@@ -1476,7 +1476,7 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="welcome.new.shortcut">Ctrl + N</system:String>
   <system:String x:Key="welcome.open.browse">Browse files…</system:String>
   <system:String x:Key="welcome.search.noresult">No matching projects.</system:String>
-  <system:String x:Key="welcome.open.supported">Supports .ustx / .ustxp / .ust / .mid / .vsqx / .musicxml</system:String>
+  <system:String x:Key="welcome.open.supported">Supported formats · .utv / .ustxp / .ustx / .ust / .mid / .vsqx / .musicxml</system:String>
   <system:String x:Key="welcome.search.placeholder">Search recent projects…</system:String>
   <system:String x:Key="welcome.new.blank">New blank project</system:String>
   <!-- /welcome -->
@@ -1614,9 +1614,9 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="singerpicker.active">Active</system:String>
   <system:String x:Key="singerpicker.ignored">Ignored</system:String>
   <system:String x:Key="pianoroll.pitch.confirmhint">Move to adjust · Click / Enter to apply · Right-click / Esc to cancel</system:String>
-  <system:String x:Key="welcome.hero.eyebrow">VOCAL WORKSTATION · CREATE LOCALLY</system:String>
-  <system:String x:Key="welcome.hero.title">From an idea,&#10;to a finished song.</system:String>
-  <system:String x:Key="welcome.hero.subtitle">Start a vocal project, shape a performance, and bring it through mixing to delivery.</system:String>
+  <system:String x:Key="welcome.hero.eyebrow">UTvTU Classic</system:String>
+  <system:String x:Key="welcome.hero.title">Continue working</system:String>
+  <system:String x:Key="welcome.hero.subtitle">Resume a recent project, create a project, or open a file.</system:String>
   <system:String x:Key="prefs.search.placeholder">Search settings…</system:String>
   <system:String x:Key="prefs.search.empty">No matching settings. Try another keyword.</system:String>
   <system:String x:Key="prefs.section.theme">Theme</system:String>
@@ -1861,4 +1861,34 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="instrument.panel.playfrom">Starts at bar {0}, beat {1}</system:String>
   <system:String x:Key="instrument.panel.previewfailed">Preview output is unavailable. Check the default audio device.</system:String>
   <system:String x:Key="instrument.panel.export">Export MIDI</system:String>
+  <system:String x:Key="studio.home">Project home</system:String>
+  <system:String x:Key="studio.resources">Resources</system:String>
+  <system:String x:Key="studio.resume">Return to project</system:String>
+  <system:String x:Key="studio.begin">Start with a sound</system:String>
+  <system:String x:Key="studio.add">Add to this project</system:String>
+  <system:String x:Key="studio.sing">Write vocals</system:String>
+  <system:String x:Key="studio.play">Instrument</system:String>
+  <system:String x:Key="studio.audio">Import audio</system:String>
+  <system:String x:Key="studio.choose">Choose a singer</system:String>
+  <system:String x:Key="studio.writeFirst">Write without a singer</system:String>
+  <system:String x:Key="studio.noengine">Runtime not configured</system:String>
+  <system:String x:Key="studio.configured">Runtime configured</system:String>
+  <system:String x:Key="studio.voices">{0} UTVocal singers</system:String>
+  <system:String x:Key="studio.synths">{0} VST3 instruments</system:String>
+  <system:String x:Key="studio.catalog">Loading recent projects…</system:String>
+  <system:String x:Key="studio.templates">Templates</system:String>
+  <system:String x:Key="studio.active">Current project</system:String>
+  <system:String x:Key="studio.homehint">Ctrl+N  New     Ctrl+O  Open     Ctrl+F  Search</system:String>
+  <system:String x:Key="studio.vocalpart">Vocal</system:String>
+  <system:String x:Key="studio.unavailable">Cannot read recent projects</system:String>
+  <system:String x:Key="studio.singerhint">Pick a singer for a four-bar clip, or write the melody first.</system:String>
+  <system:String x:Key="studio.reopen">Return to {0}</system:String>
+  <system:String x:Key="utvocal.addtrack">Add vocal track</system:String>
+  <system:String x:Key="utvocal.use">Use this singer</system:String>
+  <system:String x:Key="utvocal.editpitch">Generate editable pitch</system:String>
+  <system:String x:Key="utvocal.editpitch.help">Write automatic pitch for the selected phrases to an editable curve. This action can be undone.</system:String>
+  <system:String x:Key="packages.required.rmvpe">Install RMVPE</system:String>
+  <system:String x:Key="utvocal.pitch.filled">Added {0} pitch points. Manual edits were preserved.</system:String>
+  <system:String x:Key="utvocal.pitch.empty">No unedited pitch regions to fill.</system:String>
+  <system:String x:Key="utvocal.pitch.wait">The phrase is still being prepared. Try again shortly.</system:String>
 </ResourceDictionary>

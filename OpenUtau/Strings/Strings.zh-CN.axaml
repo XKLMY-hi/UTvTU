@@ -626,7 +626,7 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="singers.publish.description">将音源打包为适合发布的压缩包</system:String>
   <system:String x:Key="singers.publish.ignoretypes">忽略以下文件类型（gitignore语法）：</system:String>
   <system:String x:Key="singers.publish.publish">打包</system:String>
-  <system:String x:Key="singers.publish.useignore"> 使用文件类型忽略</system:String>
+  <system:String x:Key="singers.publish.useignore">忽略指定文件类型</system:String>
   <system:String x:Key="singers.readme">打开 readme.txt</system:String>
   <system:String x:Key="singers.readme.notfound">找不到 readme.txt</system:String>
   <system:String x:Key="singers.refresh">刷新</system:String>
@@ -1581,7 +1581,7 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="command.group.help">帮助</system:String>
   <!-- /cmd -->
   <!-- ⚠ welcome: W36 欢迎页重设计（几何/专业/克制）—— EN/zh 成对 -->
-  <system:String x:Key="welcome.brand.tagline">UTAU · DiffSinger 工作台</system:String>
+  <system:String x:Key="welcome.brand.tagline">Classic 工作区</system:String>
   <system:String x:Key="welcome.brand.headline">让每一首歌都有声音。</system:String>
   <system:String x:Key="welcome.brand.description">谱写旋律、填写歌词，用 UTAU 与 DiffSinger 音源塑造富有表现力的歌声。</system:String>
   <system:String x:Key="welcome.feature.voicebank">支持 UTAU 与 DiffSinger 音源</system:String>
@@ -1591,7 +1591,7 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="welcome.copyright">© 2026</system:String>
   <system:String x:Key="welcome.greeting.sub">开始新的演唱工程，或继续上次的工作。</system:String>
   <system:String x:Key="welcome.recent.viewall">查看全部</system:String>
-  <system:String x:Key="welcome.drop.hint">将 .ustx 或 .ust 工程文件拖到此处导入</system:String>
+  <system:String x:Key="welcome.drop.hint">将工程文件拖到此处打开</system:String>
   <system:String x:Key="welcome.import.description">从音频文件加入一条轨道</system:String>
   <system:String x:Key="welcome.template.description">从已保存的模板开始</system:String>
   <system:String x:Key="welcome.template.tip">选择模板</system:String>
@@ -1604,7 +1604,7 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="welcome.new.shortcut">Ctrl + N</system:String>
   <system:String x:Key="welcome.open.browse">浏览文件…</system:String>
   <system:String x:Key="welcome.search.noresult">没有匹配的工程。</system:String>
-  <system:String x:Key="welcome.open.supported">支持 .ustx / .ustxp / .ust / .mid / .vsqx / .musicxml</system:String>
+  <system:String x:Key="welcome.open.supported">支持 .utv / .ustxp / .ustx / .ust / .mid / .vsqx / .musicxml</system:String>
   <system:String x:Key="welcome.search.placeholder">搜索最近工程…</system:String>
   <system:String x:Key="welcome.new.blank">新建空白工程</system:String>
   <!-- /welcome -->
@@ -1742,9 +1742,9 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="singerpicker.active">使用中</system:String>
   <system:String x:Key="singerpicker.ignored">已忽略</system:String>
   <system:String x:Key="pianoroll.pitch.confirmhint">移动调整 · 单击 / Enter 确认 · 右键 / Esc 取消</system:String>
-  <system:String x:Key="welcome.hero.eyebrow">人声制作工作站 · 本地创作</system:String>
-  <system:String x:Key="welcome.hero.title">从一个念头，&#10;到一首完整的歌。</system:String>
-  <system:String x:Key="welcome.hero.subtitle">开始新的人声工程，雕琢每一句演唱，从歌声编辑、混音到最终交付。</system:String>
+  <system:String x:Key="welcome.hero.eyebrow">UTvTU Classic</system:String>
+  <system:String x:Key="welcome.hero.title">继续创作</system:String>
+  <system:String x:Key="welcome.hero.subtitle">从最近工程继续，或新建工程、打开文件。</system:String>
   <system:String x:Key="prefs.search.placeholder">搜索设置…</system:String>
   <system:String x:Key="prefs.search.empty">没有匹配的设置，请尝试其他关键词。</system:String>
   <system:String x:Key="prefs.section.theme">主题</system:String>
@@ -1989,4 +1989,34 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="instrument.panel.playfrom">从第 {0} 小节第 {1} 拍开始</system:String>
   <system:String x:Key="instrument.panel.previewfailed">试听输出不可用，请检查系统默认音频设备。</system:String>
   <system:String x:Key="instrument.panel.export">导出 MIDI</system:String>
+  <system:String x:Key="studio.home">工程首页</system:String>
+  <system:String x:Key="studio.resources">资源中心</system:String>
+  <system:String x:Key="studio.resume">返回工程</system:String>
+  <system:String x:Key="studio.begin">从声音开始</system:String>
+  <system:String x:Key="studio.add">添加到当前工程</system:String>
+  <system:String x:Key="studio.sing">写歌声</system:String>
+  <system:String x:Key="studio.play">弹乐器</system:String>
+  <system:String x:Key="studio.audio">导入音频</system:String>
+  <system:String x:Key="studio.choose">选择歌手</system:String>
+  <system:String x:Key="studio.writeFirst">先写旋律</system:String>
+  <system:String x:Key="studio.noengine">未配置运行环境</system:String>
+  <system:String x:Key="studio.configured">已配置运行环境</system:String>
+  <system:String x:Key="studio.voices">{0} 位 UTVocal 歌手</system:String>
+  <system:String x:Key="studio.synths">{0} 件 VST3 乐器</system:String>
+  <system:String x:Key="studio.catalog">正在读取最近工程…</system:String>
+  <system:String x:Key="studio.templates">工程模板</system:String>
+  <system:String x:Key="studio.active">当前工程</system:String>
+  <system:String x:Key="studio.homehint">Ctrl+N  新建     Ctrl+O  打开     Ctrl+F  搜索</system:String>
+  <system:String x:Key="studio.vocalpart">歌声</system:String>
+  <system:String x:Key="studio.unavailable">无法读取最近工程</system:String>
+  <system:String x:Key="studio.singerhint">选择歌手后从四小节开始，也可以先写旋律。</system:String>
+  <system:String x:Key="studio.reopen">返回 {0}</system:String>
+  <system:String x:Key="utvocal.addtrack">添加歌声轨</system:String>
+  <system:String x:Key="utvocal.use">换用新声库</system:String>
+  <system:String x:Key="utvocal.editpitch">生成可编辑音高</system:String>
+  <system:String x:Key="utvocal.editpitch.help">把所选音符所在乐句的自动音高写入音高曲线，可撤销。</system:String>
+  <system:String x:Key="packages.required.rmvpe">安装 RMVPE</system:String>
+  <system:String x:Key="utvocal.pitch.filled">已填入 {0} 个音高点，手调区域已保留。</system:String>
+  <system:String x:Key="utvocal.pitch.empty">没有可填入的空白音高区域。</system:String>
+  <system:String x:Key="utvocal.pitch.wait">乐句尚未就绪，请稍后重试。</system:String>
 </ResourceDictionary>

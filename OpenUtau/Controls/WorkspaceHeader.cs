@@ -11,7 +11,10 @@ namespace OpenUtau.App.Controls {
         public static readonly StyledProperty<bool> PageModeProperty =
             AvaloniaProperty.Register<WorkspaceHeader, bool>(nameof(PageMode));
         public bool PageMode { get => GetValue(PageModeProperty); set => SetValue(PageModeProperty, value); }
-        static WorkspaceHeader() { AffectsMeasure<WorkspaceHeader>(CaptionInsetProperty, PageModeProperty); }
+        public static readonly StyledProperty<bool> HomeModeProperty =
+            AvaloniaProperty.Register<WorkspaceHeader, bool>(nameof(HomeMode));
+        public bool HomeMode { get => GetValue(HomeModeProperty); set => SetValue(HomeModeProperty, value); }
+        static WorkspaceHeader() { AffectsMeasure<WorkspaceHeader>(CaptionInsetProperty, PageModeProperty, HomeModeProperty); }
         // Shell child order follows keyboard traversal. The last child paints behind the transport.
         enum Slot { Menu, Title, Transport, Actions, Views, Utilities, Rail }
         Control Item(Slot slot) => Children[(int)slot];
@@ -32,7 +35,7 @@ namespace OpenUtau.App.Controls {
             double required = Math.Max(WidthOf(Slot.Menu) + CaptionInset,
                 Math.Max(WidthOf(Slot.Transport) + WidthOf(Slot.Actions) + 2 * Padding + Gap,
                     WidthOf(Slot.Views) + WidthOf(Slot.Utilities) + Gap));
-            return new Size(Math.Min(availableSize.Width, required + 2 * Inset), PageMode ? RailY + 58 : TotalHeight);
+            return new Size(Math.Min(availableSize.Width, required + 2 * Inset), HomeMode ? RailY : PageMode ? RailY + 58 : TotalHeight);
         }
 
         protected override Size ArrangeOverride(Size size) {

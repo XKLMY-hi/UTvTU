@@ -178,7 +178,7 @@ public partial class MainWindow : IWorkspaceToolHost {
         RefreshDetachedEditing();
     }
     void RefreshDetachedEditing() {
-        bool enabled = !ToolDialogHost.IsBackgroundBlocked && renderTool?.IsRendering != true;
+        bool enabled = Home == null && !ToolDialogHost.IsBackgroundBlocked && renderTool?.IsRendering != true;
         if (pianoRollWindow != null) pianoRollWindow.IsEnabled = enabled;
         if (mixerWindow != null) mixerWindow.IsEnabled = enabled;
     }

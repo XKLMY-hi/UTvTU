@@ -527,14 +527,47 @@ namespace OpenUtau.App.ViewModels {
         /// 参照 TrackHeaderViewModel.ApplySingerToTrack。
         /// </summary>
         public void AddSingerTrack(USinger singer) {
-            if (singer == null) {
-                return;
-            }
+            if (singer == null) return;
             var project = DocManager.Inst.Project;
-            int trackNo = project.tracks.Count;
-            var track = new UTrack(project) { TrackNo = trackNo };
+            var track = new UTrack(project) { TrackNo = project.tracks.Count };
             DocManager.Inst.StartUndoGroup("command.track.add");
-            DocManager.Inst.ExecuteCmd(new AddTrackCommand(project, track));
+            try {
+                DocManager.Inst.ExecuteCmd(new AddTrackCommand(project, track));
+                AssignSinger(project, track, singer);
+            } finally {
+                DocManager.Inst.EndUndoGroup();
+            }
+        }
+
+        // A new project has one placeholder track. Never repurpose an existing arrangement track.
+        internal UVoicePart StartVocalPart(USinger? singer, bool initial, int tick) {
+            var manager = DocManager.Inst;
+            var project = manager.Project;
+            bool useInitial = initial && project.parts.Count == 0 && project.tracks.Count == 1 &&
+                project.tracks[0].Singer == null && project.tracks[0].VstSlots.Count == 0;
+            var track = useInitial ? project.tracks[0] : new UTrack(project) { TrackNo = project.tracks.Count };
+            tick = Math.Max(0, tick);
+            project.timeAxis.TickPosToBarBeat(tick, out int bar, out _, out _);
+            int start = project.timeAxis.BarBeatToTickPos(bar, 0);
+            var part = new UVoicePart {
+                name = singer?.LocalizedName ?? ThemeManager.GetString("studio.vocalpart"),
+                position = tick, trackNo = track.TrackNo,
+                Duration = project.timeAxis.BarBeatToTickPos(bar + 4, 0) - start,
+            };
+            manager.StartUndoGroup("command.part.add");
+            try {
+                if (!useInitial) manager.ExecuteCmd(new AddTrackCommand(project, track));
+                if (singer != null) AssignSinger(project, track, singer);
+                manager.ExecuteCmd(new AddPartCommand(project, part));
+            } finally {
+                manager.EndUndoGroup();
+            }
+            TracksViewModel.DeselectParts();
+            TracksViewModel.SelectPart(part);
+            return part;
+        }
+
+        private void AssignSinger(UProject project, UTrack track, USinger singer) {
             DocManager.Inst.ExecuteCmd(new TrackChangeSingerCommand(project, track, singer));
             if (!string.IsNullOrEmpty(singer.Id) &&
                 Preferences.Default.SingerPhonemizers.TryGetValue(singer.Id, out var phonemizerName)) {
@@ -551,7 +584,6 @@ namespace OpenUtau.App.ViewModels {
                 }
                 DocManager.Inst.ExecuteCmd(new TrackChangeRenderSettingCommand(project, track, settings));
             }
-            DocManager.Inst.EndUndoGroup();
         }
 
         private bool TryChangePhonemizer(UTrack track, string phonemizerName) {

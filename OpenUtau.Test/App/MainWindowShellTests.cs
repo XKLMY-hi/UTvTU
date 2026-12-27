@@ -34,10 +34,12 @@ namespace OpenUtau.Test.App {
         }
 
         [AvaloniaFact]
-        public void Shell_BrandOpensAppMenu() {
+        public void Shell_HasHomeAndProjectMenus() {
             string xaml = ReadXaml();
             Assert.Contains("x:Name=\"AppMenuButton\"", xaml);
             Assert.Contains("Click=\"OnAppMenuClicked\"", xaml);
+            Assert.Contains("icon-home", xaml);
+            Assert.Contains("StudioHomeHost", xaml);
             Assert.Contains("<MenuFlyout", xaml);
             // 保留工程菜单，并将布局和全屏归到视图
             foreach (string key in new[] { "menu.file", "menu.edit", "menu.project", "menu.view", "menu.tools", "menu.help" }) {

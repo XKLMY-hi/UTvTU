@@ -98,7 +98,7 @@ namespace OpenUtau.App.Views {
 
         public MainWindow() : this(false) { }
 
-        internal MainWindow(bool skipWelcome, (string Name, ProjectAlbum Album)? creation = null) {
+        internal MainWindow(bool skipWelcome, (string Name, ProjectAlbum Album)? creation = null, bool checkForUpdates = true) {
             Log.Information("Creating main window.");
             InitializeComponent();
             OpenUtau.Theming.WorkspaceTheme.Attach(this, MainGrid);
@@ -206,11 +206,12 @@ namespace OpenUtau.App.Views {
                 ShowWelcome();
             }
 
-            Log.Information("Main window checking Update.");
-            UpdaterDialog.CheckForUpdate(
-                dialog => ShowOverlayContent(dialog),
-                () => (Application.Current?.ApplicationLifetime as IControlledApplicationLifetime)?.Shutdown(),
-                TaskScheduler.FromCurrentSynchronizationContext());
+            if (checkForUpdates) {
+                UpdaterDialog.CheckForUpdate(
+                    dialog => { if (!shellDisposed) ShowOverlayContent(dialog); },
+                    () => (Application.Current?.ApplicationLifetime as IControlledApplicationLifetime)?.Shutdown(),
+                    TaskScheduler.FromCurrentSynchronizationContext());
+            }
             Log.Information("Created main window.");
             this.Cursor = null;
         }
@@ -224,7 +225,7 @@ namespace OpenUtau.App.Views {
         // 打开/新建工程后隐藏。窗口级动作（偏好设置/包管理/链接）仍由本窗口承载。
 
         /// <summary>是否处于欢迎视图。</summary>
-        public bool IsWelcomeVisible => WelcomeHost.IsVisible;
+        public bool IsWelcomeVisible => WelcomeHost.IsVisible || Home != null;
 
         private void ShowWelcome() {
             FinishPartEdit();
@@ -239,6 +240,7 @@ namespace OpenUtau.App.Views {
 
         /// <summary>隐藏欢迎视图并返回编辑器。</summary>
         private void HideWelcome() {
+            ExitStudioHome();
             if (!WelcomeHost.IsVisible) {
                 return;
             }
@@ -253,7 +255,11 @@ namespace OpenUtau.App.Views {
 
         /// <summary>欢迎视图：打开工程（文件选择）。</summary>
         public async Task WelcomeOpenProject() {
-            var files = await FilePicker.OpenFilesAboutProject(
+            var files = await PickProjects();
+            if (files is { Length: > 0 }) WelcomeOpenRecentFiles(files);
+        }
+
+        Task<string[]?> PickProjects() => FilePicker.OpenFilesAboutProject(
                 this, "menu.file.open",
                 FilePicker.ProjectFiles,
                 FilePicker.UTV,
@@ -265,23 +271,22 @@ namespace OpenUtau.App.Views {
                 FilePicker.UFDATA,
                 FilePicker.MUSICXML,
                 FilePicker.SVP);
-            if (files == null || files.Length == 0) {
-                return;
+
+        void WelcomeOpenRecentFiles(string[] files) {
+            try {
+                viewModel.OpenProject(files);
+                HideWelcome();
+            } catch (Exception ex) {
+                DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(ex));
             }
-            HideWelcome();
-            viewModel.OpenProject(files);
         }
 
-        /// <summary>欢迎视图：打开最近工程 / 恢复工程。</summary>
-        public void WelcomeOpenRecent(string path) {
-            HideWelcome();
-            viewModel.OpenRecent(path);
-        }
+        public void WelcomeOpenRecent(string path) => WelcomeOpenRecentFiles([path]);
 
-        /// <summary>欢迎视图：从模板新建。</summary>
         public void WelcomeOpenTemplate(string path) {
-            HideWelcome();
+            var before = DocManager.Inst.Project;
             viewModel.OpenTemplate(path);
+            if (before != DocManager.Inst.Project) HideWelcome();
         }
 
         /// <summary>打开外部链接（欢迎视图快捷入口）。</summary>
@@ -401,40 +406,27 @@ namespace OpenUtau.App.Views {
         }
 
         void OnMenuNew(object sender, RoutedEventArgs args) => NewProject();
-        internal async void NewProject() {
+        internal async void NewProject() => await CreateProjectAsync();
+
+        async Task CreateProjectAsync() {
             var dialog = new CreateProjectDialog();
             await dialog.ShowDialog(this);
             if (dialog.Result is not { } creation || shellDisposed) return;
-            if (!IsWelcomeVisible && !DocManager.Inst.ChangesSaved && !await AskIfSaveAndContinue()) return;
-            HideWelcome();
+            if (!await CanReplaceSession()) return;
             viewModel.NewProject(creation);
+            HideWelcome();
         }
 
         void OnMenuOpen(object sender, RoutedEventArgs args) => Open();
         internal async void Open() {
-            if (!DocManager.Inst.ChangesSaved && !await AskIfSaveAndContinue()) {
-                return;
-            }
-            var files = await FilePicker.OpenFilesAboutProject(
-                this, "menu.file.open",
-                FilePicker.ProjectFiles,
-                FilePicker.UTV,
-                FilePicker.USTXP,
-                FilePicker.USTX,
-                FilePicker.VSQX,
-                FilePicker.UST,
-                FilePicker.MIDI,
-                FilePicker.UFDATA,
-                FilePicker.MUSICXML,
-                FilePicker.SVP);
-            if (files == null || files.Length == 0) {
-                return;
-            }
+            string[]? files = null;
             try {
+                files = await PickProjects();
+                if (files is not { Length: > 0 } || !await CanReplaceSession()) return;
                 viewModel.OpenProject(files);
-                } catch (Exception e) {
-                Log.Error(e, $"Failed to open files {string.Join("\n", files)}");
-                _ = await MessageBox.ShowError(this, new MessageCustomizableException($"Failed to open files {string.Join("\n", files)}", $"<translate:errors.failed.openfile>:\n{string.Join("\n", files)}", e));
+            } catch (Exception e) {
+                Log.Error(e, "Failed to open project");
+                _ = await MessageBox.ShowError(this, new MessageCustomizableException("Failed to open project", $"<translate:errors.failed.openfile>:\n{string.Join("\n", files ?? [])}", e));
             }
         }
 
@@ -445,8 +437,7 @@ namespace OpenUtau.App.Views {
         }
 
         void OnAppMenuClicked(object? sender, RoutedEventArgs args) {
-            EditorMenu.Open();
-            FileMenu.Open();
+            ShowStudioHome();
         }
 
         void OnMenuOpenProjectLocation(object sender, RoutedEventArgs args) {
@@ -906,15 +897,24 @@ namespace OpenUtau.App.Views {
             WelcomeHost.Opacity = page ? 0 : 1;
             WelcomeHost.IsEnabled = !page;
             WelcomeHost.IsHitTestVisible = !page;
+            bool home = Home != null;
+            bool editing = !page && !home;
+            StudioHomeHost.IsVisible = home && !page;
+            WorkspaceHeader.HomeMode = home;
             WorkspaceHeader.PageMode = page;
-            EditorToolsLayout.IsVisible = ShellStatusRow.IsVisible = !page;
-            TransportGroup.IsVisible = page || chrome.ShowTransport;
-            ViewSwitcherGroup.IsVisible = !page && chrome.ShowViewSwitcher;
-            TopRightCluster.IsVisible = page || chrome.ShowRightCluster;
-            WorkspaceUtilities.IsVisible = !page && chrome.ShowRightCluster;
-            TransportSurface.IsVisible = page || chrome.ShowTransport || chrome.ShowRightCluster;
-            ViewSwitcher.IsVisible = !page && chrome.ShowViewSwitcher;
-            DetachViewButton.IsVisible = chrome.ShowDetachButton;
+            EditorMenu.IsVisible = !home;
+            AppMenuButton.IsVisible = !home;
+            HomeCommands.IsVisible = home;
+            ScreenTitle.IsVisible = !home || Home!.HasSession;
+            EditorToolsLayout.IsVisible = ShellStatusRow.IsVisible = editing;
+            TransportGroup.IsVisible = !home && (page || chrome.ShowTransport);
+            ViewSwitcherGroup.IsVisible = editing && chrome.ShowViewSwitcher;
+            TopRightCluster.IsVisible = !home && (page || chrome.ShowRightCluster);
+            WorkspaceUtilities.IsVisible = editing && chrome.ShowRightCluster;
+            TransportSurface.IsVisible = !home && (page || chrome.ShowTransport || chrome.ShowRightCluster);
+            ViewSwitcher.IsVisible = editing && chrome.ShowViewSwitcher;
+            DetachViewButton.IsVisible = editing && chrome.ShowDetachButton;
+            RefreshDetachedEditing();
         }
 
         private void UpdateCaptionHeight() {
@@ -1240,7 +1240,7 @@ namespace OpenUtau.App.Views {
         /// <summary>双击歌手卡片 → 新建轨道添加歌手。</summary>
         private void ConvertSinger(object? sender, TappedEventArgs e) {
             if (sender is Control {DataContext:SingerItem item} view)
-                OpenUtau.App.Controls.UTVConvertDialog.Menu(view,item.Singer,e);
+                OpenUtau.App.Controls.UTVConvertDialog.Menu(view,item.Singer,e,singer => viewModel.AddSingerTrack(singer),true);
         }
 
         private void OnSingerDoubleTap(object? sender, TappedEventArgs e) {
@@ -1667,6 +1667,7 @@ namespace OpenUtau.App.Views {
         private KeyEventArgs? handledShortcutArgs;
 
         private void HandleGlobalShortcut(KeyEventArgs args) {
+            if (Home != null) return;
             if (ToolDialogHost.IsBlocking || ToolWorkspaceHost.IsVisible || ContextToolHost.IsKeyboardFocusWithin || renderTool?.IsRendering == true) return;
             // W47：隧道路径同样先做焦点让位判定（对 Ctrl 组合是空操作，纯为把规则收在一处）
             if (ShouldYieldShortcutToFocus(FocusManager?.GetFocusedElement(), args.Key, args.KeyModifiers)) {
@@ -1714,6 +1715,10 @@ namespace OpenUtau.App.Views {
                 return;
             }
 
+            if (Home != null) {
+                if (!PreferencesHost.IsVisible && !args.Handled) HandleHomeKey(args);
+                return;
+            }
             // W47 焦点让位（可访问性）：焦点在文本输入上时不吞任何按键；在 Button/ToggleButton/
             // CheckBox/RadioButton/MenuItem/ComboBox 上时不吞 Space/Enter ⇒ 激活键语义还给控件。
             // 不置 Handled：让焦点控件继续处理（窗口级命令本轮完全不参与）。
@@ -1769,7 +1774,7 @@ namespace OpenUtau.App.Views {
         }
 
         void OnPointerPressed(object? sender, PointerPressedEventArgs args) {
-            if (ToolDialogHost.IsBlocking || ToolWorkspaceHost.IsVisible || ContextToolPanel.IsPointerOver || PreferencesHost.IsVisible) return;
+            if (Home != null || ToolDialogHost.IsBlocking || ToolWorkspaceHost.IsVisible || ContextToolPanel.IsPointerOver || PreferencesHost.IsVisible) return;
             // 卷帘正在显示时点它内部不该抢走焦点；其余视图点空白一律把焦点收回窗口
             bool pianoRollShown = viewModel.ViewSwitcher.ShowPianoRoll && PianoRollContainer.IsPointerOver;
             if (!pianoRollShown && !args.Handled && args.ClickCount == 1) {
@@ -1778,7 +1783,8 @@ namespace OpenUtau.App.Views {
         }
 
         async void OnDrop(object? sender, DragEventArgs args) {
-            if (ToolDialogHost.IsBlocking || ToolWorkspaceHost.IsVisible || renderTool?.IsRendering == true) { args.Handled = true; return; }
+            if (ToolDialogHost.IsBlocking || ToolWorkspaceHost.IsVisible || PreferencesHost.IsVisible ||
+                OverlayLayer.IsVisible || homeBusy || renderTool?.IsRendering == true) { args.Handled = true; return; }
             // 阶段 E4：侧栏素材库拖拽——自定义数据格式优先（歌手 / 伴奏）
             var dragSinger = args.DataTransfer.TryGetValue(SingerDragFormat);
             if (dragSinger != null) {
@@ -1796,7 +1802,10 @@ namespace OpenUtau.App.Views {
                 return;
             }
             var files = args.DataTransfer.TryGetFiles()?.Select(i => i.Path.LocalPath).ToArray() ?? Array.Empty<string>();
-            await OpenDroppedFiles(files, IsWelcomeVisible);
+            if (files.Length == 0) return;
+            args.Handled = true;
+            if (Home != null) RunHome(() => OpenDroppedFiles(files, true));
+            else await OpenDroppedFiles(files, IsWelcomeVisible);
         }
 
         internal async Task OpenDroppedFiles(string[] files, bool fromWelcome) {
@@ -2754,34 +2763,6 @@ namespace OpenUtau.App.Views {
             DocManager.Inst.ExecuteCmd(new AddPartCommand(DocManager.Inst.Project, secondPart));
             DocManager.Inst.EndUndoGroup();
         }
-        public async void OnWelcomeRecent(object sender, PointerPressedEventArgs args) {
-            if (sender is StyledElement el &&
-                el.DataContext is RecentFileInfo fileInfo) {
-                if (!DocManager.Inst.ChangesSaved && !await AskIfSaveAndContinue()) {
-                    return;
-                }
-                viewModel.OpenRecent(fileInfo.PathName);
-            }
-        }
-
-        public async void OnWelcomeTemplate(object sender, PointerPressedEventArgs args) {
-            if (sender is StyledElement el &&
-                el.DataContext is RecentFileInfo fileInfo) {
-                if (!DocManager.Inst.ChangesSaved && !await AskIfSaveAndContinue()) {
-                    return;
-                }
-                viewModel.OpenTemplate(fileInfo.PathName);
-            }
-        }
-
-        // ── Welcome page quick links ──────────────────────────────
-        void OnWelcomeTeto(object sender, RoutedEventArgs args) {
-            try { OS.OpenWeb("https://kasaneteto.jp/"); }
-            catch (Exception e) { DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(e)); }
-        }
-        void OnWelcomePlus(object sender, RoutedEventArgs args) {
-            // Placeholder — official site coming soon.
-        }
 
         async void ValidateTracksVoiceColor() {
             DocManager.Inst.StartUndoGroup("command.track.remapvc");
@@ -2925,6 +2906,8 @@ namespace OpenUtau.App.Views {
         void OnShellClosed(object? sender, EventArgs e) {
             if (shellDisposed) return;
             shellDisposed = true;
+            Home?.Dispose();
+            StudioHomeHost.Content = null;
             FinishPartEdit();
             ++pianoRollOpenGeneration;
             timer.Stop();
@@ -3008,6 +2991,7 @@ namespace OpenUtau.App.Views {
 
         public void OnNext(UCommand cmd, bool isUndo) {
             if (cmd is LoadProjectNotification) {
+                if (Home != null) ExitStudioHome(resetView: true);
                 if (PreferencesHost.IsVisible) PreferencesHost.TryLeavePage();
                 ResetProjectTools();
                 FinishPartEdit();

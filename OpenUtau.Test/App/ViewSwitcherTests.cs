@@ -195,10 +195,10 @@ namespace OpenUtau.Test.App {
             }
             string code = WindowCode();
             Assert.Contains("private void SetChromeForView(ViewChrome chrome)", code);
-            Assert.Contains("TransportGroup.IsVisible = page || chrome.ShowTransport;", code);
-            Assert.Contains("TopRightCluster.IsVisible = page || chrome.ShowRightCluster;", code);
-            Assert.Contains("ViewSwitcher.IsVisible = !page && chrome.ShowViewSwitcher;", code);
-            Assert.Contains("DetachViewButton.IsVisible = chrome.ShowDetachButton;", code);
+            Assert.Contains("TransportGroup.IsVisible = !home && (page || chrome.ShowTransport);", code);
+            Assert.Contains("TopRightCluster.IsVisible = !home && (page || chrome.ShowRightCluster);", code);
+            Assert.Contains("ViewSwitcher.IsVisible = editing && chrome.ShowViewSwitcher;", code);
+            Assert.Contains("DetachViewButton.IsVisible = editing && chrome.ShowDetachButton;", code);
         }
 
         // ── 6. 既有语义之一：Ctrl+M 开混音台 ───────────────────────────────

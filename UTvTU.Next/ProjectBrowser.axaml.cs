@@ -18,7 +18,8 @@ public partial class ProjectBrowser : UserControl {
 
     public ProjectBrowser() => InitializeComponent();
 
-    internal void Bind(StartPage page) {
+    public void Bind(StartPage page) {
+        if (model != null) throw new InvalidOperationException("Bind a fresh project browser per visit.");
         model = page;
         var t = page.Text;
         StartTitle.Text = t("welcome.start");
@@ -94,7 +95,13 @@ public partial class ProjectBrowser : UserControl {
         Scroller.Offset = default;
     }
 
-    internal void ShowSearch() {
+    public bool DismissSearch() {
+        if (!SearchBox.IsVisible) return false;
+        HideSearch();
+        return true;
+    }
+
+    public void ShowSearch() {
         if (!SearchButton.IsVisible) return;
         SearchBox.IsVisible = true;
         SearchBox.Focus();

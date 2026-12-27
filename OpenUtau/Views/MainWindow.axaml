@@ -15,9 +15,15 @@
           <Border x:Name="ShellHeaderRow" Grid.Row="0" Classes="shellRow">
             <c:WorkspaceHeader x:Name="WorkspaceHeader" CaptionInset="{DynamicResource Md3WorkspaceCaptionWidth}" Background="Transparent" chrome:WindowDecorationProperties.ElementRole="TitleBar">
               <StackPanel x:Name="TitleCommands" chrome:WindowDecorationProperties.ElementRole="User" Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
-                <Button x:Name="AppMenuButton" Classes="brandBtn" Click="OnAppMenuClicked" AutomationProperties.Name="UTvTU" ToolTip.Tip="{DynamicResource menu.file}">
-                  <TextBlock Text="UTvTU" FontSize="25" FontWeight="Black" VerticalAlignment="Center" Foreground="{DynamicResource Next.StudioText}"/>
+                <TextBlock Text="UTvTU" FontSize="23" FontWeight="Black" VerticalAlignment="Center" Foreground="{DynamicResource Next.StudioText}"/>
+                <Button x:Name="AppMenuButton" Classes="topBtn" Click="OnAppMenuClicked"
+                        AutomationProperties.Name="{DynamicResource studio.home}" ToolTip.Tip="{DynamicResource studio.home}">
+                  <c:DawIcon Data="{StaticResource icon-home}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/>
                 </Button>
+                <StackPanel x:Name="HomeCommands" Orientation="Horizontal" Spacing="6" IsVisible="False">
+                  <Button Classes="nextAction quiet" Content="{DynamicResource studio.resources}" Click="OnOpenResources"/>
+                  <Button Classes="nextAction quiet" Content="{DynamicResource menu.tools.prefs}" Click="OnMenuPreferences"/>
+                </StackPanel>
                 <Menu x:Name="EditorMenu" Classes="studioMenu" Opened="OnMainMenuOpened" VerticalAlignment="Center">
                   <MenuItem Header="{DynamicResource menu.file}" x:Name="FileMenu">
                     <MenuItem Header="{DynamicResource menu.file.new}" InputGesture="Ctrl+N" Click="OnMenuNew"/>
@@ -722,6 +728,8 @@
               <TextBlock Grid.Column="3" VerticalAlignment="Center" FontSize="{DynamicResource Md3TypeLabelTiny}" Foreground="{DynamicResource md3.on-surface-variant}" Text="{Binding AppVersion}"/>
             </Grid>
           </Border>
+          <ContentControl Name="StudioHomeHost" Grid.Row="1" Grid.RowSpan="2" IsVisible="False" Focusable="True"
+                          HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
           <views:PreferencesView x:Name="PreferencesHost" Grid.Row="1" Grid.RowSpan="2" IsVisible="False" ZIndex="990"/>
           <ContentControl Name="ToolWorkspaceHost" Grid.Row="1" Grid.RowSpan="2" IsVisible="False" ZIndex="995" Focusable="True"/>
         </Grid>

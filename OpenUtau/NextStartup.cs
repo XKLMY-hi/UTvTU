@@ -100,26 +100,28 @@ internal sealed class NextStartup {
             await Initialize(index => window.SetStage(index, ThemeManager.GetString("next.loading" + index)), startup.Token);
             if (!window.IsVisible) return;
             var arguments = Environment.GetCommandLineArgs().Where(arg => arg != "--next-editor").ToArray();
-            if (arguments.Length == 2 && File.Exists(arguments[1])) {
-                Enter(new[] { arguments[1] }, fromToken: true);
+            var file = arguments.Length == 2 && File.Exists(arguments[1]) ? arguments[1] : null;
+            // The optional experimental editor has no production timeline. Keep it opt-in only.
+            if (!Environment.GetCommandLineArgs().Contains("--next-editor")) {
+                var main = new MainWindow(skipWelcome: true);
+                desktop.MainWindow = main;
+                if (file == null) main.ShowStudioHome(initial: true);
+                main.Show();
+                LoadingWindow.InitializeLoadingWindow();
+                RetireAfterFirstFrame(window, main);
+                if (file != null) await main.OpenStartupFile(file);
+                return;
+            }
+            if (file != null) {
+                Enter(new[] { file }, fromToken: true);
                 return;
             }
             var prefs = Preferences.Default;
-            var recent = await Task.Run(() => AvailableProjects(prefs.RecentFiles)
-                .Select(path => new ViewModels.RecentFileInfo(path)).ToArray());
-            var albums = await Task.Run(() => recent.Take(5).Select(i => Core.Format.UtvProject.ReadAlbum(i.PathName)).ToArray());
+            var recent = await ReadRecentAsync(prefs.RecentFiles.ToArray());
             if (!window.IsVisible) return;
-            string DisplayDate(DateTime date) {
-                int days = (DateTime.Today - date.Date).Days;
-                if (date.Year < 1900) return "—";
-                return days is 0 or 1
-                    ? ThemeManager.GetString(days == 0 ? "next.today" : "next.yesterday") + date.ToString(" HH:mm")
-                    : date.ToString("yyyy-MM-dd");
-            }
             var token = window;
             var welcome = new WorkspaceLaunchWindow { Icon = token.Icon };
-            welcome.Present(new StartPage(recent.Select((i, index) => new RecentProject(i.Name, i.PathName,
-                DisplayDate(i.LastWriteTime)) { Album = albums.ElementAtOrDefault(index) }).ToArray(), PlusInfo.VersionString,
+            welcome.Present(new StartPage(recent, PlusInfo.VersionString,
                 File.Exists(prefs.RecoveryPath) ? prefs.RecoveryPath : null,
                 ThemeManager.GetString, Create, Pick, path => Enter(new[] { path }),
                 () => Enter(legacyWelcome: true), paths => Enter(paths, drop: true),
@@ -136,6 +138,22 @@ internal sealed class NextStartup {
                 window.Close();
             }
         }
+    }
+
+    internal static async Task<RecentProject[]> ReadRecentAsync(string[] files) {
+        var rows = await Task.Run(() => AvailableProjects(files).Select((path, index) => {
+            var info = new ViewModels.RecentFileInfo(path);
+            return (Info: info, Album: index < 5 ? Core.Format.UtvProject.ReadAlbum(path) : null);
+        }).ToArray());
+        string DisplayDate(DateTime date) {
+            int days = (DateTime.Today - date.Date).Days;
+            if (date.Year < 1900) return "—";
+            return days is 0 or 1
+                ? ThemeManager.GetString(days == 0 ? "next.today" : "next.yesterday") + date.ToString(" HH:mm")
+                : date.ToString("yyyy-MM-dd");
+        }
+        return rows.Select(row => new RecentProject(row.Info.Name, row.Info.PathName,
+            DisplayDate(row.Info.LastWriteTime)) { Album = row.Album }).ToArray();
     }
 
     // Preferences stores most recently opened first, independently of file modification time.

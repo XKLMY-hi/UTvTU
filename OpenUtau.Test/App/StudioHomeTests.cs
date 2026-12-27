@@ -1,0 +1,153 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using OpenUtau.App;
+using OpenUtau.App.Controls;
+using OpenUtau.App.ViewModels;
+using OpenUtau.App.Views;
+using OpenUtau.Core;
+using OpenUtau.Core.Ustx;
+using OpenUtau.Core.Util;
+using OpenUtau.Test.TestSupport;
+using UTvTU.Next;
+using Xunit;
+
+namespace OpenUtau.Test.App;
+
+[Collection("WorkspaceSession")]
+public sealed class StudioHomeTests : IDisposable {
+    readonly DocManagerTestSetup.ScopedDispatcher dispatcher =
+        DocManagerTestSetup.EnterScopedDispatcher(nullChannel: true, installScheduler: false);
+    readonly UProject previous = DocManager.Inst.Project;
+    readonly bool recovery = DocManager.Inst.EnableUtvRecovery;
+    readonly bool recovered = DocManager.Inst.Recovered;
+    readonly string oldData = PathManager.Inst.DataPath;
+    readonly Preferences.SerializablePreferences oldSettings = Preferences.Default;
+    readonly DirectoryInfo folder = Directory.CreateTempSubdirectory("utv-home-");
+    static readonly PropertyInfo DataPath = typeof(PathManager).GetProperty(nameof(PathManager.DataPath))!;
+    static DocManager Doc => DocManager.Inst;
+
+    public StudioHomeTests() {
+        Doc.EnableUtvRecovery = false;
+        DataPath.SetValue(PathManager.Inst, folder.FullName);
+        Preferences.Default = new Preferences.SerializablePreferences { ReduceMotion = true };
+    }
+
+    public void Dispose() {
+        if (Doc.ActiveUndoGroup != null) Doc.EndUndoGroup();
+        Doc.EnableUtvRecovery = false;
+        Doc.ExecuteCmd(new LoadProjectNotification(previous));
+        Doc.Recovered = recovered;
+        Doc.EnableUtvRecovery = recovery;
+        DataPath.SetValue(PathManager.Inst, oldData);
+        Preferences.Default = oldSettings;
+        dispatcher.Dispose();
+        folder.Delete(true);
+    }
+
+    static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+    [AvaloniaFact]
+    public void StartingVocalsUsesPlaceholderOnceAndUndoesAsOneEdit() {
+        using var vm = new MainWindowViewModel();
+        var project = OpenUtau.Core.Format.Ustx.Create();
+        Doc.ExecuteCmd(new LoadProjectNotification(project));
+        var first = vm.StartVocalPart(null, true, 0);
+        Assert.Single(project.tracks);
+        Assert.Same(first, Assert.Single(project.parts));
+        Assert.Equal(project.timeAxis.BarBeatToTickPos(4, 0), first.Duration);
+        var second = vm.StartVocalPart(null, false, 1920);
+        Assert.Equal(2, project.tracks.Count);
+        Assert.Equal(1, second.trackNo);
+        Assert.Equal(1920, second.position);
+        Assert.Same(second, Assert.Single(vm.TracksViewModel.SelectedParts));
+        Doc.Undo();
+        Assert.Single(project.tracks);
+        Assert.Same(first, Assert.Single(project.parts));
+        Doc.Redo();
+        Assert.Equal(2, project.tracks.Count);
+        Assert.Contains(second, project.parts);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(800, 480)]
+    [InlineData(1366, 768)]
+    [InlineData(1920, 1080)]
+    public void HomeActionsAndPickerReflowWithoutLosingTheBrowser(int width, int height) {
+        using var home = new StudioHome();
+        var window = new Window { Width = width, Height = height, Content = home };
+        try {
+            window.Show();
+            int resume = 0, voice = 0, instrument = 0, audio = 0;
+            home.SetSession("* Song", "NEXT", Array.Empty<string>(), _ => { });
+            home.ReturnToProject = () => resume++;
+            home.StartInstrument = () => instrument++;
+            home.StartVoice = singer => { Assert.Null(singer); voice++; };
+            home.ImportAudio = () => audio++;
+            home.ShowProjects(new StartPage(new[] { new RecentProject("demo", "demo.utv", "Today") },
+                "NEXT", null, ThemeManager.GetString, () => { }, () => { }, _ => { }, () => { }, _ => { }, () => { }), true);
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            var browser = Assert.Single(home.GetVisualDescendants().OfType<ProjectBrowser>());
+            var actions = new[] { "Resume", "Instrument", "Audio", "Vocal" }.Select(k => home.FindControl<Button>(k)!).ToArray();
+            foreach (var button in actions) {
+                Assert.True(button.IsEffectivelyVisible && button.Bounds.Width > 80 && button.Bounds.Height >= 34,
+                    $"{button.Name} {button.Bounds}");
+                var point = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
+                Assert.InRange(point.X, 0, width);
+                Assert.InRange(point.Y, 0, height);
+                Click(button);
+            }
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(home.FindControl<SingerPicker>("Picker")!.IsEffectivelyVisible);
+            Click(home.FindControl<Button>("Unassigned")!);
+            Assert.True(home.DismissTransient());
+            Assert.False(home.DismissTransient());
+            Assert.Same(browser, Assert.Single(home.GetVisualDescendants().OfType<ProjectBrowser>()));
+            Assert.Equal((1,1,1,1), (resume, instrument, audio, voice));
+        } finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task ActualShellReturnsToTheSameDirtySessionAndCancelsNew() {
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 1200, Height = 740 };
+        try {
+            window.Show();
+            var project = Doc.Project;
+            var part = window.ViewModel.StartVocalPart(null, true, 0);
+            Assert.False(Doc.ChangesSaved);
+            window.ShowStudioHome();
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            var home = Assert.IsType<StudioHome>(window.Home);
+            Assert.True(home.HasSession);
+            Assert.False(window.FindControl<Grid>("EditorToolsLayout")!.IsVisible);
+            Assert.True(window.FindControl<WorkspaceHeader>("WorkspaceHeader")!.HomeMode);
+            window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.N, KeyModifiers = KeyModifiers.Control });
+            Dispatcher.UIThread.RunJobs();
+            var dialog = Assert.Single(window.GetVisualDescendants().OfType<CreateProjectDialog>());
+            dialog.Close();
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            Assert.Same(home, window.Home);
+            window.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Escape });
+            Dispatcher.UIThread.RunJobs();
+            Assert.Null(window.Home);
+            Assert.True(window.FindControl<Grid>("EditorToolsLayout")!.IsVisible);
+            Assert.Same(project, Doc.Project);
+            Assert.Same(part, Assert.Single(project.parts));
+            Doc.Undo();
+            Assert.Empty(project.parts);
+        } finally {
+            Doc.ExecuteCmd(new LoadProjectNotification(new UProject { Saved = true }));
+            window.Close();
+        }
+    }
+}

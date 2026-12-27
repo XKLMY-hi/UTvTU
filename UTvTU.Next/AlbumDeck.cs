@@ -38,7 +38,8 @@ public sealed class AlbumDeck : Panel {
         return new((depth - .5) * .34, (.5 - depth) * .14, (depth - .35) * .39);
     }
 
-    internal void ShowProjects(StartPage page, bool reduceMotion) {
+    public void ShowProjects(StartPage page, bool reduceMotion) {
+        Children.Clear();
         reduced = reduceMotion;
         // A single demo gets a small stack of plain backing sleeves.
         spread = page.Projects.Count == 0 ? Spread.Stack : (Spread)Random.Shared.Next(3);

@@ -1,0 +1,179 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Avalonia.Controls;
+using Avalonia.Input;
+using OpenUtau.App.Controls;
+using OpenUtau.Core;
+using OpenUtau.Core.Util;
+using OpenUtau.Core.UTVocal;
+using OpenUtau.Core.Ustx;
+using Serilog;
+using UTvTU.Next;
+
+namespace OpenUtau.App.Views;
+
+public partial class MainWindow {
+    // Visiting home does not replace the document, undo history, scroll position or editing surface.
+    internal StudioHome? Home => StudioHomeHost.Content as StudioHome;
+    bool homeBusy;
+
+    internal void ShowStudioHome(bool initial = false) {
+        if (shellDisposed || homeBusy || ToolDialogHost.IsBlocking || OverlayLayer.IsVisible ||
+                renderTool?.IsRendering == true || Home != null) return;
+        if (PreferencesHost.IsVisible && !PreferencesHost.TryLeavePage()) return;
+        if (ToolWorkspaceHost.IsVisible) HideToolWorkspace();
+        FinishPartEdit();
+        pianoRoll?.CancelActiveInput();
+        ++pianoRollOpenGeneration;
+        if (viewModel.PlaybackViewModel.IsPlaying) PlaybackManager.Inst.PausePlayback();
+        var home = new StudioHome {
+            ReturnToProject = () => ExitStudioHome(),
+            StartVoice = singer => RunHome(() => WriteVocalAsync(singer)),
+            StartInstrument = () => RunHome(StartInstrumentAsync),
+            ImportAudio = () => RunHome(ImportHomeAudioAsync),
+            ManageVoices = () => ShowResourceCenter(false),
+            OpenDemo = () => RunHome(OpenDemoAsync),
+        };
+        StudioHomeHost.Content = home;
+        home.SetSession(initial ? null : viewModel.ProjectTitle, viewModel.AppVersion,
+            viewModel.TemplateFiles.Select(t => t.PathName), path => RunHome(() => OpenHomeFiles([path], template: true)));
+        SetChromeForView(viewModel.ViewSwitcher.Chrome);
+        StudioHomeHost.Focus();
+        _ = FillHomeAsync(home);
+    }
+
+    async Task FillHomeAsync(StudioHome home) {
+        var prefs = Preferences.Default;
+        // A live project's current incremental log is not an abandoned session.
+        string? recovery = !home.HasSession && File.Exists(prefs.RecoveryPath) ? prefs.RecoveryPath : null;
+        RecentProject[] recent;
+        try {
+            recent = await NextStartup.ReadRecentAsync(prefs.RecentFiles.ToArray());
+        } catch (Exception error) {
+            Log.Warning(error, "Recent projects could not be read");
+            recent = Array.Empty<RecentProject>();
+        }
+        if (shellDisposed || Home != home) return;
+        home.ShowProjects(new StartPage(recent, viewModel.AppVersion, recovery, ThemeManager.GetString,
+            () => RunHome(CreateProjectAsync), () => RunHome(PickHomeProject),
+            path => RunHome(() => OpenHomeFiles([path])), () => ShowResourceCenter(false),
+            paths => RunHome(() => OpenDroppedFiles(paths, true)), () => RunHome(OpenDemoAsync)), prefs.ReduceMotion);
+        RefreshHomeSources();
+    }
+
+    void RefreshHomeSources() {
+        if (Home is not { } home) return;
+        var engine = UTVEngines.Default;
+        var state = UTVEngines.Inspect();
+        var count = SingerManager.Inst.Singers.Values.Count(s => s.Found && s.SingerType == USingerType.UTVocal);
+        string available = state.CanRender ? string.Format(ThemeManager.GetString("studio.voices"), count)
+            : ThemeManager.GetString("studio.noengine");
+        home.EngineState.Text = $"{engine.DisplayName} · {available}     /     " +
+            string.Format(ThemeManager.GetString("studio.synths"), viewModel.PluginBrowser.Instruments.Count);
+        ToolTip.SetTip(home.EngineState, state.RenderProblem ?? ThemeManager.GetString("studio.configured"));
+    }
+
+    internal void ExitStudioHome(bool resetView = false) {
+        if (Home is not { } home) return;
+        StudioHomeHost.Content = null;
+        home.Dispose();
+        if (resetView) viewModel.ViewSwitcher.SwitchToWorkspace();
+        SetChromeForView(viewModel.ViewSwitcher.Chrome);
+        if (viewModel.ViewSwitcher.ShowPianoRoll && pianoRollWindow == null) pianoRoll?.Focus();
+        else Focus();
+    }
+
+    async void RunHome(Func<Task> action) {
+        if (homeBusy || Home is not { } home || shellDisposed || !StudioHomeHost.IsVisible ||
+            ToolDialogHost.HasDialogs || OverlayLayer.IsVisible) return;
+        homeBusy = true;
+        try {
+            await action();
+        } catch (Exception error) {
+            Log.Error(error, "Home action failed");
+            if (!shellDisposed) await MessageBox.ShowError(this, error);
+        } finally {
+            homeBusy = false;
+            if (Home == home && !shellDisposed) RefreshHomeSources();
+        }
+    }
+
+    void HandleHomeKey(KeyEventArgs e) {
+        if (Home is not { } home || homeBusy) return;
+        if (e.KeyModifiers == cmdKey && e.Key == Key.N) RunHome(CreateProjectAsync);
+        else if (e.KeyModifiers == cmdKey && e.Key == Key.O) RunHome(PickHomeProject);
+        else if (e.KeyModifiers == cmdKey && e.Key == Key.F) home.Search();
+        else if (e.KeyModifiers == KeyModifiers.None && e.Key == Key.Escape) {
+            if (!home.DismissTransient() && home.HasSession) ExitStudioHome();
+        } else return;
+        e.Handled = true;
+    }
+
+    async Task WriteVocalAsync(USinger? singer) {
+        var part = viewModel.StartVocalPart(singer, initial: Home?.HasSession == false, DocManager.Inst.playPosTick);
+        ExitStudioHome(resetView: true);
+        await OpenPianoRollPartAsync(part, part.position);
+    }
+
+    async Task StartInstrumentAsync() {
+        var project = DocManager.Inst.Project;
+        var previous = project.parts.ToHashSet();
+        await EditInstrumentAsync(null);
+        if (!shellDisposed && project == DocManager.Inst.Project &&
+                project.parts.Any(p => p is UWavePart { instrument: not null } && !previous.Contains(p)))
+            ExitStudioHome(resetView: true);
+    }
+
+    async Task ImportHomeAudioAsync() {
+        var paths = await FilePicker.OpenFilesAboutProject(this, "menu.file.importaudio", FilePicker.AudioFiles);
+        if (shellDisposed || paths is not { Length: > 0 }) return;
+        await OpenDroppedFiles(paths, true);
+    }
+
+    async Task OpenDemoAsync() {
+        if (!await CanReplaceSession()) return;
+        var demo = NextStartup.CreateDemo();
+        demo.ValidateFull();
+        DocManager.Inst.ExecuteCmd(new LoadProjectNotification(demo));
+        DocManager.Inst.Recovered = false;
+        await OpenPianoRollPartAsync((UVoicePart)demo.parts[0], 0);
+    }
+
+    async Task PickHomeProject() {
+        var files = await PickProjects();
+        if (files is { Length: > 0 } && !shellDisposed) await OpenHomeFiles(files);
+    }
+
+    async Task<bool> CanReplaceSession() {
+        if (shellDisposed) return false;
+        var manager = DocManager.Inst;
+        var project = manager.Project;
+        if (Home is not { HasSession: false } && !manager.ChangesSaved && !await AskIfSaveAndContinue()) return false;
+        return !shellDisposed && manager.Project == project;
+    }
+
+    async Task OpenHomeFiles(string[] files, bool template = false) {
+        if (files.Length == 1 && !template && Home?.HasSession == true &&
+            string.Equals(files[0], DocManager.Inst.Project.FilePath, StringComparison.OrdinalIgnoreCase)) {
+            ExitStudioHome();
+            return;
+        }
+        if (files.FirstOrDefault(f => !File.Exists(f)) is { } missing)
+            throw new FileNotFoundException(ThemeManager.GetString("next.missing"), missing);
+        if (!await CanReplaceSession()) return;
+        if (template) viewModel.OpenTemplate(files[0]);
+        else viewModel.OpenProject(files);
+    }
+
+    internal async Task OpenStartupFile(string path) {
+        try {
+            viewModel.OpenProject([path]);
+        } catch (Exception error) {
+            Log.Error(error, "Opening the requested project failed");
+            ShowStudioHome(initial: true);
+            await MessageBox.ShowError(this, error);
+        }
+    }
+}
