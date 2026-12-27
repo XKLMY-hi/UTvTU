@@ -179,7 +179,7 @@ namespace OpenUtau.Core.Ustx {
 
         public void OnSingerRefreshed() {
             if (Singer != null && Singer.Loaded && !SingerManager.Inst.Singers.ContainsKey(Singer.Id)) {
-                Singer = USinger.CreateMissing(Singer.Name);
+                Singer = USinger.CreateMissing(Singer is UTVocal.UTVSinger ? Singer.Id : Singer.Name);
             }
             VoiceColorExp = null;
         }
@@ -239,7 +239,8 @@ namespace OpenUtau.Core.Ustx {
         }
 
         public void BeforeSave() {
-            singer = Singer?.Id;
+            singer = Singer is { Found: false } && Singer.Name?.StartsWith("UTVocal/", StringComparison.Ordinal) == true
+                ? Singer.Name : Singer?.Id;
             phonemizer = Phonemizer.Id;
             if (Singer != null && Singer.Found && VoiceColorExp != null && VoiceColorExp.options.Length > 0) {
                 VoiceColorNames = VoiceColorExp.options.ToArray();

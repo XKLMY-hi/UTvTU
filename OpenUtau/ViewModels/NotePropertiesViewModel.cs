@@ -497,7 +497,8 @@ namespace OpenUtau.App.ViewModels {
                     }
                     this.RaisePropertyChanged(nameof(PortamentoLength));
                     this.RaisePropertyChanged(nameof(PortamentoStart));
-                } else if (cmd is SetNoteExpressionCommand || cmd is SetNotesSameExpressionCommand || cmd is SetPhonemeExpressionCommand || cmd is ResetExpressionsCommand) {
+                } else if (cmd is SetNoteExpressionCommand or SetNotesSameExpressionCommand or SetPhonemeExpressionCommand or ResetExpressionsCommand ||
+                        cmd is ExpCommand { Key: string key } && VocalEngine?.NoteKeys.Contains(key) == true) {
                     AttachExpressions();
                 }
             } else if (cmd is NotePresetChangedNotification) {

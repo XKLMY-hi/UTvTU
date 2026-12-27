@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using OpenUtau.Core.Ustx;
+using OpenUtau.Core.UTVocal;
 
 namespace OpenUtau.Core.Format {
     internal sealed partial class UtvHistory {
@@ -41,7 +42,8 @@ namespace OpenUtau.Core.Format {
                 };
             }
         }
-        internal enum ParameterKind { Curve, Masked, Pitch, Effects }
+        // Serialized numerically. Keep existing IDs stable.
+        internal enum ParameterKind { Curve, Masked, Pitch, Effects, Vocal }
         sealed record Points(int[] X, int[] Y);
         sealed record Effects(UMixFx? Mix, List<UTrackEffect>? Rack);
         static readonly JsonSerializerOptions parameterJson = new() { IncludeFields = true, IgnoreReadOnlyProperties = true };
@@ -63,6 +65,8 @@ namespace OpenUtau.Core.Format {
                 }
                 if (Kind == ParameterKind.Masked)
                     return JsonSerializer.Serialize(part.maskedCurves.FirstOrDefault(c => c.abbr == Key)?.runs,parameterJson);
+                if (Kind == ParameterKind.Vocal && note != null)
+                    return JsonSerializer.Serialize(UTVControls.Read(note, Key));
                 if (Kind == ParameterKind.Pitch && note != null) {
                     // Validation derives the snapped first Y from the preceding note.
                     var pitch = note.pitch;
@@ -75,9 +79,17 @@ namespace OpenUtau.Core.Format {
             }
 
             internal void Validate(string value) {
-                if ((Kind == ParameterKind.Pitch) != Note.HasValue)
-                    throw new InvalidDataException("Invalid UTV pitch target.");
+                if ((Kind is ParameterKind.Pitch or ParameterKind.Vocal) != Note.HasValue)
+                    throw new InvalidDataException("Invalid UTV note target.");
                 switch (Kind) {
+                    case ParameterKind.Vocal:
+                        if (!UTVControls.TryStorageDescriptor(Key, out var descriptor)) break;
+                        var number = JsonSerializer.Deserialize<float?>(value);
+                        if (number == null || float.IsFinite(number.Value) &&
+                                number.Value >= descriptor.min && number.Value <= descriptor.max &&
+                                (Key != "uvc" && descriptor.type != UExpressionType.Options ||
+                                    number.Value == MathF.Truncate(number.Value))) return;
+                        break;
                     case ParameterKind.Curve:
                         var points = JsonSerializer.Deserialize<Points>(value);
                         if (points != null && points.X.Length == points.Y.Length) return;
@@ -138,6 +150,12 @@ namespace OpenUtau.Core.Format {
                 };
                 if (affected.Length == 0 || affected.Any(n => n == null)) return false;
                 targets = affected.Select(n => new ParameterTarget(ParameterKind.Pitch,PartId(part),"",NoteId(n!))).ToArray();
+            } else if (UTVControls.IsNoteControl(expression.Key) &&
+                    cmd is SetNoteExpressionCommand { track.Singer: UTVSinger } or
+                        SetNotesSameExpressionCommand { track.Singer: UTVSinger }) {
+                affected = cmd is SetNotesSameExpressionCommand many ? many.notes.Distinct().ToArray() : [expression.Note];
+                if (affected.Length == 0 || affected.Any(n => n == null)) return false;
+                targets = affected.Select(n => new ParameterTarget(ParameterKind.Vocal,PartId(part),expression.Key,NoteId(n!))).ToArray();
             } else return false;
             var before = targets.Select((t,i) => t.ReadPart(part,affected[i])).ToArray();
             cmd.Execute();
@@ -183,6 +201,22 @@ namespace OpenUtau.Core.Format {
                 return new ExpressionReplay(part,() => Apply(edit.After),() => Apply(edit.Before));
             }
             var affected = edits.Select(e => notes[e.Target.Note!.Value]).ToArray();
+            if (target.Kind == ParameterKind.Vocal) {
+                if (edits.Any(e => e.Target.Key != target.Key) ||
+                        !UTVControls.TryStorageDescriptor(target.Key, out var descriptor))
+                    throw new InvalidDataException("Invalid UTVocal expression gesture.");
+                // A null value removes an override. Explicit zero remains distinguishable
+                // from absence even if the original bank is no longer installed.
+                var before = edits.Select(e => JsonSerializer.Deserialize<float?>(e.Before)).ToArray();
+                var after = edits.Select(e => JsonSerializer.Deserialize<float?>(e.After)).ToArray();
+                void Apply(float?[] values) {
+                    lock (part) {
+                        for (int i = 0; i < affected.Length; ++i)
+                            affected[i].SetVocalExpression(descriptor, values[i]);
+                    }
+                }
+                return new ExpressionReplay(part, () => Apply(after), () => Apply(before)) { Key = target.Key };
+            }
             // Swap instances so later live drags keep their references to individual pitch points.
             UPitch[]? alternate = null;
             void Swap(bool forward) {

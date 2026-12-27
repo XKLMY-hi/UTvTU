@@ -83,6 +83,16 @@ namespace OpenUtau.Core.Ustx {
             foreach (var exp in phonemeExpressions) {
                 if (track.TryGetExpDescriptor(project, exp.abbr, out var descriptor)) {
                     exp.descriptor = descriptor;
+                } else if (UTVocal.UTVControls.TryStorageDescriptor(exp.abbr, out var stored)) {
+                    // A singer can be absent or a clip moved to another track. Retain its data
+                    // without making these controls editable on a different renderer.
+                    exp.descriptor = stored;
+                } else if (exp.abbr.StartsWith("uv", StringComparison.Ordinal) && float.IsFinite(exp.value)) {
+                    // Preserve future voice controls on load, save and clone. Do not register
+                    // them as project expressions or pass them to the current engine.
+                    exp.descriptor = new UExpressionDescriptor {
+                        name = exp.abbr, abbr = exp.abbr, min = float.MinValue, max = float.MaxValue
+                    };
                 }
             }
             phonemeExpressions = phonemeExpressions.Where(exp => exp.descriptor != null).ToList();
@@ -207,7 +217,7 @@ namespace OpenUtau.Core.Ustx {
 
             if (track.Singer is UTVocal.UTVSinger && UTVocal.UTVControls.IsNoteControl(abbr)) {
                 // Note controls must be editable and undoable before phonemization.
-                return [phonemeExpressions.FirstOrDefault(e=>e.abbr == abbr && e.index is null or 0)?.value];
+                return [UTVocal.UTVControls.Read(this, abbr)];
             }
             if (phonemeIndexes != null && phonemeIndexes.Length > 0) {
                 int indexes = phonemeIndexes.LastOrDefault() + 1;
@@ -236,10 +246,7 @@ namespace OpenUtau.Core.Ustx {
             }
 
             if (track.Singer is UTVocal.UTVSinger && UTVocal.UTVControls.IsNoteControl(abbr)) {
-                phonemeExpressions.RemoveAll(exp => exp.abbr == abbr);
-                if (values[0] is float value) {
-                    phonemeExpressions.Add(new UExpression(descriptor) { index=0, value=value });
-                }
+                SetVocalExpression(descriptor, values[0]);
                 return;
             }
             phonemeExpressions.RemoveAll(exp => exp.descriptor?.abbr == abbr);
@@ -262,6 +269,13 @@ namespace OpenUtau.Core.Ustx {
                         value = (float)value,
                     });
                 }
+            }
+        }
+
+        internal void SetVocalExpression(UExpressionDescriptor descriptor, float? value) {
+            phonemeExpressions.RemoveAll(exp => exp.abbr == descriptor.abbr && exp.index is null or 0);
+            if (value.HasValue) {
+                phonemeExpressions.Add(new UExpression(descriptor) { index = 0, value = value.Value });
             }
         }
 

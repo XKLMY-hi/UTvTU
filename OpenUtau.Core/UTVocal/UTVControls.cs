@@ -19,11 +19,23 @@ public readonly record struct UTVControls(int Voice, int Style, int Layer, float
         new("Tail breath *","uvx",false,new[]{"Off","On"}),
         new("Inhale *","uvi",false,new[]{"Off","On"})
     }.ToDictionary(x=>x.abbr);
-    internal static bool IsNoteControl(string key) => key=="uvc" || ByName.ContainsKey(key);
+    // Project values outlive the installed singer. In particular, the current bank may
+    // have fewer voices than the one used to record the edit.
+    static readonly UExpressionDescriptor storedVoice = new("Voice", "uvc", 0, 31, 0);
+    internal static bool TryStorageDescriptor(string key, out UExpressionDescriptor descriptor) {
+        if (key == "uvc") {
+            descriptor = storedVoice;
+            return true;
+        }
+        return ByName.TryGetValue(key ?? "", out descriptor!);
+    }
+    internal static bool IsNoteControl(string key) => TryStorageDescriptor(key, out _);
+    internal static float? Read(UNote note, string key) =>
+        note.phonemeExpressions.FirstOrDefault(e => e.abbr == key && e.index is null or 0)?.value;
 
     public static UTVControls From(UNote n) {
         if(n.phonemeExpressions is not {Count: >0}) return default;
-        float Get(string id) => n.phonemeExpressions.FirstOrDefault(e=>e.abbr==id && e.index is null or 0)?.value ?? 0;
+        float Get(string id) => Read(n, id) ?? 0;
         return new((int)Get("uvc"),(int)Get("uvs"),(int)Get("uvl"),Get("uvt"),Get("uve"),Get("uvp"),
             Get("uvg"),Get("uvb"),(int)Get("uvx"),(int)Get("uvi"));
     }

@@ -140,7 +140,7 @@ public sealed class FillVocalPitch : BatchEdit {
         if (original != null) {
             for (int i = 0; i < original.xs.Count; ++i) fill[original.xs[i]] = original.ys[i];
         }
-        return new MergedSetCurveCommand(project, part, key, original?.xs.ToArray(), original?.ys.ToArray(),
+        return new MergedSetCurveCommand(project, part, key, original?.xs.ToArray() ?? [], original?.ys.ToArray() ?? [],
             fill.Keys.ToArray(), fill.Values.ToArray());
     }
 }

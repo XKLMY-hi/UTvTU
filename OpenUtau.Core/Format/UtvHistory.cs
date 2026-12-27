@@ -8,6 +8,7 @@ using OpenUtau.Core.Ustx;
 
 namespace OpenUtau.Core.Format {
     internal sealed partial class UtvHistory {
+        const int MaxHistoryVersion = 14;
         internal sealed record Value(int Tick, int Pitch, string Lyric) {
             public static Value Of(UNote note) => new(note.position, note.tone, note.lyric);
         }
@@ -85,7 +86,8 @@ namespace OpenUtau.Core.Format {
                 ? gesture : throw new NotSupportedException("Unsupported history group. Save as USTXP.")).ToArray();
             var recorded = gestures.SelectMany(g => g.Steps).ToArray();
             int version = 1;
-            if (recorded.Any(step => step.Parameters?.Any(e => e.Slot?.Changes != null) == true)) version = 13;
+            if (recorded.Any(step => step.Parameters?.Any(e => e.Target.Kind == ParameterKind.Vocal) == true)) version = 14;
+            else if (recorded.Any(step => step.Parameters?.Any(e => e.Slot?.Changes != null) == true)) version = 13;
             else if (recorded.Any(step => step.Move != null || step.Notes.Any(n => n.BeforeVibrato.HasValue))) version = 12;
             else if (recorded.Any(step => step.Import != null)) version = 11;
             else if (recorded.Any(step => step.Parameters?.Any(e => e.Slot != null) == true)) version = 10;
@@ -139,7 +141,7 @@ namespace OpenUtau.Core.Format {
             }
         }
         static UtvHistory Bind(UProject p, Document doc, UtvHistory ids) {
-            if (doc.Version is not (1 or 2 or 3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11 or 12 or 13) || doc.Cursor < 0 || doc.Cursor > doc.Groups.Length)
+            if (doc.Version is < 1 or > MaxHistoryVersion || doc.Cursor < 0 || doc.Cursor > doc.Groups.Length)
                 throw new InvalidDataException("Unsupported UTV history version or cursor.");
             var history = new UtvHistory { voiceClips = ids.voiceClips, waveIds = ids.waveIds, trackIds = ids.trackIds, unsupported = ids.unsupported };
             var byPart = new Dictionary<Guid,UVoicePart>();
@@ -236,6 +238,11 @@ namespace OpenUtau.Core.Format {
                                 throw new InvalidDataException("Invalid UTV parameter step.");
                             foreach (var edit in edits) {
                                 var target = edit.Target;
+                                if (target.Kind == ParameterKind.Vocal) {
+                                    if (doc.Version < 14 || s.Part != target.Owner)
+                                        throw new InvalidDataException("Invalid UTVocal history target.");
+                                    target.Validate(forward ? edit.Before : edit.After);
+                                }
                                 if (target.IsEffect ? !order.Contains(target.Owner) :
                                         !activeVoices.ContainsKey(target.Owner) || target.Note is Guid id &&
                                         (!presentAtStep.Contains(id) || owners[id] != target.Owner))
