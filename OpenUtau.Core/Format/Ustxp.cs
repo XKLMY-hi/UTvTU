@@ -41,7 +41,15 @@ namespace OpenUtau.Core.Format {
         /// <summary>
         /// Save project in .ustxp (Plus native) format.
         /// </summary>
-        public static bool Save(string filePath, UProject project) {
+        public static bool Save(string filePath, UProject project) => Save(filePath, project, false);
+
+        /// <summary>A template is a separate document, never a save of the active project.</summary>
+        public static bool SaveTemplate(string filePath, UProject project) {
+            CheckCopyDestination(Path.ChangeExtension(filePath, Extension), project);
+            return Save(filePath, project.CloneAsTemplate(), true);
+        }
+
+        private static bool Save(string filePath, UProject project, bool isTemplate) {
             string previousPath = project.FilePath;
             try {
                 // Ensure .ustxp extension
@@ -64,6 +72,7 @@ namespace OpenUtau.Core.Format {
             } finally {
                 project.AfterSave();
             }
+            if (isTemplate) return true;
             // A preferences failure does not undo a successfully persisted project.
             try {
                 Preferences.Default.RecoveryPath = string.Empty;
@@ -223,31 +232,69 @@ namespace OpenUtau.Core.Format {
         }
 
         /// <summary>
-        /// 「另存为纯净 .ustx」(W27 第 3 件)：写出**上游能直接读、且不含任何 Plus 专有字段**的文件。
-        ///
-        /// 用于"把我的工程交给原版用户/在原版里打开"这条唯一安全的交付路径。
-        /// **它不解决"上游重存丢 Plus 字段"**——上游保存时依然会丢掉 VST 链等它不认识的键；
-        /// 那需要侧车文件或容器化格式（审计 A+/B 方案），不在本轮范围。
+        /// Export an OpenUtau copy. This is not a save point, and must not capture
+        /// plug-in state, rewrite live part paths or change the active document.
         /// </summary>
         public static void ExportCleanUstx(string filePath, UProject project) {
-            if (!filePath.EndsWith(LegacyExtension, StringComparison.OrdinalIgnoreCase)) {
-                filePath = Path.ChangeExtension(filePath, LegacyExtension);
+            filePath = Path.GetFullPath(Path.ChangeExtension(filePath, LegacyExtension));
+            CheckCopyDestination(filePath, project);
+            var directory = Path.GetDirectoryName(filePath)!;
+            // Project only the serializable USTX fields. Voice data is read-only here:
+            // do not run BeforeSave on the source (it also sorts live note expressions).
+            var clean = new UProject {
+                name = project.name, comment = project.comment,
+                outputDir = project.outputDir, cacheDir = project.cacheDir,
+                ustxVersion = Ustx.kUstxVersion, key = project.key,
+                expressions = project.expressions, expSelectors = project.expSelectors,
+                expPrimary = project.expPrimary, expSecondary = project.expSecondary,
+                expressionGraphs = project.expressionGraphs,
+                defaultExpressionGraphs = project.defaultExpressionGraphs,
+                timeSignatures = project.timeSignatures, tempos = project.tempos,
+                tracks = project.tracks.Select(CleanTrack).ToList(),
+                voiceParts = project.parts.OfType<UVoicePart>()
+                    .OrderBy(p => p.trackNo).ThenBy(p => p.position).ToList(),
+                waveParts = project.parts.OfType<UWavePart>()
+                    .OrderBy(p => p.trackNo).ThenBy(p => p.position)
+                    .Select(wave => CleanWave(project, wave, directory)).ToList(),
+            };
+            AtomicFile.WriteAllText(filePath, Yaml.DefaultSerializer.Serialize(clean));
+            Log.Information("Exported clean .ustx copy: {Path}", filePath);
+        }
+
+        static void CheckCopyDestination(string filePath, UProject project) {
+            if (!string.IsNullOrWhiteSpace(project.FilePath) &&
+                string.Equals(Path.GetFullPath(filePath), Path.GetFullPath(project.FilePath), StringComparison.OrdinalIgnoreCase)) {
+                throw new MessageCustomizableException("Choose a different file for the copy.",
+                    "<translate:ustxp.exportclean.source>", new IOException(filePath), false);
             }
-            var clean = project.CloneAsTemplate();
-            clean.FilePath = filePath;
-            clean.ustxVersion = Ustx.kUstxVersion;
-            clean.BeforeSave();
-                   // 不能走 CloneAsTemplate()：那是"另存为模板"，会清空部件。这里保留全部内容，
-            // 只在序列化后的树上摘掉 Plus 专有键（ustxp_version / 每轨 vst_slots、mix_fx）。
-            project.BeforeSave();
-            var tree = UstxYaml.ParseTree(Yaml.DefaultSerializer.Serialize(project));
-            UstxYaml.RemoveKeys(tree, "ustxp_version");
-            UstxYaml.RemoveKeysFromSequence(tree, "wave_parts", "instrument");
-            UstxYaml.RemoveKeysFromSequence(tree, "tracks", "vst_slots", "mix_fx", "effect_rack");
-            string text = UstxYaml.SerializeTree(tree);
-            File.WriteAllText(filePath, text, Encoding.UTF8);
-            project.Saved = true;
-            Log.Information($"Exported clean .ustx (no Plus fields): {filePath}");
+        }
+
+        static UTrack CleanTrack(UTrack source) {
+            var track = new UTrack {
+                TrackName = source.TrackName, TrackColor = source.TrackColor,
+                Mute = source.Mute, Solo = source.Solo, Volume = source.Volume, Pan = source.Pan,
+                Singer = source.Singer, Phonemizer = source.Phonemizer, RendererSettings = source.RendererSettings,
+                VoiceColorExp = source.VoiceColorExp, TrackExpressions = source.TrackExpressions,
+                ExpressionGraph = source.ExpressionGraph,
+                VstSlots = null!, // Serialization-only. Even an empty list emits a non-USTX key.
+            };
+            track.BeforeSave();
+            return track;
+        }
+
+        static UWavePart CleanWave(UProject project, UWavePart wave, string directory) {
+            // Clone() loads samples and duplicates instrument state. A clean copy needs
+            // only the existing audio reference and trim/fade metadata.
+            string path = string.IsNullOrWhiteSpace(wave.FilePath) ? wave.relativePath : wave.FilePath;
+            if (string.IsNullOrWhiteSpace(path)) throw new InvalidDataException($"No audio path for {wave.name}.");
+            if (!Path.IsPathFullyQualified(path) && !string.IsNullOrWhiteSpace(project.FilePath)) {
+                path = Path.GetFullPath(path, Path.GetDirectoryName(Path.GetFullPath(project.FilePath))!);
+            }
+            return new UWavePart {
+                name = wave.name, comment = wave.comment, trackNo = wave.trackNo, position = wave.position,
+                relativePath = Path.GetRelativePath(directory, path), fileDurationMs = wave.fileDurationMs,
+                skip = wave.skip, trim = wave.trim, fadein = wave.fadein, fadeout = wave.fadeout,
+            };
         }
 
         /// <summary>
