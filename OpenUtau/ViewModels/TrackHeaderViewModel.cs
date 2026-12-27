@@ -24,7 +24,7 @@ using Serilog;
 namespace OpenUtau.App.ViewModels {
     public class TrackHeaderViewModel : ViewModelBase, IDisposable, IActivatableViewModel, ICmdSubscriber {
         public int TrackNo => track.TrackNo + 1;
-        public USinger Singer => track.Singer;
+        public USinger? Singer => track.Singer;
         public Phonemizer Phonemizer => track.Phonemizer;
         public string PhonemizerTag => track.Phonemizer.Tag;
         public Core.Render.IRenderer Renderer => track.RendererSettings.Renderer;

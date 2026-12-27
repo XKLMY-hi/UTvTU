@@ -10,9 +10,9 @@ using YamlDotNet.Serialization;
 
 namespace OpenUtau.Core.Ustx {
     public class URenderSettings {
-        public string renderer;
-        public string resampler;
-        public string wavtool;
+        public string? renderer;
+        public string? resampler;
+        public string? wavtool;
 
         [YamlIgnore] public IRenderer Renderer { get; set; }
         [YamlIgnore] public IResampler Resampler { get; set; }
@@ -24,7 +24,7 @@ namespace OpenUtau.Core.Ustx {
                 resampler = null;
                 wavtool = null;
             }
-            if (Render.SineRenderer.IsFallbackActive(track)) {
+            if (track.Singer == null || Render.SineRenderer.IsFallbackActive(track)) {
                 Renderer = Render.SineRenderer.RendererFor(track);
                 Resampler = null;
                 Wavtool = null;
@@ -80,14 +80,14 @@ namespace OpenUtau.Core.Ustx {
         [YamlIgnore]
         public UnknownYaml? Unknown { get; set; }
 
-        public string singer;
-        public string phonemizer;
+        public string? singer;
+        public string? phonemizer;
         public URenderSettings RendererSettings { get; set; } = new URenderSettings();
 
-        private USinger singer_;
+        private USinger? singer_;
 
         [YamlIgnore]
-        public USinger Singer {
+        public USinger? Singer {
             get => singer_;
             set {
                 if (singer_ != value) {
@@ -167,8 +167,7 @@ namespace OpenUtau.Core.Ustx {
                     if (TryGetExpDescriptor(project, key, out var control)) list.Add(control);
                 }
             }
-            var exps = project.expressions.Keys.ToList();
-            exps.Union(TrackExpressions.Select(exp => exp.abbr));
+            var exps = project.expressions.Keys.Union(TrackExpressions.Select(exp => exp.abbr));
             foreach (var abbr in exps) {
                 if (TryGetExpDescriptor(project, abbr, out var descriptor) && RendererSettings.Renderer.SupportsExpression(descriptor) && !list.Contains(descriptor)) {
                     list.Add(descriptor);
@@ -266,9 +265,9 @@ namespace OpenUtau.Core.Ustx {
             internal MissingPhonemizer(string id) { Id = id; Name = id; Tag = "MISSING"; }
         }
 
-        internal static Phonemizer ResolvePhonemizer(string id, bool keepMissing) {
+        internal static Phonemizer ResolvePhonemizer(string? id, bool keepMissing) {
             try {
-                if (PhonemizerFactory.Get(id)?.Create() is { } registered) return registered;
+                if (!string.IsNullOrEmpty(id) && PhonemizerFactory.Get(id)?.Create() is { } registered) return registered;
             } catch (Exception e) {
                 Log.Error(e, "Failed to load phonemizer {Phonemizer}", id);
             }

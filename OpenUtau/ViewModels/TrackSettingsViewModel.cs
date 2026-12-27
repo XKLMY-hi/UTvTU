@@ -104,8 +104,8 @@ namespace OpenUtau.App.ViewModels {
         }
 
         public void SetDefaultResampler() {
-            if (Resampler != null) {
-                Preferences.Default.DefaultResamplers[Track.RendererSettings.renderer] = Resampler.ToString() ?? string.Empty;
+            if (Resampler != null && Track.RendererSettings.renderer is { Length: > 0 } renderer) {
+                Preferences.Default.DefaultResamplers[renderer] = Resampler.ToString() ?? string.Empty;
                 Preferences.Save();
             }
         }
@@ -115,8 +115,8 @@ namespace OpenUtau.App.ViewModels {
         }
 
         public void SetDefaultWavtool() {
-            if (Wavtool != null) {
-                Preferences.Default.DefaultWavtools[Track.RendererSettings.renderer] = Wavtool.ToString() ?? string.Empty;
+            if (Wavtool != null && Track.RendererSettings.renderer is { Length: > 0 } renderer) {
+                Preferences.Default.DefaultWavtools[renderer] = Wavtool.ToString() ?? string.Empty;
                 Preferences.Save();
             }
         }

@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -15,7 +16,7 @@ using Xunit;
 
 namespace OpenUtau.Test.App;
 
-public partial class UTVocalTests {
+public partial class UTVocalTests(ITestOutputHelper measurement) {
     [Fact]
     public void InstalledRuntimeTakesPriorityAndDoesNotRequireDevelopmentFiles() {
         var directory = Directory.CreateTempSubdirectory("utv-install-");
@@ -76,15 +77,24 @@ public partial class UTVocalTests {
             Assert.Same(fake.Capabilities, renderer.Capabilities);
             Assert.True(renderer.SupportsExpression(UTVControls.ByName["uvt"]));
             Assert.False(renderer.SupportsExpression(UTVControls.ByName["uvs"]));
+            var project = Ustx.Create();
+            var track = project.tracks[0];
+            track.Singer = singer;
+            track.RendererSettings.Renderer = renderer;
+            var extra = new UExpressionDescriptor("Track only", "trkx", 0, 100, 0);
+            track.TrackExpressions.Add(extra);
+            var supported = track.GetSupportedExps(project);
+            Assert.Same(extra, Assert.Single(supported, d => d.abbr == "trkx"));
+            Assert.DoesNotContain(supported, d => d.abbr == "uvs");
             Assert.Equal(321, renderer.Layout(phrase).leadingMs);
             Assert.Equal(72f, Assert.Single(renderer.LoadRenderedPitch(phrase).tones));
         } finally { directory.Delete(true); }
     }
 
     sealed class TestEngine(string version = "test") : IUTVEngine {
-        public UTVEngineCapabilities Capabilities { get; } = new(version, 1, 60, true, ["dyn", "pitd"], ["uvt"], [0]);
+        public UTVEngineCapabilities Capabilities { get; } = new(version, 1, 60, true, ["dyn", "pitd", "trkx"], ["uvt"], [0]);
         public UTVEngineStatus Inspect() => new(false, "", null, null);
-        public UTVPhraseProblem? InspectPhrase(RenderPhrase phrase) => null;
+        public UTVPhraseProblem InspectPhrase(RenderPhrase phrase) => null;
         public byte[] DecodeVoice(byte[] payload) => [42];
         public byte[] EncodeVoice(byte[] parameters) => throw new NotSupportedException();
         public Task<List<ExtractedVoice>> ExtractAsync(string source, VoiceGroup[] groups, Action<string> log, CancellationToken token) =>
@@ -154,10 +164,16 @@ public partial class UTVocalTests {
             var phrase = OneNote(singer);
             var renderer = Assert.IsType<UTVRenderer>(phrase.renderer);
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(150));
+            var watch = Stopwatch.StartNew();
             var pitch = renderer.LoadRenderedPitch(phrase, cts.Token);
+            var pitchMs = watch.Elapsed.TotalMilliseconds;
             Assert.Contains(true, pitch.voiced);
             Assert.Equal(pitch.ticks.Length, pitch.tones.Length);
+            watch.Restart();
             var result = await renderer.Render(phrase, new Progress(phrase.phones.Length), 0, cts);
+            var renderMs = watch.Elapsed.TotalMilliseconds;
+            measurement.WriteLine(FormattableString.Invariant(
+                $"UTVocal preview={pitchMs:F2}ms synthesis={renderMs:F2}ms samples={result.samples.Length} peak={result.samples.Max(s => Math.Abs(s)):F5}"));
             Assert.All(result.samples, sample => Assert.True(float.IsFinite(sample)));
             Assert.Contains(result.samples, sample => Math.Abs(sample) > .0001f);
             Assert.Equal(renderer.Layout(phrase).leadingMs, result.leadingMs);
