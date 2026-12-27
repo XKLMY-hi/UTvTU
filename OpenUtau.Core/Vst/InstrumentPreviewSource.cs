@@ -13,6 +13,7 @@ internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentP
     const int FirstLiveId = int.MaxValue - 128;
     readonly object sync = new();
     readonly IVstInstrumentProcessor instrument;
+    readonly InstrumentPcm? monitor;
     readonly Action resetVoices;
     readonly InstrumentAudioBus[] outputs = { new(new[] { new float[Block], new float[Block] }) };
     readonly InstrumentEvent[] events = new InstrumentEvent[MaxEvents];
@@ -30,8 +31,10 @@ internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentP
     }
 
     public WaveFormat WaveFormat { get; } = WaveFormat.CreateIeeeFloatWaveFormat(Rate, 2);
-    public InstrumentPreviewSource(IVstInstrumentProcessor instrument, Action? resetVoices = null) {
+    public InstrumentPreviewSource(IVstInstrumentProcessor instrument, Action? resetVoices = null,
+            InstrumentPcm? monitor = null) {
         this.instrument = instrument;
+        this.monitor = monitor;
         this.resetVoices = resetVoices ?? instrument.ResetVoices;
         timeline = new InstrumentPlayer(this, Array.Empty<InstrumentNote>());
     }
@@ -75,6 +78,7 @@ internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentP
     }
 
     void Reset() {
+        monitor?.Reset();
         Array.Clear(keys);
         cursor = end = 0;
         resetVoices();
@@ -86,8 +90,10 @@ internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentP
     }
 
     // One final processing block delivers any controller changes made while no keys were sounding.
-    public byte[]? Capture(Func<byte[]?> save) {
+    public byte[]? Capture(Func<byte[]?> save, Action? finishEditing = null) {
         lock (sync) {
+            // Some controllers commit their last gesture when the native view detaches.
+            finishEditing?.Invoke();
             instrument.Process(cursor, Block, default, default, outputs);
             return save();
         }
@@ -109,6 +115,7 @@ internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentP
                     buffer[offset + start + i * 2] = PreviewSample(channels[0][i]);
                     buffer[offset + start + i * 2 + 1] = PreviewSample(channels[1][i]);
                 }
+                monitor?.Write(cursor, buffer, offset + start, frames);
                 cursor += frames;
             }
         }

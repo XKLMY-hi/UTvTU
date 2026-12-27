@@ -90,6 +90,7 @@ namespace OpenUtau.Core.Vst {
         }
 
         internal bool OpenEditor() => VstBridge.OpenEditorWindow(handle);
+        internal void CloseEditor() => VstBridge.CloseEditor(handle);
         internal byte[]? SaveState() => VstBridge.SaveState(handle);
         public void ResetVoices() {
             if (!VstBridge.Activate(handle,false) || !VstBridge.Activate(handle,true))
@@ -97,6 +98,7 @@ namespace OpenUtau.Core.Vst {
         }
         public void Dispose() {
             if (handle == IntPtr.Zero) return;
+            CloseEditor();
             VstBridge.Activate(handle,false);
             VstBridge.Unload(handle);
             handle = IntPtr.Zero;

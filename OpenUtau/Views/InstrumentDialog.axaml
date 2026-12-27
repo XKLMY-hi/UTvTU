@@ -81,7 +81,16 @@
         <TextBlock Name="NoteCount" Grid.Column="4" Classes="nextHint" VerticalAlignment="Center"/>
       </Grid>
     </Grid>
-    <TextBlock Grid.Row="1" Name="Status" Classes="nextHint" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+      <TextBlock Name="Status" Classes="nextHint" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+      <Grid Name="Meter" Grid.Column="1" RowDefinitions="3,3" RowSpacing="3" Width="84"
+            VerticalAlignment="Center" IsVisible="False" IsHitTestVisible="False">
+        <Border Background="{DynamicResource Next.Line}"/>
+        <Border Name="LeftMeter" Background="{DynamicResource Next.StudioText}" Width="0" HorizontalAlignment="Left"/>
+        <Border Grid.Row="1" Background="{DynamicResource Next.Line}"/>
+        <Border Grid.Row="1" Name="RightMeter" Background="{DynamicResource Next.StudioText}" Width="0" HorizontalAlignment="Left"/>
+      </Grid>
+    </Grid>
     <Grid Grid.Row="2" Name="Actions" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
       <TextBlock Name="UnsavedHint" Classes="nextHint" VerticalAlignment="Center" TextWrapping="Wrap"
                  Text="{DynamicResource instrument.panel.unsaved}"/>

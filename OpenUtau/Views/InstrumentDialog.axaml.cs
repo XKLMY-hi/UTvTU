@@ -319,7 +319,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
             await EndSession();
         }
         SetStatus(Text("loading"));
-        session = await InstrumentAudition.OpenAsync(NewClip(), project, origin, lifetime.Token);
+        session = await InstrumentAudition.OpenAsync(NewClip(), project, origin, lifetime.Token, InstrumentOutput.DeviceWithMeter);
         ShowHint();
         return session;
     }
@@ -397,6 +397,8 @@ public partial class InstrumentDialog : WorkspaceToolView {
             if (down) {
                 var worker = await EnsureSession();
                 await worker.PressAsync(key, 98, lifetime.Token);
+                idleTicks = 0;
+                transport.Start();
             } else if (session != null) await session.ReleaseAsync(key, lifetime.Token);
         });
     }
@@ -422,7 +424,46 @@ public partial class InstrumentDialog : WorkspaceToolView {
         });
     }
 
+    readonly float[] monitorBuffer = new float[InstrumentPcm.SamplesPerBlock];
+    long lastBlock;
+    int idleTicks;
+    const double MeterWidth = 84;
+
+    void UpdateMeter() {
+        var monitor = session?.Monitor;
+        if (monitor == null) {
+            if (!playback.IsRunning) transport.Stop();
+            return;
+        }
+        long newest = monitor.Latest;
+        if (newest == 0 || newest <= lastBlock) {
+            if (++idleTicks >= 12) {
+                Meter.IsVisible = false;
+                if (!playback.IsRunning) transport.Stop();
+            }
+            return;
+        }
+        idleTicks = 0;
+        double left = 0, right = 0;
+        for (int i = 0; i < InstrumentPcm.Capacity && newest - i > lastBlock; ++i) {
+            long n = newest - i;
+            if (!monitor.TryRead(n, monitorBuffer, out var block)) continue;
+            for (int sample = 0; sample < 2 * block.Frames; sample += 2) {
+                left = Math.Max(left, Math.Abs(monitorBuffer[sample]));
+                right = Math.Max(right, Math.Abs(monitorBuffer[sample + 1]));
+            }
+        }
+        lastBlock = newest;
+        Meter.IsVisible = true;
+        static double WidthOf(double peak) => !double.IsFinite(peak) || peak <= .001 ? 0 :
+            MeterWidth * Math.Clamp(1 + Math.Log10(peak) / 3, 0, 1);
+        LeftMeter.Width = WidthOf(left);
+        RightMeter.Width = WidthOf(right);
+    }
+
     void UpdateTransport() {
+        UpdateMeter();
+        if (!playback.IsRunning) return;
         if (playback.Elapsed.TotalSeconds >= duration) {
             StopPreview();
             return;
@@ -434,6 +475,8 @@ public partial class InstrumentDialog : WorkspaceToolView {
     void ClearTransport() {
         transport.Stop();
         playback.Reset();
+        Meter.IsVisible = false;
+        lastBlock = idleTicks = 0;
         Piano.Playhead = null;
     }
 
@@ -547,7 +590,8 @@ public partial class InstrumentDialog : WorkspaceToolView {
             fadein = old?.fadein ?? 0, fadeout = old?.fadeout ?? 0, skip = old?.skip ?? 0, trim = old?.trim ?? 0,
         };
         wave.Load(project);
-        if (wave.Duration <= 0 || wave.channels == 0) throw new InvalidDataException(ThemeManager.GetString("instrument.empty"));
+        if (wave.Missing || wave.Duration <= 0 || wave.channels == 0)
+            throw new InvalidDataException(ThemeManager.GetString("instrument.empty"));
         return wave;
     }
 

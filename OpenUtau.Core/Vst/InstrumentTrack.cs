@@ -20,7 +20,7 @@ public static class InstrumentTrack {
 
     public static UWavePart? Template(UProject project, UTrack track, int tick, string? pluginUid = null) {
         var clips = Clips(project, track).Where(part =>
-            string.IsNullOrEmpty(pluginUid) || part.instrument.PluginUid == pluginUid).ToArray();
+            string.IsNullOrEmpty(pluginUid) || part.instrument?.PluginUid == pluginUid).ToArray();
         return clips.LastOrDefault(part => part.position <= tick && part.End > tick)
             ?? clips.LastOrDefault(part => part.position <= tick) ?? clips.FirstOrDefault();
     }
@@ -29,9 +29,9 @@ public static class InstrumentTrack {
             UInstrumentClip? source, string uid, InstrumentScope scope) {
         if (scope == InstrumentScope.Clip || string.IsNullOrWhiteSpace(uid)) return Array.Empty<UWavePart>();
         // Match the sound BEFORE editing. Do not conflate different sounds just because the CID matches.
-        return Clips(project, track).Where(part => part != current && part.instrument.PluginUid == uid &&
+        return Clips(project, track).Where(part => part != current && part.instrument is { } clip && clip.PluginUid == uid &&
             (scope == InstrumentScope.SamePlugin ||
              (scope == InstrumentScope.MatchingSound && source?.PluginUid == uid && !string.IsNullOrWhiteSpace(source.StateBase64) &&
-              source.StateBase64 == part.instrument.StateBase64))).ToArray();
+              source.StateBase64 == clip.StateBase64))).ToArray();
     }
 }

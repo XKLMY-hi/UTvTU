@@ -60,7 +60,12 @@ public class InstrumentAuditionTests {
     public void SnapshotDrainsControllerChangesEvenIfNoKeyWasPressed() {
         var processor = new Processor();
         var source = new InstrumentPreviewSource(processor);
-        var state = source.Capture(() => new[] { (byte)processor.Blocks });
+        bool closed = false;
+        var state = source.Capture(() => new[] { (byte)processor.Blocks }, () => {
+            Assert.Equal(0, processor.Blocks);
+            closed = true;
+        });
+        Assert.True(closed);
         Assert.Equal(new byte[] { 1 }, state);
         Assert.Throws<ArgumentOutOfRangeException>(() => source.Press(128, 5));
         Assert.Throws<ArgumentOutOfRangeException>(() => source.Press(64, 0));

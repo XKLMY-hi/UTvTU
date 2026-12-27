@@ -14,10 +14,11 @@ namespace OpenUtau.Core.Vst;
 // One draft owns one disposable plug-in process. Only registry entries select executable code.
 // The control channel carries notes and snapshots, never streaming audio or project objects.
 public sealed class InstrumentAudition : IAsyncDisposable {
-    internal sealed record Setup(int Parent, string Path, string Uid, string? State, InstrumentClock Clock);
-    enum Action { Press, Release, Play, Stop, Editor, Capture }
-    sealed record Command(Action Operation, int Key = 0, int Velocity = 0, InstrumentNote[]? Score = null);
-    sealed record Reply(bool Success = true, string? State = null, double Duration = 0);
+    internal sealed record Setup(int Parent, string Path, string Uid, string? State, InstrumentClock Clock,
+        InstrumentOutput Output = InstrumentOutput.Device);
+    enum Action { Press, Release, Play, Stop, Editor, Capture, Render }
+    sealed record Command(Action Operation, int Key = 0, int Velocity = 0, InstrumentNote[]? Score = null, int Frames = 0);
+    sealed record Reply(bool Success = true, string? State = null, double Duration = 0, long Sequence = 0);
 
     readonly string name = "utvtu-midi-" + Guid.NewGuid().ToString("N");
     readonly NamedPipeServerStream pipe;
@@ -34,14 +35,16 @@ public sealed class InstrumentAudition : IAsyncDisposable {
 
     internal int ProcessId => child.Id;
     public bool IsAlive => started && Volatile.Read(ref closed) == 0 && !lifetime.IsCancellationRequested;
+    public InstrumentPcm? Monitor { get; private set; }
+    InstrumentOutput output;
 
     public static Task<InstrumentAudition> OpenAsync(UInstrumentClip clip, UProject project, int origin,
-            CancellationToken token) {
+            CancellationToken token, InstrumentOutput output = InstrumentOutput.Device) {
         var entry = VstPluginRegistry.Inst.TryGet(clip.PluginUid);
         if (entry is not { Type: VstPluginType.VST3, Role: VstPluginRole.Instrument })
             throw new InvalidOperationException("Missing VST3 instrument: " + clip.PluginName);
         var clock = InstrumentClock.Capture(project.timeAxis, origin, InstrumentRender.Rate, project.resolution);
-        var setup = new Setup(Environment.ProcessId, entry.Path, entry.Uid, clip.StateBase64, clock);
+        var setup = new Setup(Environment.ProcessId, entry.Path, entry.Uid, clip.StateBase64, clock, output);
         return Task.Run(() => LaunchAsync(setup, token), token);
     }
 
@@ -57,7 +60,21 @@ public sealed class InstrumentAudition : IAsyncDisposable {
         }
     }
 
+    static InstrumentPcm? OpenMonitor(string name, InstrumentOutput output, bool writer) {
+        if (output == InstrumentOutput.Device) return null;
+        try { return new InstrumentPcm(name, writer); }
+        catch (Exception ex) when (output == InstrumentOutput.DeviceWithMeter &&
+                ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException) {
+            // The visual meter is optional. Keep the existing device audition available.
+            Serilog.Log.Warning(ex, "Instrument preview meter unavailable");
+            return null;
+        }
+    }
+
     async Task ConnectAsync(Setup setup, CancellationToken token) {
+        output = setup.Output;
+        Monitor = OpenMonitor(name, output, writer: false);
+        if (Monitor == null) setup = setup with { Output = InstrumentOutput.Device };
         child.StartInfo = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory,"OpenUtau.exe")) {
             UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = AppContext.BaseDirectory,
             RedirectStandardInput = true, StandardInputEncoding = new UTF8Encoding(false),
@@ -96,6 +113,15 @@ public sealed class InstrumentAudition : IAsyncDisposable {
         (await SendAsync(new Command(Action.Editor), token).ConfigureAwait(false)).Success;
     public async Task<string?> CaptureAsync(CancellationToken token) =>
         (await SendAsync(new Command(Action.Capture), token).ConfigureAwait(false)).State;
+
+    // A device-free client can request blocks on a background queue. This is control-plane
+    // IPC, never called inside the audio callback. Zero indicates no active sound.
+    public async Task<long> RenderBlockAsync(int frames, CancellationToken token) {
+        if (output != InstrumentOutput.SharedMemory)
+            throw new InvalidOperationException("Manual rendering requires a device-free session.");
+        if (frames is < 1 or > InstrumentPcm.FramesPerBlock) throw new ArgumentOutOfRangeException(nameof(frames));
+        return (await SendAsync(new Command(Action.Render, Frames: frames), token).ConfigureAwait(false)).Sequence;
+    }
 
     async Task<Reply> SendAsync(Command command, CancellationToken token) {
         await commands.WaitAsync(token).ConfigureAwait(false);
@@ -140,6 +166,7 @@ public sealed class InstrumentAudition : IAsyncDisposable {
                 }
             }
         } finally {
+            Monitor?.Dispose();
             child.Dispose();
             commands.Release();
         }
@@ -175,15 +202,18 @@ public sealed class InstrumentAudition : IAsyncDisposable {
             parent.Exited += (_, _) => Environment.Exit(2);
             parent.EnableRaisingEvents = true;
             if (parent.HasExited) return 2;
+            using var monitor = OpenMonitor(address, setup.Output, writer: true);
             using var ui = new VstThread("Instrument controller");
             var instrument = ui.Invoke(() => new NativeInstrument(setup.Path, setup.Uid,
                 InstrumentRender.Rate, InstrumentRender.Block,
                 setup.State == null ? null : Convert.FromBase64String(setup.State), false, setup.Clock));
-            var source = new InstrumentPreviewSource(instrument, () => ui.Invoke(instrument.ResetVoices));
+            var source = new InstrumentPreviewSource(instrument, () => ui.Invoke(instrument.ResetVoices), monitor);
             try {
                 using var output = new WaveOutEvent { DesiredLatency = 60, NumberOfBuffers = 3 };
+                var block = setup.Output == InstrumentOutput.SharedMemory ? new float[InstrumentPcm.SamplesPerBlock] : null;
                 bool initialized = false;
                 void StartAudio() {
+                    if (block != null) return;
                     if (!initialized) {
                         output.Init(source);
                         initialized = true;
@@ -212,9 +242,16 @@ public sealed class InstrumentAudition : IAsyncDisposable {
                             break;
                         case Action.Editor:
                             return new Reply(ui.Invoke(instrument.OpenEditor));
+                        case Action.Render:
+                            if (block == null || monitor == null || command.Frames is < 1 or > InstrumentPcm.FramesPerBlock)
+                                return new Reply(false);
+                            long previous = monitor.Latest;
+                            source.Read(block, 0, command.Frames * 2);
+                            return new Reply(Sequence: previous == monitor.Latest ? 0 : monitor.Latest);
                         case Action.Capture:
                             if (initialized) output.Stop();
-                            var state = source.Capture(() => ui.Invoke(instrument.SaveState));
+                            var state = source.Capture(() => ui.Invoke(instrument.SaveState),
+                                () => ui.Invoke(instrument.CloseEditor));
                             source.Stop();
                             return new Reply(State: state is { Length: > 0 } ? Convert.ToBase64String(state) : null);
                         default:
