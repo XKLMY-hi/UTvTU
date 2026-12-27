@@ -714,6 +714,7 @@ namespace OpenUtau.Test.Format {
                 project = manager.Project;
                 tail = project.tracks.Last();
                 wave = project.parts.OfType<UWavePart>().Single();
+                Assert.Null(wave.WaitForSamples(System.Threading.CancellationToken.None));
                 Assert.Equal(count,wave.trackNo);
                 Assert.Equal(bytes,File.ReadAllBytes(wave.FilePath));
                 Assert.Equal(-5,project.tracks[0].Volume);
@@ -742,6 +743,7 @@ namespace OpenUtau.Test.Format {
                 Assert.True(slot.Bypassed);
                 Assert.Equal(new byte[]{5,7,18},slot.StateData);
                 wave = project.parts.OfType<UWavePart>().Single();
+                Assert.Null(wave.WaitForSamples(System.Threading.CancellationToken.None));
                 Assert.Equal(count,wave.trackNo);
                 Assert.Equal(bytes,File.ReadAllBytes(wave.FilePath));
                 manager.Undo();

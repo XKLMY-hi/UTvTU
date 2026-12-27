@@ -17,7 +17,7 @@ namespace OpenUtau.Test.Format {
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
-        public void CopyReopensAtNewLocationWithoutChangingTheWorkingDocument(bool saved) {
+        public async System.Threading.Tasks.Task CopyReopensAtNewLocationWithoutChangingTheWorkingDocument(bool saved) {
             string source = Directory.CreateDirectory(Path.Combine(root, "素材")).FullName;
             string target = Directory.CreateDirectory(Path.Combine(root, "交付", "副本")).FullName;
             string media = Path.Combine(source, "冻结.wav");
@@ -66,6 +66,7 @@ namespace OpenUtau.Test.Format {
             Assert.Equal(-3, copy.tracks.Single().Volume);
             Assert.Equal(.25, copy.tracks.Single().Pan);
             var waves = copy.parts.OfType<UWavePart>().ToArray();
+            await System.Threading.Tasks.Task.WhenAll(waves.Select(w => w.Peaks));
             Assert.Equal(new[] { 96, 480 }, waves.Select(w => w.position));
             Assert.All(waves, w => {
                 Assert.Equal(media, w.FilePath);
