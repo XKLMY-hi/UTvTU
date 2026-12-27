@@ -44,6 +44,23 @@ public sealed class ResourceCenterTests {
         public override void EnsureLoaded() => LoadCalls++;
     }
 
+    [AvaloniaFact]
+    public void RecheckingCatalogueRebindsAnUpdatedBankAndDropsRemovedChoices() {
+        var first = new Singer("Lead");
+        var updated = new Singer("Lead");
+        var list = new List<USinger> { first };
+        using var vm = new SingersViewModel(list);
+        vm.Singer = first;
+        list[0] = updated;
+        vm.RefreshCatalogue();
+        Assert.Same(updated, vm.Singer);
+        Assert.Same(updated, vm.ResolveInstalled(first));
+        list.Clear();
+        vm.RefreshCatalogue();
+        Assert.Null(vm.Singer);
+        Assert.Null(vm.ResolveInstalled(updated));
+    }
+
     static void WaitImage(Image image) {
         var deadline = DateTime.UtcNow.AddSeconds(2);
         while (image.Source == null && DateTime.UtcNow < deadline) {

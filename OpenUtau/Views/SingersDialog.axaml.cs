@@ -45,6 +45,7 @@ namespace OpenUtau.App.Views {
 
         void CatalogueSelectionChanged(object? sender, SelectionChangedEventArgs e) {
             var selected = CatalogueList.SelectedItem as USinger;
+            if (selected != null) CatalogueHint.Text = ThemeManager.GetString("studio.incatalog");
             WriteSelection.IsEnabled = selected?.Found == true;
             ConvertSelection.IsVisible = selected is { Found: true, SingerType: USingerType.Classic };
         }
@@ -52,13 +53,24 @@ namespace OpenUtau.App.Views {
         USinger? CurrentChoice => Catalogue.IsVisible ? CatalogueList.SelectedItem as USinger
             : (DataContext as SingersViewModel)?.Singer;
 
+        USinger? SelectedBank() {
+            if (DataContext is not SingersViewModel vm) return null;
+            var current = vm.ResolveInstalled(CurrentChoice);
+            if (current == null) {
+                vm.RefreshCatalogue();
+                ShowCatalogue();
+                CatalogueHint.Text = ThemeManager.GetString("studio.bankremoved");
+            }
+            return current;
+        }
+
         async void WriteSinger(object? sender, RoutedEventArgs e) {
-            if (WindowHost is MainWindow main && CurrentChoice is { Found: true } singer)
+            if (WindowHost is MainWindow main && SelectedBank() is { } singer)
                 await main.WriteFromResourceAsync(singer);
         }
 
         async void ConvertSinger(object? sender, RoutedEventArgs e) {
-            if (WindowHost is MainWindow main && CurrentChoice is { } singer)
+            if (WindowHost is MainWindow main && SelectedBank() is { SingerType: USingerType.Classic } singer)
                 await UTVConvertDialog.ShowConversion(main, singer, selected => _ = main.WriteFromResourceAsync(selected), addTrack: true);
         }
 
@@ -584,7 +596,14 @@ namespace OpenUtau.App.Views {
 
         public void OnNext(UCommand cmd, bool isUndo) {
             if (cmd is SingersChangedNotification or SingersRefreshedNotification) {
-                (DataContext as SingersViewModel)?.RefreshCatalogue();
+                if (DataContext is SingersViewModel vm) {
+                    bool wasOpen = vm.Singer != null && SingerScroll.IsVisible;
+                    vm.RefreshCatalogue();
+                    if (wasOpen && vm.Singer == null) {
+                        ShowCatalogue();
+                        CatalogueHint.Text = ThemeManager.GetString("studio.bankremoved");
+                    }
+                }
             }
             if (cmd is LoadingNotification loadingNotif && loadingNotif.window == typeof(SingersDialog)) {
                 if (loadingNotif.startLoading) {

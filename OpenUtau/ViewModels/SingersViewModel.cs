@@ -31,6 +31,8 @@ namespace OpenUtau.App.ViewModels {
         public string Protection { get; }
         public string Controls { get; }
         public string Description { get; }
+        public string PhraseGuide { get; }
+        public bool HasPhraseGuide => PhraseGuide.Length > 0;
 
         public VocalBankDetails(UTVSinger singer) {
             static string T(string key) => ThemeManager.GetString(key);
@@ -46,6 +48,8 @@ namespace OpenUtau.App.ViewModels {
             Protection = T(singer.Info.Protection == "none" ? "studio.portable" : "studio.protected");
             Controls = string.Join("   /   ", capabilities.NoteKeys.Select(key => T("utvocal." + key)));
             Description = singer.Info.Description;
+            PhraseGuide = capabilities.Version == "2.1"
+                ? string.Format(T("utvocal.phrase21"), capabilities.MaxPhraseSeconds) : string.Empty;
         }
     }
 
@@ -73,7 +77,21 @@ namespace OpenUtau.App.ViewModels {
         public string DuplicateDetails => string.Join("\n\n", SingerManager.Inst.DuplicateSingers.Select(d =>
             $"{d.Id}\n{ThemeManager.GetString("singerpicker.active")}: {d.ActivePath}\n{ThemeManager.GetString("singerpicker.ignored")}:\n{string.Join("\n", d.IgnoredPaths)}"));
 
+        internal USinger? ResolveInstalled(USinger? selection) {
+            if (selection == null) return null;
+            USinger? current = singerSource == null
+                ? SingerManager.Inst.Singers.GetValueOrDefault(selection.Id)
+                : singerSource.FirstOrDefault(s => s.Id == selection.Id);
+            return current?.Found == true ? current : null;
+        }
+
         public void RefreshCatalogue() {
+            // Rescanning may replace a singer with a new bank using the same id.
+            var current = ResolveInstalled(Singer);
+            if (!ReferenceEquals(Singer, current)) {
+                Singer = null;
+                Singer = current;
+            }
             RefreshSingerFilter();
             this.RaisePropertyChanged(nameof(Singers));
             this.RaisePropertyChanged(nameof(HasDuplicateWarnings));

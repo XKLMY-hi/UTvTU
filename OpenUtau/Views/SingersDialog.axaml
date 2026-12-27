@@ -193,6 +193,7 @@
               <StackPanel Spacing="6">
                 <TextBlock Classes="toolCaption" Text="{DynamicResource studio.perform}"/>
                 <TextBlock Name="VocalBankControls" Text="{Binding Controls}" TextWrapping="Wrap"/>
+                <TextBlock Name="VocalPhraseGuide" IsVisible="{Binding HasPhraseGuide}" Text="{Binding PhraseGuide}" TextWrapping="Wrap" Classes="toolHint"/>
               </StackPanel>
               <StackPanel Spacing="6">
                 <TextBlock Classes="toolCaption" Text="{DynamicResource studio.package}"/>

@@ -2080,4 +2080,6 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="studio.track.newMidi">+ MIDI</system:String>
   <system:String x:Key="studio.track.newAudio">+ 音频</system:String>
   <system:String x:Key="studio.track.midiHere">在本轨新建乐器片段…</system:String>
+  <system:String x:Key="utvocal.phrase21">按歌词演唱，音素组控制时序。每句最长 {0} 秒，可用休止符分句。单独成组的 + 延音暂不支持。</system:String>
+  <system:String x:Key="studio.bankremoved">此歌手已不可用，请重新选择或安装声库。</system:String>
 </ResourceDictionary>
