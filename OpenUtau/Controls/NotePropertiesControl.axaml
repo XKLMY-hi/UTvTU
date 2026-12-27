@@ -138,6 +138,11 @@
         </Expander>
         <Expander Header="{DynamicResource exps.caption}" HorizontalAlignment="Stretch" Margin="0" Name="ExpressionGroup" Theme="{StaticResource PianoPropertyGroupTheme}" Padding="0" BorderThickness="0">
           <StackPanel Spacing="8">
+            <Button Name="GeneratePitchButton" IsVisible="False" IsEnabled="{Binding IsNoteSelected}"
+                    Content="{DynamicResource utvocal.editpitch}" Click="GeneratePitch"
+                    Classes="nextAction" HorizontalAlignment="Stretch"
+                    ToolTip.Tip="{DynamicResource utvocal.editpitch.help}"/>
+            <TextBlock Name="PitchEditStatus" Classes="nextHint" TextWrapping="Wrap" IsVisible="False"/>
             <StackPanel Name="ExpressionsPanel" Spacing="4"/>
             <Button IsVisible="{Binding IsVocal}" IsEnabled="{Binding CanResetPerformance}"
                     Content="{DynamicResource utvocal.resetperformance}" Click="ResetPerformance"

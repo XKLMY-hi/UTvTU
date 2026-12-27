@@ -55,6 +55,10 @@ public partial class UTVocalTests {
             Dispatcher.UIThread.RunJobs();
             Assert.True(model.IsVocal);
             Assert.True(model.CanResetPerformance);
+            var generate = inspector.FindControl<Button>("GeneratePitchButton")!;
+            Assert.True(generate.IsVisible && generate.IsEnabled);
+            inspector.ShowPitchResult(part, 15);
+            Assert.Contains("15", inspector.FindControl<TextBlock>("PitchEditStatus")!.Text);
             Assert.Equal(singer.Capabilities.NoteKeys, model.Expressions.Select(property => property.abbr));
             Assert.Equal(36, model.Expressions.Single(property => property.abbr == "uvt").Value);
             var style = model.Expressions.Single(property => property.abbr == "uvs");

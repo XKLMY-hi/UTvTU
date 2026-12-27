@@ -19,6 +19,7 @@ using SharpCompress;
 
 namespace OpenUtau.App.Controls {
     public partial class NotePropertiesControl : UserControl, ICmdSubscriber {
+        internal event Action<UVoicePart>? VocalPitchRequested;
         private readonly NotePropertiesViewModel ViewModel;
         readonly OpenUtau.App.UiThreadAffinity affinity = new();
         CompositeDisposable? subscriptions;
@@ -132,6 +133,8 @@ namespace OpenUtau.App.Controls {
             NotePropertiesViewModel.NoteLoading = true;
             try {
                 ViewModel.LoadPart(part);
+                PitchEditStatus.IsVisible = false;
+                GeneratePitchButton.IsVisible = ViewModel.VocalEngine?.SupportsPitchPreview == true;
                 ExpressionsPanel.Children.Clear();
                 if (ExpressionGroup.Parent is StackPanel groups) {
                     int destination = ViewModel.IsVocal ? 1 : groups.Children.Count - 1;
@@ -157,6 +160,30 @@ namespace OpenUtau.App.Controls {
         }
 
         void ResetPerformance(object? sender, RoutedEventArgs e) => ViewModel.ResetPerformance();
+
+        void GeneratePitch(object? sender, RoutedEventArgs e) {
+            if (ViewModel.IsDisposed || !ViewModel.IsNoteSelected ||
+                ViewModel.Part is not { } part || ViewModel.VocalEngine is not { SupportsPitchPreview: true } engine) return;
+            var status = OpenUtau.Core.UTVocal.UTVEngines.Inspect(engine.Version);
+            if (!status.CanRender) {
+                PitchEditStatus.Text = string.Format(ThemeManager.GetString("utvocal.runtime.missing"), engine.DisplayName)
+                    + Environment.NewLine + status.RenderProblem;
+                PitchEditStatus.IsVisible = true;
+                return;
+            }
+            PitchEditStatus.IsVisible = false;
+            VocalPitchRequested?.Invoke(part);
+        }
+
+        internal void ShowPitchResult(UVoicePart part, int? points) {
+            if (ViewModel.IsDisposed || !ReferenceEquals(ViewModel.Part, part)) return;
+            PitchEditStatus.Text = points switch {
+                null => ThemeManager.GetString("utvocal.pitch.wait"),
+                0 => ThemeManager.GetString("utvocal.pitch.empty"),
+                _ => string.Format(ThemeManager.GetString("utvocal.pitch.filled"), points),
+            };
+            PitchEditStatus.IsVisible = true;
+        }
 
         private string textBoxValue = string.Empty;
         void OnTextBoxGotFocus(object? sender, FocusChangedEventArgs args) {

@@ -488,7 +488,12 @@ namespace OpenUtau.Core.Editing {
             bool prefersOverride = ExpressionGraph.ExpressionGraphProgram.PrefersPitchOverride(project, project.tracks[part.trackNo]);
             for (int ph_i = phrases.Count() - 1; ph_i >= 0; ph_i--) {
                 var phrase = phrases[ph_i];
-                var result = renderer.LoadRenderedPitch(phrase);
+                Render.RenderPitchResult result;
+                try {
+                    result = renderer.LoadRenderedPitch(phrase, cancellationToken);
+                } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
+                    return;
+                }
                 if (result == null) {
                     continue;
                 }

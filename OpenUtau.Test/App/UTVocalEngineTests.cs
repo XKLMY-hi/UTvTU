@@ -81,8 +81,8 @@ public partial class UTVocalTests {
         } finally { directory.Delete(true); }
     }
 
-    sealed class TestEngine : IUTVEngine {
-        public UTVEngineCapabilities Capabilities { get; } = new("test", 1, 60, true, ["dyn"], ["uvt"], [0]);
+    sealed class TestEngine(string version = "test") : IUTVEngine {
+        public UTVEngineCapabilities Capabilities { get; } = new(version, 1, 60, true, ["dyn", "pitd"], ["uvt"], [0]);
         public UTVEngineStatus Inspect() => new(false, "", null, null);
         public byte[] DecodeVoice(byte[] payload) => [42];
         public byte[] EncodeVoice(byte[] parameters) => throw new NotSupportedException();
@@ -90,7 +90,9 @@ public partial class UTVocalTests {
             throw new NotSupportedException();
         public RenderResult Layout(RenderPhrase phrase) => new() { leadingMs = 321, estimatedLengthMs = 821 };
         public RenderResult Render(RenderPhrase phrase, CancellationToken token) => new() { samples = [0.5f] };
-        public RenderPitchResult Preview(RenderPhrase phrase, CancellationToken token) => new() { tones = [72f] };
+        public RenderPitchResult Preview(RenderPhrase phrase, CancellationToken token) => new() {
+            tones = [72f], ticks = [100f], voiced = [true],
+        };
     }
 
     static RenderPhrase OneNote(UTVSinger singer, int ticks = 480, int voice = 0) {

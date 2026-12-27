@@ -112,11 +112,8 @@ internal sealed class Bridge {
         int note=0;
         bool Take(int i) {
             if(i>=Preview.ticks.Length || !Preview.voiced[i]) return false;
-            int k=Math.Clamp((int)Math.Round((Preview.ticks[i]+phrase.leading)/5d),0,phrase.pitches.Length-1);
-            int tick=k*5-phrase.leading;
-            while(note+1<phrase.notes.Length && tick>=phrase.notes[note+1].position) note++;
-            return Math.Abs(phrase.pitches[k]-phrase.notes[note].tone*100)>0.01 ||
-                Math.Abs(phrase.pitches[k]-phrase.pitchesBeforeDeviation[k])>0.01;
+            int k = FillVocalPitch.PitchIndex(phrase, Preview.ticks[i]);
+            return FillVocalPitch.IsEdited(phrase, k, ref note);
         }
         return Edit(Take);
     }

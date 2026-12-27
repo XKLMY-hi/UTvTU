@@ -87,6 +87,7 @@ namespace OpenUtau.App.Controls {
         public PianoRoll(PianoRollViewModel model) {
             InitializeComponent();
             DataContext = ViewModel = model;
+            InspectorContent.VocalPitchRequested += GenerateVocalPitch;
             var smoothViewport = new SmoothViewport(this);
             hScroll = smoothViewport.Scroll(HScrollBar);
             vScroll = smoothViewport.Scroll(VScrollBar);
@@ -280,6 +281,7 @@ namespace OpenUtau.App.Controls {
             this.LayoutUpdated -= PianoRollLayoutUpdated;
             lyricsDialogCommand?.Dispose();
             noteDefaultsCommand?.Dispose();
+            InspectorContent.VocalPitchRequested -= GenerateVocalPitch;
             noteBatchEditCommand?.Dispose();
             ViewModel?.Dispose();
             foreach (var control in this.GetVisualDescendants().OfType<Control>()) {
@@ -301,6 +303,25 @@ namespace OpenUtau.App.Controls {
             // Position at top-right of row 3, with 100px margin from right
             Canvas.SetTop(PortraitImage, 0);
             Canvas.SetLeft(PortraitImage, PortraitCanvas.Bounds.Width - PortraitImage.DesiredSize.Width - 100);
+        }
+
+        void GenerateVocalPitch(UVoicePart part) {
+            var notes = ViewModel.NotesViewModel;
+            var project = notes.Project;
+            if (disposed || noteBatchEditCommand == null || !ReferenceEquals(notes.Part, part)
+                || !ReferenceEquals(project, DocManager.Inst.Project) || !project.parts.Contains(part)
+                || (uint)part.trackNo >= project.tracks.Count
+                || project.tracks[part.trackNo].Singer is not OpenUtau.Core.UTVocal.UTVSinger) return;
+            var edit = new OpenUtau.Core.UTVocal.FillVocalPitch(project, part, notes.Selection, points => {
+                if (disposed || !ReferenceEquals(notes.Part, part)) return;
+                InspectorContent.ShowPitchResult(part, points);
+                if (points > 0) {
+                    this.GetVisualDescendants().OfType<ExpSelector>()
+                        .FirstOrDefault(item => item.DataContext is ExpSelectorViewModel { Abbr: OpenUtau.Core.Format.Ustx.PITD })
+                        ?.SelectExp();
+                }
+            });
+            noteBatchEditCommand.Execute(edit).Subscribe();
         }
 
         public void InitializePianoRollWindowAsync() {
