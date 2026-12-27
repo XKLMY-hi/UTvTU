@@ -36,6 +36,11 @@ public sealed class UTVEngineCapabilities {
     }
 }
 
+/// <summary>Locations refer to the immutable phrase snapshot. Check both index and project tick
+/// against the currently open part before changing the selection.</summary>
+public enum UTVProblemKind { NoteGroup, Duration, MissingVoice }
+public sealed record UTVPhraseProblem(UTVProblemKind Kind, int NoteIndex, int ProjectTick, int Detail = 0);
+
 /// <summary>File checks only. A successful protocol handshake is still required at synthesis time.</summary>
 public sealed record UTVEngineStatus(bool IsBundled, string Device, string? RenderProblem, string? ConversionProblem) {
     public bool CanRender => RenderProblem == null;
@@ -50,6 +55,7 @@ public sealed record UTVEngineStatus(bool IsBundled, string Device, string? Rend
 internal interface IUTVEngine {
     UTVEngineCapabilities Capabilities { get; }
     UTVEngineStatus Inspect();
+    UTVPhraseProblem? InspectPhrase(RenderPhrase phrase);
     byte[] DecodeVoice(byte[] payload);
     byte[] EncodeVoice(byte[] parameters);
     Task<List<ExtractedVoice>> ExtractAsync(string source, VoiceGroup[] groups, Action<string> log, CancellationToken token);

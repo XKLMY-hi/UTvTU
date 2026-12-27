@@ -1157,6 +1157,7 @@ namespace OpenUtau.App.Views {
             }
             PreferencesHost.IsVisible = false;
             RefreshHomeSources();
+            pianoRoll?.RefreshVocalStatus(recheckRuntime: true);
             PreferencesHost.ReleaseSession();
             bool backToWelcome = WelcomeHost.IsVisible;
             SetChromeForView(backToWelcome

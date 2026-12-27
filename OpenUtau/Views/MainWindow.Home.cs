@@ -34,10 +34,7 @@ public partial class MainWindow {
             StartInstrument = () => RunHome(StartInstrumentAsync),
             ImportAudio = () => RunHome(ImportHomeAudioAsync),
             ManageVoices = () => ShowResourceCenter(false),
-            ManageEngines = () => {
-                ShowPreferences();
-                if (PreferencesHost.IsVisible) PreferencesHost.ShowEngines();
-            },
+            ManageEngines = ShowEngineSettings,
             ManagePlugins = ShowPluginSettings,
             OpenDemo = () => RunHome(OpenDemoAsync),
         };
@@ -119,6 +116,11 @@ public partial class MainWindow {
             if (!home.DismissTransient() && home.HasSession) ExitStudioHome();
         } else return;
         e.Handled = true;
+    }
+
+    internal void ShowEngineSettings() {
+        ShowPreferences();
+        if (PreferencesHost.IsVisible) PreferencesHost.ShowEngines();
     }
 
     internal async Task WriteFromResourceAsync(USinger? singer) {

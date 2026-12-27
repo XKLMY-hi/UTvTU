@@ -19,27 +19,48 @@ internal sealed class HostGrid {
     public static long Output(long sample, int rate) =>
         checked((long)Math.Round((decimal)sample * rate / Rate));
 
-    public HostGrid(RenderPhrase source) {
-        phrase = source;
-        // Host layout follows the phones, including user offsets. Keep the
-        // owning note's pitch/lyric, but time each syllable on that same clock.
-        var groups = phrase.phones.GroupBy(p => p.noteIndex).ToArray();
+    // Editor diagnostics and the worker input share one validation path. Inspect never starts a worker.
+    internal static UTVPhraseProblem? Inspect(RenderPhrase phrase,
+            out IGrouping<int, RenderPhone>[] groups, out RenderNote[] notes) {
+        groups = phrase.phones.GroupBy(p => p.noteIndex).ToArray();
         var ids = groups.Select(g => g.Key).ToHashSet();
-        var notes = phrase.notes.Where(n => ids.Contains(n.noteIndex)).ToArray();
-        if (notes.Length == 0 || notes.Length != groups.Length ||
-            notes.Where((n,i) => n.noteIndex < 0 || n.noteIndex != groups[i].Key ||
-                n.extends >= 0 || n.lyric.StartsWith("+")).Any())
-            throw new ArgumentException("UTVocal 2.1 requires ordered note groups without slurs");
-        Origin = Native(phrase.positionMs);
-        Length = checked((int)(Native(phrase.endMs) - Origin));
+        notes = phrase.notes.Where(n => ids.Contains(n.noteIndex)).ToArray();
+        UTVPhraseProblem At(UTVProblemKind kind, RenderNote? note, int detail = 0) =>
+            new(kind, note?.noteIndex ?? -1, phrase.position + (note?.position ?? 0), detail);
+        if (notes.Length == 0 || notes.Length != groups.Length)
+            return At(UTVProblemKind.NoteGroup, notes.FirstOrDefault() ?? phrase.notes.FirstOrDefault());
+        for (int i = 0; i < notes.Length; i++) {
+            var note = notes[i];
+            if (note.noteIndex < 0 || note.noteIndex != groups[i].Key ||
+                note.extends >= 0 || note.lyric.StartsWith("+", StringComparison.Ordinal))
+                return At(UTVProblemKind.NoteGroup, note);
+        }
         if (phrase.singer is UTVSinger bank) {
-            if (Length <= 0 || Length > (long)bank.Capabilities.MaxPhraseSeconds * Rate)
-                throw new InvalidDataException($"{bank.Capabilities.DisplayName}: phrases must be 1–{bank.Capabilities.MaxPhraseSeconds * 1000} ms. Split this phrase with a rest.");
+            long length = Native(phrase.endMs) - Native(phrase.positionMs);
+            if (length <= 0 || length > (long)bank.Capabilities.MaxPhraseSeconds * Rate)
+                return At(UTVProblemKind.Duration, notes[0], bank.Capabilities.MaxPhraseSeconds);
             foreach (var note in notes) {
                 if ((uint)note.vocal.Voice >= bank.Voices.Length)
-                    throw new InvalidDataException($"Unknown UTVocal voice {note.vocal.Voice + 1} for {bank.Name}. Select an installed voice on the note.");
+                    return At(UTVProblemKind.MissingVoice, note, note.vocal.Voice + 1);
             }
         }
+        return null;
+    }
+
+    public HostGrid(RenderPhrase source) {
+        phrase = source;
+        // Use the group's phone offsets for duration, but retain the owning note's pitch and lyric.
+        if (Inspect(phrase, out var groups, out var notes) is { } issue) {
+            throw issue.Kind switch {
+                UTVProblemKind.Duration => new InvalidDataException(
+                    $"UTVocal 2.1: phrases must be 1–{issue.Detail * 1000} ms. Split this phrase with a rest."),
+                UTVProblemKind.MissingVoice => new InvalidDataException(
+                    $"Unknown UTVocal voice {issue.Detail} for {source.singer.Name}. Select an installed voice on the note."),
+                _ => new ArgumentException("UTVocal 2.1 requires ordered note groups without slurs"),
+            };
+        }
+        Origin = Native(phrase.positionMs);
+        Length = checked((int)(Native(phrase.endMs) - Origin));
         Score = JsonSerializer.SerializeToNode(new {
             samples = Length,
             notes = notes.Select((n,i) => new {

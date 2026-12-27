@@ -27,6 +27,19 @@ public sealed class UTVSinger : USinger {
     public override string Version => Info.Version;
     internal IUTVEngine Engine { get; }
     public UTVEngineCapabilities Capabilities => Engine.Capabilities;
+    sealed record CheckedPhrase(UTVPhraseProblem? Problem);
+    readonly System.Runtime.CompilerServices.ConditionalWeakTable<Render.RenderPhrase, CheckedPhrase> checks = new();
+
+    public UTVPhraseProblem? FirstProblem(UVoicePart part) {
+        foreach (var phrase in part.GetRenderRequest().phrases) {
+            // The previous bank can still have work in flight after a singer change.
+            if (phrase.singer != this) continue;
+            if (checks.GetValue(phrase, p => new CheckedPhrase(Engine.InspectPhrase(p))).Problem is { } issue)
+                return issue;
+        }
+        return null;
+    }
+
     public override string OtherInfo => Info.Description;
     public override byte[] AvatarData { get; }
     public override IList<USubbank> Subbanks => Array.Empty<USubbank>();

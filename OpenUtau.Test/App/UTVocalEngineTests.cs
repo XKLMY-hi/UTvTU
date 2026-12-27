@@ -84,6 +84,7 @@ public partial class UTVocalTests {
     sealed class TestEngine(string version = "test") : IUTVEngine {
         public UTVEngineCapabilities Capabilities { get; } = new(version, 1, 60, true, ["dyn", "pitd"], ["uvt"], [0]);
         public UTVEngineStatus Inspect() => new(false, "", null, null);
+        public UTVPhraseProblem? InspectPhrase(RenderPhrase phrase) => null;
         public byte[] DecodeVoice(byte[] payload) => [42];
         public byte[] EncodeVoice(byte[] parameters) => throw new NotSupportedException();
         public Task<List<ExtractedVoice>> ExtractAsync(string source, VoiceGroup[] groups, Action<string> log, CancellationToken token) =>
@@ -95,7 +96,7 @@ public partial class UTVocalTests {
         };
     }
 
-    static RenderPhrase OneNote(UTVSinger singer, int ticks = 480, int voice = 0) {
+    internal static RenderPhrase OneNote(UTVSinger singer, int ticks = 480, int voice = 0) {
         var project = Ustx.Create();
         var track = project.tracks[0];
         track.Singer = singer;
@@ -105,7 +106,9 @@ public partial class UTVocalTests {
         var note = project.CreateNote(60, 0, ticks);
         note.lyric = "あ";
         note.ExtendedDuration = ticks;
-        if (voice != 0) note.phonemeExpressions.Add(new UExpression(singer.VoiceSelector) { value = voice, index = 0 });
+        // Simulate loading an existing project after switching to a bank with fewer voices.
+        // The current bank's choice control would clamp the old index before the test begins.
+        if (voice != 0) note.phonemeExpressions.Add(new UExpression("uvc") { value = voice, index = 0 });
         part.notes.Add(note);
         var phone = new UPhoneme { position = 0, phoneme = note.lyric, Parent = note };
         part.phonemes.Add(phone);
@@ -122,6 +125,17 @@ public partial class UTVocalTests {
             var singer = new UTVSinger(UTVSinger.Save(directory.FullName, "test", "test", "", Pixel(), Pixel(),
                 [new ExtractedVoice("Soft", Parameter(1))], false));
             var longPhrase = OneNote(singer, 60 * 2 * 480 + 480);
+            var part = new UVoicePart();
+            part.renderPhrases.Add(longPhrase);
+            var issue = Assert.IsType<UTVPhraseProblem>(singer.FirstProblem(part));
+            Assert.Equal((UTVProblemKind.Duration, 0, 480, 60), (issue.Kind, issue.NoteIndex, issue.ProjectTick, issue.Detail));
+            Assert.Same(issue, singer.FirstProblem(part));
+            part.renderPhrases[0] = OneNote(singer, 60 * 2 * 480);
+            Assert.Null(singer.FirstProblem(part));
+            part.renderPhrases[0] = OneNote(singer, voice: 4);
+            issue = Assert.IsType<UTVPhraseProblem>(singer.FirstProblem(part));
+            Assert.Equal((UTVProblemKind.MissingVoice, 5), (issue.Kind, issue.Detail));
+            Assert.Throws<InvalidDataException>(() => new HostGrid(part.renderPhrases[0]));
             var renderer = new UTVRenderer();
             Assert.Throws<OperationCanceledException>(() => renderer.LoadRenderedPitch(longPhrase, new CancellationToken(true)));
             Assert.Throws<InvalidDataException>(() => renderer.LoadRenderedPitch(longPhrase));

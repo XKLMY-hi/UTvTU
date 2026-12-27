@@ -599,6 +599,51 @@ public sealed class StudioHomeTests : IDisposable {
     }
 
     [AvaloniaFact]
+    public async Task VocalProblemLocatesOnlyTheNoteThatMatchesTheActivePhraseSnapshot() {
+        var singer = UTVocalTests.CreateWorkspaceBank(folder.FullName);
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 800, Height = 520 };
+        try {
+            window.ShowStudioHome(initial: true);
+            window.Show();
+            await window.WriteFromResourceAsync(singer);
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            var roll = Assert.Single(window.GetVisualDescendants().OfType<PianoRoll>().Where(p => p.IsEffectivelyVisible));
+            var notes = roll.ViewModel.NotesViewModel;
+            var part = notes.Part!;
+            var project = Doc.Project;
+            var note = project.CreateNote(60, 480 - part.position, 480);
+            part.notes.Add(note);
+            var phrase = UTVocalTests.OneNote(singer, ticks: 61 * 2 * 480);
+            part.renderPhrases.Add(phrase);
+            Doc.ExecuteCmd(new PhonemizedNotification());
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            var button = roll.FindControl<Button>("VocalProblemButton")!;
+            Assert.True(button.IsEffectivelyVisible);
+            Assert.True(button.Bounds.Width > 32);
+            Assert.Equal(ThemeManager.GetString("studio.voice.problem.duration"),
+                roll.FindControl<TextBlock>("VocalProblemLabel")!.Text);
+            var history = Doc.GetUtvCopyCounts();
+            Click(button);
+            Assert.Same(note, notes.Selection.Single());
+            Assert.Equal(history, Doc.GetUtvCopyCounts());
+            notes.DeselectNotes();
+            part.notes.Remove(note);
+            part.notes.Add(project.CreateNote(60, 960, 480));
+            Click(button);
+            Assert.True(notes.Selection.IsEmpty);
+            part.renderPhrases.Clear();
+            Doc.ExecuteCmd(new PhonemizedNotification());
+            Dispatcher.UIThread.RunJobs();
+            Assert.NotEqual(ThemeManager.GetString("studio.voice.problem.duration"),
+                button.IsVisible ? roll.FindControl<TextBlock>("VocalProblemLabel")!.Text : null);
+        } finally {
+            Doc.ExecuteCmd(new LoadProjectNotification(new UProject { Saved = true }));
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public void TimingNoticeTracksUndoAndMissingPluginsDoNotReplaceAnyAudio() {
         var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 800, Height = 520 };
         try {

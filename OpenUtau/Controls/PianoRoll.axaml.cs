@@ -2418,6 +2418,7 @@ namespace OpenUtau.App.Controls {
             visibleVoicePart = part;
             visibleVoiceTrack = track;
             VoicePickerButton.IsVisible = track != null;
+            RefreshVocalStatus();
             if (track == null) return;
             var singer = track.Singer;
             var name = singer?.LocalizedName;
@@ -2481,6 +2482,9 @@ namespace OpenUtau.App.Controls {
                 CancelActiveInput();
             }
             var active = ViewModel.NotesViewModel.Part;
+            if (visibleVoiceTrack?.Singer is Core.UTVocal.UTVSinger &&
+                (cmd is CommandHistoryChangedNotification or PhonemizedNotification or ValidateProjectNotification ||
+                 cmd is RebuildPhraseBlocksNotification rebuilt && rebuilt.Part == active)) QueueVocalStatus();
             if (cmd is LoadProjectNotification || cmd is RemovePartCommand removed && removed.part == active) {
                 voicePicker?.Hide();
                 RefreshVoice();

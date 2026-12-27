@@ -2103,4 +2103,12 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="instrument.timing.noState">无音色快照，将使用插件默认音色</system:String>
   <system:String x:Key="instrument.timing.skipped">有 {0} 段缺少插件，可在偏好设置中重新扫描后再更新。</system:String>
   <system:String x:Key="instrument.timing.atomic">整批可一步撤销，取消时保留所有原片段。</system:String>
+  <system:String x:Key="studio.voice.problem.duration">乐句时长 · 定位</system:String>
+  <system:String x:Key="studio.voice.problem.durationHint">定位到乐句开头。可在音符之间留出休止，每句最长 {0} 秒。</system:String>
+  <system:String x:Key="studio.voice.problem.note">音符分组 · 定位</system:String>
+  <system:String x:Key="studio.voice.problem.noteHint">检查该音符的歌词和音素分组。当前引擎不支持单独成组的 + 延音。</system:String>
+  <system:String x:Key="studio.voice.problem.voice">声线 {0} 缺失 · 定位</system:String>
+  <system:String x:Key="studio.voice.problem.voiceHint">定位到问题音符后，可在音符属性中改选可用声线。工程仍保留原来的声线编号。</system:String>
+  <system:String x:Key="studio.voice.problem.runtime">配置 UTVocal</system:String>
+  <system:String x:Key="studio.voice.problem.runtimeHint">打开引擎设置。{0}</system:String>
 </ResourceDictionary>

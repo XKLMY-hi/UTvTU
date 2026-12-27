@@ -1975,4 +1975,12 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="instrument.timing.noState">No saved preset. Uses plug-in defaults.</system:String>
   <system:String x:Key="instrument.timing.skipped">{0} unavailable. Restore those plug-ins in Preferences to update their clips.</system:String>
   <system:String x:Key="instrument.timing.atomic">Apply together as one undo step. Cancelling keeps every original clip.</system:String>
+  <system:String x:Key="studio.voice.problem.duration">Phrase length · Locate</system:String>
+  <system:String x:Key="studio.voice.problem.durationHint">Select the start of this phrase. Keep each phrase within {0} seconds by adding a rest.</system:String>
+  <system:String x:Key="studio.voice.problem.note">Note group · Locate</system:String>
+  <system:String x:Key="studio.voice.problem.noteHint">Check this note’s lyric and grouping. A + cannot form an independent syllable in this engine.</system:String>
+  <system:String x:Key="studio.voice.problem.voice">Voice {0} missing · Locate</system:String>
+  <system:String x:Key="studio.voice.problem.voiceHint">Select this note and choose an available voice in Note Properties. The saved voice number is unchanged.</system:String>
+  <system:String x:Key="studio.voice.problem.runtime">Set up UTVocal</system:String>
+  <system:String x:Key="studio.voice.problem.runtimeHint">Open engine preferences. {0}</system:String>
 </ResourceDictionary>
