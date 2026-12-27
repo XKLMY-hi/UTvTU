@@ -59,6 +59,44 @@ namespace OpenUtau.Test.App {
             new PluginBrowserViewModel(() => plugins ?? SamplePlugins(), rescan);
 
         [AvaloniaFact]
+        public async Task StartupCheckSharesTheScanAndPublishesEvenIfTheLibraryWasEmpty() {
+            var source = new List<VstPluginInfo>();
+            int manual = 0;
+            using var vm = Browser(source, () => manual++);
+            var finish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var pending = vm.RefreshAtStartupAsync(token => finish.Task.WaitAsync(token));
+            Assert.True(vm.IsScanning);
+            Assert.False(vm.NoInstruments);
+            Assert.False(vm.ShowNoPlugins);
+            Assert.Same(pending, vm.RescanInBackgroundAsync());
+            Assert.Same(pending, vm.RefreshAtStartupAsync());
+            source.AddRange(SamplePlugins());
+            finish.SetResult();
+            await pending;
+            Assert.Null(vm.PendingScan);
+            Assert.Equal(1, vm.InstrumentCount);
+            Assert.Equal(2, vm.PluginCount);
+            Assert.Equal(0, manual);
+            await vm.RescanInBackgroundAsync();
+            Assert.Equal(1, manual);
+        }
+
+        [AvaloniaFact]
+        public async Task WorkspaceDisposalCancelsTheStartupProbeWithoutLosingCachedResults() {
+            var source = SamplePlugins();
+            using var vm = Browser(source);
+            var pending = vm.RefreshAtStartupAsync(token => Task.Delay(System.Threading.Timeout.Infinite, token));
+            Assert.True(vm.IsScanning);
+            Assert.Equal(1, vm.InstrumentCount);
+            source.Clear();
+            vm.Dispose();
+            await pending.WaitAsync(TimeSpan.FromSeconds(3));
+            Assert.False(vm.IsScanning);
+            Assert.Equal(1, vm.InstrumentCount);
+            Assert.Equal(2, vm.PluginCount);
+        }
+
+        [AvaloniaFact]
         public void InstrumentsHaveIndependentSearchAndFollowTheSameScan() {
             var source = SamplePlugins();
             source.Add(Info("legacy", "Old Synth", "Maker", VstPluginType.VST2, isEffect: false));

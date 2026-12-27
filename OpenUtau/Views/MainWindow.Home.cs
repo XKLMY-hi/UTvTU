@@ -66,7 +66,8 @@ public partial class MainWindow {
     }
 
     void OnHomePluginCountChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) {
-        if (e.PropertyName == nameof(viewModel.PluginBrowser.InstrumentCount)) RefreshHomeSources();
+        if (e.PropertyName is nameof(viewModel.PluginBrowser.InstrumentCount) or nameof(viewModel.PluginBrowser.IsScanning))
+            RefreshHomeSources();
     }
 
     void RefreshHomeSources() {
@@ -77,7 +78,9 @@ public partial class MainWindow {
         string available = state.CanRender ? string.Format(ThemeManager.GetString("studio.voices"), count)
             : ThemeManager.GetString("studio.noengine");
         home.EngineState.Text = $"{engine.DisplayName} · {available}";
-        home.PluginState.Text = string.Format(ThemeManager.GetString("studio.synths"), viewModel.PluginBrowser.InstrumentCount);
+        home.PluginState.Text = viewModel.PluginBrowser.IsScanning
+            ? ThemeManager.GetString("studio.scanning")
+            : string.Format(ThemeManager.GetString("studio.synths"), viewModel.PluginBrowser.InstrumentCount);
         ToolTip.SetTip(home.EngineSettings, state.RenderProblem ?? ThemeManager.GetString("prefs.next.general"));
         ToolTip.SetTip(home.PluginSettings, ThemeManager.GetString("prefs.next.plugins"));
     }

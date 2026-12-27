@@ -46,7 +46,10 @@ public partial class VstPluginRegistry {
         }
     }
 
-    public async Task RefreshAtStartupAsync(CancellationToken token) {
+    public Task RefreshAtStartupAsync(CancellationToken token) => ScanAsync(false, token);
+    public Task RescanAsync(CancellationToken token) => ScanAsync(true, token);
+
+    async Task ScanAsync(bool force, CancellationToken token) {
         if (!OperatingSystem.IsWindows()) return;
         await scanGate.WaitAsync(token);
         try {
@@ -54,9 +57,9 @@ public partial class VstPluginRegistry {
             var roots = SearchRoots();
             var previous = _entries.Values.ToArray();
             var stamps = new Dictionary<string, string>(Preferences.Default.VstScanStamps, StringComparer.OrdinalIgnoreCase);
-            var result = await Task.Run(() => BuildIndex(roots, previous, stamps, token), token);
+            var result = await Task.Run(() => BuildIndex(roots, previous, stamps, token, force), token);
             token.ThrowIfCancellationRequested();
-            PublishIndex(result, stamps, timer, manual: false);
+            PublishIndex(result, stamps, timer, manual: force);
         } finally {
             scanGate.Release();
         }

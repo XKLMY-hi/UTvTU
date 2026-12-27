@@ -33,7 +33,7 @@ public partial class EffectPicker : WorkspaceToolView {
         };
         Opened += async (_, _) => {
             browser.RefreshPlugins();
-            var scan = browser.IsScanning ? browser.RescanInBackgroundAsync() : browser.EnsureFirstScan();
+            var scan = browser.PendingScan ?? browser.EnsureFirstScan();
             Render();
             Search.Focus();
             if (scan != null) {

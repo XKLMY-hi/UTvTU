@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Reactive;
 using System.Reactive.Disposables;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Input;
 using Avalonia.Threading;
@@ -760,6 +761,7 @@ namespace OpenUtau.App.ViewModels {
             PianoRollNavigation.Dispose();
             TracksViewModel.Dispose();
             PlaybackViewModel.Dispose();
+            PluginBrowser.Dispose();
             OpenRecentCommand?.Dispose();
             OpenTemplateCommand?.Dispose();
             PartDeleteCommand.Dispose();
@@ -845,7 +847,8 @@ namespace OpenUtau.App.ViewModels {
     /// </summary>
     public class PluginBrowserViewModel : ViewModelBase, IDisposable {
         readonly Func<IReadOnlyList<VstPluginInfo>> pluginSource;
-        readonly Action rescanAction;
+        readonly Func<CancellationToken, Task> rescanAction;
+        readonly CancellationTokenSource lifetime = new();
         readonly IDisposable notificationSubscription;
         readonly List<VstPluginItem> allPlugins = new();
         readonly List<VstPluginItem> allInstruments = new();
@@ -880,17 +883,22 @@ namespace OpenUtau.App.ViewModels {
         bool initialScanAttempted;
 
         /// <param name="pluginSource">测试接缝：插件来源（默认读 <c>VstPluginManager.Inst.KnownPlugins</c>）。</param>
-        /// <param name="rescanAction">测试接缝：重扫动作（默认 <c>VstPluginManager.Inst.ScanPlugins()</c>）。</param>
+        /// <param name="rescanAction">测试接缝。默认在后台重扫，主窗口关闭时取消。</param>
         public PluginBrowserViewModel(
             Func<IReadOnlyList<VstPluginInfo>>? pluginSource = null,
             Action? rescanAction = null) {
             this.pluginSource = pluginSource ?? DefaultPluginSource;
-            this.rescanAction = rescanAction ?? (() => VstPluginManager.Inst.ScanPlugins());
+            this.rescanAction = rescanAction == null
+                ? VstPluginRegistry.Inst.RescanAsync
+                : token => Task.Run(rescanAction, token);
             SyncScanPaths();
             RefreshPlugins();
             this.WhenAnyValue(vm => vm.SearchText).Subscribe(_ => ApplyFilter());
             this.WhenAnyValue(vm => vm.InstrumentSearch).Subscribe(_ => FilterInstruments());
-            this.WhenAnyValue(vm => vm.IsScanning).Subscribe(_ => UpdateFlags());
+            this.WhenAnyValue(vm => vm.IsScanning).Subscribe(_ => {
+                UpdateFlags();
+                NoInstruments = !IsScanning && allInstruments.Count == 0;
+            });
             notificationSubscription = MessageBus.Current.Listen<VstLibraryChangedNotification>()
                 .Subscribe(_ => OnLibraryChanged());
         }
@@ -935,8 +943,8 @@ namespace OpenUtau.App.ViewModels {
             foreach (var instrument in allInstruments) {
                 if (Matches(instrument, query)) Instruments.Add(instrument);
             }
-            NoInstruments = allInstruments.Count == 0;
-            NoInstrumentMatch = !NoInstruments && Instruments.Count == 0;
+            NoInstruments = !IsScanning && allInstruments.Count == 0;
+            NoInstrumentMatch = allInstruments.Count > 0 && Instruments.Count == 0;
         }
 
         /// <summary>类型徽标（与链面板 <c>VstPluginSlot.PluginTypeDisplay</c> 同口径）。</summary>
@@ -958,7 +966,7 @@ namespace OpenUtau.App.ViewModels {
         void UpdateFlags() {
             PluginCount = allPlugins.Count;
             HasPlugins = allPlugins.Count > 0;
-            ShowNoPlugins = allPlugins.Count == 0;
+            ShowNoPlugins = !IsScanning && allPlugins.Count == 0;
             ShowNoMatch = allPlugins.Count > 0 && Plugins.Count == 0;
             ShowCount = allPlugins.Count > 0 && !IsScanning;
         }
@@ -974,41 +982,41 @@ namespace OpenUtau.App.ViewModels {
             item.Vendor.Contains(query, StringComparison.OrdinalIgnoreCase) ||
             item.Badge.Contains(query, StringComparison.OrdinalIgnoreCase);
 
-        /// <summary>
-        /// 重扫插件（后台线程扫描 → 回 UI 线程刷新 + 广播）。
-        /// 扫描是秒级阻塞（目录遍历 + 读 PE 头），绝不能放 UI 线程。
-        /// </summary>
+        // The workspace owns a single discovery task. Opening a picker or a preferences
+        // page during the initial check must not force a second, exhaustive rescan.
         Task? scan;
-        public Task RescanInBackgroundAsync() {
+        bool startupChecked;
+        internal Task? PendingScan => scan is { IsCompleted: false } ? scan : null;
+
+        internal Task RefreshAtStartupAsync(Func<CancellationToken, Task>? refresh = null) {
             if (disposed) return Task.CompletedTask;
-            if (scan is { IsCompleted: false }) return scan;
-            return scan = RunScan();
+            if (startupChecked || PendingScan != null) return scan ?? Task.CompletedTask;
+            startupChecked = true;
+            return scan = RunScan(refresh ?? VstPluginRegistry.Inst.RefreshAtStartupAsync);
         }
 
-        async Task RunScan() {
+        public Task RescanInBackgroundAsync() {
+            if (disposed) return Task.CompletedTask;
+            return PendingScan ?? (scan = RunScan(rescanAction));
+        }
+
+        async Task RunScan(Func<CancellationToken, Task> action) {
             IsScanning = true;
             try {
-                await Task.Run(rescanAction);   // 只有扫描在后台
+                await action(lifetime.Token);
                 if (disposed) return;
-                RefreshPlugins();               // 续体在 UI 线程 ⇒ 动集合安全
+                RefreshPlugins();
                 VstLibraryChangedNotification.Publish(VstLibraryChangedNotification.SourceLibrary);
+            } catch (OperationCanceledException) when (disposed) {
+                // Closing the workspace owns cancellation, not closing the picker.
             } catch (Exception e) {
-                Log.Error(e, "VST rescan failed.");
+                Log.Error(e, "VST scan failed. Keeping the last working library.");
             } finally {
                 IsScanning = false;
             }
         }
 
-        /// <summary>
-        /// 页签展开时调用（W11，**第一个真机缺口就在这里**）：
-        /// ① 首次运行播种平台标准 VST3 扫描目录（幂等，用户删掉后不复活）；
-        /// ② 注册表**空**则自动首扫一次 —— 注册表启动只从 Preferences 读缓存，
-        ///    `VstPluginRegistry` 的标准目录只在扫描时才参与，所以"从不扫描"的机器
-        ///    打开插件浏览器永远空态（W6 实测 32 个 .vst3 一个都看不到）。
-        /// 播种/首扫都是懒执行：从不打开该页签的用户不会被写盘、不会被扫描。
-        /// **返回首扫任务**（没触发则 null）：调用方可忽略（UI），测试则 await 它，
-        /// 避免"后台扫描还在跑、用例已结束"的跨用例污染。
-        /// </summary>
+        /// <summary>首次访问时同步标准目录。未经过启动检查的空目录才需要首扫。</summary>
         /// <param name="platform">测试接缝：目标平台（默认当前平台）。</param>
         /// <param name="folder">测试接缝：取标准目录（默认 Environment.GetFolderPath）。</param>
         public Task? EnsureFirstScan(
@@ -1022,7 +1030,7 @@ namespace OpenUtau.App.ViewModels {
                 SyncScanPaths();
                 VstLibraryChangedNotification.Publish(VstLibraryChangedNotification.SourceLibrary);
             }
-            if (allPlugins.Count == 0 && allInstruments.Count == 0) {
+            if (!startupChecked && allPlugins.Count == 0 && allInstruments.Count == 0) {
                 return RescanInBackgroundAsync();
             }
             return null;
@@ -1123,6 +1131,8 @@ namespace OpenUtau.App.ViewModels {
             }
             disposed = true;
             notificationSubscription.Dispose();
+            lifetime.Cancel();
+            lifetime.Dispose();
         }
     }
 }

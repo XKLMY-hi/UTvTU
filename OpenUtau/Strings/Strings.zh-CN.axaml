@@ -746,7 +746,7 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="welcome.start">开始</system:String>
   <system:String x:Key="next.loading0">正在启动……</system:String>
   <system:String x:Key="next.loading1">正在启动…… 加载歌手</system:String>
-  <system:String x:Key="next.loading2">正在检查 VST 插件目录……</system:String>
+  <system:String x:Key="next.loading2">正在读取插件库……</system:String>
   <system:String x:Key="next.loading3">正在启动…… 创建界面</system:String>
   <system:String x:Key="next.demo">演示工程</system:String>
   <system:String x:Key="next.demoHint">打开示例旋律，试试编辑音符</system:String>
@@ -2129,4 +2129,7 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="studio.window.dockhint">将当前编辑器放回主窗口</system:String>
   <system:String x:Key="vsteditor.retry">重试打开编辑器</system:String>
   <system:String x:Key="vsteditor.stale">插件已变更，请从处理链重新打开。</system:String>
+  <system:String x:Key="studio.scanning">正在扫描 VST 插件…</system:String>
+  <system:String x:Key="prefs.next.probeFailed">有 {0} 个 VST3 文件未通过检测。已保留上次可用的记录，重新扫描可重试。</system:String>
+  <system:String x:Key="prefs.next.probeMissing">未找到 VST 探针。请在程序目录恢复 vst_probe.exe 后重新扫描。</system:String>
 </ResourceDictionary>

@@ -82,13 +82,11 @@ public partial class InstrumentDialog : WorkspaceToolView {
         SetChoices(instruments);
         ScanInstruments.Click += async (_, _) => {
             if (WindowHost is not MainWindow main || busy || plugin != null) return;
-            ScanInstruments.IsEnabled = false;
-            SetStatus(ThemeManager.GetString("sidebar.effects.scanning"));
-            try {
-                await main.ViewModel.PluginBrowser.RescanInBackgroundAsync();
-                if (!IsClosed && plugin == null && !busy) RefreshMissingSound(VstPluginRegistry.Inst.Instruments);
-            } catch (Exception ex) { ShowError(ex); }
-            finally { if (!IsClosed) ScanInstruments.IsEnabled = true; }
+            await FollowScanAsync(main.ViewModel.PluginBrowser.RescanInBackgroundAsync(), () => VstPluginRegistry.Inst.Instruments);
+        };
+        Opened += async (_, _) => {
+            if (WindowHost is MainWindow main && main.ViewModel.PluginBrowser.PendingScan is { } scan)
+                await FollowScanAsync(scan, () => VstPluginRegistry.Inst.Instruments);
         };
         Plugins.SelectionChanged += (_, _) => SwitchPlugin();
         UpdateScope();
@@ -252,6 +250,34 @@ public partial class InstrumentDialog : WorkspaceToolView {
             Plugins.ItemsSource = choices;
             Plugins.SelectedItem = plugin;
         } finally { syncing = false; }
+    }
+
+    internal async Task FollowScanAsync(Task scan, Func<IReadOnlyList<VstPluginEntry>> results) {
+        if (IsClosed) return;
+        ScanInstruments.IsEnabled = false;
+        if (plugin == null) SetStatus(ThemeManager.GetString("sidebar.effects.scanning"));
+        try {
+            await scan;
+            if (IsClosed || busy) return;
+            if (plugin == null) {
+                RefreshMissingSound(results());
+            } else {
+                // Keep the current instance, patch and live audition intact when discovery
+                // finishes while the musician is already editing a cached instrument.
+                var choices = results().Where(p => p.Role == VstPluginRole.Instrument &&
+                    p.Type == VstPluginType.VST3 && p.Uid != plugin.Uid).Append(plugin)
+                    .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToArray();
+                syncing = true;
+                try {
+                    Plugins.ItemsSource = choices;
+                    Plugins.SelectedItem = plugin;
+                } finally { syncing = false; }
+            }
+        } catch (Exception e) {
+            if (!IsClosed) ShowError(e);
+        } finally {
+            if (!IsClosed) ScanInstruments.IsEnabled = true;
+        }
     }
 
     internal void RefreshMissingSound(IReadOnlyList<VstPluginEntry> instruments) {

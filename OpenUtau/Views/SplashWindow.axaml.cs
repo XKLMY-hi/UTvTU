@@ -38,6 +38,7 @@ namespace OpenUtau.App.Views {
                     // 单窗口：直接打开主窗口，欢迎页作为其内嵌初始视图（原独立 WelcomeWindow 已回归主窗口）
                     var mainWindow = new MainWindow();
                     mainWindow.Show();
+                    _ = mainWindow.ViewModel.PluginBrowser.RefreshAtStartupAsync();
                     desktop.MainWindow = mainWindow;
                     LoadingWindow.InitializeLoadingWindow();
                     Close();

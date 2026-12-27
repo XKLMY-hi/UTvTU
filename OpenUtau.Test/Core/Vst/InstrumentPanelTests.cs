@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -144,6 +145,32 @@ public class InstrumentPanelTests {
             Assert.Same(source, ((UWavePart)Assert.Single(project.parts)).instrument);
             Assert.Equal(74, Assert.Single(source.Notes).Key);
         } finally { editor.Close(); }
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnOpenKeyboardPicksUpNewSoundsWithoutReplacingDraftNotesOrACachedSelection(bool cached) {
+        var current = Synth("Last");
+        var fresh = Synth("First");
+        var editor = new InstrumentDialog(new UProject(), null, null, 0, cached ? [current] : []);
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        try {
+            var scan = editor.FollowScanAsync(ready.Task, () => [fresh, Synth("Last")]);
+            Click(editor, "ListView");
+            Click(editor, "Add");
+            var choices = editor.FindControl<ComboBox>("Plugins")!;
+            Assert.False(scan.IsCompleted);
+            ready.SetResult();
+            await scan;
+            Assert.Equal(2, choices.ItemCount);
+            Assert.Same(cached ? current : fresh, choices.SelectedItem);
+            Assert.Single(editor.NewClip().Notes);
+            Assert.False(editor.FindControl<Button>("ScanInstruments")!.IsVisible);
+        } finally {
+            ready.TrySetResult();
+            editor.Close();
+        }
     }
 
     [AvaloniaFact]

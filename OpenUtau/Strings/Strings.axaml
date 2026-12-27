@@ -1040,7 +1040,7 @@ General
   <system:String x:Key="welcome.start">Start</system:String>
   <system:String x:Key="next.loading0">Starting…</system:String>
   <system:String x:Key="next.loading1">Loading singers…</system:String>
-  <system:String x:Key="next.loading2">Checking VST plug-ins…</system:String>
+  <system:String x:Key="next.loading2">Reading the plug-in library…</system:String>
   <system:String x:Key="next.loading3">Preparing workspace…</system:String>
   <system:String x:Key="next.demo">Demo project</system:String>
   <system:String x:Key="next.demoHint">Open a melody and try editing notes</system:String>
@@ -2001,4 +2001,7 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="studio.window.dockhint">Return this editor to the main window</system:String>
   <system:String x:Key="vsteditor.retry">Retry opening editor</system:String>
   <system:String x:Key="vsteditor.stale">This plug-in has changed. Reopen it from the effects chain.</system:String>
+  <system:String x:Key="studio.scanning">Scanning VST plug-ins…</system:String>
+  <system:String x:Key="prefs.next.probeFailed">Could not verify {0} VST3 files. Rescan to retry. Previous entries are kept.</system:String>
+  <system:String x:Key="prefs.next.probeMissing">The VST probe is missing. Restore vst_probe.exe in the application folder and rescan.</system:String>
 </ResourceDictionary>

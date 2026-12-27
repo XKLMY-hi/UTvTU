@@ -1084,6 +1084,19 @@
                   <Button x:Name="RefreshPlugins" Grid.Column="1" Classes="nextAction primary"
                           Content="{DynamicResource prefs.vst.rescan}" Click="OnRescanVstPlugins"/>
                 </Grid>
+                <StackPanel Name="PluginIssues" IsVisible="False" Spacing="{DynamicResource Next.SmallGap}">
+                  <TextBlock Classes="nextHint" Name="IssueSummary" Foreground="{DynamicResource Next.Warning}" TextWrapping="Wrap"/>
+                  <ScrollViewer MaxHeight="100" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                    <ItemsControl Name="IssueFiles">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding Path}" TextTrimming="CharacterEllipsis"
+                                     FontSize="{DynamicResource Next.CaptionSize}" Foreground="{DynamicResource Next.StudioMuted}"/>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </ScrollViewer>
+                </StackPanel>
                 <TextBlock x:Name="NoPlugins" Classes="nextHint" Text="{DynamicResource prefs.next.noPlugins}" TextWrapping="Wrap"/>
                 <ListBox x:Name="KnownPlugins" Classes="field" Height="210" AutomationProperties.Name="{DynamicResource prefs.vst.discovered}">
                   <ListBox.ItemTemplate>

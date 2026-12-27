@@ -10,6 +10,7 @@ using Avalonia.Markup.Xaml.MarkupExtensions;
 using OpenUtau.App.ViewModels;
 using OpenUtau.Core;
 using OpenUtau.Core.UTVocal;
+using OpenUtau.Core.Vst;
 using Serilog;
 
 namespace OpenUtau.App.Views {
@@ -124,6 +125,7 @@ namespace OpenUtau.App.Views {
             VstSettingsSection.IsEnabled = !scanning;
             RefreshPlugins.IsEnabled = !scanning && activeBrowser != null;
             if (scanning) {
+                PluginIssues.IsVisible = false;
                 NoPlugins.IsVisible = false;
                 PluginCount.Text = ThemeManager.GetString("sidebar.effects.scanning");
                 return;
@@ -133,6 +135,17 @@ namespace OpenUtau.App.Views {
             NoPlugins.IsVisible = items.Length == 0;
             KnownPlugins.IsVisible = items.Length > 0;
             KnownPlugins.ItemsSource = items;
+            ShowScanIssues(VstPluginRegistry.Inst.UnavailableVst3, VstPluginRegistry.ProbeAvailable);
+        }
+
+        internal void ShowScanIssues(System.Collections.Generic.IReadOnlyList<string> files, bool probeAvailable) {
+            PluginIssues.IsVisible = files.Count > 0 || !probeAvailable;
+            IssueSummary.Text = probeAvailable
+                ? string.Format(ThemeManager.GetString("prefs.next.probeFailed"), files.Count)
+                : ThemeManager.GetString("prefs.next.probeMissing");
+            IssueFiles.ItemsSource = files.Select(path => new VstPluginItem {
+                Name = Path.GetFileName(path), Path = path,
+            }).ToArray();
         }
 
         async void OnBrowseVstPath(object? sender, RoutedEventArgs e) {

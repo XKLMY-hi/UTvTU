@@ -70,13 +70,9 @@ internal sealed class NextStartup {
             DocManager.Inst.PostOnUIThread = action => Dispatcher.UIThread.Post(action);
             InitAudio();
         }, token));
-        await Run(2, async () => {
-            try {
-                await VstPluginRegistry.Inst.RefreshAtStartupAsync(token);
-            } catch (Exception e) when (e is not OperationCanceledException) {
-                Log.Warning(e, "VST startup check failed; continuing with cached plugins.");
-            }
-        });
+        // The cache is enough to open the editor. A slow third-party probe must not
+        // hold the loading window or outlive the main window which owns the scan.
+        await Run(2, () => Task.Run(() => VstPluginRegistry.Inst, token));
         stage?.Invoke(3);
     }
 
@@ -103,6 +99,7 @@ internal sealed class NextStartup {
             desktop.MainWindow = main;
             if (file == null) main.ShowStudioHome(initial: true);
             main.Show();
+            _ = main.ViewModel.PluginBrowser.RefreshAtStartupAsync();
             LoadingWindow.InitializeLoadingWindow();
             RetireAfterFirstFrame(window, main);
             if (file != null) await main.OpenStartupFile(file);

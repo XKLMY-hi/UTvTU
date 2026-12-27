@@ -968,6 +968,35 @@ public sealed class StudioHomeTests : IDisposable {
     }
 
     [AvaloniaFact]
+    public async Task HomeCanStartAMelodyWhileThePluginDirectoryIsStillBeingChecked() {
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 800, Height = 480 };
+        var complete = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        try {
+            window.ShowStudioHome(initial: true);
+            window.Show();
+            var browser = window.ViewModel.PluginBrowser;
+            var pending = browser.RefreshAtStartupAsync(token => complete.Task.WaitAsync(token));
+            var home = window.Home!;
+            Assert.Equal(ThemeManager.GetString("studio.scanning"), home.FindControl<TextBlock>("PluginState")!.Text);
+            Click(home.FindControl<Button>("PluginSettings")!);
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            var prefs = window.FindControl<PreferencesView>("PreferencesHost")!;
+            Assert.False(prefs.FindControl<Button>("RefreshPlugins")!.IsEnabled);
+            window.HidePreferences();
+            await window.WriteFromResourceAsync(null);
+            Assert.Null(window.Home);
+            var part = Assert.IsType<UVoicePart>(Assert.Single(Doc.Project.parts));
+            Assert.False(pending.IsCompleted);
+            complete.SetResult();
+            await pending;
+            Assert.Same(part, Assert.Single(Doc.Project.parts));
+        } finally {
+            complete.TrySetResult();
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task HomeStatusLinksOpenTheRightSettingsAndReturnToTheSameSession() {
         var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 800, Height = 480 };
         try {
