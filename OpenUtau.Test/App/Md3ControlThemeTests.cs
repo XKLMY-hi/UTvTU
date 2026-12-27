@@ -358,17 +358,26 @@ namespace OpenUtau.Test.App {
         }
 
         /// <summary>
-        /// T10-A：渲染窗口主按钮的前景必须走颜色池。T9 修好转发后，固定的 #ffffff 会真的渲染出来，
-        /// 而深色池的 md3.primary 是浅紫（白字只有 ≈1.6:1）⇒ 必须用 md3.on-primary。
+        /// Verify the rendered export action in both variants. A hard-coded white
+        /// label disappears against the light action surface in the dark theme.
         /// </summary>
         [AvaloniaFact]
         public void RenderWindow_AccentButtonUsesPoolForeground() {
-            string xaml = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Views", "RenderWindow.axaml"));
-            Assert.DoesNotContain("PlusBrushTextOnAccent", xaml);
-            Assert.Contains("/Styles/RenderWorkspace.axaml", xaml);
-            string styles = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Styles", "RenderWorkspace.axaml"));
-            Assert.Contains("md3.on-primary", styles);
-            Assert.Contains("DawTextButtonTheme", styles);
+            var render = new OpenUtau.App.Views.RenderWindow();
+            try {
+                render.Show();
+                var button = render.FindControl<Button>("StartBtn")!;
+                foreach (var variant in new[] { ThemeVariant.Light, ThemeVariant.Dark }) {
+                    render.WindowHost.RequestedThemeVariant = variant;
+                    Dispatcher.UIThread.RunJobs();
+                    Assert.Equal(variant, button.ActualThemeVariant);
+                    Assert.Equal(button.FindResource(variant, "Next.StudioAction"), button.Background);
+                    Assert.Equal(button.FindResource(variant, "Next.OnPrimary"), button.Foreground);
+                    var background = Assert.IsAssignableFrom<ISolidColorBrush>(button.Background);
+                    var foreground = Assert.IsAssignableFrom<ISolidColorBrush>(button.Foreground);
+                    Assert.True(Contrast(background.Color, foreground.Color) >= 4.5);
+                }
+            } finally { render.Close(); }
         }
 
         // ───────────────────────── W31：应用级 /template/ 补丁归位 ─────────────────────────

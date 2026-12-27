@@ -6,14 +6,12 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
-using Avalonia.Media;
+using Avalonia;
 using Avalonia.Threading;
 using OpenUtau.App;
 using OpenUtau.App.Views;
 using OpenUtau.Core;
 using OpenUtau.Core.Export;
-using OpenUtau.Core.Theming;
-using OpenUtau.Theming;
 using OpenUtau.Core.Ustx;
 using OpenUtau.Core.Util;
 using OpenUtau.Test.TestSupport;
@@ -95,8 +93,10 @@ namespace OpenUtau.Test.App {
                 window.Show();
                 var processing = Field<ComboBox>(window, "ProcessingModeCombo");
                 processing.SelectedIndex = 1;
-                Field<RadioButton>(window, "RadioPerTrack").IsChecked = true;
-                Assert.Equal(ColorPool.Current.Color(Md3Role.OnSecondaryContainer), Assert.IsAssignableFrom<ISolidColorBrush>(Field<RadioButton>(window, "RadioPerTrack").Foreground).Color);
+                var stem = Field<RadioButton>(window, "RadioPerTrack");
+                stem.IsChecked = true;
+                Assert.Equal(stem.FindResource(stem.ActualThemeVariant, "Next.Selection"), stem.Background);
+                Assert.Equal(stem.FindResource(stem.ActualThemeVariant, "Next.OnSelection"), stem.Foreground);
                 Field<CheckBox>(window, "ChkVst").IsChecked = true;
                 Assert.Equal(ExportProcessingMode.Realtime, Plan(window).Audio.ProcessingMode);
                 processing.SelectedIndex = 0;
@@ -163,6 +163,12 @@ namespace OpenUtau.Test.App {
                 using var reader = new NAudio.Wave.WaveFileReader(Path.Combine(directory, "actual.wav"));
                 Assert.Equal(24, reader.WaveFormat.BitsPerSample);
                 Assert.Equal(48000, reader.WaveFormat.SampleRate);
+                Field<TextBox>(window, "OutputPathBox").Text = Path.Combine(directory, "second.wav");
+                Dispatcher.UIThread.RunJobs();
+                Assert.False(window.HasJobStatus);
+                Assert.Equal(0, Field<ProgressBar>(window, "ProgressBarControl").Value);
+                Assert.Equal(ThemeManager.GetString("render.ready"), Field<TextBlock>(window, "ProgressLabel").Text);
+                Assert.False(Field<TextBlock>(window, "ProgressSubLabel").IsVisible);
             } finally { window.Close(); }
         }
         public void Dispose() {

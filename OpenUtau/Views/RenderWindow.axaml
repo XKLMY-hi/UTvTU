@@ -3,155 +3,176 @@
                    xmlns:controls="clr-namespace:OpenUtau.App.Controls"
                    x:Class="OpenUtau.App.Views.RenderWindow"
                    Title="{DynamicResource menu.file.render}"
-                   Background="{DynamicResource md3.surface}" Focusable="True">
+                   Background="{DynamicResource Next.StudioBase}" Focusable="True">
   <controls:WorkspaceToolView.Styles>
     <StyleInclude Source="/Styles/RenderWorkspace.axaml"/>
   </controls:WorkspaceToolView.Styles>
   <Grid RowDefinitions="Auto,*,Auto" HorizontalAlignment="Stretch">
     <StackPanel Margin="16,14,16,12" Spacing="4">
-      <TextBlock FontSize="18" FontWeight="SemiBold" Text="{DynamicResource render.page.title}"/>
+      <TextBlock Classes="nextTitle" Text="{DynamicResource render.page.title}"/>
       <TextBlock Classes="renderHint" Text="{DynamicResource render.page.subtitle}" TextWrapping="Wrap"/>
     </StackPanel>
     <!-- One constrained viewport scrolls all settings; job actions stay visible. -->
     <ScrollViewer Name="ExportScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
       <StackPanel Name="InputPanel" Margin="12,0,12,12" Spacing="12">
+        <Expander Name="DeliveryHelp" IsExpanded="False" Header="{DynamicResource render.delivery.help}"
+                  HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
+          <Border Classes="renderCard">
+            <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="{DynamicResource Next.Gap}"
+                  ColumnSpacing="{DynamicResource Next.SectionGap}">
+              <TextBlock Classes="renderFieldLabel" Text="WAV"/>
+              <TextBlock Grid.Column="1" Classes="renderHint" Text="{DynamicResource render.delivery.wav}"/>
+              <TextBlock Grid.Row="1" Classes="renderFieldLabel" Text="UTV"/>
+              <TextBlock Grid.Row="1" Grid.Column="1" Classes="renderHint" Text="{DynamicResource render.delivery.utv}"/>
+              <TextBlock Grid.Row="2" Classes="renderFieldLabel" Text="USTXP"/>
+              <TextBlock Grid.Row="2" Grid.Column="1" Classes="renderHint" Text="{DynamicResource render.delivery.ustxp}"/>
+              <TextBlock Grid.Row="3" Classes="renderFieldLabel" Text="USTX"/>
+              <TextBlock Grid.Row="3" Grid.Column="1" Classes="renderHint" Text="{DynamicResource render.delivery.ustx}"/>
+            </Grid>
+          </Border>
+        </Expander>
         <Grid Name="ExportColumns" ColumnDefinitions="340,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
           <StackPanel Spacing="16">
             <Border Name="DestinationCard" Classes="renderCard">
               <StackPanel>
-        <TextBlock Classes="renderSectionTitle" Text="{DynamicResource render.section.destination}" Margin="0,0,0,12"/>
-        <Border Classes="renderSegment">
-          <Grid ColumnDefinitions="*,*">
-            <RadioButton Grid.Column="0" Name="RadioMixdown" Classes="renderSegmentItem" GroupName="OutMode"
-                         IsChecked="True" IsCheckedChanged="OnOptionsChanged" Content="{DynamicResource render.mode.mixdown.short}" ToolTip.Tip="{DynamicResource render.mixdown}"/>
-            <RadioButton Grid.Column="1" Name="RadioPerTrack" Classes="renderSegmentItem" GroupName="OutMode"
-                         IsCheckedChanged="OnOptionsChanged" Content="{DynamicResource render.mode.pertrack.short}" ToolTip.Tip="{DynamicResource render.pertrack}"/>
-          </Grid>
-        </Border>
-        <TextBlock Name="ModeContractHint" Classes="renderHint" Text="{DynamicResource render.mode.mixhint}" Margin="0,8,0,16"/>
-        <TextBlock Classes="renderFieldLabel" Text="{DynamicResource render.outputpath}" Margin="0,0,0,6"/>
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBox Grid.Column="0" Name="OutputPathBox" Classes="renderInput" TextChanged="OnOptionsChanged"
-                   Margin="0,0,8,0" PlaceholderText="{DynamicResource render.outputpath.placeholder}"/>
-          <Button Grid.Column="1" Name="BrowsePathBtn" Classes="renderAction" Content="{DynamicResource button.browse}" Click="OnBrowsePath"/>
-        </Grid>
-        <Grid ColumnDefinitions="*,12,*" Margin="0,12,0,0">
-          <StackPanel Grid.Column="0" Spacing="6">
-            <TextBlock Classes="renderFieldLabel" Text="{DynamicResource render.formatlabel}"/>
-            <ComboBox Name="FormatCombo" Classes="renderInput" HorizontalAlignment="Stretch" SelectedIndex="0" SelectionChanged="OnOptionsChanged">
-              <ComboBoxItem Content="WAV 16-bit" Tag="Wav16"/>
-              <ComboBoxItem Content="WAV 24-bit" Tag="Wav24"/>
-              <ComboBoxItem Content="WAV 32-bit float" Tag="Wav32"/>
-            </ComboBox>
-          </StackPanel>
-          <StackPanel Grid.Column="2" Spacing="6">
-            <TextBlock Classes="renderFieldLabel" Text="{DynamicResource render.samplerate}"/>
-            <ComboBox Name="SampleRateCombo" Classes="renderInput" HorizontalAlignment="Stretch" SelectedIndex="0" SelectionChanged="OnOptionsChanged">
-              <ComboBoxItem Content="44100 Hz" Tag="44100"/>
-              <ComboBoxItem Content="48000 Hz" Tag="48000"/>
-              <ComboBoxItem Content="96000 Hz" Tag="96000"/>
-            </ComboBox>
-          </StackPanel>
-        </Grid>
-        <TextBlock Classes="renderHint" Text="{DynamicResource render.samplerate.hint}" Margin="0,8,0,0"/>
+                <TextBlock Classes="renderSectionTitle" Text="{DynamicResource render.section.destination}" Margin="0,0,0,12"/>
+                <Border Classes="renderSegment">
+                  <Grid ColumnDefinitions="*,*">
+                    <RadioButton Grid.Column="0" Name="RadioMixdown" Classes="renderSegmentItem" GroupName="OutMode"
+                                 IsChecked="True" IsCheckedChanged="OnOptionsChanged" Content="{DynamicResource render.mode.mixdown.short}" ToolTip.Tip="{DynamicResource render.mixdown}"/>
+                    <RadioButton Grid.Column="1" Name="RadioPerTrack" Classes="renderSegmentItem" GroupName="OutMode"
+                                 IsCheckedChanged="OnOptionsChanged" Content="{DynamicResource render.mode.pertrack.short}" ToolTip.Tip="{DynamicResource render.pertrack}"/>
+                  </Grid>
+                </Border>
+                <TextBlock Name="ModeContractHint" Classes="renderHint" Text="{DynamicResource render.mode.mixhint}" Margin="0,8,0,16"/>
+                <TextBlock Classes="renderFieldLabel" Text="{DynamicResource render.outputpath}" Margin="0,0,0,6"/>
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBox Grid.Column="0" Name="OutputPathBox" Classes="renderInput" TextChanged="OnOptionsChanged"
+                           Margin="0,0,8,0" PlaceholderText="{DynamicResource render.outputpath.placeholder}"/>
+                  <Button Grid.Column="1" Name="BrowsePathBtn" Classes="nextAction renderAction" Content="{DynamicResource button.browse}" Click="OnBrowsePath"/>
+                </Grid>
+                <TextBlock Name="StemPrefixHint" Classes="renderHint" Text="{DynamicResource render.stem.prefix}" Margin="0,6,0,0" IsVisible="False"/>
+                <Grid ColumnDefinitions="*,12,*" Margin="0,12,0,0">
+                  <StackPanel Grid.Column="0" Spacing="6">
+                    <TextBlock Classes="renderFieldLabel" Text="{DynamicResource render.formatlabel}"/>
+                    <ComboBox Name="FormatCombo" Classes="renderInput" HorizontalAlignment="Stretch" SelectedIndex="0" SelectionChanged="OnOptionsChanged">
+                      <ComboBoxItem Content="WAV 16-bit" Tag="Wav16"/>
+                      <ComboBoxItem Content="WAV 24-bit" Tag="Wav24"/>
+                      <ComboBoxItem Content="WAV 32-bit float" Tag="Wav32"/>
+                    </ComboBox>
+                  </StackPanel>
+                  <StackPanel Grid.Column="2" Spacing="6">
+                    <TextBlock Classes="renderFieldLabel" Text="{DynamicResource render.samplerate}"/>
+                    <ComboBox Name="SampleRateCombo" Classes="renderInput" HorizontalAlignment="Stretch" SelectedIndex="0" SelectionChanged="OnOptionsChanged">
+                      <ComboBoxItem Content="44100 Hz" Tag="44100"/>
+                      <ComboBoxItem Content="48000 Hz" Tag="48000"/>
+                      <ComboBoxItem Content="96000 Hz" Tag="96000"/>
+                    </ComboBox>
+                  </StackPanel>
+                </Grid>
+                <TextBlock Classes="renderHint" Text="{DynamicResource render.samplerate.hint}" Margin="0,8,0,0"/>
               </StackPanel>
             </Border>
             <Border Name="RangeCard" Classes="renderCard">
-        <StackPanel Name="RangeOptions" Spacing="{DynamicResource Md3Spacing3}">
-          <TextBlock Classes="renderSectionTitle" Text="{DynamicResource render.section.range}"/>
-          <Border Classes="renderSegment">
-            <Grid ColumnDefinitions="*,*,*">
-              <RadioButton Grid.Column="0" Name="RadioFullSong" Classes="renderSegmentItem" GroupName="Range"
-                           IsChecked="True" IsCheckedChanged="OnOptionsChanged" Content="{DynamicResource render.fullsong}"/>
-              <RadioButton Grid.Column="1" Name="RadioLoop" Classes="renderSegmentItem" GroupName="Range"
-                           IsCheckedChanged="OnOptionsChanged" Content="{DynamicResource render.loop}"/>
-              <RadioButton Grid.Column="2" Name="RadioCustom" Classes="renderSegmentItem" GroupName="Range"
-                           IsCheckedChanged="OnOptionsChanged" Content="{DynamicResource render.custom}"/>
-            </Grid>
-          </Border>
-          <Grid Name="CustomSecondsPanel" ColumnDefinitions="*,12,*" IsVisible="False">
-            <StackPanel Grid.Column="0" Spacing="6">
-              <TextBlock Classes="renderFieldLabel" Text="{DynamicResource render.startseconds}"/>
-              <TextBox Name="CustomStartSecondsBox" Classes="renderInput" Text="0" TextChanged="OnOptionsChanged"/>
-            </StackPanel>
-            <StackPanel Grid.Column="2" Spacing="6">
-              <TextBlock Classes="renderFieldLabel" Text="{DynamicResource render.endseconds}"/>
-              <TextBox Name="CustomEndSecondsBox" Classes="renderInput" TextChanged="OnOptionsChanged"/>
-            </StackPanel>
-          </Grid>
-          <StackPanel Spacing="6" Width="240" HorizontalAlignment="Left">
-            <TextBlock Classes="renderFieldLabel" Text="{DynamicResource render.tailseconds}"/>
-            <TextBox Name="TailSecondsBox" Classes="renderInput" Text="0" TextChanged="OnOptionsChanged"/>
-          </StackPanel>
-        </StackPanel>
+              <StackPanel Name="RangeOptions" Spacing="{DynamicResource Next.Gap}">
+                <TextBlock Classes="renderSectionTitle" Text="{DynamicResource render.section.range}"/>
+                <Border Classes="renderSegment">
+                  <Grid ColumnDefinitions="*,*,*">
+                    <RadioButton Grid.Column="0" Name="RadioFullSong" Classes="renderSegmentItem" GroupName="Range"
+                                 IsChecked="True" IsCheckedChanged="OnOptionsChanged" Content="{DynamicResource render.fullsong}"/>
+                    <RadioButton Grid.Column="1" Name="RadioLoop" Classes="renderSegmentItem" GroupName="Range"
+                                 IsCheckedChanged="OnOptionsChanged" Content="{DynamicResource render.loop}"/>
+                    <RadioButton Grid.Column="2" Name="RadioCustom" Classes="renderSegmentItem" GroupName="Range"
+                                 IsCheckedChanged="OnOptionsChanged" Content="{DynamicResource render.custom}"/>
+                  </Grid>
+                </Border>
+                <Grid Name="CustomSecondsPanel" ColumnDefinitions="*,12,*" IsVisible="False">
+                  <StackPanel Grid.Column="0" Spacing="6">
+                    <TextBlock Classes="renderFieldLabel" Text="{DynamicResource render.startseconds}"/>
+                    <TextBox Name="CustomStartSecondsBox" Classes="renderInput" Text="0" TextChanged="OnOptionsChanged"/>
+                  </StackPanel>
+                  <StackPanel Grid.Column="2" Spacing="6">
+                    <TextBlock Classes="renderFieldLabel" Text="{DynamicResource render.endseconds}"/>
+                    <TextBox Name="CustomEndSecondsBox" Classes="renderInput" TextChanged="OnOptionsChanged"/>
+                  </StackPanel>
+                </Grid>
+                <StackPanel Spacing="6" Width="240" HorizontalAlignment="Left">
+                  <TextBlock Classes="renderFieldLabel" Text="{DynamicResource render.tailseconds}"/>
+                  <TextBox Name="TailSecondsBox" Classes="renderInput" Text="0" TextChanged="OnOptionsChanged"/>
+                </StackPanel>
+              </StackPanel>
             </Border>
           </StackPanel>
           <StackPanel Name="JobColumn" Grid.Column="1" Spacing="12">
-            <Border Name="TracksCard" Classes="renderCard">
-          <StackPanel Spacing="{DynamicResource Md3Spacing2}">
-            <TextBlock Classes="renderSectionTitle" Text="{DynamicResource render.tracks}"/>
-            <WrapPanel Orientation="Horizontal">
-              <Button Name="TrackSelectAllBtn" Classes="renderAction subtle" Margin="0,0,4,0"
-                      Content="{DynamicResource render.selectall}" Click="OnSelectAllTracks"/>
-              <Button Name="TrackSelectNoneBtn" Classes="renderAction subtle"
-                      Content="{DynamicResource render.selectnone}" Click="OnSelectNoTracks"/>
-            </WrapPanel>
-            <Border Background="{DynamicResource md3.surface-container-high}" CornerRadius="{DynamicResource Md3ShapeMedium}" Padding="12,6">
-              <ScrollViewer MaxHeight="208" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Name="TrackCheckPanel"/>
-              </ScrollViewer>
+            <Border Name="SummaryCard" Classes="renderCard">
+              <StackPanel Spacing="{DynamicResource Next.Gap}">
+                <TextBlock Classes="renderSectionTitle" Text="{DynamicResource render.section.summary}"/>
+                <TextBlock Name="OutputSummaryText" Classes="renderSummary" Text="{DynamicResource render.summary.placeholder}"/>
+                <ScrollViewer Name="OutputFilesHost" MaxHeight="100" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <SelectableTextBlock Name="OutputFiles" TextWrapping="Wrap" FontSize="{DynamicResource Next.CaptionSize}"
+                                       Foreground="{DynamicResource Next.StudioMuted}"/>
+                </ScrollViewer>
+              </StackPanel>
             </Border>
-          </StackPanel>
+            <Border Name="TracksCard" Classes="renderCard">
+              <StackPanel Spacing="{DynamicResource Next.Gap}">
+                <TextBlock Classes="renderSectionTitle" Text="{DynamicResource render.tracks}"/>
+                <WrapPanel Orientation="Horizontal">
+                  <Button Name="TrackSelectAllBtn" Classes="nextAction compact" Margin="0,0,4,0"
+                          Content="{DynamicResource render.selectall}" Click="OnSelectAllTracks"/>
+                  <Button Name="TrackSelectNoneBtn" Classes="nextAction compact"
+                          Content="{DynamicResource render.selectnone}" Click="OnSelectNoTracks"/>
+                </WrapPanel>
+                <Border Background="{DynamicResource Next.StudioCanvas}" CornerRadius="{DynamicResource Next.ControlRadius}" Padding="12,6">
+                  <ScrollViewer MaxHeight="208" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Name="TrackCheckPanel"/>
+                  </ScrollViewer>
+                </Border>
+              </StackPanel>
             </Border>
             <Border Name="ProcessingCard" Classes="renderCard">
-          <StackPanel Spacing="{DynamicResource Md3Spacing2}">
-            <TextBlock Classes="renderSectionTitle" Text="{DynamicResource render.section.processing}"/>
-            <StackPanel Spacing="6">
-              <TextBlock Classes="renderFieldLabel" Text="{DynamicResource render.processing.method}"/>
-              <ComboBox Name="ProcessingModeCombo" Classes="renderInput" HorizontalAlignment="Stretch" SelectedIndex="0" SelectionChanged="OnOptionsChanged">
-                <ComboBoxItem Content="{DynamicResource render.processing.offline}" Tag="Offline"/>
-                <ComboBoxItem Content="{DynamicResource render.processing.realtime}" Tag="Realtime"/>
-              </ComboBox>
-              <TextBlock Classes="renderHint" Text="{DynamicResource render.processing.hint}"/>
-            </StackPanel>
-            <StackPanel>
-              <CheckBox Name="ChkVst" Classes="renderCheck" IsChecked="True" IsCheckedChanged="OnOptionsChanged" Content="{DynamicResource render.effects.vst}"/>
-              <CheckBox Name="ChkBuiltinFx" Classes="renderCheck" IsChecked="True" IsCheckedChanged="OnOptionsChanged" Content="{DynamicResource render.effects.builtin}"/>
-              <CheckBox Name="ChkVolume" Classes="renderCheck" IsChecked="True" IsCheckedChanged="OnOptionsChanged" Content="{DynamicResource render.effects.volume}"/>
-              <Border Name="MasterOptionsHost">
-                <CheckBox Name="ChkMaster" Classes="renderCheck" IsChecked="True" IsCheckedChanged="OnOptionsChanged" Content="{DynamicResource render.master}"/>
-              </Border>
-            </StackPanel>
-          </StackPanel>
-            </Border>
-            <Border Name="SummaryCard" Classes="renderCard">
-            <StackPanel Spacing="10">
-              <TextBlock Classes="renderSectionTitle" Text="{DynamicResource render.section.summary}"/>
-              <Border Background="Transparent">
-                <TextBlock Name="OutputSummaryText" Classes="renderSummary" Text="{DynamicResource render.summary.placeholder}"/>
-              </Border>
-            </StackPanel>
+              <StackPanel Spacing="{DynamicResource Next.Gap}">
+                <TextBlock Classes="renderSectionTitle" Text="{DynamicResource render.section.processing}"/>
+                <StackPanel Spacing="6">
+                  <TextBlock Classes="renderFieldLabel" Text="{DynamicResource render.processing.method}"/>
+                  <ComboBox Name="ProcessingModeCombo" Classes="renderInput" HorizontalAlignment="Stretch" SelectedIndex="0" SelectionChanged="OnOptionsChanged">
+                    <ComboBoxItem Content="{DynamicResource render.processing.offline}" Tag="Offline"/>
+                    <ComboBoxItem Content="{DynamicResource render.processing.realtime}" Tag="Realtime"/>
+                  </ComboBox>
+                  <TextBlock Classes="renderHint" Text="{DynamicResource render.processing.hint}"/>
+                </StackPanel>
+                <StackPanel>
+                  <CheckBox Name="ChkVst" Classes="renderCheck" IsChecked="True" IsCheckedChanged="OnOptionsChanged" Content="{DynamicResource render.effects.vst}"/>
+                  <CheckBox Name="ChkBuiltinFx" Classes="renderCheck" IsChecked="True" IsCheckedChanged="OnOptionsChanged" Content="{DynamicResource render.effects.builtin}"/>
+                  <CheckBox Name="ChkVolume" Classes="renderCheck" IsChecked="True" IsCheckedChanged="OnOptionsChanged" Content="{DynamicResource render.effects.volume}"/>
+                  <Border Name="MasterOptionsHost">
+                    <CheckBox Name="ChkMaster" Classes="renderCheck" IsChecked="True" IsCheckedChanged="OnOptionsChanged" Content="{DynamicResource render.master}"/>
+                  </Border>
+                </StackPanel>
+              </StackPanel>
             </Border>
           </StackPanel>
         </Grid>
       </StackPanel>
     </ScrollViewer>
-    <Border Grid.Row="2" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource md3.outline-variant}"
-            Background="{DynamicResource md3.surface}" Padding="24,12,24,16">
-      <StackPanel Spacing="{DynamicResource Md3Spacing2}">
+    <Border Grid.Row="2" Background="{DynamicResource Next.StudioPanel}" Padding="16,10,16,12">
+      <StackPanel Spacing="{DynamicResource Next.Gap}">
         <TextBlock Name="ValidationText" Classes="renderError" IsVisible="False"/>
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Grid.Column="0" Name="ProgressLabel" Classes="renderHint" Text="{DynamicResource render.ready}"/>
-          <TextBlock Grid.Column="1" Name="ProgressPercentText" Classes="renderHint" Text="0%" Margin="12,0,0,0"/>
-        </Grid>
-        <ProgressBar Name="ProgressBarControl" Classes="renderProgress" Value="0" Minimum="0" Maximum="100"/>
-        <TextBlock Name="ProgressSubLabel" Classes="renderHint" IsVisible="False"/>
+        <StackPanel Name="JobProgress" Spacing="{DynamicResource Next.Gap}">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Grid.Column="0" Name="ProgressLabel" Classes="renderHint" Text="{DynamicResource render.ready}"/>
+            <TextBlock Grid.Column="1" Name="ProgressPercentText" Classes="renderHint" Text="0%" Margin="12,0,0,0"/>
+          </Grid>
+          <ProgressBar Name="ProgressBarControl" Classes="renderProgress" Value="0" Minimum="0" Maximum="100"/>
+          <TextBlock Name="ProgressSubLabel" Classes="renderHint" IsVisible="False" MaxLines="3"
+                     TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding $self.Text}"/>
+        </StackPanel>
         <Grid ColumnDefinitions="*,Auto,8,Auto">
-          <Button Grid.Column="0" Name="OpenFolderBtn" Classes="renderAction" HorizontalAlignment="Left"
+          <Button Grid.Column="0" Name="OpenFolderBtn" Classes="nextAction renderAction" HorizontalAlignment="Left"
                   Content="{DynamicResource render.openfolder}" Click="OnOpenFolder"/>
-          <Button Grid.Column="1" Name="CancelBtn" Classes="renderAction" IsEnabled="False"
+          <Button Grid.Column="1" Name="CancelBtn" Classes="nextAction renderAction" IsEnabled="False"
                   Content="{DynamicResource render.cancel}" Click="OnCancelRender"/>
-          <Button Grid.Column="3" Name="StartBtn" Classes="renderAction primary"
+          <Button Grid.Column="3" Name="StartBtn" Classes="nextAction primary renderAction"
                   Content="{DynamicResource render.start}" Click="OnStartRender"/>
         </Grid>
       </StackPanel>

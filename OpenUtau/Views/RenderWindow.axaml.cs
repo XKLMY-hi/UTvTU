@@ -20,7 +20,7 @@ namespace OpenUtau.App.Views {
         readonly RenderWindowJobOwner jobs;
         readonly UProject project;
         readonly List<(CheckBox Check, UTrack Track)> tracks = new();
-        bool ready, refreshing, rendering, closed, showingMixdown = true;
+        bool ready, refreshing, rendering, confirming, closed, showingMixdown = true;
         int browseVersion;
         string? deliveredDirectory;
         public event Action? JobStateChanged;
@@ -60,7 +60,19 @@ namespace OpenUtau.App.Views {
         }
 
         public void OnOptionsChanged(object? sender, RoutedEventArgs args) {
-            if (ready && !refreshing && !rendering && !closed) RefreshOptions();
+            if (!ready || refreshing || rendering || confirming || closed) return;
+            ClearStatus();
+            RefreshOptions();
+        }
+        void ClearStatus() {
+            if (!HasJobStatus) return;
+            deliveredDirectory = null;
+            HasJobStatus = false;
+            ProgressLabel.Text = ThemeManager.GetString("render.ready");
+            ProgressSubLabel.IsVisible = false;
+            ProgressBarControl.Value = 0;
+            ProgressPercentText.Text = "0%";
+            JobStateChanged?.Invoke();
         }
         void SyncTracks() {
             if (!ReferenceEquals(project, DocManager.Inst.Project)) return;
@@ -79,12 +91,13 @@ namespace OpenUtau.App.Views {
             }
             foreach (var (check, track) in tracks) {
                 check.Content = track.TrackName;
+                ToolTip.SetTip(check, track.TrackName);
                 check.IsEnabled = !track.Muted;
                 if (track.Muted) check.IsChecked = false;
             }
         }
         void RefreshOptions() {
-            if (!ready || closed || refreshing) return;
+            if (!ready || closed || refreshing || confirming) return;
             refreshing = true;
             try {
                 if (!rendering) SyncTracks();
@@ -95,7 +108,8 @@ namespace OpenUtau.App.Views {
                     ChkVst.IsChecked = OS.IsWindows() && mixdown;
                 }
                 ChkMaster.IsEnabled = mixdown;
-                MasterOptionsHost.Opacity = mixdown ? 1 : .45;
+                MasterOptionsHost.IsVisible = mixdown;
+                StemPrefixHint.IsVisible = !mixdown;
                 CustomSecondsPanel.IsVisible = RadioCustom.IsChecked == true;
                 InputPanel.IsEnabled = !rendering;
                 CancelBtn.IsEnabled = rendering;
@@ -103,19 +117,24 @@ namespace OpenUtau.App.Views {
                 if (rendering) return;
                 if (TryPlan(out var plan, out var error)) {
                     ValidationText.IsVisible = false;
+                    JobProgress.IsVisible = true;
                     StartBtn.IsEnabled = true;
                     string format = plan!.Audio.Format switch { ExportWaveFormat.Pcm16 => "WAV 16-bit", ExportWaveFormat.Pcm24 => "WAV 24-bit", _ => "WAV 32-bit float" };
                     OutputSummaryText.Text = string.Format(ThemeManager.GetString("render.summary.detail"), plan.PerTrack ? plan.Targets.Count : 1,
                         plan.Targets.Count, plan.StartSeconds.ToString("0.###"), (plan.StartSeconds + plan.DurationSeconds).ToString("0.###"),
                         plan.Audio.TailSeconds.ToString("0.###"), format, plan.Audio.SampleRate,
                         ThemeManager.GetString(plan.Audio.ProcessingMode == ExportProcessingMode.Realtime
-                            ? "render.processing.realtime" : "render.processing.offline")) + Environment.NewLine +
-                        string.Join(Environment.NewLine, (plan.PerTrack ? plan.Targets : plan.Targets.Take(1)).Select(t => t.Path));
+                            ? "render.processing.realtime" : "render.processing.offline"));
+                    OutputFiles.Text = string.Join(Environment.NewLine, OutputPaths(plan));
+                    OutputFilesHost.IsVisible = true;
                 } else {
                     ValidationText.IsVisible = true;
                     ValidationText.Text = error;
+                    JobProgress.IsVisible = HasJobStatus;
                     StartBtn.IsEnabled = false;
                     OutputSummaryText.Text = ThemeManager.GetString("render.summary.placeholder");
+                    OutputFiles.Text = string.Empty;
+                    OutputFilesHost.IsVisible = false;
                 }
             } finally { refreshing = false; }
         }
@@ -145,29 +164,79 @@ namespace OpenUtau.App.Views {
                     MasterGain = RadioMixdown.IsChecked == true && ChkMaster.IsChecked == true ? PlaybackManager.Inst.ExportMasterGain : 1,
                 };
                 plan = new ExportDeliveryPlan(project, OutputPathBox.Text!, RadioPerTrack.IsChecked == true, audio, selected);
+                if (OverwritesProjectAudio(plan)) {
+                    plan = null;
+                    error = ThemeManager.GetString("render.validation.source");
+                    return false;
+                }
                 return true;
             } catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException or OverflowException) {
                 error = ThemeManager.GetString("render.validation.path") + " " + ex.Message;
                 return false;
             }
         }
+        // A mix has one destination shared by all tracks. Stems use generated
+        // names, so checking the prefix from the picker alone is insufficient.
+        internal static string[] OutputPaths(ExportDeliveryPlan plan) =>
+            plan.Targets.Select(t => t.Path).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+
+        internal static bool OverwritesProjectAudio(ExportDeliveryPlan plan) {
+            var paths = OutputPaths(plan).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            string root = string.IsNullOrWhiteSpace(plan.Project.FilePath)
+                ? Environment.CurrentDirectory : Path.GetDirectoryName(Path.GetFullPath(plan.Project.FilePath))!;
+            // Include muted and unselected clips: they too must survive a render.
+            foreach (var part in plan.Project.parts.OfType<UWavePart>()) {
+                string path = string.IsNullOrWhiteSpace(part.FilePath) ? part.relativePath : part.FilePath;
+                if (!string.IsNullOrWhiteSpace(path) && paths.Contains(Path.GetFullPath(path, root))) return true;
+            }
+            return false;
+        }
+
+        async Task<bool> ConfirmReplacement(string[] existing) {
+            confirming = true;
+            browseVersion++;
+            InputPanel.IsEnabled = StartBtn.IsEnabled = false;
+            try {
+                string message = string.Format(ThemeManager.GetString("render.replace"), existing.Length)
+                    + Environment.NewLine + string.Join(Environment.NewLine, existing.Take(4));
+                if (existing.Length > 4) message += Environment.NewLine + "…";
+                return await MessageBox.Show(WindowHost, message, ThemeManager.GetString("render.page.title"),
+                    MessageBox.MessageBoxButtons.YesNo) == MessageBox.MessageBoxResult.Yes;
+            } finally {
+                confirming = false;
+                RefreshOptions();
+            }
+        }
         public void OnSelectAllTracks(object? sender, RoutedEventArgs args) => SelectTracks(true);
         public void OnSelectNoTracks(object? sender, RoutedEventArgs args) => SelectTracks(false);
         void SelectTracks(bool value) {
-            if (rendering || closed) return;
+            if (rendering || confirming || closed) return;
+            ClearStatus();
             refreshing = true;
             foreach (var item in tracks) item.Check.IsChecked = value;
             refreshing = false;
             RefreshOptions();
         }
         public async void OnBrowsePath(object? sender, RoutedEventArgs args) {
-            if (closed || rendering) return;
+            if (closed || rendering || confirming) return;
             int version = ++browseVersion;
             var file = await FilePicker.SaveFile(WindowHost, "menu.file.exportmixdown", FilePicker.WAV);
             if (!closed && !rendering && version == browseVersion && ReferenceEquals(project, DocManager.Inst.Project) && !string.IsNullOrWhiteSpace(file)) OutputPathBox.Text = file;
         }
         public async void OnStartRender(object? sender, RoutedEventArgs args) {
-            if (closed || rendering || !TryPlan(out var plan, out _)) { RefreshOptions(); return; }
+            if (closed || rendering || confirming) return;
+            if (!TryPlan(out var plan, out _)) { RefreshOptions(); return; }
+            var existing = OutputPaths(plan!).Where(File.Exists).ToArray();
+            if (existing.Length != 0) {
+                if (!await ConfirmReplacement(existing) || closed || rendering) return;
+                // The user can change projects or bring in source media while
+                // the confirmation is open. Approval only covers these files.
+                if (!TryPlan(out plan, out _) || !OutputPaths(plan!).Where(File.Exists)
+                        .SequenceEqual(existing, StringComparer.OrdinalIgnoreCase)) {
+                    RefreshOptions();
+                    return;
+                }
+            }
             var job = jobs.TryBegin(project.tracks.Select(t => t.TrackName));
             if (job == null) return;
             rendering = true;
@@ -178,6 +247,7 @@ namespace OpenUtau.App.Views {
             StartBtn.IsEnabled = false;
             CancelBtn.IsEnabled = true;
             ValidationText.IsVisible = false;
+            JobProgress.IsVisible = true;
             ProgressLabel.Text = ThemeManager.GetString("render.phase.preparing");
             JobStateChanged?.Invoke();
             ProgressSubLabel.IsVisible = true;
