@@ -1,4 +1,18 @@
-# HANDOVER — 新会话交接（2026-12-12）
+# HANDOVER — 新会话交接（2026-12-28）
+
+## 2026-12-28 NEXT 歌声与乐器工作区
+
+- 当前目录为 `UTvTU-NEXT`，本轮从 `40a740d1` 继续，在本地分支 `codex/utvocal-21` 实现。本轮最后的功能提交为 `c8125a67`，涉及 VST3 错误分类和探针清单限长。带小数点的 `codex/utvocal-2.1` 属于另一工作树，核实时指向 `d5ed85ad`。本轮未推送。确认盘符时先看 `Get-Location`、`git remote -v` 和 `git status --short --branch`，不要把测试输出 `work/` 加入提交。
+- 默认启动进入主窗口内的首页。编排、歌声、乐器、混音、资源和交付都在同一会话。`--next-editor` 也走实际主窗口，`--classic` 保留兼容入口。参考[上手指南](docs/STUDIO-NEXT.md)和[NEXT 设计约定](docs/NEXT-DESIGN.md)。按项目约定做了 Avalonia 无头交互和布局测试，未自行截屏或验收桌面观感。
+- [UTVocal](docs/UTVOCAL-ENGINES.md) 按版本选择引擎。2.1 已验证，3.0 仅有接入接口。工程默认 UTV，修改音符唱法、声线或切换歌手等操作按需使用桌面历史版本 14，旧客户端不识别这类历史。USTXP 仍可另存，不带跨会话撤销树。迁移 UTV 需带同级 `media` 目录。
+- [VST3 乐器](docs/VST-INSTRUMENTS.md) 使用独立进程试听、可编辑 MIDI 及音色快照、合奏试听和冻结音频。工程播放与导出读取冻结文件，未让音频回调等待外部进程。新版启动先用缓存，主窗口显示后再异步检查目录。大文件参与隔离探测，偏好设置按文件列出未识别的 VST3 和原因。缓存中的旧失败项要手动重新扫描才有具体原因。隔离探针最多返回 64 KiB 元数据。检查原生库时同时确认 Worldline、vst_bridge 和 vst_probe，不能只替换主 DLL。
+- [构建](docs/BUILDING.md)使用 SDK 9.0.321 和 .NET 8，测试版位于 `work/UTvTU-Studio/OpenUtau.exe`，版本 `UTvTU-26.12.28-010314`，Release 构建 0 错误、1784 个警告。开发环境只在测试版目录的 `utvocal.home` 记录本机绝对路径，移动盘符后可在「偏好设置 → 合成引擎」重选可信环境。未提交私有模型、声线或本机配置。
+- Windows 全量回归 1801 通过、0 失败、1 跳过。ENUNU 联机用例需 ENUNUServer 监听 15556 并设置 `ENUNU_TEST_VOICE`。另用本次 Release 的程序文件和独立测试宿主验证 22 项。执行真实合成、导出及乐器用例需按[验证记录](docs/STUDIO-VALIDATION.md)准备 UTVocal 2.1、Vital 和 `UTVTU_HIFI_MODEL`。测试日志在 `work/utv-next-check-9321/studio-complete.trx` 和 `work/utv-next-check-9321/release-probe04.trx`。未做硬件听感或第三方插件原生界面验收。
+- 音频测试须按作用域装配和恢复线程调度器。暂存工程的音频在后台解码，改名或删除前应确认所有读者都已完成。关闭已编辑工程时要处理保存提示并确认事件解绑。避免并发跑两份完整音频测试，占用相同的临时声库和夹具目录。
+
+## 更早的交接记录
+
+以下内容描述对应日期的历史状态。分支、默认入口、格式和验收数字以上方记录为准。
 
 ## 2026-12-12 第二代前端审计
 
