@@ -1,0 +1,21 @@
+<controls:WorkspaceToolView xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:OpenUtau.App.Controls" x:Class="OpenUtau.App.Views.MidiDestinationDialog"
+    Title="{DynamicResource studio.midi.choose}" Width="500" Height="390" Classes="refinedTool">
+  <Grid RowDefinitions="*,Auto" Margin="20,12,20,16" RowSpacing="16">
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="{DynamicResource Next.Gap}">
+        <TextBlock Name="FileName" Classes="nextHeading" TextTrimming="CharacterEllipsis" Margin="0,0,0,8"/>
+        <Button Name="AsInstrument" Classes="nextAction primary" Click="ChooseInstrument" HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Left" Content="{DynamicResource studio.midi.instrument}"/>
+        <TextBlock Classes="nextHint" Text="{DynamicResource studio.midi.instrumentHint}" TextWrapping="Wrap" Margin="6,0,6,8"/>
+        <Button Name="AsVoice" Classes="nextAction" Click="ChooseVoice" HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Left" Content="{DynamicResource studio.midi.voice}"/>
+        <TextBlock Classes="nextHint" Name="VoiceHint" Text="{DynamicResource studio.midi.voiceHint}" TextWrapping="Wrap" Margin="6,0,6,8"/>
+        <Button Name="AsProject" Classes="nextAction" Click="ChooseProject" HorizontalAlignment="Stretch"
+                HorizontalContentAlignment="Left" Content="{DynamicResource studio.midi.project}"/>
+        <TextBlock Name="ProjectHint" Classes="nextHint" Text="{DynamicResource studio.midi.projectHint}" TextWrapping="Wrap" Margin="6,0"/>
+      </StackPanel>
+    </ScrollViewer>
+    <Button Grid.Row="1" Name="CancelButton" Classes="dialogAction" Click="Cancel" Content="{DynamicResource button.cancel}" HorizontalAlignment="Right"/>
+  </Grid>
+</controls:WorkspaceToolView>

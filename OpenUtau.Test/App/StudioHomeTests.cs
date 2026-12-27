@@ -257,6 +257,82 @@ public sealed class StudioHomeTests : IDisposable {
         }
     }
 
+    string MidiFile(UProject project) {
+        var path = Path.Combine(folder.FullName, "source.MID");
+        new UInstrumentClip {
+            Notes = [
+                new UInstrumentNote { Tick = 60, Length = 180, Key = 72, Channel = 5, Velocity = 82 },
+                new UInstrumentNote { Tick = 60, Length = 120, Key = 32, Channel = 10, Velocity = 98 },
+            ],
+        }.ExportMidi(path, project, 0);
+        return path;
+    }
+
+    [AvaloniaFact]
+    public async Task DropMidiKeepsIndependentInstrumentNotesOffTheTimelineUntilConfirmed() {
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false);
+        window.Show();
+        try {
+            var project = Doc.Project;
+            var path = MidiFile(project);
+            Assert.True(MainWindow.IsSingleMidi([path]));
+            Assert.False(MainWindow.IsSingleMidi([path, path]));
+            var open = window.OpenDroppedFiles([path], false);
+            Dispatcher.UIThread.RunJobs();
+            var chooser = Assert.Single(window.GetVisualDescendants().OfType<MidiDestinationDialog>());
+            Assert.True(chooser.FindControl<Button>("AsVoice")!.IsVisible);
+            Assert.True(chooser.FindControl<Button>("AsProject")!.IsVisible);
+            Click(chooser.FindControl<Button>("AsInstrument")!);
+            for (int i = 0; i < 200 && !window.GetVisualDescendants().OfType<InstrumentDialog>().Any(); i++) {
+                await Task.Delay(15);
+            }
+            var editor = Assert.Single(window.GetVisualDescendants().OfType<InstrumentDialog>());
+            var notes = editor.FindControl<DataGrid>("Notes")!.ItemsSource.Cast<UInstrumentNote>().OrderBy(n => n.Key).ToArray();
+            Assert.Equal(2, notes.Length);
+            Assert.Equal((60, 120, 32, 10, 98), (notes[0].Tick, notes[0].Length, notes[0].Key, notes[0].Channel, notes[0].Velocity));
+            Assert.Equal((60, 180, 72, 5, 82), (notes[1].Tick, notes[1].Length, notes[1].Key, notes[1].Channel, notes[1].Velocity));
+            Click(editor.FindControl<Button>("CancelButton")!);
+            await open.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Same(project, Doc.Project);
+            Assert.Empty(project.parts);
+            Assert.Single(project.tracks);
+            Assert.True(Doc.ChangesSaved);
+            Assert.False(Doc.GetUndoState(out _));
+        } finally {
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task MidiOpenAndImportMakeReplacementExplicitAndCanCancelOnHome() {
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false);
+        window.Show();
+        try {
+            var project = Doc.Project;
+            var path = MidiFile(project);
+            var import = window.OpenMidiAsync(path, MidiEntry.Import);
+            Dispatcher.UIThread.RunJobs();
+            var first = Assert.Single(window.GetVisualDescendants().OfType<MidiDestinationDialog>());
+            Assert.True(first.FindControl<Button>("AsVoice")!.IsVisible);
+            Assert.False(first.FindControl<Button>("AsProject")!.IsVisible);
+            Click(first.FindControl<Button>("CancelButton")!);
+            await import.WaitAsync(TimeSpan.FromSeconds(5));
+            var open = window.OpenStartupFile(path);
+            Dispatcher.UIThread.RunJobs();
+            var second = Assert.Single(window.GetVisualDescendants().OfType<MidiDestinationDialog>());
+            Assert.False(second.FindControl<Button>("AsVoice")!.IsVisible);
+            Assert.True(second.FindControl<Button>("AsProject")!.IsVisible);
+            Click(second.FindControl<Button>("CancelButton")!);
+            await open.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.NotNull(window.Home);
+            Assert.Same(project, Doc.Project);
+            Assert.Empty(project.parts);
+            Assert.False(Doc.GetUndoState(out _));
+        } finally {
+            window.Close();
+        }
+    }
+
     [AvaloniaFact]
     public async Task CancellingTrackInstrumentCreationLeavesNoHiddenClipOrHistory() {
         var window = new MainWindow(skipWelcome: true, checkForUpdates: false);

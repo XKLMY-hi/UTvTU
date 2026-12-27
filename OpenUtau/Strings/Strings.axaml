@@ -1954,4 +1954,11 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="studio.track.midiHere">Add MIDI to this track…</system:String>
   <system:String x:Key="utvocal.phrase21">Sings the written lyrics. Phoneme groups set timing. Separate phrases with rests every {0} seconds or less. A standalone + group cannot be sung.</system:String>
   <system:String x:Key="studio.bankremoved">This voice is no longer available. Select another voice or reinstall the bank.</system:String>
+  <system:String x:Key="studio.midi.choose">How do you want to use this MIDI file?</system:String>
+  <system:String x:Key="studio.midi.instrument">Play with a VST3 instrument</system:String>
+  <system:String x:Key="studio.midi.instrumentHint">Combine the notes into one clip at the playhead using the project tempo. Keeps chords, velocity and channels. Controller and program changes are omitted.</system:String>
+  <system:String x:Key="studio.midi.voice">Add vocal tracks</system:String>
+  <system:String x:Key="studio.midi.voiceHint">Bring the vocal notes and lyrics into this arrangement.</system:String>
+  <system:String x:Key="studio.midi.project">Open as a vocal project</system:String>
+  <system:String x:Key="studio.midi.projectHint">Start a separate vocal arrangement using the MIDI tempo and time signatures.</system:String>
 </ResourceDictionary>

@@ -428,8 +428,9 @@ namespace OpenUtau.App.Views {
             string[]? files = null;
             try {
                 files = await PickProjects();
-                if (files is not { Length: > 0 } || !await CanReplaceSession()) return;
-                viewModel.OpenProject(files);
+                if (files is not { Length: > 0 }) return;
+                if (IsSingleMidi(files)) await OpenMidiAsync(files[0], MidiEntry.Open);
+                else if (await CanReplaceSession()) viewModel.OpenProject(files);
             } catch (Exception e) {
                 Log.Error(e, "Failed to open project");
                 _ = await MessageBox.ShowError(this, new MessageCustomizableException("Failed to open project", $"<translate:errors.failed.openfile>:\n{string.Join("\n", files ?? [])}", e));
@@ -517,7 +518,7 @@ namespace OpenUtau.App.Views {
         }
 
         private async Task<UWavePart?> EditInstrumentAsync(UWavePart? existing, string? uid = null,
-                UTrack? destination = null, int? start = null) {
+                UTrack? destination = null, int? start = null, IReadOnlyList<UInstrumentNote>? notes = null) {
             var project = DocManager.Inst.Project;
             if (shellDisposed || ToolDialogHost.HasDialogs || renderTool?.IsRendering == true ||
                 (destination != null && !project.tracks.Contains(destination)) ||
@@ -527,7 +528,7 @@ namespace OpenUtau.App.Views {
             ++pianoRollOpenGeneration;
             try {
                 var dialog = new InstrumentDialog(project, existing, uid, Math.Max(0, start ?? DocManager.Inst.playPosTick),
-                    reuseInitialTrack: Home is { HasSession: false }, destinationTrack: destination);
+                    reuseInitialTrack: Home is { HasSession: false }, destinationTrack: destination, initialNotes: notes);
                 await dialog.ShowDialog(this);
                 if (shellDisposed || project != DocManager.Inst.Project) return null;
                 if (dialog.CommittedPart is { } result && project.parts.Contains(result)) {
@@ -642,6 +643,7 @@ namespace OpenUtau.App.Views {
         }
 
         async Task ImportProjectTracks(string[] files) {
+            var project = DocManager.Inst.Project;
             var loadedProjects = Formats.ReadProjects(files);
             if (loadedProjects == null || loadedProjects.Length == 0) {
                 return;
@@ -659,9 +661,10 @@ namespace OpenUtau.App.Views {
                     ThemeManager.GetString("dialogs.importtracks.importtempo") + "\n" + tempoString,
                     ThemeManager.GetString("dialogs.importtracks.caption"),
                     MessageBox.MessageBoxButtons.YesNo);
+                if (result != MessageBox.MessageBoxResult.Yes && result != MessageBox.MessageBoxResult.No) return;
                 importTempo = result == MessageBox.MessageBoxResult.Yes;
             }
-            viewModel.ImportTracks(loadedProjects, importTempo);
+            if (!shellDisposed && project == DocManager.Inst.Project) viewModel.ImportTracks(loadedProjects, importTempo);
         }
 
         async void OnMenuImportTracks(object sender, RoutedEventArgs args) {
@@ -681,6 +684,10 @@ namespace OpenUtau.App.Views {
                 return;
             }
             try {
+                if (IsSingleMidi(files)) {
+                    await OpenMidiAsync(files[0], MidiEntry.Import);
+                    return;
+                }
                 await ImportProjectTracks(files);
             } catch (Exception e) {
                 Log.Error(e, $"Failed to import files");
@@ -1892,6 +1899,11 @@ namespace OpenUtau.App.Views {
                 var projectFiles = supportedFiles.Where(file => ProjectExts.Contains(Path.GetExtension(file).ToLowerInvariant())).ToArray();
                 if (projectFiles.Length > 0) {
                     try {
+                        if (supportedFiles.Length == 1 && IsSingleMidi(projectFiles)) {
+                            var mode = fromWelcome && Home is not { HasSession: true } ? MidiEntry.Open : MidiEntry.Drop;
+                            await OpenMidiAsync(projectFiles[0], mode);
+                            return;
+                        }
                         bool open = fromWelcome;
                         if (!open) {
                             var choice = await MessageBox.Show(this, ThemeManager.GetString("dialogs.drop.projects"),

@@ -179,6 +179,10 @@ public partial class MainWindow {
         }
         if (files.FirstOrDefault(f => !File.Exists(f)) is { } missing)
             throw new FileNotFoundException(ThemeManager.GetString("next.missing"), missing);
+        if (!template && IsSingleMidi(files)) {
+            await OpenMidiAsync(files[0], MidiEntry.Open);
+            return;
+        }
         if (!await CanReplaceSession()) return;
         if (template) viewModel.OpenTemplate(files[0]);
         else viewModel.OpenProject(files);
@@ -186,6 +190,11 @@ public partial class MainWindow {
 
     internal async Task OpenStartupFile(string path) {
         try {
+            if (IsSingleMidi([path])) {
+                ShowStudioHome(initial: true);
+                await OpenMidiAsync(path, MidiEntry.Open);
+                return;
+            }
             if (UTVBankInstaller.IsPackage(path)) {
                 ShowStudioHome(initial: true);
                 if (await MessageBox.Show(this, string.Format(ThemeManager.GetString("studio.install.voice"), Path.GetFileName(path)),

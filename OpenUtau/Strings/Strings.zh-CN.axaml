@@ -2082,4 +2082,11 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="studio.track.midiHere">在本轨新建乐器片段…</system:String>
   <system:String x:Key="utvocal.phrase21">按歌词演唱，音素组控制时序。每句最长 {0} 秒，可用休止符分句。单独成组的 + 延音暂不支持。</system:String>
   <system:String x:Key="studio.bankremoved">此歌手已不可用，请重新选择或安装声库。</system:String>
+  <system:String x:Key="studio.midi.choose">如何使用这份 MIDI？</system:String>
+  <system:String x:Key="studio.midi.instrument">用 VST3 乐器演奏</system:String>
+  <system:String x:Key="studio.midi.instrumentHint">按工程速度在播放头处合成一个乐器片段。保留和弦、力度和通道，忽略控制器和音色切换。</system:String>
+  <system:String x:Key="studio.midi.voice">追加歌声轨</system:String>
+  <system:String x:Key="studio.midi.voiceHint">将音符与歌词导入当前编排，保留已有轨道。</system:String>
+  <system:String x:Key="studio.midi.project">作为歌声工程打开</system:String>
+  <system:String x:Key="studio.midi.projectHint">按 MIDI 速度和拍号打开独立的歌声编排。</system:String>
 </ResourceDictionary>

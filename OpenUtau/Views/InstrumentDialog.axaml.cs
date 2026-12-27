@@ -46,12 +46,14 @@ public partial class InstrumentDialog : WorkspaceToolView {
     public InstrumentDialog() : this(DocManager.Inst.Project, null) { }
 
     public InstrumentDialog(UProject project, UWavePart? selected, string? initialPluginUid = null,
-            int? startTick = null, bool reuseInitialTrack = false, UTrack? destinationTrack = null)
+            int? startTick = null, bool reuseInitialTrack = false, UTrack? destinationTrack = null,
+            IReadOnlyList<UInstrumentNote>? initialNotes = null)
         : this(project, selected, initialPluginUid, startTick, VstPluginRegistry.Inst.Instruments,
-            reuseInitialTrack, destinationTrack) { }
+            reuseInitialTrack, destinationTrack, initialNotes) { }
 
     internal InstrumentDialog(UProject project, UWavePart? selected, string? initialPluginUid, int? startTick,
-            IReadOnlyList<VstPluginEntry> instruments, bool reuseInitialTrack = false, UTrack? destinationTrack = null) {
+            IReadOnlyList<VstPluginEntry> instruments, bool reuseInitialTrack = false, UTrack? destinationTrack = null,
+            IReadOnlyList<UInstrumentNote>? initialNotes = null) {
         InitializeComponent();
         this.project = project;
         previous = selected;
@@ -61,7 +63,11 @@ public partial class InstrumentDialog : WorkspaceToolView {
             initialRevision = DocManager.Inst.Revision;
         }
         origin = selected == null ? Math.Max(0, startTick ?? 0) : selected.position - selected.skip;
-        draft = new InstrumentDraft(previous?.instrument);
+        // Opening MIDI starts from an unmodified source. Dismissing it should not create a clip or an undo step.
+        var baseline = previous?.instrument;
+        if (baseline == null && initialNotes != null)
+            baseline = new UInstrumentClip { Notes = initialNotes.ToList() };
+        draft = new InstrumentDraft(baseline);
         originalSound = previous?.instrument ?? (destination == null ? null :
             InstrumentTrack.Template(project, destination, origin, initialPluginUid)?.instrument);
         if (originalSound is { } old) {
