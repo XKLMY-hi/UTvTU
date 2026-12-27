@@ -334,6 +334,37 @@ public sealed class StudioHomeTests : IDisposable {
     }
 
     [AvaloniaFact]
+    public async Task PlusMenuCanWriteMelodyWithoutAssigningASinger() {
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 1200, Height = 740 };
+        window.Show();
+        try {
+            var project = Doc.Project;
+            var add = window.FindControl<Button>("AddTrackButton")!;
+            var menu = Assert.IsType<MenuFlyout>(add.Flyout);
+            var voice = Assert.IsType<MenuItem>(menu.Items[0]);
+            voice.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Dispatcher.UIThread.RunJobs();
+            var flyout = Assert.IsType<Flyout>(typeof(MainWindow).GetField("addVoicePicker", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(window));
+            var picker = Assert.IsType<SingerPicker>(flyout.Content);
+            Assert.Empty(project.parts);
+            var melody = picker.FindControl<Button>("WriteMelody")!;
+            Assert.True(melody.IsVisible);
+            Click(melody);
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            Assert.False(flyout.IsOpen);
+            var part = Assert.IsType<UVoicePart>(Assert.Single(project.parts));
+            Assert.Null(project.tracks[part.trackNo].Singer);
+            Assert.True(window.ViewModel.ViewSwitcher.ShowPianoRoll);
+            Doc.Undo();
+            Assert.Empty(project.parts);
+            Assert.Single(project.tracks);
+        } finally {
+            Doc.ExecuteCmd(new LoadProjectNotification(new UProject { Saved = true }));
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public async Task CancellingTrackInstrumentCreationLeavesNoHiddenClipOrHistory() {
         var window = new MainWindow(skipWelcome: true, checkForUpdates: false);
         window.Show();

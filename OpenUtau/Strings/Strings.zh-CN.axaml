@@ -2089,4 +2089,6 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="studio.midi.voiceHint">将音符与歌词导入当前编排，保留已有轨道。</system:String>
   <system:String x:Key="studio.midi.project">作为歌声工程打开</system:String>
   <system:String x:Key="studio.midi.projectHint">按 MIDI 速度和拍号打开独立的歌声编排。</system:String>
+  <system:String x:Key="studio.track.blank">空白轨道</system:String>
+  <system:String x:Key="studio.voice.gesture">双击写歌声，拖入编排可添加空轨。</system:String>
 </ResourceDictionary>

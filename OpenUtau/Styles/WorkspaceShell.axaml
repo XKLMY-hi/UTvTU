@@ -251,4 +251,10 @@
     <Setter Property="BorderBrush" Value="{DynamicResource md3.outline-variant}"/>
     <Setter Property="BorderThickness" Value="1"/>
   </Style>
+  <Style Selector="FlyoutPresenter.singerPickerHost">
+    <Setter Property="Padding" Value="0"/>
+    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="CornerRadius" Value="{DynamicResource Next.PanelRadius}"/>
+  </Style>
 </Styles>

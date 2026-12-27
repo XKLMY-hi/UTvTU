@@ -1961,4 +1961,6 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="studio.midi.voiceHint">Bring the vocal notes and lyrics into this arrangement.</system:String>
   <system:String x:Key="studio.midi.project">Open as a vocal project</system:String>
   <system:String x:Key="studio.midi.projectHint">Start a separate vocal arrangement using the MIDI tempo and time signatures.</system:String>
+  <system:String x:Key="studio.track.blank">Empty track</system:String>
+  <system:String x:Key="studio.voice.gesture">Double-click to start writing. Drag to add a track.</system:String>
 </ResourceDictionary>

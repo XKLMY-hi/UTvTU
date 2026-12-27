@@ -112,8 +112,34 @@ public class SingerPickerTests {
         } finally { window.Close(); }
     }
 
+    [AvaloniaTheory]
+    [InlineData(240, 192)]
+    [InlineData(348, 222)]
+    [InlineData(400, 480)]
+    public void ManyVoiceFormatsLeaveRoomForTheSelectionAndActions(int width, int height) {
+        var singers = Enum.GetValues<USingerType>().Select((type, index) => new Singer(index.ToString(), true, type)).ToArray();
+        using var vm = new SingerPickerViewModel(null, () => singers, new List<string>(), new List<string>(), () => { });
+        var picker = new SingerPicker { Width = width, Height = height, DataContext = vm };
+        var window = new WindowEx { Content = picker, Width = width, Height = height };
+        try {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            var search = picker.FindControl<TextBox>("SearchBox")!;
+            var type = picker.FindControl<Button>("TypeFilterBar")!;
+            var list = picker.FindControl<ListBox>("SingerList")!;
+            Assert.True(type.IsVisible && type.Bounds.Width > 40);
+            Assert.True(search.Bounds.Width >= 72);
+            Assert.True(search.Bounds.Right <= type.Bounds.Left);
+            Assert.True(list.Bounds.Height >= 48);
+            vm.SetTypeFilter(USingerType.UTVocal);
+            Assert.Equal("UTVocal", vm.FilterLabel);
+            Assert.True(Assert.Single(vm.Rows).IsUTV);
+        } finally { window.Close(); }
+    }
+
     [AvaloniaFact]
-    public void TypeFiltersAndClearSingerWorkInMd3Picker() {
+    public void TypeFiltersAndClearSingerWorkInNextPicker() {
         var classic = new Singer("c1", true, USingerType.Classic);
         var ds = new Singer("d1", true, USingerType.DiffSinger);
         using var singleTypeVm = new SingerPickerViewModel(null, () => new[] { classic }, new List<string>(), new List<string>(), () => { });

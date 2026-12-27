@@ -88,9 +88,7 @@
           <TextBlock Classes="nextTitle" Text="{DynamicResource studio.choose}"/>
           <TextBlock Classes="nextHint" TextWrapping="Wrap" Text="{DynamicResource studio.singerhint}"/>
         </StackPanel>
-        <Border Grid.Row="1" Background="{DynamicResource Next.StudioPanel}" CornerRadius="{DynamicResource Next.PanelRadius}" Padding="8">
-          <c:SingerPicker Name="Picker" HorizontalAlignment="Stretch"/>
-        </Border>
+        <c:SingerPicker Grid.Row="1" Name="Picker" HorizontalAlignment="Stretch"/>
         <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto">
           <Button Classes="nextAction quiet" Click="OnBack" Content="{DynamicResource button.cancel}"/>
           <Button Name="Unassigned" Grid.Column="2" Classes="nextAction" Click="OnUnassigned" Content="{DynamicResource studio.writeFirst}"/>

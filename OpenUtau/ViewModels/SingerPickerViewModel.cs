@@ -51,6 +51,8 @@ public sealed class SingerPickerViewModel : ViewModelBase, ICmdSubscriber, IDisp
     public bool HasCurrent => !string.IsNullOrEmpty(CurrentName);
     public bool CanClearSinger { get; }
     public bool HasTypeFilters => TypeFilters.Count > 1;
+    public string FilterLabel => TypeFilters.FirstOrDefault(option => option.IsSelected)?.Label
+        ?? ThemeManager.GetString("tracks.filtertype.all");
     public string CurrentName { get; }
 
     public SingerPickerViewModel(USinger? current) : this(current,
@@ -117,6 +119,7 @@ public sealed class SingerPickerViewModel : ViewModelBase, ICmdSubscriber, IDisp
         }
         TypeFilters = filters;
         this.RaisePropertyChanged(nameof(HasTypeFilters));
+        this.RaisePropertyChanged(nameof(FilterLabel));
 
         string? highlighted = Selected?.Singer.Id ?? currentId;
         Rows = foundSingers

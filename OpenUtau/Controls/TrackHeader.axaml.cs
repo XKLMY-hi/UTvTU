@@ -219,34 +219,10 @@ namespace OpenUtau.App.Controls {
                 var owner = FindWindow(this);
                 var anchor = ReferenceEquals(sender, SingerButton) ? SingerButton : OverflowButton;
                 OverflowButton.Flyout?.Hide();
-                var model = new SingerPickerViewModel(ViewModel.Singer);
-                var picker = new SingerPicker { DataContext = model,
-                    Width = Math.Max(240, Math.Min(400, (owner?.Bounds.Width ?? 440) - 32)),
-                    Height = Math.Max(160, Math.Min(480, (owner?.Bounds.Height ?? 560) - 64)),
-                };
-                var flyout = new Flyout { Content = picker, Placement = PlacementMode.BottomEdgeAlignedLeft };
-                flyout.FlyoutPresenterClasses.Add("singerPickerHost");
-                singerFlyout = flyout;
-                picker.Chosen += singer => {
-                    try { ViewModel?.SelectSingerCommand.Execute(singer).Subscribe(); }
-                    finally { flyout.Hide(); }
-                };
-                picker.ClearRequested += () => {
-                    try { ViewModel?.SelectSingerCommand.Execute(null!).Subscribe(); }
-                    finally { flyout.Hide(); }
-                };
-                picker.CloseRequested += flyout.Hide;
-                picker.ManageRequested += () => {
-                    flyout.Hide();
-                    if (owner is Views.MainWindow main) _ = main.OpenSingersWindowAsync();
-                };
-                flyout.Opened += (_, _) => { model.Open(); picker.FocusSearch(); };
-                flyout.Closed += (_, _) => {
-                    model.Dispose();
-                    if (ReferenceEquals(singerFlyout, flyout)) singerFlyout = null;
-                    if (this.IsAttachedToVisualTree()) anchor.Focus();
-                };
-                flyout.ShowAt(anchor);
+                singerFlyout = SingerPicker.ShowAt(anchor, owner, ViewModel.Singer, false,
+                    singer => ViewModel?.SelectSingerCommand.Execute(singer!).Subscribe(),
+                    () => { if (owner is Views.MainWindow main) _ = main.OpenSingersWindowAsync(); },
+                    closed => { if (ReferenceEquals(singerFlyout, closed)) singerFlyout = null; });
             } catch (Exception e) {
                 DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(e));
             }

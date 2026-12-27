@@ -302,12 +302,14 @@
                         <TextBlock Text="{DynamicResource tracks.panel.title}" FontSize="{DynamicResource Md3TypeLabelSmall}" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource md3.on-surface-variant}"/>
                         <TextBlock Text="{Binding TracksViewModel.Tracks.Count}" FontSize="10" FontFamily="{DynamicResource PlusFontFamilyMono}" Foreground="{DynamicResource md3.primary}" VerticalAlignment="Center"/>
                       </StackPanel>
-                      <Button Grid.Column="1" Classes="panelToggle" Width="24" Height="24" MinHeight="24" AutomationProperties.Name="{DynamicResource command.track.add}" ToolTip.Tip="{DynamicResource command.track.add}">
+                      <Button Name="AddTrackButton" Grid.Column="1" Classes="panelToggle" Width="24" Height="24" MinHeight="24" AutomationProperties.Name="{DynamicResource command.track.add}" ToolTip.Tip="{DynamicResource command.track.add}">
                         <Button.Flyout>
                           <MenuFlyout Placement="BottomEdgeAlignedLeft">
-                            <MenuItem Header="{DynamicResource studio.track.vocal}" Click="OnAddTrack"/>
+                            <MenuItem Header="{DynamicResource studio.track.vocal}" Click="OnWriteVocalTrack"/>
                             <MenuItem Header="{DynamicResource studio.track.instrument}" Click="AddInstrument"/>
                             <MenuItem Header="{DynamicResource studio.track.audio}" Click="OnMenuImportAudio"/>
+                            <Separator/>
+                            <MenuItem Header="{DynamicResource studio.track.blank}" Click="OnAddTrack"/>
                           </MenuFlyout>
                         </Button.Flyout>
                         <c:DawIcon Data="{StaticResource icon-plus}" Width="12" Height="12" Fill="{Binding $parent[Button].Foreground}"/>
@@ -442,7 +444,7 @@
                             </ListBox.Styles>
                             <ListBox.ItemTemplate>
                               <DataTemplate x:DataType="vm:SingerItem">
-                                <Border Classes="sideItem singer" RightTapped="ConvertSinger" DoubleTapped="OnSingerDoubleTap" PointerPressed="OnSidebarPointerPressed" PointerMoved="OnSidebarPointerMoved">
+                                <Border Classes="sideItem singer" ToolTip.Tip="{DynamicResource studio.voice.gesture}" RightTapped="ConvertSinger" DoubleTapped="OnSingerDoubleTap" PointerPressed="OnSidebarPointerPressed" PointerMoved="OnSidebarPointerMoved">
                                   <Grid ColumnDefinitions="34,*" ColumnSpacing="8">
                                     <Border Width="28" Height="30" CornerRadius="6" ClipToBounds="True"
                                             Background="{DynamicResource Next.StudioTab}" VerticalAlignment="Center">

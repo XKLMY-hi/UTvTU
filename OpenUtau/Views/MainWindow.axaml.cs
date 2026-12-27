@@ -1304,6 +1304,25 @@ namespace OpenUtau.App.Views {
         // ── 素材库（右侧 296：音源 / 音频 / MIDI / 效果器） ──────────────────
 
         /// <summary>表头「＋」：新增轨道。</summary>
+        Flyout? addVoicePicker;
+
+        private void OnWriteVocalTrack(object? sender, RoutedEventArgs e) {
+            var project = DocManager.Inst.Project;
+            // A menu item closes its own flyout first. Anchor the picker to the persistent toolbar.
+            Dispatcher.UIThread.Post(() => {
+                if (shellDisposed || project != DocManager.Inst.Project || IsWelcomeVisible ||
+                        !AddTrackButton.IsEffectivelyVisible || ToolDialogHost.HasDialogs) return;
+                addVoicePicker?.Hide();
+                addVoicePicker = SingerPicker.ShowAt(AddTrackButton, this, null, true,
+                    singer => {
+                        if (project == DocManager.Inst.Project && !shellDisposed && !IsWelcomeVisible)
+                            _ = WriteFromResourceAsync(singer);
+                    },
+                    () => ShowResourceCenter(false),
+                    closed => { if (ReferenceEquals(addVoicePicker, closed)) addVoicePicker = null; });
+            });
+        }
+
         private void OnAddTrack(object? sender, RoutedEventArgs e) {
             viewModel.TracksViewModel.AddTrack();
         }
@@ -1315,15 +1334,16 @@ namespace OpenUtau.App.Views {
             }
         }
 
-        /// <summary>双击歌手卡片 → 新建轨道添加歌手。</summary>
+        /// <summary>双击直接开始写歌声，拖动仍只添加轨道。</summary>
         private void ConvertSinger(object? sender, TappedEventArgs e) {
             if (sender is Control {DataContext:SingerItem item} view)
-                OpenUtau.App.Controls.UTVConvertDialog.Menu(view,item.Singer,e,singer => viewModel.AddSingerTrack(singer),true);
+                OpenUtau.App.Controls.UTVConvertDialog.Menu(view, item.Singer, e, singer => _ = WriteFromResourceAsync(singer), true);
         }
 
-        private void OnSingerDoubleTap(object? sender, TappedEventArgs e) {
+        private async void OnSingerDoubleTap(object? sender, TappedEventArgs e) {
             if (sender is Border { DataContext: SingerItem item }) {
-                viewModel.AddSingerTrack(item.Singer);
+                e.Handled = true;
+                await WriteFromResourceAsync(item.Singer);
             }
         }
 
@@ -2981,6 +3001,7 @@ namespace OpenUtau.App.Views {
         }
 
         void OnShellClosed(object? sender, EventArgs e) {
+            addVoicePicker?.Hide();
             if (shellDisposed) return;
             shellDisposed = true;
             Home?.Dispose();

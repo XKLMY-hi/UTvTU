@@ -3,73 +3,82 @@
              x:Class="OpenUtau.App.Controls.SingerPicker" x:DataType="vm:SingerPickerViewModel"
              MinWidth="240" MaxWidth="400" ClipToBounds="True">
   <UserControl.Styles>
-    <Style Selector="Button.typeFilterChip">
-      <Setter Property="Height" Value="26"/>
-      <Setter Property="MinHeight" Value="26"/>
-      <Setter Property="Padding" Value="10,0"/>
-      <Setter Property="Margin" Value="0,0,4,4"/>
-      <Setter Property="CornerRadius" Value="13"/>
-      <Setter Property="FontSize" Value="11"/>
-      <Setter Property="Background" Value="{DynamicResource md3.surface-container-highest}"/>
-      <Setter Property="Foreground" Value="{DynamicResource md3.on-surface-variant}"/>
+    <Style Selector="ListBoxItem">
+      <Setter Property="Padding" Value="6,2"/>
+      <Setter Property="Margin" Value="0,1"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="CornerRadius" Value="{DynamicResource Next.ControlRadius}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
     </Style>
-    <Style Selector="Button.typeFilterChip.selected">
-      <Setter Property="Background" Value="{DynamicResource md3.secondary-container}"/>
-      <Setter Property="Foreground" Value="{DynamicResource md3.on-secondary-container}"/>
+    <Style Selector="TextBlock.voiceName">
+      <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
+    <Style Selector="TextBlock.voiceInfo">
+      <Setter Property="Foreground" Value="{DynamicResource Next.StudioMuted}"/>
+      <Setter Property="FontSize" Value="{DynamicResource Next.CaptionSize}"/>
+    </Style>
+    <Style Selector="ListBoxItem:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Next.StudioTool}"/>
+    </Style>
+    <Style Selector="ListBoxItem:selected">
+      <Setter Property="Background" Value="{DynamicResource Next.Selection}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.OnSelection}"/>
+    </Style>
+    <Style Selector="ListBoxItem:selected TextBlock.voiceName, ListBoxItem:selected TextBlock.voiceInfo">
+      <Setter Property="Foreground" Value="{DynamicResource Next.OnSelection}"/>
+    </Style>
+    <Style Selector="ListBoxItem:selected Button.favorite">
+      <Setter Property="Foreground" Value="{DynamicResource Next.OnSelection}"/>
+    </Style>
   </UserControl.Styles>
-  <Border Background="{DynamicResource md3.surface-container-high}" CornerRadius="20" Padding="12">
-    <Grid RowDefinitions="Auto,Auto,Auto,*,Auto" RowSpacing="8">
-      <StackPanel Spacing="4">
-        <TextBlock Text="{DynamicResource tracks.selectsinger}" FontWeight="SemiBold" FontSize="16"/>
-        <TextBlock Text="{Binding CurrentName}" IsVisible="{Binding HasCurrent}" TextTrimming="CharacterEllipsis" FontSize="12"/>
-      </StackPanel>
-      <TextBox Name="SearchBox" Grid.Row="1" Text="{Binding Search, Mode=TwoWay}" PlaceholderText="{DynamicResource singerpicker.search}"/>
-      <ItemsControl Name="TypeFilterBar" Grid.Row="2" ItemsSource="{Binding TypeFilters}" IsVisible="{Binding HasTypeFilters}">
-        <ItemsControl.ItemsPanel>
-          <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
-        </ItemsControl.ItemsPanel>
-        <ItemsControl.ItemTemplate>
-          <DataTemplate x:DataType="vm:SingerTypeFilterOption">
-            <Button Classes="typeFilterChip" Classes.selected="{Binding IsSelected}"
-                    Theme="{StaticResource DawTextButtonTheme}"
-                    Content="{Binding Label}" ToolTip.Tip="{Binding ToolTip}"
-                    Click="TypeFilterClicked"/>
-          </DataTemplate>
-        </ItemsControl.ItemTemplate>
-      </ItemsControl>
-      <Grid Grid.Row="3" MinHeight="64">
+  <Border Background="{DynamicResource Next.StudioPanel}" CornerRadius="{DynamicResource Next.PanelRadius}" Padding="10">
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
+      <TextBlock Classes="nextHeading" Text="{Binding CurrentName}" IsVisible="{Binding HasCurrent}"
+                 Margin="4,0,4,8" TextTrimming="CharacterEllipsis"/>
+      <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="4" Margin="0,0,0,6">
+        <TextBox Name="SearchBox" Text="{Binding Search, Mode=TwoWay}" PlaceholderText="{DynamicResource singerpicker.search}"
+                 MinWidth="0" MinHeight="{DynamicResource Next.ControlHeight}" Background="{DynamicResource Next.StudioKey}"
+                 Foreground="{DynamicResource Next.StudioText}" CornerRadius="{DynamicResource Next.ControlRadius}"/>
+        <Button Grid.Column="1" Name="TypeFilterBar" Classes="nextAction" IsVisible="{Binding HasTypeFilters}"
+                Click="ShowTypes" Padding="8,0" ToolTip.Tip="{Binding FilterLabel}">
+          <StackPanel Orientation="Horizontal" Spacing="5">
+            <TextBlock FontSize="{DynamicResource Next.CaptionSize}" VerticalAlignment="Center"
+                       MaxWidth="94" TextTrimming="CharacterEllipsis" Text="{Binding FilterLabel}" Foreground="{Binding $parent[Button].Foreground}"/>
+            <c:DawIcon Width="11" Height="11" VerticalAlignment="Center" Data="{StaticResource icon-chevron-down}" Fill="{Binding $parent[Button].Foreground}"/>
+          </StackPanel>
+        </Button>
+      </Grid>
+      <Grid Grid.Row="2">
         <ListBox Name="SingerList" ItemsSource="{Binding Rows}" SelectedItem="{Binding Selected, Mode=TwoWay}"
                  Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutoScrollToSelectedItem="True">
           <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:SingerPickerRow">
-              <Grid ColumnDefinitions="40,*,20,36" ColumnSpacing="8" Height="52" Tapped="RowTapped" RightTapped="ConvertSinger" Background="Transparent">
-                <Border Width="40" Height="40" CornerRadius="12" ClipToBounds="True" Background="{DynamicResource md3.surface-container-highest}">
+              <Grid ColumnDefinitions="36,*,12,30" ColumnSpacing="5" Height="46" Tapped="RowTapped" RightTapped="ConvertSinger" Background="Transparent">
+                <Border Width="36" Height="36" CornerRadius="{DynamicResource Next.ControlRadius}" ClipToBounds="True" Background="{DynamicResource Next.StudioTool}">
                   <c:SingerAvatar Singer="{Binding Singer}" Revision="{Binding AvatarRevision}"/>
                 </Border>
-                <Border IsVisible="{Binding IsUTV}" IsHitTestVisible="False" Background="{DynamicResource md3.primary}" HorizontalAlignment="Right" VerticalAlignment="Top" CornerRadius="4" Padding="3,1" Margin="0,0,-4,0">
-                    <TextBlock Text="UTV" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource md3.on-primary}"/>
-                  </Border>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
-                  <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
-                  <TextBlock Text="{Binding Detail}" FontSize="11" Foreground="{DynamicResource md3.on-surface-variant}" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Classes="voiceName" Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Classes="voiceInfo" Text="{Binding Detail}" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
-                <TextBlock Grid.Column="2" Text="✓" IsVisible="{Binding IsCurrent}" VerticalAlignment="Center"/>
-                <Button Grid.Column="3" Width="36" Height="36" Padding="0" Theme="{StaticResource DawTextButtonTheme}"
+                <TextBlock Classes="voiceName" Grid.Column="2" Text="✓" IsVisible="{Binding IsCurrent}" VerticalAlignment="Center"/>
+                <Button Grid.Column="3" Width="30" Height="30" Padding="0" Classes="nextAction quiet compact favorite"
                         Content="{Binding FavoriteGlyph}" Click="FavoriteClicked" ToolTip.Tip="{DynamicResource singerpicker.favorite}"
                         AutomationProperties.Name="{DynamicResource singerpicker.favorite}"/>
               </Grid>
             </DataTemplate>
           </ListBox.ItemTemplate>
         </ListBox>
-        <TextBlock IsVisible="{Binding IsEmpty}" Text="{Binding EmptyText}" TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        <TextBlock Classes="nextHint" IsVisible="{Binding IsEmpty}" Text="{Binding EmptyText}" TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center"/>
       </Grid>
-      <Grid Grid.Row="4" ColumnDefinitions="*,Auto" ColumnSpacing="6">
-        <Button Grid.Column="0" Theme="{StaticResource DawTextButtonTheme}" HorizontalAlignment="Stretch"
+      <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="4" Margin="0,6,0,0">
+        <Button Grid.Column="0" Classes="nextAction compact" Padding="6,0" HorizontalAlignment="Stretch"
                 Content="{DynamicResource singerpicker.manage}" Click="ManageClicked"/>
-        <Button Name="ClearSingerButton" Grid.Column="1" Theme="{StaticResource DawTextButtonTheme}"
+        <Button Name="WriteMelody" Grid.Column="1" Classes="nextAction compact" Padding="6,0" IsVisible="False"
+                Content="{DynamicResource studio.writeFirst}" Click="ClearClicked"/>
+        <Button Name="ClearSingerButton" Grid.Column="1" Classes="nextAction compact" Padding="6,0"
                 IsVisible="{Binding CanClearSinger}"
                 Content="{DynamicResource tracks.clearsinger}" ToolTip.Tip="{DynamicResource tracks.clearsinger}"
                 Click="ClearClicked"/>

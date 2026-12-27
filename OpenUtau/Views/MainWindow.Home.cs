@@ -121,8 +121,8 @@ public partial class MainWindow {
         e.Handled = true;
     }
 
-    internal async Task WriteFromResourceAsync(USinger singer) {
-        if (shellDisposed || !singer.Found || ToolDialogHost.IsBlocking || renderTool?.IsRendering == true) return;
+    internal async Task WriteFromResourceAsync(USinger? singer) {
+        if (shellDisposed || singer?.Found == false || ToolDialogHost.IsBlocking || renderTool?.IsRendering == true) return;
         try {
             HideToolWorkspace();
             if (WelcomeHost.IsVisible) HideWelcome();
