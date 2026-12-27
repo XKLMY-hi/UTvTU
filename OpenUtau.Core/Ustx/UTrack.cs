@@ -179,26 +179,36 @@ namespace OpenUtau.Core.Ustx {
 
         public void OnSingerRefreshed() {
             if (Singer != null && Singer.Loaded && !SingerManager.Inst.Singers.ContainsKey(Singer.Id)) {
-                Singer = USinger.CreateMissing(Singer is UTVocal.UTVSinger ? Singer.Id : Singer.Name);
+                Singer = USinger.CreateMissing(Singer.Id ?? Singer.Name);
+            } else if (Singer is { Found: false } && Singer.Name?.StartsWith("UTVocal/", StringComparison.Ordinal) == true &&
+                    SingerManager.Inst.Singers.TryGetValue(Singer.Name, out var bank) &&
+                    bank is UTVocal.UTVSinger { Found: true } && bank.Id == Singer.Name) {
+                // Reinstalling exactly the missing bank changes resource availability, not the document.
+                Singer = bank;
             }
             VoiceColorExp = null;
+        }
+
+        internal void ValidateRenderer(UProject project) {
+            RendererSettings ??= new URenderSettings();
+            var saved = (RendererSettings.renderer, RendererSettings.resampler, RendererSettings.wavtool);
+            RendererSettings.Validate(this);
+            if (project.PreserveMissingRendererSettings && Singer?.Found != true) {
+                // Resolve the runtime fallback while retaining the project settings for a missing bank.
+                (RendererSettings.renderer,RendererSettings.resampler,RendererSettings.wavtool) = saved;
+            } else if (project.PreserveMissingRendererSettings && RendererSettings.renderer == Renderers.CLASSIC) {
+                // A machine without the selected tool can play through the fallback. Do not
+                // replace its project ID with the fallback ID or invalidate prior undo steps.
+                if (!string.IsNullOrEmpty(saved.resampler)) RendererSettings.resampler = saved.resampler;
+                if (!string.IsNullOrEmpty(saved.wavtool)) RendererSettings.wavtool = saved.wavtool;
+            }
         }
 
         public void Validate(ValidateOptions options, UProject project) {
             if (Singer != null && Singer.Found) {
                 Singer.EnsureLoaded();
             }
-            if (RendererSettings == null) {
-                RendererSettings = new URenderSettings();
-            }
-            if (project.PreserveMissingRendererSettings && Singer?.Found != true) {
-                // Resolve the runtime fallback while retaining the project settings for a missing bank.
-                var saved = (RendererSettings.renderer,RendererSettings.resampler,RendererSettings.wavtool);
-                RendererSettings.Validate(this);
-                (RendererSettings.renderer,RendererSettings.resampler,RendererSettings.wavtool) = saved;
-            } else {
-                RendererSettings.Validate(this);
-            }
+            ValidateRenderer(project);
             if (project.expressions.TryGetValue(Format.Ustx.CLR, out var descriptor)) {
                 if (VoiceColorExp == null && Singer != null && Singer.Found && Singer.Loaded) {
                     // 声库没有子库色时不要建 CLR 表达式：options 空数组 + max = -1 会让
@@ -249,18 +259,28 @@ namespace OpenUtau.Core.Ustx {
             }
         }
 
+        // Keep the identity of a missing native plug-in without changing the existing
+        // default phonemization fallback. Only registered factories may create plug-ins.
+        sealed class MissingPhonemizer : DefaultPhonemizer {
+            public override string Id { get; }
+            internal MissingPhonemizer(string id) { Id = id; Name = id; Tag = "MISSING"; }
+        }
+
+        internal static Phonemizer ResolvePhonemizer(string id, bool keepMissing) {
+            try {
+                if (PhonemizerFactory.Get(id)?.Create() is { } registered) return registered;
+            } catch (Exception e) {
+                Log.Error(e, "Failed to load phonemizer {Phonemizer}", id);
+            }
+            if (id?.StartsWith("js:", StringComparison.Ordinal) == true) return new Js.MissingScriptPhonemizer(id);
+            if (keepMissing && !string.IsNullOrEmpty(id)) return new MissingPhonemizer(id);
+            return PhonemizerFactory.Get(typeof(DefaultPhonemizer)).Create();
+        }
+
         public void AfterLoad(UProject project) {
             if (Phonemizer == null || !string.IsNullOrEmpty(phonemizer)) {
-                try {
-                    var factory = PhonemizerFactory.Get(phonemizer);
-                    Phonemizer = factory?.Create() ?? (phonemizer?.StartsWith("js:") == true ? new Js.MissingScriptPhonemizer(phonemizer) : null);
-                    phonemizer = null;
-                } catch (Exception e) {
-                    Log.Error(e, $"Failed to load phonemizer {phonemizer}");
-                }
-            }
-            if (Phonemizer == null) {
-                Phonemizer = PhonemizerFactory.Get(typeof(DefaultPhonemizer)).Create();
+                Phonemizer = ResolvePhonemizer(phonemizer, project.PreserveMissingRendererSettings);
+                phonemizer = null;
             }
             if (Singer == null && !string.IsNullOrEmpty(singer)) {
                 Singer = SingerManager.Inst.GetSinger(singer);

@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using OpenUtau.Core.Ustx;
 
 namespace OpenUtau.Core.Format {
@@ -15,7 +16,8 @@ namespace OpenUtau.Core.Format {
         internal sealed record NoteBinding(Guid Id, Value Value, int Length, string? Image = null);
         internal sealed record PartBinding(Guid Id, int Track, int Tick, string Name, int Length, NoteBinding[] Notes);
         internal sealed record Change(Guid Id, Value Before, Value After, int? BeforeTicks = null, int? AfterTicks = null, float? BeforeVibrato = null, float? AfterVibrato = null);
-        internal sealed record Step(Guid Part, int BeforeLength, int AfterLength, Change[] Notes, WaveEdit? Wave = null, MixEdit[]? Mix = null, TrackMixProperty? Property = null, Membership? Membership = null, TrackEdit? Track = null, bool? Insert = null, VoiceMembership? Voice = null, ParameterEdit[]? Parameters = null, ImportEdit? Import = null, VoiceMove? Move = null);
+        internal sealed record Step(Guid Part, int BeforeLength, int AfterLength, Change[] Notes, WaveEdit? Wave = null, MixEdit[]? Mix = null, TrackMixProperty? Property = null, Membership? Membership = null, TrackEdit? Track = null, bool? Insert = null, VoiceMembership? Voice = null, ParameterEdit[]? Parameters = null, ImportEdit? Import = null, VoiceMove? Move = null,
+            [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TrackSourceEdit? Source = null);
         internal sealed record Gesture(string? Name, Step[] Steps);
         internal sealed record Document(int Version, PartBinding[] Parts, Gesture[] Groups, int Cursor, SavedVoice[]? Inactive = null, DetachedNote[]? Detached = null);
 
@@ -86,7 +88,7 @@ namespace OpenUtau.Core.Format {
                 ? gesture : throw new NotSupportedException("Unsupported history group. Save as USTXP.")).ToArray();
             var recorded = gestures.SelectMany(g => g.Steps).ToArray();
             int version = 1;
-            if (recorded.Any(step => step.Parameters?.Any(e => e.Target.Kind == ParameterKind.Vocal) == true)) version = 14;
+            if (recorded.Any(step => step.Source != null || step.Parameters?.Any(e => e.Target.Kind == ParameterKind.Vocal) == true)) version = 14;
             else if (recorded.Any(step => step.Parameters?.Any(e => e.Slot?.Changes != null) == true)) version = 13;
             else if (recorded.Any(step => step.Move != null || step.Notes.Any(n => n.BeforeVibrato.HasValue))) version = 12;
             else if (recorded.Any(step => step.Import != null)) version = 11;
@@ -205,12 +207,24 @@ namespace OpenUtau.Core.Format {
                 var duration = new Dictionary<Guid,int>(lengths);
                 var waveState = ids.waveIds.ToDictionary(k => k.Value,k => WaveValue.Of(k.Key));
                 var mixState = ids.trackIds.ToDictionary(k => k.Value,k => MixValue.Of(k.Key));
+                var sources = new Dictionary<Guid, TrackSourceState>();
                 var present = p.parts.OfType<UWavePart>().Where(ids.waveIds.ContainsKey).Select(w => ids.waveIds[w]).ToHashSet();
                 var order = p.tracks.Select(t => ids.trackIds[t]).ToList();
                 var activeVoices = doc.Parts.ToDictionary(v => v.Id,v => order[v.Track]);
                 foreach (var group in groups) {
                     if (group.Steps.Length == 0) throw new InvalidDataException("Empty history gesture.");
                     foreach (var s in forward ? group.Steps.AsEnumerable() : group.Steps.Reverse()) {
+                        if (s.Source is { } source) {
+                            if (doc.Version < 14 || !order.Contains(source.Id) || s.Part != Guid.Empty ||
+                                    s.BeforeLength != 0 || s.AfterLength != 0 || s.Notes.Length != 0 || s.Wave != null ||
+                                    s.Mix != null || s.Property != null || s.Membership != null || s.Track != null ||
+                                    s.Insert != null || s.Voice != null || s.Parameters != null || s.Import != null || s.Move != null)
+                                throw new InvalidDataException("Invalid UTV track source step.");
+                            var current = sources.TryGetValue(source.Id, out var prior) ? prior :
+                                TrackSourceState.Read(ids.trackIds.Single(pair => pair.Value == source.Id).Key);
+                            sources[source.Id] = source.Verify(current, forward);
+                            continue;
+                        }
                         if (s.Move is { } move) {
                             var from = forward ? move.Before : move.After;
                             var to = forward ? move.After : move.Before;
@@ -358,7 +372,10 @@ namespace OpenUtau.Core.Format {
             history.Groups = doc.Groups.Select(g => {
                 var group = new UCommandGroup(g.Name,true);
                 foreach (var step in g.Steps) {
-                    UCommand cmd = step.Import is { } import ? new ImportSettingsCommand(p,import) : RestoreParameters(p,step,byPart,byNote,ids.trackIds) ?? history.RestoreVoiceMembership(p,step) ?? history.RestoreArrangement(p,step) ?? new Replay(byPart[step.Part],step.Notes.Select(n => byNote[n.Id]),step);
+                    UCommand cmd = step.Import is { } import ? new ImportSettingsCommand(p,import) :
+                        step.Source is { } source ? source.Restore(p, ids.trackIds.Single(t => t.Value == source.Id).Key) :
+                        RestoreParameters(p,step,byPart,byNote,ids.trackIds) ?? history.RestoreVoiceMembership(p,step) ??
+                        history.RestoreArrangement(p,step) ?? new Replay(byPart[step.Part],step.Notes.Select(n => byNote[n.Id]),step);
                     group.Commands.Add(cmd);
                 }
                 history.completed.Add(group,g);

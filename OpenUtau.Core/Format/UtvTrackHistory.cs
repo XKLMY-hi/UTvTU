@@ -47,6 +47,20 @@ namespace OpenUtau.Core.Format {
             var track = cmd.track;
             bool add = cmd is AddTrackCommand;
             int index = track.TrackNo;
+            if (cmd is TrackChangeSingerCommand or TrackChangePhonemizerCommand or TrackChangeRenderSettingCommand) {
+                if ((uint)index >= project.tracks.Count || !ReferenceEquals(project.tracks[index], track)) return false;
+                var kind = cmd switch {
+                    TrackChangeSingerCommand => TrackSourceKind.Singer,
+                    TrackChangePhonemizerCommand => TrackSourceKind.Phonemizer,
+                    _ => TrackSourceKind.Renderer,
+                };
+                var before = TrackSourceState.Read(track);
+                cmd.Execute();
+                var source = new TrackSourceEdit(TrackId(track), kind, before, TrackSourceState.Read(track));
+                if (source.CanPersist())
+                    steps.Add(cmd, new Step(Guid.Empty, 0, 0, Array.Empty<Change>(), Source: source));
+                return true;
+            }
             if (cmd is MoveTrackCommand move) {
                 int left = move.index;
                 if (left < 0 || left + 1 >= project.tracks.Count) return false;

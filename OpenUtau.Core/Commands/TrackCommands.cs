@@ -119,52 +119,91 @@ namespace OpenUtau.Core {
     }
 
     public class TrackChangeSingerCommand : TrackCommand {
-        readonly USinger newSinger, oldSinger;
+        readonly Func<USinger?> newSinger, oldSinger;
+        readonly URenderSettings oldSettings;
+        URenderSettings? newSettings;
+
         public TrackChangeSingerCommand(UProject project, UTrack track, USinger newSinger) {
             this.project = project;
             this.track = track;
-            this.newSinger = newSinger;
-            this.oldSinger = track.Singer;
+            var previous = track.Singer;
+            this.newSinger = () => newSinger;
+            oldSinger = () => previous;
+            oldSettings = track.RendererSettings.Clone();
         }
+
+        internal TrackChangeSingerCommand(UProject project, UTrack track, Func<USinger?> before, Func<USinger?> after,
+                URenderSettings previous, URenderSettings next) {
+            this.project = project;
+            this.track = track;
+            oldSinger = before;
+            newSinger = after;
+            oldSettings = previous;
+            newSettings = next;
+        }
+
+        void Apply(USinger? singer, URenderSettings settings) {
+            track.Singer = singer;
+            track.RendererSettings = settings.Clone();
+            // Selecting a singer can implicitly replace its renderer. Record that choice
+            // before publishing the command, including when validation is deferred.
+            track.Validate(ValidateOptions, project);
+        }
+
         public override string ToString() { return "Change singer"; }
-        public override void Execute() { track.Singer = newSinger; }
-        public override void Unexecute() { track.Singer = oldSinger; }
+        public override void Execute() {
+            var selected = newSinger();
+            bool compatible = selected?.Found == true && track.Singer?.Found == true &&
+                selected.SingerType == track.Singer.SingerType;
+            Apply(selected, newSettings ?? (compatible ? oldSettings : new URenderSettings()));
+            newSettings ??= track.RendererSettings.Clone();
+        }
+        public override void Unexecute() => Apply(oldSinger(), oldSettings);
     }
 
     public class TrackChangePhonemizerCommand : TrackCommand {
-        readonly Phonemizer newPhonemizer, oldPhonemizer;
+        readonly Func<Phonemizer> newPhonemizer, oldPhonemizer;
         public TrackChangePhonemizerCommand(UProject project, UTrack track, Phonemizer newPhonemizer) {
             this.project = project;
             this.track = track;
-            this.newPhonemizer = newPhonemizer;
-            this.oldPhonemizer = track.Phonemizer;
+            var previous = track.Phonemizer;
+            this.newPhonemizer = () => newPhonemizer;
+            oldPhonemizer = () => previous;
+        }
+        internal TrackChangePhonemizerCommand(UProject project, UTrack track, string before, string after) {
+            this.project = project;
+            this.track = track;
+            oldPhonemizer = () => UTrack.ResolvePhonemizer(before, keepMissing: true);
+            newPhonemizer = () => UTrack.ResolvePhonemizer(after, keepMissing: true);
         }
         public override string ToString() { return "Change phonemizer"; }
         public override void Execute() {
-            track.Phonemizer = newPhonemizer;
+            track.Phonemizer = newPhonemizer();
         }
         public override void Unexecute() {
-            track.Phonemizer = oldPhonemizer;
+            track.Phonemizer = oldPhonemizer();
         }
     }
 
     public class TrackChangeRenderSettingCommand : TrackCommand {
         readonly URenderSettings newSettings;
         readonly URenderSettings oldSettings;
-        public TrackChangeRenderSettingCommand(UProject project, UTrack track, URenderSettings newSettings) {
+        public TrackChangeRenderSettingCommand(UProject project, UTrack track, URenderSettings newSettings)
+                : this(project, track, track.RendererSettings, newSettings) { }
+        internal TrackChangeRenderSettingCommand(UProject project, UTrack track, URenderSettings oldSettings, URenderSettings newSettings) {
             this.project = project;
             this.track = track;
             this.newSettings = newSettings.Clone();
-            this.oldSettings = track.RendererSettings.Clone();
+            this.oldSettings = oldSettings.Clone();
         }
         public override string ToString() { return "Change render setting"; }
         public override void Execute() {
             track.RendererSettings = newSettings.Clone();
-            track.RendererSettings.Validate(track);
+            track.ValidateRenderer(project);
         }
         public override void Unexecute() {
             track.RendererSettings = oldSettings.Clone();
-            track.RendererSettings.Validate(track);
+            track.ValidateRenderer(project);
         }
     }
 }
