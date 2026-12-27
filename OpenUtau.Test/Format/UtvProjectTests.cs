@@ -919,6 +919,15 @@ namespace OpenUtau.Test.Format {
             if (!OperatingSystem.IsWindows()) return;
             using var dispatcher = OpenUtau.Test.TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel: true, installScheduler: false);
             var folder = Directory.CreateTempSubdirectory("utv-audio-");
+            // Each read starts its own decoder. The final rename must not race an
+            // abandoned snapshot which still holds the same embedded file open.
+            static UProject WithAudio(UProject project) {
+                using var stop = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(15));
+                var audio = Assert.Single(project.parts.OfType<UWavePart>());
+                Assert.Null(audio.WaitForSamples(stop.Token));
+                Assert.NotNull(audio.Samples);
+                return project;
+            }
             try {
                 var origin = Path.Combine(folder.FullName,"legacy.ustxp");
                 var fixture = Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp");
@@ -939,7 +948,7 @@ namespace OpenUtau.Test.Format {
                 var moved = Path.Combine(folder.FullName,"relocated");
                 Directory.Move(target,moved);
                 var manifest = Path.Combine(moved,"project.utv");
-                var reopened = Formats.ReadProject(new[]{manifest})!;
+                var reopened = WithAudio(Formats.ReadProject(new[]{manifest})!);
                 var manager = DocManager.Inst;
                 var previous = manager.Project;
                 try {
@@ -969,6 +978,7 @@ namespace OpenUtau.Test.Format {
                     manager.ExecuteCmd(new SaveProjectNotification(""));
                     Assert.True(manager.ChangesSaved);
                     Formats.LoadProject(new[]{manifest});
+                    WithAudio(manager.Project);
                     var mixed = manager.Project;
                     var reopenedClip = mixed.parts.OfType<UWavePart>().Single();
                     var reopenedTrack = mixed.tracks[1];
@@ -984,6 +994,7 @@ namespace OpenUtau.Test.Format {
                     manager.ExecuteCmd(new SaveProjectNotification(""));
                     Assert.True(manager.ChangesSaved);
                     Formats.LoadProject(new[]{manifest});
+                    WithAudio(manager.Project);
                     mixed = manager.Project;
                     reopenedClip = mixed.parts.OfType<UWavePart>().Single();
                     reopenedTrack = mixed.tracks[1];
@@ -1001,6 +1012,7 @@ namespace OpenUtau.Test.Format {
                     Assert.False(manager.GetRedoState(out _));
                     manager.ExecuteCmd(new SaveProjectNotification(""));
                     Formats.LoadProject(new[]{manifest});
+                    WithAudio(manager.Project);
                     Assert.False(manager.GetRedoState(out _));
                     Assert.Equal(-3,manager.Project.tracks[1].Volume);
                     manager.Undo();
@@ -1013,17 +1025,17 @@ namespace OpenUtau.Test.Format {
                     manager.EndUndoGroup();
                     manager.ExecuteCmd(new SaveProjectNotification(""));
                     Assert.True(manager.ChangesSaved);
-                    var saved = Formats.ReadProject(new[]{manifest})!;
+                    var saved = WithAudio(Formats.ReadProject(new[]{manifest})!);
                     Assert.Contains(saved.parts.OfType<UVoicePart>().First().notes,n => n.lyric == "converted");
                     Assert.Contains("future_field",Ustxp.SerializeForSave(saved));
-                    var stale = Formats.ReadProject(new[]{manifest})!;
+                    var stale = WithAudio(Formats.ReadProject(new[]{manifest})!);
                     manager.StartUndoGroup();
                     manager.ExecuteCmd(new ChangeNoteLyricCommand(singing,singing.notes.First(),"newer"));
                     manager.EndUndoGroup();
                     manager.ExecuteCmd(new SaveProjectNotification(""));
                     manager.ExecuteCmd(new LoadProjectNotification(stale));
                     Assert.Throws<IOException>(() => UtvProject.SaveExisting(manifest,stale));
-                    Assert.Contains(Formats.ReadProject(new[]{manifest})!.parts.OfType<UVoicePart>().First().notes,n => n.lyric == "newer");
+                    Assert.Contains(WithAudio(Formats.ReadProject(new[]{manifest})!).parts.OfType<UVoicePart>().First().notes,n => n.lyric == "newer");
                     manager.StartUndoGroup();
                     manager.ExecuteCmd(TrackMixCommands.Volume(stale.tracks[0],-6));
                     manager.ExecuteCmd(new UnrecordedTimingEdit(stale,133));
@@ -1031,7 +1043,7 @@ namespace OpenUtau.Test.Format {
                     Assert.Throws<NotSupportedException>(() => UtvProject.SaveExisting(manifest,stale));
                     var fallback = Path.Combine(folder.FullName,"fallback.ustxp");
                     manager.ExecuteCmd(new SaveProjectNotification(fallback));
-                    Assert.Equal(-6,Ustxp.Load(fallback).tracks[0].Volume);
+                    Assert.Equal(-6,WithAudio(Ustxp.Load(fallback)).tracks[0].Volume);
                 } finally {
                     if (previous != null) manager.ExecuteCmd(new LoadProjectNotification(previous));
                 }
@@ -1039,7 +1051,7 @@ namespace OpenUtau.Test.Format {
                 Assert.Equal(File.ReadAllBytes(audio),File.ReadAllBytes(wave.FilePath));
                 Assert.StartsWith(Path.Combine(moved,"media"),wave.FilePath);
                 Assert.Equal(("track.wav",100,10,20),(wave.name,wave.trim,wave.fadein,wave.fadeout));
-                var old = Ustxp.ReadForMigration(File.ReadAllText(origin),origin);
+                var old = WithAudio(Ustxp.ReadForMigration(File.ReadAllText(origin),origin));
                 Assert.Equal(old.tracks.Select(t => (t.Volume,t.Pan,t.Mute,t.Solo)),reopened.tracks.Select(t => (t.Volume,t.Pan,t.Mute,t.Solo)));
                 File.Move(wave.FilePath,wave.FilePath+".unavailable");
                 var missing = Formats.ReadProject(new[]{manifest})!.parts.OfType<UWavePart>().Single();
