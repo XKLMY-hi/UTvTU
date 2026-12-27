@@ -1545,8 +1545,8 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="panel.expand.hint">点击展开 · 拖动分隔条调整宽度</system:String>
   <!-- /panel -->
   <!-- ⚠ ustrxp: W27 格式止血 —— 另存为纯净 .ustx（跨软件交付唯一安全路径）—— EN/zh 成对 -->
-  <system:String x:Key="menu.file.exportcleanustx">另存为纯净 .ustx（原版可读）</system:String>
-  <system:String x:Key="ustxp.exportclean.done">已导出纯净 .ustx（不含 Plus 字段）：</system:String>
+  <system:String x:Key="menu.file.exportcleanustx">导出 OpenUtau 副本 (.ustx)…</system:String>
+  <system:String x:Key="ustxp.exportclean.done">已导出 USTX 副本，当前工程未保存到该文件。</system:String>
   <!-- /ustrxp -->
   <!-- ⚠ mx-strip: W19 混音台链面板折叠入口（宿主侧 chevron）—— EN/zh 成对 -->
   <system:String x:Key="panel.collapse.fxchain">折叠效果链面板</system:String>
@@ -2063,4 +2063,21 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="errors.audio.unavailable">以下音频片段无法读取，请恢复或重新关联文件后再导出。&#10;{0}</system:String>
   <system:String x:Key="errors.audio.playback">以下音频片段无法播放，其他可用轨道仍可播放。&#10;{0}</system:String>
   <system:String x:Key="utvocal.unavailablevoice">未找到声线 {0}</system:String>
+  <system:String x:Key="render.delivery.help">工程与音频的区别</system:String>
+  <system:String x:Key="render.delivery.utv">默认工作工程，保留乐器、效果与撤销历史。</system:String>
+  <system:String x:Key="render.delivery.ustxp">兼容编辑，保留乐器和效果，不含撤销历史。</system:String>
+  <system:String x:Key="render.delivery.ustx">供原版 OpenUtau 使用。乐器只保留冻结音频引用，需另附音频。不含效果或历史。</system:String>
+  <system:String x:Key="render.delivery.wav">混音输出一个立体声文件。分轨按所选轨道分别输出，默认不含轨道处理。</system:String>
+  <system:String x:Key="render.validation.source">不能覆盖工程引用的音频，请更换输出路径。</system:String>
+  <system:String x:Key="render.replace">将替换 {0} 个现有音频文件。继续吗？</system:String>
+  <system:String x:Key="render.stem.prefix">文件名作为前缀，分轨自动附加轨道编号和名称。</system:String>
+  <system:String x:Key="ustxp.exportclean.source">请另选文件名，不能用交付副本覆盖当前工程。</system:String>
+  <system:String x:Key="ustxp.exportclean.confirm">将导出供原版 OpenUtau 使用的副本。乐器只保留冻结音频引用，需另附音频文件。副本不包含乐器 MIDI、音色、效果和撤销历史。要继续编辑，请保留 UTV 或 USTXP 工程。继续导出吗？</system:String>
+  <system:String x:Key="studio.track.synths">VST3 乐器</system:String>
+  <system:String x:Key="studio.track.audioName">音频</system:String>
+  <system:String x:Key="studio.track.midiCount">MIDI · {0}</system:String>
+  <system:String x:Key="studio.track.audioCount">音频 · {0}</system:String>
+  <system:String x:Key="studio.track.newMidi">+ MIDI</system:String>
+  <system:String x:Key="studio.track.newAudio">+ 音频</system:String>
+  <system:String x:Key="studio.track.midiHere">在本轨新建乐器片段…</system:String>
 </ResourceDictionary>
