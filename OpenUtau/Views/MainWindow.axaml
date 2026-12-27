@@ -717,7 +717,7 @@
           <views:PreferencesView x:Name="PreferencesHost" Grid.Row="1" Grid.RowSpan="2" IsVisible="False" ZIndex="990"/>
           <ContentControl Name="ToolWorkspaceHost" Grid.Row="1" Grid.RowSpan="2" IsVisible="False" ZIndex="995" Focusable="True"/>
         </Grid>
-        <views:WelcomeView x:Name="WelcomeHost" IsVisible="False" ZIndex="900"/>
+        <ContentControl x:Name="WelcomeHost" IsVisible="False" ZIndex="900"/>
       </Grid>
       <views:WorkspaceDialogHost Name="ToolDialogHost" ZIndex="1200"/>
       <!-- Overlay layer: in-window modal dialog host -->

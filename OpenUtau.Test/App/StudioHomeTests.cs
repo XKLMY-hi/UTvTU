@@ -57,6 +57,44 @@ public sealed class StudioHomeTests : IDisposable {
     static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
     [AvaloniaFact]
+    public void StudioOnlyLoadsATemplateForAnExplicitNewProjectAndProtectsItsMetadata() {
+        var template = OpenUtau.Core.Format.Ustx.Create();
+        template.name = "Template Track";
+        template.tracks[0].TrackName = "Configured";
+        Directory.CreateDirectory(PathManager.Inst.TemplatesPath);
+        var path = Path.Combine(PathManager.Inst.TemplatesPath, "default.ustxp");
+        Assert.True(OpenUtau.Core.Format.Ustxp.Save(path, template));
+        Assert.Equal(path, NextStartup.StartupFile(["UTvTU.exe", "--next-editor", path]));
+        Assert.Equal(path, NextStartup.StartupFile(["UTvTU.exe", path]));
+        Assert.Null(NextStartup.StartupFile(["UTvTU.exe", "--next-editor"]));
+        Assert.Null(NextStartup.StartupFile(["UTvTU.exe", Path.Combine(folder.FullName, "missing.utv")]));
+        Preferences.Default.RecentFiles.Clear();
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false);
+        try {
+            window.ShowStudioHome(initial: true);
+            window.Show();
+            Assert.Empty(window.GetVisualDescendants().OfType<WelcomeView>());
+            Assert.Empty(window.ViewModel.RecentFiles);
+            Assert.NotEqual("Configured", Assert.Single(Doc.Project.tracks).TrackName);
+            Assert.True(Doc.ChangesSaved);
+            window.ViewModel.NewProject(("Draft", new ProjectAlbum { author = "Singer" }));
+            Assert.Equal("Configured", Assert.Single(Doc.Project.tracks).TrackName);
+            Assert.Equal("Draft", Doc.Project.name);
+            Assert.Equal("Singer", Doc.Project.album!.author);
+            Assert.False(Doc.ChangesSaved);
+            Assert.True(string.IsNullOrEmpty(Doc.Project.FilePath));
+            Assert.DoesNotContain(path, Preferences.Default.RecentFiles);
+            window.ViewModel.OpenTemplate(path);
+            Assert.Equal("Template Track", Doc.Project.name);
+            Assert.True(string.IsNullOrEmpty(Doc.Project.FilePath));
+            Assert.DoesNotContain(path, Preferences.Default.RecentFiles);
+        } finally {
+            Doc.ExecuteCmd(new LoadProjectNotification(new UProject { Saved = true }));
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
     public void ClosingInitialHomeLeavesUnopenedRecoveryDiscoverable() {
         string previous = Path.Combine(folder.FullName, "previous-autosave.ustxp");
         Assert.True(OpenUtau.Core.Format.Ustxp.TryAutoSave(previous, OpenUtau.Core.Format.Ustx.Create()));

@@ -243,7 +243,9 @@ namespace OpenUtau.App.ViewModels {
         // view will set this to the real AskIfSaveAndContinue implementation
         public Func<Task<bool>>? AskIfSaveAndContinue { get; set; }
 
-        public MainWindowViewModel() {
+        public MainWindowViewModel() : this(readLegacyRecents: true) { }
+
+        internal MainWindowViewModel(bool readLegacyRecents) {
             IsDarkMode = ThemeManager.IsDarkMode;
             MessageBus.Current.Listen<ThemeChangedEvent>()
                 .Subscribe(_ => { IsDarkMode = ThemeManager.IsDarkMode; }).DisposeWith(subscriptions);
@@ -251,10 +253,12 @@ namespace OpenUtau.App.ViewModels {
             TracksViewModel = new TracksViewModel();
             ClearCacheHeader = string.Empty;
             ProgressText = string.Empty;
-            RecentFiles.Clear();
-            RecentFiles.AddRange(Preferences.Default.RecentFiles
-                .Select(file => new RecentFileInfo(file))
-                .OrderByDescending(f => f.LastWriteTime));
+            // StudioHome reads metadata and covers asynchronously. Only the classic view needs this list.
+            if (readLegacyRecents) {
+                RecentFiles.AddRange(Preferences.Default.RecentFiles
+                    .Select(file => new RecentFileInfo(file))
+                    .OrderByDescending(f => f.LastWriteTime));
+            }
             ApplyWelcomeSearch();   // 初始化过滤集合（欢迎页列表绑定 FilteredRecentFiles）
             this.WhenAnyValue(x => x.WelcomeSearch).Subscribe(_ => ApplyWelcomeSearch()).DisposeWith(subscriptions);
             TemplateFiles.Clear();
@@ -408,37 +412,45 @@ namespace OpenUtau.App.ViewModels {
             }
         }
 
-        public void NewProject((string Name, ProjectAlbum Album)? creation = null) {
-            void ApplyAlbum(UProject project) {
-                if (creation is not { } data) return;
+        public void NewProject((string Name, ProjectAlbum Album)? creation = null, bool useTemplate = true) {
+            UProject? project = null;
+            if (useTemplate) {
+                var template = Path.Combine(PathManager.Inst.TemplatesPath, "default.ustxp");
+                if (!File.Exists(template)) template = Path.ChangeExtension(template, ".ustx");
+                if (File.Exists(template)) {
+                    try {
+                        project = ReadTemplate(template);
+                    } catch (Exception e) {
+                        var error = new MessageCustomizableException("Failed to load default template", "<translate:errors.failed.load>: default template", e);
+                        DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(error));
+                    }
+                }
+            }
+            bool fromTemplate = project != null;
+            project ??= Core.Format.Ustx.Create();
+            if (creation is { } data) {
                 project.name = data.Name;
                 project.album = data.Album;
             }
-            var defaultTemplate = Path.Combine(PathManager.Inst.TemplatesPath, "default.ustxp");
-            if (!File.Exists(defaultTemplate)) {
-                defaultTemplate = Path.Combine(PathManager.Inst.TemplatesPath, "default.ustx");
-            }
-            if (File.Exists(defaultTemplate)) {
-                try {
-                    OpenProject(new[] { defaultTemplate });
-                    ApplyAlbum(DocManager.Inst.Project);
-                    DocManager.Inst.Project.Saved = false;
-                    DocManager.Inst.Project.FilePath = string.Empty;
-                    this.RaisePropertyChanged(nameof(Title));
-                    this.RaisePropertyChanged(nameof(ProjectTitle));
-                    return;
-                } catch (Exception e) {
-                    var customEx = new MessageCustomizableException("Failed to load default template", "<translate:errors.failed.load>: default template", e);
-                    DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(customEx));
-                }
-            }
-            var blank = Core.Format.Ustx.Create();
-            ApplyAlbum(blank);
-            DocManager.Inst.ExecuteCmd(new LoadProjectNotification(blank));
-            DocManager.Inst.Recovered = false;
+            LoadNewProject(project, fromTemplate, creation.HasValue);
         }
 
+        static UProject ReadTemplate(string path) {
+            var project = Core.Format.Formats.ReadProject([path]) ?? throw new InvalidDataException(path);
+            // Detach before notifying subscribers. A template must never become a recent project or save target.
+            project.FilePath = string.Empty;
+            project.Saved = false;
+            return project;
+        }
 
+        void LoadNewProject(UProject project, bool fromTemplate, bool named) {
+            var manager = DocManager.Inst;
+            manager.ExecuteCmd(new LoadProjectNotification(project));
+            if (named) manager.MarkProjectModified();
+            if (fromTemplate) manager.ExecuteCmd(new VoiceColorRemappingNotification(-1, true));
+            this.RaisePropertyChanged(nameof(Title));
+            this.RaisePropertyChanged(nameof(ProjectTitle));
+        }
 
         public void OpenProject(string[] files) {
             if (files == null) {
@@ -472,11 +484,7 @@ namespace OpenUtau.App.ViewModels {
 
         public void OpenTemplate(string file) {
             try {
-                OpenProject(new string[] { file });
-                DocManager.Inst.Project.Saved = false;
-                DocManager.Inst.Project.FilePath = string.Empty;
-                this.RaisePropertyChanged(nameof(Title));
-                this.RaisePropertyChanged(nameof(ProjectTitle));
+                LoadNewProject(ReadTemplate(file), fromTemplate: true, named: false);
             } catch (Exception e) {
                 var customEx = new MessageCustomizableException("Failed to open template", "<translate:errors.failed.openfile>: project template", e);
                 DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(customEx));

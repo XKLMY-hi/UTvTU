@@ -40,9 +40,8 @@ internal sealed class WorkspaceLaunchWindow : LaunchWindow, IWorkspaceToolHost {
 // The only bridge between the new launch surface and the existing application.
 internal sealed class NextStartup {
     readonly IClassicDesktopStyleApplicationLifetime desktop;
-    LaunchWindow window = new();
+    readonly WorkspaceLaunchWindow window = new();
     readonly CancellationTokenSource startup = new();
-    bool busy;
 
     public NextStartup(IClassicDesktopStyleApplicationLifetime desktop) {
         this.desktop = desktop;
@@ -53,32 +52,32 @@ internal sealed class NextStartup {
         desktop.MainWindow = window;
     }
 
-    // Hold each visible stage only for the portion its work has not already consumed.
+    // Only real initialization work keeps the loading token on screen.
     internal static async Task Initialize(Action<int>? stage = null, CancellationToken token = default) {
         var thread = Thread.CurrentThread;
         var scheduler = TaskScheduler.FromCurrentSynchronizationContext();
-        async Task Run(int index, int minimumMs, Func<Task> work) {
+        async Task Run(int index, Func<Task> work) {
             token.ThrowIfCancellationRequested();
             stage?.Invoke(index);
-            var minimum = stage == null ? Task.CompletedTask : Task.Delay(minimumMs, token);
-            await Task.WhenAll(work(), minimum);
+            await work();
+            token.ThrowIfCancellationRequested();
         }
 
-        await Run(0, 450, () => Task.Run(() => ToolsManager.Inst.Initialize(), token));
-        await Run(1, 450, () => Task.Run(() => {
+        await Run(0, () => Task.Run(() => ToolsManager.Inst.Initialize(), token));
+        await Run(1, () => Task.Run(() => {
             SingerManager.Inst.Initialize();
             DocManager.Inst.Initialize(thread, scheduler, asyncPhraseBuilds: true);
             DocManager.Inst.PostOnUIThread = action => Dispatcher.UIThread.Post(action);
             InitAudio();
         }, token));
-        await Run(2, 550, async () => {
+        await Run(2, async () => {
             try {
                 await VstPluginRegistry.Inst.RefreshAtStartupAsync(token);
             } catch (Exception e) when (e is not OperationCanceledException) {
                 Log.Warning(e, "VST startup check failed; continuing with cached plugins.");
             }
         });
-        await Run(3, 300, () => Task.CompletedTask);
+        stage?.Invoke(3);
     }
 
     // Keep the last token frame behind the destination until its first render has completed.
@@ -99,36 +98,14 @@ internal sealed class NextStartup {
         try {
             await Initialize(index => window.SetStage(index, ThemeManager.GetString("next.loading" + index)), startup.Token);
             if (!window.IsVisible) return;
-            var arguments = Environment.GetCommandLineArgs().Where(arg => arg != "--next-editor").ToArray();
-            var file = arguments.Length == 2 && File.Exists(arguments[1]) ? arguments[1] : null;
-            // The optional experimental editor has no production timeline. Keep it opt-in only.
-            if (!Environment.GetCommandLineArgs().Contains("--next-editor")) {
-                var main = new MainWindow(skipWelcome: true);
-                desktop.MainWindow = main;
-                if (file == null) main.ShowStudioHome(initial: true);
-                main.Show();
-                LoadingWindow.InitializeLoadingWindow();
-                RetireAfterFirstFrame(window, main);
-                if (file != null) await main.OpenStartupFile(file);
-                return;
-            }
-            if (file != null) {
-                Enter(new[] { file }, fromToken: true);
-                return;
-            }
-            var prefs = Preferences.Default;
-            var recent = await ReadRecentAsync(prefs.RecentFiles.ToArray());
-            if (!window.IsVisible) return;
-            var token = window;
-            var welcome = new WorkspaceLaunchWindow { Icon = token.Icon };
-            welcome.Present(new StartPage(recent, PlusInfo.VersionString,
-                File.Exists(prefs.RecoveryPath) ? prefs.RecoveryPath : null,
-                ThemeManager.GetString, Create, Pick, path => Enter(new[] { path }),
-                () => Enter(legacyWelcome: true), paths => Enter(paths, drop: true),
-                () => Enter(demo: true)), prefs.ReduceMotion, token);
-            welcome.Show();
-            desktop.MainWindow = window = welcome;
-            RetireAfterFirstFrame(token, welcome);
+            var file = StartupFile(Environment.GetCommandLineArgs());
+            var main = new MainWindow(skipWelcome: true);
+            desktop.MainWindow = main;
+            if (file == null) main.ShowStudioHome(initial: true);
+            main.Show();
+            LoadingWindow.InitializeLoadingWindow();
+            RetireAfterFirstFrame(window, main);
+            if (file != null) await main.OpenStartupFile(file);
         } catch (OperationCanceledException) when (startup.IsCancellationRequested) {
             return;
         } catch (Exception error) {
@@ -178,67 +155,10 @@ internal sealed class NextStartup {
         return project;
     }
 
-    async void Create() {
-        if (busy) return;
-        busy = true;
-        var dialog = new CreateProjectDialog();
-        try {
-            await dialog.ShowDialog(window);
-        } finally { busy = false; }
-        if (dialog.Result is { } creation) Enter(creation: creation);
-    }
-
-    async void Pick() {
-        if (busy) return;
-        busy = true;
-        string[]? paths;
-        try {
-            paths = await FilePicker.OpenFilesAboutProject(window, "menu.file.open",
-                FilePicker.ProjectFiles, FilePicker.UTV, FilePicker.USTXP, FilePicker.USTX,
-                FilePicker.VSQX, FilePicker.UST, FilePicker.MIDI, FilePicker.UFDATA,
-                FilePicker.MUSICXML, FilePicker.SVP);
-        } catch (Exception e) {
-            if (window.IsVisible) await MessageBox.ShowError(window, e);
-            return;
-        } finally { busy = false; }
-        if (paths is { Length: > 0 }) Enter(paths);
-    }
-
-    async void Enter(string[]? paths = null, bool legacyWelcome = false, bool drop = false, bool demo = false, bool fromToken = false,
-        (string Name, Core.Ustx.ProjectAlbum Album)? creation = null) {
-        if (busy || !window.IsVisible) return;
-        busy = true;
-        try {
-            if (paths?.FirstOrDefault(path => !File.Exists(path)) is { } missing)
-                throw new FileNotFoundException(ThemeManager.GetString("next.missing"), missing);
-            if (!legacyWelcome && Environment.GetCommandLineArgs().Contains("--next-editor")) {
-                var next = new NextEditorHost(paths, demo);
-                next.Window.Icon = window.Icon;
-                next.Window.Show();
-                desktop.MainWindow = next.Window;
-                RetireAfterFirstFrame(window, next.Window);
-                return;
-            }
-            var editor = new MainWindow(skipWelcome: !legacyWelcome, creation: creation);
-            editor.Show();
-            desktop.MainWindow = editor;
-            LoadingWindow.InitializeLoadingWindow();
-            if (fromToken) RetireAfterFirstFrame(window, editor);
-            else window.Close();
-            if (demo) {
-                var project = CreateDemo();
-                project.ValidateFull();
-                DocManager.Inst.ExecuteCmd(new LoadProjectNotification(project));
-                DocManager.Inst.Recovered = false;
-            } else if (paths != null) {
-                if (drop) await editor.OpenDroppedFiles(paths, fromWelcome: true);
-                else editor.OpenProjectFiles(paths);
-            }
-        } catch (Exception e) {
-            Log.Error(e, "Failed to enter editor");
-            if (desktop.MainWindow is { IsVisible: true } parent)
-                await MessageBox.ShowError(parent, e);
-        } finally { busy = false; }
+    // Keep old launch shortcuts usable without sending projects to the experimental timeline.
+    internal static string? StartupFile(string[] arguments) {
+        var paths = arguments.Skip(1).Where(arg => arg != "--next-editor").ToArray();
+        return paths.Length == 1 && File.Exists(paths[0]) ? paths[0] : null;
     }
 
     private static void InitAudio() {

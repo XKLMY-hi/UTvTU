@@ -113,7 +113,7 @@ namespace OpenUtau.App.Views {
             InitializeToolHosting();
             Log.Information("Initialized main window component.");
             Closed += OnShellClosed;
-            DataContext = viewModel = new MainWindowViewModel {
+            DataContext = viewModel = new MainWindowViewModel(readLegacyRecents: !skipWelcome) {
                 // give the viewmodel a way to prompt/save using the view's existing method
                 AskIfSaveAndContinue = AskIfSaveAndContinue
             };
@@ -145,7 +145,8 @@ namespace OpenUtau.App.Views {
                 EffectsTab.IsVisible = false;
             }
 
-            viewModel.NewProject(creation);
+            // The transient document behind the start page must never open a template or alter recents.
+            viewModel.NewProject(creation, useTemplate: !skipWelcome || creation.HasValue);
             viewModel.AddTempoChangeCmd = ReactiveCommand.Create<int>(tick => AddTempoChange(tick));
             viewModel.DelTempoChangeCmd = ReactiveCommand.Create<int>(tick => DelTempoChange(tick));
             viewModel.AddTimeSigChangeCmd = ReactiveCommand.Create<int>(bar => AddTimeSigChange(bar));
@@ -236,8 +237,7 @@ namespace OpenUtau.App.Views {
             FinishPartEdit();
             pianoRoll?.CancelActiveInput();
             ++pianoRollOpenGeneration;
-            WelcomeHost.Host = this;
-            WelcomeHost.DataContext = viewModel;
+            WelcomeHost.Content = new WelcomeView { Host = this, DataContext = viewModel };
             viewModel.InitProject();          // 恢复状态（HasRecovery/RecoveryString）
             WelcomeHost.IsVisible = true;
             SetChromeForView(ViewSwitcherPolicy.ChromeFor(AppSurface.Welcome));
@@ -250,6 +250,7 @@ namespace OpenUtau.App.Views {
                 return;
             }
             WelcomeHost.IsVisible = false;
+            WelcomeHost.Content = null;
             // 进编辑器 = 回工作台视图（A6 启动流程不变；欢迎页期间可能已被快捷键切过视图）
             viewModel.ViewSwitcher.SwitchToWorkspace();
             SetChromeForView(viewModel.ViewSwitcher.Chrome);
@@ -453,6 +454,7 @@ namespace OpenUtau.App.Views {
                     ThemeManager.GetString("dialogs.export.savefirst"),
                     ThemeManager.GetString("errors.caption"),
                     MessageBox.MessageBoxButtons.Ok);
+                return;
             }
             try {
                 var dir = Path.GetDirectoryName(project.FilePath);
