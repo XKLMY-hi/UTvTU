@@ -2,34 +2,95 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="clr-namespace:OpenUtau.App.Controls"
     x:Class="OpenUtau.App.Views.InstrumentDialog"
-    x:CompileBindings="False" Title="{DynamicResource instrument.title}"
-    Classes="refinedTool" Width="720" Height="500" Focusable="True">
-  <Grid Margin="0" RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="12">
-    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-      <ComboBox Name="Plugins" HorizontalAlignment="Stretch" PlaceholderText="{DynamicResource instrument.choose}">
-        <ComboBox.ItemTemplate>
-          <DataTemplate><TextBlock Text="{Binding Name}"/></DataTemplate>
-        </ComboBox.ItemTemplate>
-      </ComboBox>
-      <Button Grid.Column="1" Classes="toolAction" Click="ImportMidi" Content="{DynamicResource instrument.import}"/>
+    x:CompileBindings="False" Title="{DynamicResource studio.instrument.edit}"
+    Classes="refinedTool" Width="1040" Height="660" Focusable="True">
+  <Grid RowDefinitions="*,Auto,Auto" RowSpacing="10">
+    <Grid Name="EditorBody" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="7">
+        <ComboBox Name="Plugins" HorizontalAlignment="Stretch" PlaceholderText="{DynamicResource instrument.choose}"
+                  AutomationProperties.Name="{DynamicResource instrument.choose}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate>
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <TextBlock Classes="nextHeading" Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Classes="nextHint" Text="{Binding Vendor}" VerticalAlignment="Center"/>
+              </StackPanel>
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <Button Grid.Column="1" Name="EditPlugin" Classes="nextAction" Content="{DynamicResource instrument.panel.editor}"/>
+        <Button Grid.Column="2" Name="ResetSound" Classes="nextAction quiet" Content="{DynamicResource instrument.panel.reset}"/>
+        <Button Grid.Column="3" Name="PreviewPlay" Classes="nextAction" Content="{DynamicResource instrument.panel.audition}"/>
+        <Button Grid.Column="4" Name="PreviewStop" Classes="nextAction quiet" Content="{DynamicResource instrument.panel.stop}"/>
+      </Grid>
+      <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <Button Name="RollView" Classes="nextAction primary" Content="{DynamicResource instrument.panel.roll}"/>
+          <Button Name="ListView" Classes="nextAction" Content="{DynamicResource instrument.panel.list}"/>
+        </StackPanel>
+        <StackPanel Grid.Column="1" Name="RollTools" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+          <TextBlock Classes="nextHint" Text="{DynamicResource instrument.panel.snap}" VerticalAlignment="Center"/>
+          <ComboBox Name="Quantize" Width="86" SelectedIndex="2" AutomationProperties.Name="{DynamicResource instrument.panel.snap}">
+            <ComboBoxItem Content="1/4"/>
+            <ComboBoxItem Content="1/8"/>
+            <ComboBoxItem Content="1/16"/>
+            <ComboBoxItem Content="1/32"/>
+            <ComboBoxItem Content="1/8 T"/>
+            <ComboBoxItem Content="1/16 T"/>
+          </ComboBox>
+          <Button Name="Fit" Classes="nextAction quiet" Content="{DynamicResource instrument.panel.fit}"/>
+        </StackPanel>
+        <StackPanel Grid.Column="1" Name="ListTools" Orientation="Horizontal" Spacing="6" IsVisible="False" HorizontalAlignment="Center">
+          <Button Name="Add" Classes="nextAction" Content="{DynamicResource instrument.add}"/>
+          <Button Name="Remove" Classes="nextAction quiet" Content="{DynamicResource button.remove}"/>
+        </StackPanel>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+          <Button Name="UndoEdit" Classes="nextAction quiet" Content="{DynamicResource instrument.panel.undo}" ToolTip.Tip="Ctrl+Z"/>
+          <Button Name="RedoEdit" Classes="nextAction quiet" Content="{DynamicResource instrument.panel.redo}" ToolTip.Tip="Ctrl+Y"/>
+        </StackPanel>
+      </Grid>
+      <Grid Grid.Row="2" MinHeight="140" MaxHeight="404">
+        <Grid Name="RollSurface" RowDefinitions="*,14" Background="{DynamicResource Next.StudioCanvas}">
+          <controls:InstrumentPianoRoll Name="Piano" AutomationProperties.Name="{DynamicResource instrument.panel.roll}"
+                ToolTip.Tip="{DynamicResource instrument.panel.wheel}" ToolTip.ShowDelay="1500"/>
+          <ScrollBar Grid.Row="1" Name="Timeline" Orientation="Horizontal" Margin="54,0,0,0" Minimum="0"
+                     Height="14" AllowAutoHide="False"/>
+        </Grid>
+        <DataGrid Name="Notes" IsVisible="False" Background="{DynamicResource Next.StudioCanvas}"
+                  AutoGenerateColumns="False" CanUserReorderColumns="False" SelectionMode="Extended" CanUserSortColumns="False"
+                  RowHeight="32" AutomationProperties.Name="{DynamicResource instrument.panel.notes}">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="{DynamicResource instrument.tick}" Width="*" Binding="{Binding Tick, Mode=TwoWay}"/>
+            <DataGridTextColumn Header="{DynamicResource instrument.duration}" Width="*" Binding="{Binding Length, Mode=TwoWay}"/>
+            <DataGridTextColumn Header="{DynamicResource instrument.key}" Width="*" Binding="{Binding Key, Mode=TwoWay}"/>
+            <DataGridTextColumn Header="{DynamicResource instrument.velocity}" Width="*" Binding="{Binding Velocity, Mode=TwoWay}"/>
+            <DataGridTextColumn Header="{DynamicResource instrument.channel}" Width="*" Binding="{Binding Channel, Mode=TwoWay}"/>
+          </DataGrid.Columns>
+        </DataGrid>
+      </Grid>
+      <Grid Grid.Row="3" ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="8">
+        <ComboBox Name="ImportMode" SelectedIndex="0" MinWidth="110" AutomationProperties.Name="{DynamicResource instrument.panel.mode}">
+          <ComboBoxItem Content="{DynamicResource instrument.panel.replace}"/>
+          <ComboBoxItem Content="{DynamicResource instrument.panel.append}"/>
+          <ComboBoxItem Content="{DynamicResource instrument.panel.merge}"/>
+        </ComboBox>
+        <Button Name="Import" Grid.Column="1" Classes="nextAction" Content="{DynamicResource instrument.panel.midi}"/>
+        <Button Name="Export" Grid.Column="2" Classes="nextAction quiet" Content="{DynamicResource instrument.panel.export}"/>
+        <TextBlock Name="OriginLabel" Grid.Column="3" HorizontalAlignment="Right" Classes="nextHint"
+                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+        <TextBlock Name="NoteCount" Grid.Column="4" Classes="nextHint" VerticalAlignment="Center"/>
+      </Grid>
     </Grid>
-    <TextBlock Grid.Row="1" Text="{DynamicResource instrument.help}" TextWrapping="Wrap"/>
-    <DataGrid Grid.Row="2" Name="Notes" MinHeight="144" MaxHeight="300" Background="{DynamicResource Next.StudioCanvas}" AutoGenerateColumns="False" CanUserReorderColumns="False"
-        SelectionMode="Extended" CanUserSortColumns="False" RowHeight="32">
-      <DataGrid.Columns>
-        <DataGridTextColumn Header="{DynamicResource instrument.tick}" Width="*" Binding="{Binding Tick, Mode=TwoWay}"/>
-        <DataGridTextColumn Header="{DynamicResource instrument.duration}" Width="*" Binding="{Binding Length, Mode=TwoWay}"/>
-        <DataGridTextColumn Header="{DynamicResource instrument.key}" Width="*" Binding="{Binding Key, Mode=TwoWay}"/>
-        <DataGridTextColumn Header="{DynamicResource instrument.velocity}" Width="*" Binding="{Binding Velocity, Mode=TwoWay}"/>
-        <DataGridTextColumn Header="{DynamicResource instrument.channel}" Width="*" Binding="{Binding Channel, Mode=TwoWay}"/>
-      </DataGrid.Columns>
-    </DataGrid>
-    <TextBlock Grid.Row="3" Name="Status" TextWrapping="Wrap" Foreground="{DynamicResource md3.on-surface-variant}"/>
-    <Grid Grid.Row="4" ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="8">
-      <Button Name="Add" Click="AddNote" Content="{DynamicResource instrument.add}"/>
-      <Button Grid.Column="1" Name="Remove" Click="RemoveNotes" Content="{DynamicResource button.remove}"/>
-      <Button Grid.Column="3" Classes="dialogAction" Click="Cancel" Content="{DynamicResource button.cancel}"/>
-      <Button Grid.Column="4" Classes="primary dialogAction" Name="Freeze" Click="RenderClip" Content="{DynamicResource instrument.render}"/>
+    <TextBlock Grid.Row="1" Name="Status" Classes="nextHint" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
+    <Grid Grid.Row="2" Name="Actions" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+      <TextBlock Classes="nextHint" VerticalAlignment="Center" TextWrapping="Wrap" Text="{DynamicResource instrument.panel.unsaved}"/>
+      <Button Grid.Column="1" Name="CancelButton" Classes="nextAction quiet" Content="{DynamicResource button.cancel}"/>
+      <Button Grid.Column="2" Classes="nextAction primary" Name="Freeze" Content="{DynamicResource instrument.panel.apply}"/>
+    </Grid>
+    <Grid Grid.Row="2" Name="Confirmation" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsVisible="False">
+      <TextBlock Name="Question" Classes="nextBody" TextWrapping="Wrap" VerticalAlignment="Center"/>
+      <Button Grid.Column="1" Name="KeepButton" Classes="nextAction" Content="{DynamicResource instrument.panel.back}"/>
+      <Button Grid.Column="2" Name="ConfirmButton" Classes="nextAction danger"/>
     </Grid>
   </Grid>
 </controls:WorkspaceToolView>

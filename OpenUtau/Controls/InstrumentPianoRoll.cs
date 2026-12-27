@@ -126,6 +126,8 @@ public sealed class InstrumentPianoRoll : Control {
     internal Rect NoteRect(UInstrumentNote note) => new(X(note.Tick), Y(note.Key) + 1,
         Math.Max(4, note.Length * beatWidth / resolution - 1), Row - 2);
 
+    protected override Size MeasureOverride(Size availableSize) => new(0, Math.Min(availableSize.Height, 390));
+
     public override void Render(DrawingContext context) {
         double width = Bounds.Width, height = Bounds.Height;
         if (width <= KeyWidth || height <= Header + Lane) return;

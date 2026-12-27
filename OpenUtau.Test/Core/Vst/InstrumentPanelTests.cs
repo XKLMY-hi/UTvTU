@@ -1,0 +1,106 @@
+using System;
+using System.Linq;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+using OpenUtau.App.Controls;
+using OpenUtau.App.Views;
+using OpenUtau.Core.Ustx;
+using OpenUtau.Core.Vst;
+using Xunit;
+
+namespace OpenUtau.Test.Core.Vst;
+
+[Collection("WorkspaceSession")]
+public class InstrumentPanelTests {
+    sealed class Shell : Window, IWorkspaceToolHost {
+        public readonly WorkspaceDialogHost Host = new();
+        public void PresentTool(WorkspaceToolView tool) => Host.Push(tool);
+    }
+
+    static void Click(InstrumentDialog editor, string name) {
+        var button = editor.FindControl<Button>(name)!;
+        Assert.True(button.IsEffectivelyEnabled, name);
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    static VstPluginEntry Synth(string name) => new() {
+        Uid = "test:" + name, Name = name, Vendor = "Test Vendor",
+        Type = VstPluginType.VST3, Role = VstPluginRole.Instrument,
+    };
+
+    [AvaloniaTheory]
+    [InlineData(800, 560)]
+    [InlineData(1440, 900)]
+    public void InlineEditorFitsAndAllowsCancellingADiscardThenUndoing(int width, int height) {
+        var shell = new Shell { Width = width, Height = height };
+        shell.Content = shell.Host;
+        var synth = Synth("Poly");
+        var project = new UProject();
+        try {
+            shell.Show();
+            var editor = new InstrumentDialog(project, null, synth.Uid, 1920, new[] { Synth("A"), synth });
+            var session = editor.ShowDialog(shell);
+            Dispatcher.UIThread.RunJobs();
+            shell.UpdateLayout();
+            Assert.Same(shell, TopLevel.GetTopLevel(editor));
+            Assert.Same(synth, editor.FindControl<ComboBox>("Plugins")!.SelectedItem);
+            var piano = editor.FindControl<InstrumentPianoRoll>("Piano")!;
+            Assert.True(piano.Bounds.Width > 500 && piano.Bounds.Height > 120, piano.Bounds.ToString());
+            foreach (string name in new[] { "EditPlugin", "PreviewStop", "Freeze", "ListView", "Import" }) {
+                var button = editor.FindControl<Button>(name)!;
+                var pos = button.TranslatePoint(default, shell)!.Value;
+                Assert.InRange(pos.X, 0, width - button.Bounds.Width);
+                Assert.InRange(pos.Y, 0, height - button.Bounds.Height);
+            }
+            Assert.False(editor.FindControl<Button>("Freeze")!.IsEnabled);
+            Click(editor, "ListView");
+            Click(editor, "Add");
+            Assert.True(editor.FindControl<Button>("Freeze")!.IsEnabled);
+            var table = editor.FindControl<DataGrid>("Notes")!;
+            Assert.Single(table.ItemsSource.Cast<UInstrumentNote>());
+            Click(editor, "RollView");
+            shell.Host.CloseTop();
+            Assert.False(session.IsCompleted);
+            Assert.True(editor.FindControl<Grid>("Confirmation")!.IsVisible);
+            Click(editor, "KeepButton");
+            Click(editor, "UndoEdit");
+            Assert.Empty(table.ItemsSource.Cast<UInstrumentNote>());
+            shell.Host.CloseTop();
+            Assert.True(session.IsCompleted);
+            Assert.Empty(project.parts);
+        } finally { shell.Host.Shutdown(); shell.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void MissingPlugInKeepsTheFrozenPartAndMidiAvailableUntilExplicitReplacement() {
+        var previous = new UWavePart {
+            position = 120, skip = 60,
+            instrument = new UInstrumentClip {
+                PluginUid = "missing", PluginName = "Old", StateBase64 = "AQID",
+                Notes = { new UInstrumentNote { Tick = 240, Key = 42 } },
+            },
+        };
+        var other = Synth("Other");
+        var editor = new InstrumentDialog(new UProject(), previous, other.Uid, 1000, new[] { other });
+        try {
+            Assert.Null(editor.FindControl<ComboBox>("Plugins")!.SelectedItem);
+            Assert.True(editor.FindControl<Button>("Export")!.IsEnabled);
+            Assert.False(editor.FindControl<Button>("EditPlugin")!.IsEnabled);
+            Assert.False(editor.FindControl<Button>("Freeze")!.IsEnabled);
+            editor.FindControl<ComboBox>("Plugins")!.SelectedItem = other;
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(editor.FindControl<Button>("Freeze")!.IsEnabled);
+            editor.RequestClose();
+            Assert.False(editor.IsClosed);
+            Click(editor, "ConfirmButton");
+            Assert.True(editor.IsClosed);
+            Assert.Equal("missing", previous.instrument.PluginUid);
+            Assert.Equal("AQID", previous.instrument.StateBase64);
+            Assert.Equal(42, previous.instrument.Notes[0].Key);
+        } finally { editor.Close(); }
+    }
+}
