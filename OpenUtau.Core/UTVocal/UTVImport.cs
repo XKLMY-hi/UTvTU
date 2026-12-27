@@ -6,13 +6,32 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Collections.Generic;
-using System.Linq;
 
 namespace OpenUtau.Core.UTVocal;
 
 public sealed record VoiceGroup(string Name,string Directory,string Prefix,string Suffix);
 
+public enum VoiceGroupError { Count, Name, Duplicate }
+public sealed record VoiceGroupIssue(VoiceGroupError Error, int Row);
+
 public static class UTVImport {
+    /// <summary>Returns a one-based row, shared by interactive validation and the import boundary.</summary>
+    public static VoiceGroupIssue? CheckGroups(IReadOnlyList<VoiceGroup> groups, UTVEngineCapabilities capabilities) {
+        if (groups.Count < 1 || groups.Count > capabilities.MaxVoices)
+            return new VoiceGroupIssue(VoiceGroupError.Count, groups.Count);
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var mappings = new HashSet<(string, string, string)>();
+        for (int i = 0; i < groups.Count; ++i) {
+            var group = groups[i];
+            string name = group.Name.Trim();
+            if (name.Length is 0 or > 80) return new VoiceGroupIssue(VoiceGroupError.Name, i + 1);
+            string folder = group.Directory.Replace('/', '\\').TrimEnd('\\').ToUpperInvariant();
+            if (!names.Add(name) || !mappings.Add((folder, group.Prefix, group.Suffix)))
+                return new VoiceGroupIssue(VoiceGroupError.Duplicate, i + 1);
+        }
+        return null;
+    }
+
     public static async Task<List<ExtractedVoice>> ExtractAsync(string source,VoiceGroup[] groups,
             Action<string> log,CancellationToken token) =>
         await ExtractAsync(UTVEngines.Default.Version, source, groups, log, token);
@@ -21,10 +40,8 @@ public static class UTVImport {
             Action<string> log, CancellationToken token) {
         var engine = UTVEngines.Resolve(version);
         token.ThrowIfCancellationRequested();
-        if (groups.Length < 1 || groups.Length > engine.Capabilities.MaxVoices || groups.Any(g=>string.IsNullOrWhiteSpace(g.Name))
-            || groups.Select(g=>g.Name.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=groups.Length
-            || groups.DistinctBy(g=>(g.Directory,g.Prefix,g.Suffix)).Count()!=groups.Length)
-            throw new ArgumentException("Invalid voice groups");
+        if (CheckGroups(groups, engine.Capabilities) is { } issue)
+            throw new ArgumentException($"Invalid voice group {issue.Row}: {issue.Error}", nameof(groups));
         return engine.ExtractAsync(source, groups, log, token);
     }
 

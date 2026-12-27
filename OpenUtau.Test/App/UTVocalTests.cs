@@ -230,7 +230,8 @@ public partial class UTVocalTests {
             dialog.Show();
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             Assert.Equal(2,dialog.GetVisualDescendants().OfType<Image>().Count());
-            Assert.Contains(dialog.GetVisualDescendants().OfType<ComboBox>(),x=>!x.IsEnabled && (string)x.SelectedItem=="UTVocal 2.1");
+            Assert.Contains(dialog.GetVisualDescendants().OfType<TextBlock>(), x => x.Text == UTVEngines.Default.DisplayName);
+            Assert.DoesNotContain(dialog.GetVisualDescendants().OfType<ComboBox>(), x => !x.IsEnabled && x.SelectedItem is "UTVocal 2.1");
             Assert.Contains(dialog.GetVisualDescendants().OfType<CheckBox>(),x=>x.IsChecked==false);
         } finally { dialog.Close(); }
     }
@@ -279,7 +280,8 @@ public partial class UTVocalTests {
         }
     }
     sealed class ClassicStub : USinger {
-        public ClassicStub(){found=true;}
+        public ClassicStub(string location = null) { found = true; Location = location; }
+        public override string Location { get; }
         public override string Id=>"classic";
         public override string Name=>"classic";
         public override USingerType SingerType=>USingerType.Classic;

@@ -15,6 +15,7 @@ public partial class SingerPicker : UserControl {
     public event Action? ClearRequested;
     public event Action? CloseRequested;
     public event Action? ManageRequested;
+    public bool ConvertsToNewTrack { get; set; }
     SingerPickerViewModel? Model => DataContext as SingerPickerViewModel;
     public SingerPicker() {
         InitializeComponent();
@@ -36,8 +37,16 @@ public partial class SingerPicker : UserControl {
         }
     }
     void ConvertSinger(object? sender, TappedEventArgs e) {
-        if (sender is Control {DataContext:SingerPickerRow row} view)
-            UTVConvertDialog.Menu(view,row.Singer,e);
+        if (sender is Control { DataContext: SingerPickerRow row } view) {
+            bool addTrack = ConvertsToNewTrack;
+            var model = Model;
+            UTVConvertDialog.Menu(view, row.Singer, e, converted => {
+                // The inline start page can be replaced while conversion runs.
+                // A track flyout normally closes when the tool opens.
+                if (!addTrack || IsEffectivelyVisible && ReferenceEquals(model, Model))
+                    Chosen?.Invoke(converted);
+            }, addTrack);
+        }
     }
     void RowTapped(object? sender, TappedEventArgs e) {
         if (e.Source is Visual source && source.GetSelfAndVisualAncestors().OfType<Button>().Any()) return;

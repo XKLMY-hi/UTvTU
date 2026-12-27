@@ -22,7 +22,8 @@ namespace OpenUtau.App.Controls;
 
 internal sealed class UTVConvertDialog : WorkspaceToolView {
     static string T(string key)=>ThemeManager.GetString("utvocal."+key);
-    public static void Menu(Control view,USinger singer,TappedEventArgs e) {
+    public static void Menu(Control view, USinger singer, TappedEventArgs e,
+            Action<USinger>? choose = null, bool addTrack = false) {
         if(singer.SingerType!=USingerType.Classic || !singer.Found) return;
         e.Handled=true;
         var owner=TopLevel.GetTopLevel(view) as Window ??
@@ -30,11 +31,17 @@ internal sealed class UTVConvertDialog : WorkspaceToolView {
         if(owner==null) return;
         var convert=new MenuItem {Header=T("convert")};
         var menu=new ContextMenu {Items={convert}};
-        menu[!BackgroundProperty]=new DynamicResourceExtension("md3.surface-container");
-        convert[!ForegroundProperty]=new DynamicResourceExtension("md3.on-surface");
+        menu[!BackgroundProperty]=new DynamicResourceExtension("Next.StudioPanel");
+        convert[!ForegroundProperty]=new DynamicResourceExtension("Next.StudioText");
         convert.Click+=async (_,_)=>{
             menu.Close();
-            try { await new UTVConvertDialog(singer).ShowDialog(owner); }
+            try {
+                var project = DocManager.Inst.Project;
+                var dialog = new UTVConvertDialog(singer, choose == null ? null : T(addTrack ? "addtrack" : "use"));
+                await dialog.ShowDialog(owner);
+                if (owner.IsVisible && dialog.ChosenSinger is { } selected && ReferenceEquals(project, DocManager.Inst.Project))
+                    choose?.Invoke(selected);
+            }
             catch(Exception ex){DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(ex));}
         };
         menu.Open(view);
@@ -46,14 +53,27 @@ internal sealed class UTVConvertDialog : WorkspaceToolView {
     readonly TextBox name=new(){MaxLength=128};
     readonly TextBox bio=new(){AcceptsReturn=true,Height=62,MaxLength=3000,TextWrapping=TextWrapping.Wrap};
     readonly CheckBox protect=new(){Content=T("encrypt")};
-    readonly Button start=new(){Content=T("start"),IsEnabled=false};
+    readonly Button start=new(){Name="StartConversion",Content=T("start"),IsEnabled=false};
+    readonly Button add = new() { Name="AddVoice", Content=T("add"), IsEnabled=false };
+    readonly Button check = new() { Name="RecheckRuntime", Content=T("runtime.recheck") };
+    readonly TextBlock runtime = Label("");
+    readonly TextBlock runtimeProblem = Hint("");
+    readonly TextBlock status = Hint(T("scan"));
+    readonly TextBlock validation = Hint("");
+    readonly TextBlock summary = Hint("");
+    readonly Func<string, UTVEngineStatus> inspect;
+    readonly string? action;
+    UTVEngineCapabilities engine = UTVEngines.Default;
+    bool canConvert;
+    UTVSinger? installed;
+    CancellationTokenSource? scanning;
     readonly Button cancel=new(){Content=T("cancel")};
     readonly TextBox log=new(){IsReadOnly=true,AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,
         FontFamily=new FontFamily("Consolas"),FontSize=13,Height=240};
     readonly StackPanel console=new(){IsVisible=false,Spacing=10};
     readonly ProgressBar progress=new(){IsIndeterminate=true,Height=4};
     readonly List<Func<VoiceGroup>> read=new();
-    readonly List<Bitmap> images=new();
+    readonly Dictionary<Image, Bitmap> images=new();
     readonly Image avatar=new(){Width=72,Height=72,Stretch=Stretch.UniformToFill};
     readonly Image portrait=new(){Width=72,Height=96,Stretch=Stretch.Uniform};
     readonly ScrollViewer scroll=new();
@@ -70,8 +90,11 @@ internal sealed class UTVConvertDialog : WorkspaceToolView {
         for(int i=0;i<items.Length;i++){Grid.SetColumn(items[i],i);grid.Children.Add(items[i]);}
         return grid;
     }
-    internal UTVConvertDialog(USinger source) {
-        singer=source;
+    internal UTVSinger? ChosenSinger { get; private set; }
+    internal UTVConvertDialog(USinger source, string? action = null, Func<string, UTVEngineStatus>? inspect = null) {
+        singer = source;
+        this.inspect = inspect ?? UTVEngines.Inspect;
+        this.action = action;
         Title=T("convert")+" · "+source.LocalizedName;
         Width=700;
         Classes.Add("refinedTool");
@@ -80,25 +103,32 @@ internal sealed class UTVConvertDialog : WorkspaceToolView {
         cancel.Classes.Add("dialogAction");
         Closed+=(_,_)=>{
             if (!writing) busy?.Cancel();
-            images.ForEach(x=>x.Dispose());
+            scanning?.Cancel();
+            foreach (var image in images.Values) image.Dispose();
+            images.Clear();
         };
         name.Text=source.LocalizedName;
         bio.Text=source.OtherInfo??"";
-        var version=new ComboBox {ItemsSource=new[]{"UTVocal 2.1"},SelectedIndex=0,IsEnabled=false,
-            HorizontalAlignment=HorizontalAlignment.Stretch};
-        var add=new Button {Content=T("add")};
-        add.Click+=(_,_)=>AddVoice();
-        var status=Label(T("scan"));
-        add.Classes.Add("toolAction");
+        add.Classes.Add("nextAction");
+        add.Click += (_, _) => AddVoice();
+        check.Classes.Add("nextAction");
+        check.Click += (_, _) => CheckRuntime();
+        name.TextChanged += (_, _) => ValidateForm();
+        runtime.Name = "RuntimeStatus";
+        runtimeProblem.Name = "RuntimeProblem";
+        validation.Name = "MappingError";
+        status.Name = "FolderStatus";
+        summary.Text = UTVSinger.Target("", source.Name);
         form.Children.Add(Section(
-            Row("*,175",Column(T("name"),name),Column(T("version"),version)),
-            Row("*,*",Picture(avatar,"avatar"),Picture(portrait,"portrait")),
-            Column(T("desc"),bio)));
+            Row("*,Auto", runtime, check), runtimeProblem,
+            Row("*,175", Column(T("name"), name), Column(T("version"), VersionControl())),
+            Row("*,*", Picture(avatar, "avatar"), Picture(portrait, "portrait")),
+            Column(T("desc"), bio)));
         form.Children.Add(Section(
-            Row("*,Auto",Label(T("voices"),true),add),
-            Hint(T("tip")),status,
-            Row("1.2*,2*,*,*,34",Label(T("voice")),Label(T("folder")),Label(T("prefix")),Label(T("suffix"))),
-            voices));
+            Row("*,Auto", Label(T("voices"), true), add),
+            Hint(T("tip")), status,
+            Row("1.2*,2*,*,*,34", Label(T("voice")), Label(T("folder")), Label(T("prefix")), Label(T("suffix"))),
+            voices, validation));
         var warning=Hint(T("protection"));
         warning.IsVisible=false;
         protect.IsCheckedChanged+=(_,_)=>warning.IsVisible=protect.IsChecked==true;
@@ -110,45 +140,124 @@ internal sealed class UTVConvertDialog : WorkspaceToolView {
         var layout=new Grid {RowDefinitions=new RowDefinitions("*,Auto"),RowSpacing=14};
         scroll.Content=new StackPanel {Spacing=12,Children={form,console}};
         layout.Children.Add(scroll);
-        var actions=Row("*,Auto,Auto",Hint(UTVSinger.Target("",source.Name)),cancel,start);
+        var actions=Row("*,Auto,Auto",summary,cancel,start);
         Grid.SetRow(actions,1);layout.Children.Add(actions);
         Content=layout;
         cancel.Click+=(_,_)=>RequestClose();
-        start.Click+=async (_,_)=>{if(done) Close(); else await ConvertBank();};
-        add.IsEnabled=false;
-        Opened+=async (_,_)=>{
+        start.Click += async (_, _) => {
+            if (done) {
+                ChosenSinger = action == null ? null : installed;
+                Close();
+            } else if (busy == null && start.IsEnabled) {
+                await ConvertBank();
+            }
+        };
+        CheckRuntime();
+        Opened += async (_, _) => {
+            using var scan = new CancellationTokenSource();
+            scanning = scan;
             try {
-                paths=await Task.Run(()=>new[]{"."}.Concat(Directory.EnumerateFiles(source.Location,"oto.ini",
-                    new EnumerationOptions{RecurseSubdirectories=true,AttributesToSkip=FileAttributes.ReparsePoint})
-                    .Select(x=>Path.GetRelativePath(source.Location,Path.GetDirectoryName(x)!)))
-                    .Distinct(StringComparer.OrdinalIgnoreCase).ToArray());
-                if(IsClosed) return;
-                TryLoad(avatar,source.Avatar);
-                TryLoad(portrait,source.Portrait);
+                paths = await Task.Run(() => ScanFolders(source.Location, scan.Token), scan.Token);
+                if (IsClosed) return;
+                if (paths.Length == 0) {
+                    status.Text = T("mapping.none");
+                    return;
+                }
+                TryLoad(avatar, source.Avatar);
+                TryLoad(portrait, source.Portrait);
                 AddVoice();
-                add.IsEnabled=start.IsEnabled=true;
-                status.IsVisible=false;
-            } catch(Exception ex){status.Text=ex.Message;}
+                status.IsVisible = false;
+            } catch (OperationCanceledException) when (scan.IsCancellationRequested) {
+                // The workspace closed while enumerating folders.
+            } catch (Exception ex) {
+                if (!IsClosed) status.Text = ex.Message;
+            } finally {
+                scanning = null;
+            }
         };
     }
+
+    static string[] ScanFolders(string source, CancellationToken token) {
+        var paths = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string file in Directory.EnumerateFiles(source, "oto.ini", new EnumerationOptions {
+            RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint,
+        })) {
+            token.ThrowIfCancellationRequested();
+            paths.Add(Path.GetRelativePath(source, Path.GetDirectoryName(file)!));
+        }
+        if (paths.Count == 0) return [];
+        paths.Remove(".");
+        return [".", .. paths];
+    }
+
+    Control VersionControl() {
+        if (UTVEngines.Available.Count == 1)
+            return Label(engine.DisplayName, true);
+        var selector = new ComboBox {
+            ItemsSource = UTVEngines.Available.Select(item => item.DisplayName).ToArray(),
+            SelectedIndex = 0, HorizontalAlignment = HorizontalAlignment.Stretch,
+        };
+        selector.SelectionChanged += (_, _) => {
+            if (selector.SelectedIndex < 0) return;
+            engine = UTVEngines.Available[selector.SelectedIndex];
+            CheckRuntime();
+        };
+        return selector;
+    }
+
+    void CheckRuntime() {
+        var details = inspect(engine.Version);
+        canConvert = details.CanConvert;
+        var location = T(details.IsBundled ? "runtime.bundled" : "runtime.local");
+        string device = details.Device == "auto" ? T("runtime.auto") : details.Device.ToUpperInvariant();
+        runtime.Text = !canConvert ? T("runtime.convert")
+            : !details.CanRender ? T("runtime.render") : $"{location} · {device}";
+        runtimeProblem.IsVisible = check.IsVisible = details.Problem != null;
+        if (details.Problem != null) {
+            runtimeProblem.Text = string.Format(T("runtime.missing"), engine.DisplayName)
+                + Environment.NewLine + (details.ConversionProblem ?? details.RenderProblem);
+        }
+        ValidateForm();
+    }
+
+    void ValidateForm() {
+        if (done || busy != null) return;
+        bool scanned = read.Count > 0;
+        add.IsEnabled = scanned && read.Count < engine.MaxVoices;
+        ToolTip.SetTip(add, read.Count >= engine.MaxVoices ? string.Format(T("mapping.maximum"), engine.MaxVoices) : null);
+        string? error = null;
+        if (string.IsNullOrWhiteSpace(name.Text)) error = T("mapping.name");
+        else if (scanned && UTVImport.CheckGroups(read.Select(item => item()).ToArray(), engine) is { } issue) {
+            error = issue.Error switch {
+                VoiceGroupError.Name => string.Format(T("mapping.required"), issue.Row),
+                VoiceGroupError.Duplicate => string.Format(T("mapping.duplicate"), issue.Row),
+                _ => string.Format(T("mapping.maximum"), engine.MaxVoices),
+            };
+        }
+        validation.Text = error;
+        validation.IsVisible = error != null;
+        start.IsEnabled = scanned && canConvert && error == null;
+        if (scanned) summary.Text = UTVSinger.Target("", singer.Name) + " · " + string.Format(T("mapping.preview"), read.Count);
+    }
+
     internal override void RequestClose() {
         if (busy == null) Close();
         else if (!writing) busy.Cancel();
     }
     static TextBlock Hint(string text) {
         var hint=Label(text);
-        hint.Classes.Add("toolHint");
+        hint.Classes.Add("nextHint");
         return hint;
     }
     static Border Section(params Control[] controls) {
         var stack=new StackPanel {Spacing=8};
         foreach(var item in controls) stack.Children.Add(item);
-        var card=new Border {Child=stack,Padding=new Thickness(14,12),CornerRadius=new CornerRadius(10)};
-        card[!Border.BackgroundProperty]=new DynamicResourceExtension("md3.surface");
+        var card = new Border { Child = stack, Padding = new Thickness(0, 0, 0, 12), BorderThickness = new Thickness(0, 0, 0, 1) };
+        card[!Border.BorderBrushProperty] = new DynamicResourceExtension("Next.Line");
         return card;
     }
     void AddVoice() {
-        if(read.Count>=32)return;
+        if (read.Count >= engine.MaxVoices) return;
         var label=new TextBox {Text=read.Count==0?T("default"):"",PlaceholderText=T("voice"),MaxLength=80};
         var folder=new ComboBox {ItemsSource=paths,SelectedIndex=0,HorizontalAlignment=HorizontalAlignment.Stretch,MinWidth=0};
         var prefix=new TextBox {PlaceholderText=T("prefix")};
@@ -165,7 +274,10 @@ internal sealed class UTVConvertDialog : WorkspaceToolView {
         VoiceGroup Value()=>new(label.Text?.Trim()??"",folder.SelectedItem as string??".",prefix.Text??"",suffix.Text??"");
         read.Add(Value);
         voices.Children.Add(row);
-        remove.Click+=(_,_)=>{read.Remove(Value);voices.Children.Remove(row);};
+        foreach (var field in new[] { label, prefix, suffix }) field.TextChanged += (_, _) => ValidateForm();
+        folder.SelectionChanged += (_, _) => ValidateForm();
+        remove.Click += (_, _) => { read.Remove(Value); voices.Children.Remove(row); ValidateForm(); };
+        ValidateForm();
     }
     void Load(Image target,string path) {
         using var stream=File.OpenRead(path);
@@ -173,8 +285,9 @@ internal sealed class UTVConvertDialog : WorkspaceToolView {
         double scale=Math.Min(1d,(target==avatar?512d:2048d)/Math.Max(input.PixelSize.Width,input.PixelSize.Height));
         var bmp=input.CreateScaledBitmap(new PixelSize(Math.Max(1,(int)(input.PixelSize.Width*scale)),
             Math.Max(1,(int)(input.PixelSize.Height*scale))),BitmapInterpolationMode.HighQuality);
-        images.Add(bmp);
-        target.Source=bmp;
+        target.Source = bmp;
+        if (images.Remove(target, out var previous)) previous.Dispose();
+        images[target] = bmp;
     }
     void TryLoad(Image target,string? path) {
         if(!File.Exists(path))return;
@@ -182,7 +295,7 @@ internal sealed class UTVConvertDialog : WorkspaceToolView {
     }
     Grid Picture(Image image,string key) {
         var choose=new Button {Content=T("pick")};
-        choose.Classes.Add("toolAction");
+        choose.Classes.Add("nextAction");
         choose.Click+=async (_,_)=>{
             try {
                 var items=await WindowHost.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions {
@@ -202,54 +315,86 @@ internal sealed class UTVConvertDialog : WorkspaceToolView {
         }
         return stream.ToArray();
     }
-    void Append(string s) {
-        log.Text+=s+Environment.NewLine;
-        log.CaretIndex=log.Text.Length;
+    void Append(string message) {
+        if (IsClosed) return;
+        const int maxChars = 32768;
+        var updated = log.Text + message + Environment.NewLine;
+        log.Text = updated.Length > maxChars ? updated[^maxChars..] : updated;
+        log.CaretIndex = log.Text.Length;
     }
+
     async Task ConvertBank() {
-        var groups=read.Select(x=>x()).ToArray();
-        bool encrypted=protect.IsChecked==true;
-        string title=name.Text?.Trim()??"", info=bio.Text??"";
-        using var cts=new CancellationTokenSource();
-        busy=cts;
-        log.Text="";
-        start.IsEnabled=form.IsEnabled=false;
-        form.IsVisible=false;
-        progress.IsVisible=console.IsVisible=true;
+        CheckRuntime();
+        if (!start.IsEnabled) {
+            scroll.ScrollToHome();
+            return;
+        }
+        var groups = read.Select(item => item()).ToArray();
+        bool encrypted = protect.IsChecked == true;
+        string title = name.Text!.Trim(), info = bio.Text ?? "";
+        using var cts = new CancellationTokenSource();
+        busy = cts;
+        log.Text = "";
+        start.IsEnabled = form.IsEnabled = form.IsVisible = false;
+        progress.IsVisible = console.IsVisible = true;
         scroll.ScrollToHome();
         try {
-            if(title.Length==0 || groups.Any(g=>g.Name.Length==0) ||
-                groups.DistinctBy(g=>g.Name,StringComparer.OrdinalIgnoreCase).Count()!=groups.Length ||
-                groups.DistinctBy(g=>(g.Directory,g.Prefix,g.Suffix)).Count()!=groups.Length)
-                throw new ArgumentException(T("invalid"));
-            byte[] a=Png(avatar),p=Png(portrait);
-            var directory=PathManager.Inst.SingersPath;
-            var root=singer.Location;
-            string original=singer.Name;
-            UTVSinger.CheckAvailable(UTVSinger.Target(directory,original));
-            Append(T("convert")+" · "+title);
-            var data=await Task.Run(()=>UTVImport.ExtractAsync(root,groups,
-                msg=>Dispatcher.UIThread.Post(()=>Append(msg)),cts.Token));
+            byte[] a = Png(avatar), p = Png(portrait);
+            var directory = PathManager.Inst.SingersPath;
+            var root = singer.Location;
+            string original = singer.Name;
+            UTVSinger.CheckAvailable(UTVSinger.Target(directory, original));
+            Append(T("convert") + " · " + title);
+            var data = await Task.Run(() => UTVImport.ExtractAsync(engine.Version, root, groups,
+                msg => Dispatcher.UIThread.Post(() => {
+                    if (ReferenceEquals(busy, cts) && !writing) Append(msg);
+                }), cts.Token));
             cts.Token.ThrowIfCancellationRequested();
-            writing=true;
-            cancel.IsEnabled=false;
+            writing = true;
+            cancel.IsEnabled = false;
             Append(T("save"));
-            string file=await Task.Run(()=>UTVSinger.Save(directory,original,title,info,a,p,data,encrypted));
+            string file = await Task.Run(() => UTVSinger.Save(directory, original, title, info, a, p, data, encrypted, engine.Version));
             Append(file);
-            await Task.Run(()=>SingerManager.Inst.SearchAllSingers());
-            DocManager.Inst.ExecuteCmd(new SingersRefreshedNotification());
-            Append(T("done"));
-            done=true;
-            cancel.IsVisible=false;
-            start.Content=T("close");
-        } catch(OperationCanceledException){Append(T("stop"));}
-          catch(Exception ex){Append(T("error")+" · "+ex.Message);}
-        finally {
-            busy=null; writing=false;
-            progress.IsVisible=false;
-            form.IsVisible=!done;
-            form.IsEnabled=cancel.IsEnabled=start.IsEnabled=true;
-            if(!done && !IsClosed)Dispatcher.UIThread.Post(()=>scroll.ScrollToEnd());
+            UTVSinger? refreshed = null;
+            try {
+                await Task.Run(() => SingerManager.Inst.SearchAllSingers());
+                DocManager.Inst.ExecuteCmd(new SingersRefreshedNotification());
+                refreshed = SingerManager.Inst.Singers.Values.OfType<UTVSinger>()
+                    .FirstOrDefault(bank => string.Equals(bank.Package, Path.GetFullPath(file), StringComparison.OrdinalIgnoreCase));
+            } catch (Exception ex) {
+                // The file is already published. Do not invite a retry that would overwrite the saved bank.
+                Serilog.Log.Warning(ex, "UTVocal bank saved but catalog refresh failed");
+            }
+            PresentSaved(title, refreshed);
+        } catch (OperationCanceledException) when (cts.IsCancellationRequested) {
+            Append(T("stop"));
+        } catch (Exception ex) {
+            Append(T("error") + " · " + ex.Message);
+        } finally {
+            busy = null;
+            writing = false;
+            if (!IsClosed) {
+                progress.IsVisible = false;
+                form.IsVisible = !done;
+                form.IsEnabled = cancel.IsEnabled = start.IsEnabled = true;
+                if (!done) {
+                    CheckRuntime();
+                    Dispatcher.UIThread.Post(() => { if (!IsClosed) scroll.ScrollToEnd(); });
+                }
+            }
         }
+    }
+
+    internal void PresentSaved(string title, UTVSinger? bank) {
+        done = true;
+        installed = bank;
+        form.IsVisible = progress.IsVisible = false;
+        console.IsVisible = true;
+        Append(installed == null ? T("saved.refresh") : T("done"));
+        summary.Text = title;
+        cancel.IsVisible = action != null && installed != null;
+        cancel.Content = T("close");
+        start.Content = cancel.IsVisible ? action : T("close");
+        start.IsEnabled = true;
     }
 }
