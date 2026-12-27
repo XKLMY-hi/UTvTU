@@ -1,0 +1,100 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using OpenUtau.Core.Ustx;
+using Xunit;
+
+namespace OpenUtau.Core.Vst;
+
+public class InstrumentAuditionTests {
+    sealed class Processor : IVstInstrumentProcessor {
+        public readonly List<(long Frame, int Id, int Key, bool On)> Events = new();
+        public int Resets;
+        public int Blocks;
+        public void ResetVoices() => Resets++;
+        public void Process(long samplePosition, int frames, ReadOnlySpan<InstrumentEvent> events,
+                ReadOnlySpan<InstrumentAudioBus> inputs, ReadOnlySpan<InstrumentAudioBus> outputs) {
+            Blocks++;
+            foreach (var item in events) Events.Add((samplePosition + item.Offset, item.Id, item.Key, item.On));
+            Array.Fill(outputs[0].Channels[0], 4f);
+            Array.Fill(outputs[0].Channels[1], float.NaN);
+        }
+    }
+
+    [Fact]
+    public void KeyTapsDuringStartupStayAudibleAndDoNotCollideWithTheScore() {
+        var processor = new Processor();
+        var source = new InstrumentPreviewSource(processor);
+        var output = new float[1026];
+        source.Play(new[] { new InstrumentNote(0, 0, 256, 60, .8f) });
+        source.Press(60, 100);
+        source.Release(60);
+        source.Press(67, 80);
+        Assert.Equal(1024, source.Read(output, 1, 1024));
+        Assert.Equal(0, output[0]);
+        Assert.Equal(1, output[1]);
+        Assert.Equal(0, output[2]);
+        Assert.Equal(0, output[^1]);
+        Assert.Equal(3, processor.Events.Count(e => e.On));
+        Assert.Equal(3, processor.Events.Where(e => e.On).Select(e => e.Id).Distinct().Count());
+        Assert.Equal((256L, 0, 60, false), Assert.Single(processor.Events.Where(e => !e.On)));
+        for (int i = 0; i < 16; ++i) source.Read(output, 1, 1024);
+        var ending = Assert.Single(processor.Events.Where(e => e.Key == 60 && !e.On && e.Id != 0));
+        Assert.InRange(ending.Frame, 44100 / 8, 44100 / 8 + 512);
+        source.Press(67, 110);
+        source.Read(output, 1, 1024);
+        Assert.False(processor.Events[^2].On);
+        Assert.True(processor.Events[^1].On);
+        Assert.Equal(processor.Events[^1].Frame, processor.Events[^2].Frame);
+        source.Stop();
+        source.Read(output, 1, 1024);
+        Assert.Equal(2, processor.Resets);
+        Assert.All(output, sample => Assert.Equal(0, sample));
+    }
+
+    [Fact]
+    public void SnapshotDrainsControllerChangesEvenIfNoKeyWasPressed() {
+        var processor = new Processor();
+        var source = new InstrumentPreviewSource(processor);
+        var state = source.Capture(() => new[] { (byte)processor.Blocks });
+        Assert.Equal(new byte[] { 1 }, state);
+        Assert.Throws<ArgumentOutOfRangeException>(() => source.Press(128, 5));
+        Assert.Throws<ArgumentOutOfRangeException>(() => source.Press(64, 0));
+    }
+
+    [Fact]
+    public async Task RealWorkerCapturesAndRestoresSoundWithoutTouchingTheAudioDevice() {
+        string path = Environment.GetEnvironmentVariable("UTVTU_TEST_SYNTH");
+        if (string.IsNullOrWhiteSpace(path)) Assert.Skip("No test synth configured.");
+        var project = new UProject();
+        project.timeAxis.BuildSegments(project);
+        var setup = new InstrumentAudition.Setup(Environment.ProcessId, path,
+            Environment.GetEnvironmentVariable("UTVTU_TEST_SYNTH_UID"), null,
+            InstrumentClock.Capture(project.timeAxis, 0, 44100, project.resolution));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        string state;
+        var preview = await InstrumentAudition.LaunchAsync(setup, timeout.Token);
+        using var process = Process.GetProcessById(preview.ProcessId);
+        _ = process.SafeHandle; // Retain a handle to this process even after the client has disposed its own.
+        try {
+            Assert.True(preview.IsAlive);
+            await preview.StopAsync(timeout.Token);
+            state = await preview.CaptureAsync(timeout.Token);
+            Assert.NotEmpty(state);
+        } finally { await preview.DisposeAsync(); }
+        Assert.True(process.HasExited);
+        Assert.Equal(0, process.ExitCode);
+        Assert.False(preview.IsAlive);
+        await preview.DisposeAsync();
+        await using var restored = await InstrumentAudition.LaunchAsync(setup with { State = state }, timeout.Token);
+        Assert.NotEmpty(await restored.CaptureAsync(timeout.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            InstrumentAudition.LaunchAsync(setup, new CancellationToken(true)));
+        await Assert.ThrowsAnyAsync<IOException>(() => InstrumentAudition.LaunchAsync(
+            setup with { Uid = "vst3:" + new string('0', 32) }, timeout.Token));
+    }
+}

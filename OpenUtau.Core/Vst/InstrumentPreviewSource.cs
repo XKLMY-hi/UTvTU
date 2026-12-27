@@ -1,0 +1,151 @@
+using System;
+using System.Linq;
+using NAudio.Wave;
+
+namespace OpenUtau.Core.Vst;
+
+// Preview is independent of the project's audio transport. Only this worker owns its native synth.
+// Commands are serialized with one audio block, never across a full phrase or a disk operation.
+internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentProcessor {
+    const int Rate = InstrumentRender.Rate;
+    const int Block = InstrumentRender.Block;
+    const int MaxEvents = 4096;
+    const int FirstLiveId = int.MaxValue - 128;
+    readonly object sync = new();
+    readonly IVstInstrumentProcessor instrument;
+    readonly Action resetVoices;
+    readonly InstrumentAudioBus[] outputs = { new(new[] { new float[Block], new float[Block] }) };
+    readonly InstrumentEvent[] events = new InstrumentEvent[MaxEvents];
+    readonly KeyState[] keys = new KeyState[128];
+    InstrumentPlayer timeline;
+    long cursor;
+    long end;
+    bool closed;
+
+    struct KeyState {
+        public bool Active;
+        public float Trigger;
+        public long EarliestRelease;
+        public long ReleaseAt;
+    }
+
+    public WaveFormat WaveFormat { get; } = WaveFormat.CreateIeeeFloatWaveFormat(Rate, 2);
+    public InstrumentPreviewSource(IVstInstrumentProcessor instrument, Action? resetVoices = null) {
+        this.instrument = instrument;
+        this.resetVoices = resetVoices ?? instrument.ResetVoices;
+        timeline = new InstrumentPlayer(this, Array.Empty<InstrumentNote>());
+    }
+
+    public void Press(int key, int velocity) {
+        if (key is < 0 or > 127 || velocity is < 1 or > 127) throw new ArgumentOutOfRangeException();
+        lock (sync) {
+            ref var state = ref keys[key];
+            state.Trigger = velocity / 127f;
+            // Very short clicks can arrive together while a plug-in is loading.
+            state.EarliestRelease = cursor + Rate / 8;
+            state.ReleaseAt = cursor + Rate * 30; // Failsafe for a lost key-up or inactive UI.
+        }
+    }
+
+    public void Release(int key) {
+        if (key is < 0 or > 127) throw new ArgumentOutOfRangeException();
+        lock (sync) {
+            ref var state = ref keys[key];
+            state.ReleaseAt = Math.Max(state.EarliestRelease, cursor);
+        }
+    }
+
+    public double Play(InstrumentNote[] notes) {
+        var player = new InstrumentPlayer(this, notes);
+        long length = checked(notes.Max(n => n.End) + Rate * 2);
+        if (length <= 0 || length > 3600L * Rate) throw new ArgumentOutOfRangeException(nameof(notes));
+        lock (sync) {
+            Reset();
+            timeline = player;
+            end = length;
+        }
+        return length / (double)Rate;
+    }
+
+    public void Stop() {
+        lock (sync) {
+            Reset();
+            timeline = new InstrumentPlayer(this, Array.Empty<InstrumentNote>());
+        }
+    }
+
+    void Reset() {
+        Array.Clear(keys);
+        cursor = end = 0;
+        resetVoices();
+    }
+
+    // Wait out a callback already in progress and prevent any later callback touching the DLL.
+    public void Close() {
+        lock (sync) closed = true;
+    }
+
+    // One final processing block delivers any controller changes made while no keys were sounding.
+    public byte[]? Capture(Func<byte[]?> save) {
+        lock (sync) {
+            instrument.Process(cursor, Block, default, default, outputs);
+            return save();
+        }
+    }
+
+    public int Read(float[] buffer, int offset, int count) {
+        if (count % 2 != 0) throw new ArgumentException("Stereo output must contain complete frames.");
+        for (int start = 0; start < count; start += 2 * Block) {
+            int frames = Math.Min(Block, (count - start) / 2);
+            lock (sync) {
+                if (closed) return 0;
+                if (cursor >= end && !AnyKeys()) {
+                    Array.Clear(buffer, offset + start, frames * 2);
+                    continue;
+                }
+                timeline.Process(cursor, frames, default, outputs);
+                var channels = outputs[0].Channels;
+                for (int i = 0; i < frames; i++) {
+                    buffer[offset + start + i * 2] = PreviewSample(channels[0][i]);
+                    buffer[offset + start + i * 2 + 1] = PreviewSample(channels[1][i]);
+                }
+                cursor += frames;
+            }
+        }
+        return count;
+    }
+
+    static float PreviewSample(float sample) =>
+        float.IsFinite(sample) ? Math.Clamp(sample * .5f, -1f, 1f) : 0;
+
+    bool AnyKeys() {
+        foreach (var key in keys) {
+            if (key.Active || key.Trigger > 0) return true;
+        }
+        return false;
+    }
+
+    void IVstInstrumentProcessor.ResetVoices() => instrument.ResetVoices();
+
+    void IVstInstrumentProcessor.Process(long position, int frames, ReadOnlySpan<InstrumentEvent> scheduled,
+            ReadOnlySpan<InstrumentAudioBus> inputs, ReadOnlySpan<InstrumentAudioBus> buses) {
+        int count = 0;
+        // Live edges are always at offset zero. Each key has its own ID outside the score ID range.
+        for (int i = 0; i < keys.Length; ++i) {
+            ref var key = ref keys[i];
+            if (key.Active && (key.Trigger > 0 || position >= key.ReleaseAt)) {
+                events[count++] = new InstrumentEvent(0, FirstLiveId + i, false, i, 0, 0, 0);
+                key.Active = false;
+                end = Math.Max(end, position + 2 * Rate);
+            }
+            if (key.Trigger > 0) {
+                events[count++] = new InstrumentEvent(0, FirstLiveId + i, true, i, key.Trigger, 0, 0);
+                key.Active = true;
+                key.Trigger = 0;
+            }
+        }
+        if (scheduled.Length > events.Length - count) throw new InvalidOperationException("Too many events in one block.");
+        scheduled.CopyTo(events.AsSpan(count));
+        instrument.Process(position, frames, events.AsSpan(0, count + scheduled.Length), inputs, buses);
+    }
+}

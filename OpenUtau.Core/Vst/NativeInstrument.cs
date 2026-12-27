@@ -89,6 +89,7 @@ namespace OpenUtau.Core.Vst {
             if (cursor != events.Length) throw new ArgumentOutOfRangeException(nameof(events));
         }
 
+        internal bool OpenEditor() => VstBridge.OpenEditorWindow(handle);
         internal byte[]? SaveState() => VstBridge.SaveState(handle);
         public void ResetVoices() {
             if (!VstBridge.Activate(handle,false) || !VstBridge.Activate(handle,true))
