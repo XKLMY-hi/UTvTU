@@ -495,7 +495,8 @@ namespace OpenUtau.App.Views {
             pianoRoll?.CancelActiveInput();
             ++pianoRollOpenGeneration;
             try {
-                await new InstrumentDialog(project, existing, uid, Math.Max(0, DocManager.Inst.playPosTick)).ShowDialog(this);
+                await new InstrumentDialog(project, existing, uid, Math.Max(0, DocManager.Inst.playPosTick),
+                    reuseInitialTrack: Home is { HasSession: false }).ShowDialog(this);
             } catch (Exception error) {
                 if (!shellDisposed) await MessageBox.ShowError(this, error);
             }
