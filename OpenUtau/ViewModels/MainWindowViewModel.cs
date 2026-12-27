@@ -447,14 +447,18 @@ namespace OpenUtau.App.ViewModels {
             DocManager.Inst.ExecuteCmd(new LoadingNotification(typeof(MainWindow), true, "project"));
             try {
 
-                Core.Format.Formats.LoadProject(files);
+                var recovery = Preferences.Default.RecoveryPath;
+                if (files.Length == 1 && !string.IsNullOrWhiteSpace(recovery)
+                        && string.Equals(files[0], recovery, StringComparison.OrdinalIgnoreCase))
+                    Core.Format.Formats.RecoveryProject(files);
+                else
+                    Core.Format.Formats.LoadProject(files);
                 DocManager.Inst.ExecuteCmd(new VoiceColorRemappingNotification(-1, true));
                 this.RaisePropertyChanged(nameof(Title));
                 this.RaisePropertyChanged(nameof(ProjectTitle));
             } finally {
                 DocManager.Inst.ExecuteCmd(new LoadingNotification(typeof(MainWindow), false, "project"));
             }
-            DocManager.Inst.Recovered = false;
         }
 
         public void OpenRecent(string file) {

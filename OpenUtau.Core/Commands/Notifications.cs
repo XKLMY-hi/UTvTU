@@ -69,6 +69,7 @@ namespace OpenUtau.Core {
     }
 
     public class LoadProjectNotification : UNotification {
+        public bool FromRecovery { get; init; }
         public LoadProjectNotification(UProject project) {
             this.project = project;
         }

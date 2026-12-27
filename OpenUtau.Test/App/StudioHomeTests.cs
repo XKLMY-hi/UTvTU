@@ -57,6 +57,72 @@ public sealed class StudioHomeTests : IDisposable {
     static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
     [AvaloniaFact]
+    public void ClosingInitialHomeLeavesUnopenedRecoveryDiscoverable() {
+        string previous = Path.Combine(folder.FullName, "previous-autosave.ustxp");
+        Assert.True(OpenUtau.Core.Format.Ustxp.TryAutoSave(previous, OpenUtau.Core.Format.Ustx.Create()));
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false);
+        window.ShowStudioHome(initial: true);
+        window.Show();
+        window.Close();
+        Assert.Equal(previous, Preferences.Default.RecoveryPath);
+        Assert.True(File.Exists(previous));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void RecoveredEmptyTrackNeedsSaveAsAndNeverOverwritesItsSource(bool incremental) {
+        using var vm = new MainWindowViewModel();
+        var project = OpenUtau.Core.Format.Ustx.Create();
+        Doc.ExecuteCmd(new LoadProjectNotification(project));
+        string backup;
+        if (incremental) {
+            Doc.EnableUtvRecovery = true;
+            Doc.StartUndoGroup();
+            Doc.ExecuteCmd(TrackMixCommands.Volume(project.tracks[0], -7));
+            Doc.EndUndoGroup();
+            backup = Path.Combine(folder.FullName, ".recovery-test.utv");
+            File.Copy(Preferences.Default.RecoveryPath, backup);
+            OpenUtau.Core.Format.UtvProject.CloseRecovery(project);
+            Preferences.Default.RecoveryPath = backup;
+        } else {
+            project.tracks[0].Volume = -7;
+            backup = Path.Combine(folder.FullName, "previous-autosave.ustxp");
+            Assert.True(OpenUtau.Core.Format.Ustxp.TryAutoSave(backup, project));
+        }
+        var data = File.ReadAllBytes(backup);
+        Doc.EnableUtvRecovery = false;
+        vm.OpenProject([backup]);
+        Assert.True(Doc.Recovered);
+        Assert.False(Doc.ChangesSaved);
+        Assert.False(vm.ProjectSaved);
+        Assert.True(string.IsNullOrEmpty(Doc.Project.FilePath));
+        Assert.DoesNotContain(backup, Preferences.Default.RecentFiles);
+        Assert.Equal(-7, Assert.Single(Doc.Project.tracks).Volume);
+        if (incremental) {
+            Doc.Undo();
+            Assert.Equal(0, Doc.Project.tracks[0].Volume);
+            Doc.Redo();
+            Assert.Equal(-7, Doc.Project.tracks[0].Volume);
+        }
+        Assert.True(vm.SaveProject(Path.Combine(folder.FullName, "kept.utv")));
+        Assert.True(Doc.ChangesSaved);
+        Assert.False(Doc.Recovered);
+        Assert.Equal(data, File.ReadAllBytes(backup));
+    }
+
+    [AvaloniaFact]
+    public void AnExplicitChangeToAnEmptyTrackCannotBeDismissedAsAnUnchangedBlankProject() {
+        using var vm = new MainWindowViewModel();
+        vm.NewProject();
+        Assert.True(Doc.ChangesSaved);
+        Doc.MarkProjectModified();
+        Assert.False(Doc.ChangesSaved);
+        Assert.True(vm.SaveProject(Path.Combine(folder.FullName, "changed.utv")));
+        Assert.True(Doc.ChangesSaved);
+    }
+
+    [AvaloniaFact]
     public void StartingVocalsUsesPlaceholderOnceAndUndoesAsOneEdit() {
         using var vm = new MainWindowViewModel();
         var project = OpenUtau.Core.Format.Ustx.Create();

@@ -97,6 +97,8 @@ namespace OpenUtau.App.Views {
         private SingerItem? sidebarDragSinger;
         private SampleItem? sidebarDragSample;
 
+        readonly string pendingRecovery = Preferences.Default.RecoveryPath;
+
         public MainWindow() : this(false) { }
 
         internal MainWindow(bool skipWelcome, (string Name, ProjectAlbum Album)? creation = null, bool checkForUpdates = true) {
@@ -2856,7 +2858,10 @@ namespace OpenUtau.App.Views {
                 ShutdownDetachedViews();
                 UtvProject.CloseRecovery(DocManager.Inst.Project);
                 Preferences.Default.MainWindowSize.Set(Width, Height, Position.X, Position.Y, (int)WindowState);
-                Preferences.Default.RecoveryPath = string.Empty;
+                // A visit to the home page must not dismiss an unopened recovery from an earlier run.
+                if (DocManager.Inst.Recovered ||
+                    !string.Equals(Preferences.Default.RecoveryPath, pendingRecovery, StringComparison.OrdinalIgnoreCase))
+                    Preferences.Default.RecoveryPath = string.Empty;
                 Preferences.Save();
                 return;
             }

@@ -103,7 +103,9 @@ namespace OpenUtau.Core.Format {
         public static void LoadProject(string[] files) {
             UProject project = ReadProject(files);
             if (project != null) {
-                DocManager.Inst.ExecuteCmd(new LoadProjectNotification(project));
+                bool detached = string.IsNullOrEmpty(project.FilePath) && !project.Saved &&
+                    string.Equals(Path.GetExtension(files[0]), ".utv", System.StringComparison.OrdinalIgnoreCase);
+                DocManager.Inst.ExecuteCmd(new LoadProjectNotification(project) { FromRecovery = detached });
             }
         }
 
@@ -129,19 +131,13 @@ namespace OpenUtau.Core.Format {
         /// </summary>
         /// <param name="files">Names of the files to be loaded</param>
         public static void RecoveryProject(string[] files) {
-            UProject project = ReadProject(files);
+            var project = ReadProject(files);
             if (project != null) {
-                string originalPath = project.FilePath
-                    .Replace("-autosave.ustxp", ".ustxp").Replace("-backup.ustxp", ".ustxp")
-                    .Replace("-autosave.ustx", ".ustx").Replace("-backup.ustx", ".ustx");
-                if (File.Exists(originalPath)) {
-                    project.FilePath = originalPath;
-                } else {
-                    project.FilePath = string.Empty;
-                    project.Saved = false;
-                }
-                
-                DocManager.Inst.ExecuteCmd(new LoadProjectNotification(project));
+                // A recovered copy must never save through to a log, backup, or guessed original path.
+                // UTV recovery has already restored the step history. Keep that history attached.
+                project.FilePath = string.Empty;
+                project.Saved = false;
+                DocManager.Inst.ExecuteCmd(new LoadProjectNotification(project) { FromRecovery = true });
             }
         }
 

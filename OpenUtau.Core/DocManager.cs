@@ -178,12 +178,13 @@ namespace OpenUtau.Core {
         UCommandGroup? autosavedPoint = null;
         public bool Recovered { get; set; } = false; // Flag to not overwrite backup file
         public bool EnableUtvRecovery { get; set; }
+        bool modifiedOutsideHistory;
 
         public bool ChangesSaved {
             get {
                 return (Project.Saved || (Project.tracks.Count <= 1 && Project.parts.Count == 0)) &&
                     (undoQueue.Count > 0 && savedPoint == undoQueue.Last() || undoQueue.Count == 0 && savedPoint == null) &&
-                    !Recovered && (undoGroup == null || undoGroup.Commands.Count == 0);
+                    !Recovered && !modifiedOutsideHistory && (undoGroup == null || undoGroup.Commands.Count == 0);
             }
         }
 
@@ -219,6 +220,7 @@ namespace OpenUtau.Core {
         public void MarkProjectModified() {
             if (Project == null) return;
             Format.UtvProject.InvalidateRecovery(Project);
+            modifiedOutsideHistory = true;
             Project.Saved = false;
             // 哨兵：使 autosave 跳过条件（undoQueue.LastOrDefault() == autosavedPoint）失效
             autosavedPoint = new UCommandGroup(null, false);
@@ -350,6 +352,7 @@ namespace OpenUtau.Core {
                     }
                     savedPoint = undoQueue.LastOrDefault();
                     saveProjectNotif.Path = Project.FilePath;
+                    modifiedOutsideHistory = false;
                     saveProjectNotif.Succeeded = true;
                 } else if (cmd is LoadProjectNotification notification) {
                     pendingVstEdits.Clear();
@@ -362,6 +365,8 @@ namespace OpenUtau.Core {
                     savedPoint = null;
                     autosavedPoint = null;
                     Project = notification.project;
+                    Recovered = notification.FromRecovery;
+                    modifiedOutsideHistory = false;
                     CopyHistory = Format.UtvHistory.For(Project) ?? new Format.UtvHistory();
                     if (Format.UtvHistory.For(Project) is { } history) {
                         foreach (var group in history.Groups.Take(history.Cursor)) undoQueue.AddToBack(group);
