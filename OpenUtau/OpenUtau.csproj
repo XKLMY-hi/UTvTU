@@ -105,7 +105,8 @@
     <None Include="..\runtimes\**" CopyToOutputDirectory="PreserveNewest" LinkBase="runtimes\" />
   </ItemGroup>
   <ItemGroup Condition="'$(OS)' == 'Windows_NT' and '$(Configuration)' == 'Release' and '$(RuntimeIdentifier)' == ''">
-    <None Include="../runtimes/win-x64/native/vst_bridge.dll" CopyToOutputDirectory="PreserveNewest" Link="runtimes/win-x64/native/vst_bridge.dll" />
+    <!-- A framework-dependent Release build needs both the resampler and the plug-in bridge. -->
+    <None Include="../runtimes/win-x64/native/*.dll" CopyToOutputDirectory="PreserveNewest" Link="runtimes/win-x64/native/%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64'">
     <None Include="..\runtimes\win-x64\native\**" CopyToOutputDirectory="PreserveNewest" LinkBase="." />
