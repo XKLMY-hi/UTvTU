@@ -35,7 +35,10 @@ namespace OpenUtau.Core.Ustx {
             if (string.IsNullOrEmpty(renderer)) {
                 renderer = Renderers.GetDefaultRenderer(track.Singer.SingerType);
             }
-            if (renderer != Renderer?.ToString()) {
+            if (track.Singer is UTVocal.UTVSinger bank &&
+                (Renderer is not UTVocal.UTVRenderer current || current.Capabilities != bank.Capabilities)) {
+                Renderer = new UTVocal.UTVRenderer(bank.Capabilities);
+            } else if (renderer != Renderer?.ToString()) {
                 Renderer = Renderers.CreateRenderer(renderer);
             }
             if (renderer == Renderers.CLASSIC) {
@@ -159,8 +162,11 @@ namespace OpenUtau.Core.Ustx {
             if (RendererSettings.Renderer == null) {
                 return list;
             }
-            if (Singer is UTVocal.UTVSinger v) list.Add(v.VoiceSelector);
-            if (Singer?.SingerType == USingerType.UTVocal) list.AddRange(UTVocal.UTVControls.ByName.Values);
+            if (Singer is UTVocal.UTVSinger bank) {
+                foreach (var key in bank.Capabilities.NoteKeys) {
+                    if (TryGetExpDescriptor(project, key, out var control)) list.Add(control);
+                }
+            }
             var exps = project.expressions.Keys.ToList();
             exps.Union(TrackExpressions.Select(exp => exp.abbr));
             foreach (var abbr in exps) {

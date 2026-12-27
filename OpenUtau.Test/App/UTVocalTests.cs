@@ -18,7 +18,7 @@ using Avalonia.Controls;
 namespace OpenUtau.Test.App;
 
 [Collection("WorkspaceSession")]
-public class UTVocalTests {
+public partial class UTVocalTests {
     static byte[] Parameter(byte value) {
         byte[] data=new byte[6636];
         "UTVA\u0002\u0001"u8.CopyTo(data);
@@ -93,7 +93,10 @@ public class UTVocalTests {
             Assert.Equal("UTVOCAL",Renderers.GetDefaultRenderer(singer.SingerType));
             Assert.DoesNotContain("UTVOCAL",Renderers.GetSupportedRenderers(USingerType.Classic));
             var renderer=Assert.IsType<UTVRenderer>(Renderers.CreateRenderer("UTVOCAL"));
-            Assert.All(UTVControls.ByName.Values,d=>Assert.True(renderer.SupportsExpression(d)));
+            Assert.All(UTVControls.ByName.Values, d =>
+                Assert.Equal(d.abbr is not ("uvx" or "uvi"), renderer.SupportsExpression(d)));
+            Assert.Equal(new[] { 0, 4, 5 }, singer.Capabilities.StyleIds);
+            Assert.Equal(new[] { "dyn", "pitd", "tenc", "genc", "brec" }, singer.Capabilities.CurveKeys);
             var note=new UNote();
             note.phonemeExpressions.Add(new UExpression(UTVControls.ByName["uvs"]){value=3,index=0});
             note.phonemeExpressions.Add(new UExpression(singer.VoiceSelector){value=1,index=0});
@@ -265,6 +268,11 @@ public class UTVocalTests {
             Assert.Equal(65,result.Tension);
             Assert.Equal(2,result.Style);
             Assert.Equal(1,result.Voice);
+            var manifest = UtvProject.CreateCopy(Path.Combine(dir.FullName, "native"), p);
+            var native = UtvProject.OpenCopy(manifest);
+            var reloaded = Assert.Single(Assert.Single(native.parts.OfType<UVoicePart>()).notes);
+            Assert.Equal(result, UTVControls.From(reloaded));
+            Assert.IsType<UTVSinger>(native.tracks[0].Singer);
         } finally {
             SingerManager.Inst.Singers.Remove(singer.Id);
             dir.Delete(true);

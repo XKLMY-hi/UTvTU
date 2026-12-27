@@ -25,6 +25,8 @@ public sealed class UTVSinger : USinger {
     public override string DefaultPhonemizer => typeof(DefaultPhonemizer).FullName;
     public override string Name => Info.Name;
     public override string Version => Info.Version;
+    internal IUTVEngine Engine { get; }
+    public UTVEngineCapabilities Capabilities => Engine.Capabilities;
     public override string OtherInfo => Info.Description;
     public override byte[] AvatarData { get; }
     public override IList<USubbank> Subbanks => Array.Empty<USubbank>();
@@ -43,7 +45,6 @@ public sealed class UTVSinger : USinger {
     readonly byte[] portrait;
     public override byte[] LoadPortrait() => portrait;
     internal readonly string Digest;
-    record Parameters(int Format, byte[] Color);
 
     static byte[] Read(ZipArchive zip, string name, int limit) {
         var e = zip.GetEntry(name) ?? throw new InvalidDataException(name);
@@ -54,17 +55,24 @@ public sealed class UTVSinger : USinger {
         if (stream.ReadByte() != -1) throw new InvalidDataException(name);
         return bytes;
     }
-    public UTVSinger(string path) {
+    public UTVSinger(string path) : this(path, UTVEngines.Resolve) { }
+
+    internal UTVSinger(string path, Func<string, IUTVEngine> resolve) {
         Package = Path.GetFullPath(path);
         if (new FileInfo(path).Length > 18*1024*1024) throw new InvalidDataException("Oversized UTVocal package");
         using var zip = ZipFile.OpenRead(path);
         Info = JsonSerializer.Deserialize<BankInfo>(Read(zip,"singer.json",65536));
-        if (Info is not {Format:1, Version:"2.1", Avatar:"avatar.png", Portrait:"portrait.png",
-                Protection:"none" or "windows-user-v1", Voices.Length: >0 and <=32}
+        if (Info is not {Format:1, Avatar:"avatar.png", Portrait:"portrait.png",
+                Protection:"none" or "windows-user-v1", Voices.Length: >0}
+            || string.IsNullOrWhiteSpace(Info.Version) || Info.Version.Length > 32
+            || Info.Voices.Any(v => v == null)
             || string.IsNullOrWhiteSpace(Name) || Name.Length > 128 || OtherInfo == null ||
             zip.Entries.Count != 3+Info.Voices.Length || Info.DefaultVoice!=Info.Voices[0].Id ||
             Info.Voices.Select(v=>v.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count()!=Info.Voices.Length)
             throw new InvalidDataException("Invalid UTVocal metadata");
+        Engine = resolve(Info.Version);
+        if (Engine.Capabilities.Version != Info.Version || Info.Voices.Length > Capabilities.MaxVoices)
+            throw new InvalidDataException("UTVocal engine and voicebank do not match");
         AvatarData = Read(zip, Info.Avatar, 4*1024*1024);
         portrait = Read(zip, Info.Portrait, 12*1024*1024);
         foreach(var png in new[]{AvatarData,portrait}) {
@@ -79,14 +87,16 @@ public sealed class UTVSinger : USinger {
                 throw new InvalidDataException("Invalid voice mapping");
             var raw=Read(zip,v.Parameters,65536);
             if (Info.Protection != "none") raw = LocalProtection.Transform(raw,false);
-            var color = JsonSerializer.Deserialize<Parameters>(raw);
-            if (color is not {Format:1, Color.Length:6636} || !color.Color.AsSpan().StartsWith("UTVA\u0002\u0001"u8)
-                || !SHA256.HashData(color.Color.AsSpan(0,6604)).AsSpan().SequenceEqual(color.Color.AsSpan(6604)))
-                throw new InvalidDataException("Invalid UTVocal parameters");
-            return color.Color;
+            return Engine.DecodeVoice(raw);
         }).ToArray();
         VoiceSelector=new UExpressionDescriptor("Voice","uvc",false,Info.Voices.Select(v=>v.Name).ToArray());
-        Digest = Convert.ToHexString(SHA256.HashData(Voices.SelectMany(x=>x).ToArray()));
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        hash.AppendData(System.Text.Encoding.UTF8.GetBytes(Version));
+        foreach (var voice in Voices) {
+            hash.AppendData(BitConverter.GetBytes(voice.Length));
+            hash.AppendData(voice);
+        }
+        Digest = Convert.ToHexString(hash.GetHashAndReset());
         found = loaded = true;
     }
 
@@ -100,13 +110,14 @@ public sealed class UTVSinger : USinger {
     }
 
     public static string Save(string directory,string original,string name,string description,
-            byte[] avatar,byte[] portrait,IReadOnlyList<ExtractedVoice> voices,bool encrypted) {
+            byte[] avatar,byte[] portrait,IReadOnlyList<ExtractedVoice> voices,bool encrypted, string? version = null) {
+        var engine = version == null ? UTVEngines.DefaultEngine : UTVEngines.Resolve(version);
         string target = Target(directory,original);
         if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Missing singer name");
         Directory.CreateDirectory(directory);
         CheckAvailable(target);
-        if(voices.Count is <1 or >32) throw new ArgumentOutOfRangeException(nameof(voices));
-        var info = new BankInfo(1,name.Trim(),"2.1",description,"avatar.png","portrait.png",
+        if(voices.Count < 1 || voices.Count > engine.Capabilities.MaxVoices) throw new ArgumentOutOfRangeException(nameof(voices));
+        var info = new BankInfo(1,name.Trim(),engine.Capabilities.Version,description,"avatar.png","portrait.png",
             encrypted?"windows-user-v1":"none","v00",voices.Select((v,i)=>
                 new VoiceInfo($"v{i:00}",v.Name.Trim(),$"voices/v{i:00}."+(encrypted?"utx":"uts"))).ToArray());
         var tmp = Path.Combine(directory,Guid.NewGuid().ToString("N")+".tmp");
@@ -122,7 +133,7 @@ public sealed class UTVSinger : USinger {
                 Write(info.Avatar,avatar);
                 Write(info.Portrait,portrait);
                 for(int i=0;i<voices.Count;i++) {
-                    var raw=JsonSerializer.SerializeToUtf8Bytes(new Parameters(1,voices[i].Data));
+                    var raw=engine.EncodeVoice(voices[i].Data);
                     Write(info.Voices[i].Parameters, encrypted ? LocalProtection.Transform(raw,true) : raw);
                 }
             }

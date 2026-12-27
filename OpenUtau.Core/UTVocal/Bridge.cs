@@ -22,10 +22,10 @@ internal sealed class Bridge {
     readonly int lead;
     public readonly RenderPitchResult Preview;
 
-    public Bridge(SingerProcess worker, RenderPhrase phrase) {
+    public Bridge(SingerProcess worker, RenderPhrase phrase, HostGrid grid) {
         this.worker = worker;
         this.phrase = phrase;
-        grid = new HostGrid(phrase);
+        this.grid = grid;
         score = new {
             duration_ms = grid.Length/48d,
             notes = grid.Score["notes"].AsArray().Select(n => new {

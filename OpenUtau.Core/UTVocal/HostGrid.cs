@@ -32,6 +32,14 @@ internal sealed class HostGrid {
             throw new ArgumentException("UTVocal 2.1 requires ordered note groups without slurs");
         Origin = Native(phrase.positionMs);
         Length = checked((int)(Native(phrase.endMs) - Origin));
+        if (phrase.singer is UTVSinger bank) {
+            if (Length <= 0 || Length > (long)bank.Capabilities.MaxPhraseSeconds * Rate)
+                throw new InvalidDataException($"{bank.Capabilities.DisplayName}: phrases must be 1–{bank.Capabilities.MaxPhraseSeconds * 1000} ms. Split this phrase with a rest.");
+            foreach (var note in notes) {
+                if ((uint)note.vocal.Voice >= bank.Voices.Length)
+                    throw new InvalidDataException($"Unknown UTVocal voice {note.vocal.Voice + 1} for {bank.Name}. Select an installed voice on the note.");
+            }
+        }
         Score = JsonSerializer.SerializeToNode(new {
             samples = Length,
             notes = notes.Select((n,i) => new {

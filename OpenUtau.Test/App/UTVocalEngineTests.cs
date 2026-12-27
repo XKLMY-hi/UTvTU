@@ -1,0 +1,150 @@
+using System;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Collections.Generic;
+using OpenUtau.Core;
+using OpenUtau.Core.Format;
+using OpenUtau.Core.Render;
+using OpenUtau.Core.Ustx;
+using OpenUtau.Core.UTVocal;
+using Xunit;
+
+namespace OpenUtau.Test.App;
+
+public partial class UTVocalTests {
+    [Fact]
+    public void InstalledRuntimeTakesPriorityAndDoesNotRequireDevelopmentFiles() {
+        var directory = Directory.CreateTempSubdirectory("utv-install-");
+        try {
+            var app = directory.FullName;
+            var dev = Path.Combine(app, "development");
+            File.WriteAllText(Path.Combine(app, "utvocal.home"), dev);
+            UTVRuntimeFiles Files(string home = null) => UTVRuntimeFiles.Resolve(app, home, "CUDA");
+            Assert.Equal(dev, Files().Root);
+            Assert.Equal(app, Files(app).Root);
+            Assert.Throws<InvalidOperationException>(() => Files("relative"));
+            Assert.Equal("cuda", Files().Device);
+            Assert.False(Files().Inspect().CanRender);
+            var bundle = Path.Combine(app, "UTVocal21");
+            Directory.CreateDirectory(Path.Combine(bundle, "engine"));
+            File.WriteAllBytes(Path.Combine(bundle, "engine", "python.exe"), []);
+            var files = Files("relative");
+            Assert.Equal("cpu", files.Device);
+            Assert.True(files.Bundled);
+            Assert.False(files.Inspect().CanRender);
+            Assert.False(files.Inspect().CanConvert);
+            File.WriteAllText(Path.Combine(bundle, "worker.py"), "");
+            Assert.True(files.Inspect().CanRender);
+            Assert.Contains("convert.py", files.Inspect().ConversionProblem);
+            File.WriteAllText(Path.Combine(bundle, "convert.py"), "");
+            Assert.True(files.Inspect().CanConvert);
+            Assert.Null(files.Inspect().Problem);
+        } finally { directory.Delete(true); }
+    }
+
+    [Fact]
+    public void MissingEngineNeverFallsBackToAnIncompatibleDecoder() {
+        Assert.False(UTVEngines.Inspect("3.0").CanRender);
+        Assert.False(UTVEngines.Inspect("3.0").CanConvert);
+        var directory = Directory.CreateTempSubdirectory("utv-version-");
+        try {
+            var path = UTVSinger.Save(directory.FullName, "test", "test", "", Pixel(), Pixel(),
+                [new ExtractedVoice("Soft", Parameter(1))], false);
+            using (var zip = ZipFile.Open(path, ZipArchiveMode.Update)) {
+                var entry = zip.GetEntry("singer.json");
+                BankInfo info;
+                using (var input = entry.Open()) info = JsonSerializer.Deserialize<BankInfo>(input);
+                entry.Delete();
+                using var output = zip.CreateEntry("singer.json").Open();
+                JsonSerializer.Serialize(output, info with { Version = "test" });
+            }
+            Assert.Throws<NotSupportedException>(() => new UTVSinger(path));
+            // This fake is confined to the test instance. It never registers in the application catalog.
+            var fake = new TestEngine();
+            var singer = new UTVSinger(path, version => {
+                Assert.Equal("test", version);
+                return fake;
+            });
+            Assert.Equal(new byte[] { 42 }, Assert.Single(singer.Voices));
+            using var dispatcher = TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel: true, installScheduler: false);
+            var phrase = OneNote(singer);
+            var renderer = Assert.IsType<UTVRenderer>(phrase.renderer);
+            Assert.Same(fake.Capabilities, renderer.Capabilities);
+            Assert.True(renderer.SupportsExpression(UTVControls.ByName["uvt"]));
+            Assert.False(renderer.SupportsExpression(UTVControls.ByName["uvs"]));
+            Assert.Equal(321, renderer.Layout(phrase).leadingMs);
+            Assert.Equal(72f, Assert.Single(renderer.LoadRenderedPitch(phrase).tones));
+        } finally { directory.Delete(true); }
+    }
+
+    sealed class TestEngine : IUTVEngine {
+        public UTVEngineCapabilities Capabilities { get; } = new("test", 1, 60, true, ["dyn"], ["uvt"], [0]);
+        public UTVEngineStatus Inspect() => new(false, "", null, null);
+        public byte[] DecodeVoice(byte[] payload) => [42];
+        public byte[] EncodeVoice(byte[] parameters) => throw new NotSupportedException();
+        public Task<List<ExtractedVoice>> ExtractAsync(string source, VoiceGroup[] groups, Action<string> log, CancellationToken token) =>
+            throw new NotSupportedException();
+        public RenderResult Layout(RenderPhrase phrase) => new() { leadingMs = 321, estimatedLengthMs = 821 };
+        public RenderResult Render(RenderPhrase phrase, CancellationToken token) => new() { samples = [0.5f] };
+        public RenderPitchResult Preview(RenderPhrase phrase, CancellationToken token) => new() { tones = [72f] };
+    }
+
+    static RenderPhrase OneNote(UTVSinger singer, int ticks = 480, int voice = 0) {
+        var project = Ustx.Create();
+        var track = project.tracks[0];
+        track.Singer = singer;
+        track.RendererSettings.Validate(track);
+        var part = new UVoicePart { trackNo = 0, position = 480, Duration = Math.Max(ticks, 1920) };
+        project.parts.Add(part);
+        var note = project.CreateNote(60, 0, ticks);
+        note.lyric = "あ";
+        note.ExtendedDuration = ticks;
+        if (voice != 0) note.phonemeExpressions.Add(new UExpression(singer.VoiceSelector) { value = voice, index = 0 });
+        part.notes.Add(note);
+        var phone = new UPhoneme { position = 0, phoneme = note.lyric, Parent = note };
+        part.phonemes.Add(phone);
+        phone.Validate(new ValidateOptions(), project, track, part, note);
+        Assert.False(phone.Error);
+        return Assert.Single(OpenUtau.Core.Pipeline.PhraseSource.FromPart(project, track, part, 0).BuildPhrases());
+    }
+
+    [Fact]
+    public void CancellationAndUnsupportedLengthAreRejectedBeforeWorkerStartup() {
+        using var dispatcher = TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel: true, installScheduler: false);
+        var directory = Directory.CreateTempSubdirectory("utv-check-");
+        try {
+            var singer = new UTVSinger(UTVSinger.Save(directory.FullName, "test", "test", "", Pixel(), Pixel(),
+                [new ExtractedVoice("Soft", Parameter(1))], false));
+            var longPhrase = OneNote(singer, 60 * 2 * 480 + 480);
+            var renderer = new UTVRenderer();
+            Assert.Throws<OperationCanceledException>(() => renderer.LoadRenderedPitch(longPhrase, new CancellationToken(true)));
+            Assert.Throws<InvalidDataException>(() => renderer.LoadRenderedPitch(longPhrase));
+        } finally { directory.Delete(true); }
+    }
+
+    [Fact]
+    public async Task LocalModelPreviewsAndSingsOneSyllable() {
+        var path = Environment.GetEnvironmentVariable("UTVOCAL_TEST_VOICE");
+        if (string.IsNullOrWhiteSpace(path)) Assert.Skip("Set UTVOCAL_TEST_VOICE to a local .uv21 file for the model integration test.");
+        using var dispatcher = TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel: true, installScheduler: false);
+        var directory = Directory.CreateTempSubdirectory("utv-model-");
+        try {
+            var singer = new UTVSinger(UTVSinger.Save(directory.FullName, "test", "test", "", Pixel(), Pixel(),
+                [new ExtractedVoice("Voice", File.ReadAllBytes(path))], false));
+            var phrase = OneNote(singer);
+            var renderer = Assert.IsType<UTVRenderer>(phrase.renderer);
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(150));
+            var pitch = renderer.LoadRenderedPitch(phrase, cts.Token);
+            Assert.Contains(true, pitch.voiced);
+            Assert.Equal(pitch.ticks.Length, pitch.tones.Length);
+            var result = await renderer.Render(phrase, new Progress(phrase.phones.Length), 0, cts);
+            Assert.All(result.samples, sample => Assert.True(float.IsFinite(sample)));
+            Assert.Contains(result.samples, sample => Math.Abs(sample) > .0001f);
+            Assert.Equal(renderer.Layout(phrase).leadingMs, result.leadingMs);
+        } finally { directory.Delete(true); }
+    }
+}

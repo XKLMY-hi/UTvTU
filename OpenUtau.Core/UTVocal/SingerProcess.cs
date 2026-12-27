@@ -20,7 +20,8 @@ internal sealed class SingerProcess : IDisposable {
     readonly object gate = new();
     bool disposed;
     public JsonElement Ready { get; }
-    public SingerProcess(string python, string worker, string device) {
+    public SingerProcess(string python, string worker, string device, CancellationToken token = default) {
+        token.ThrowIfCancellationRequested();
         if (device is not ("cpu" or "cuda")) throw new ArgumentException(nameof(device));
         var psi = new ProcessStartInfo(Path.GetFullPath(python)) {
             UseShellExecute = false, CreateNoWindow = true,
@@ -31,6 +32,7 @@ internal sealed class SingerProcess : IDisposable {
         input = process.StandardInput.BaseStream;
         output = new BufferedStream(process.StandardOutput.BaseStream, 65536);
         try {
+            using var cancel = token.Register(Abort);
             using var deadline = new Timer(_=>Abort(),null,120000,Timeout.Infinite);
             var first = Read();
             if (!first.Ok || first.Id("protocol") != "utvocal.local.editor.1"
@@ -39,8 +41,11 @@ internal sealed class SingerProcess : IDisposable {
                 || first.Header.GetProperty("hop").GetInt32() != 240 || first.Samples.Length != 0)
                 throw new InvalidDataException("Unsupported singer protocol");
             Ready = first.Header;
+            cancel.Dispose();
+            token.ThrowIfCancellationRequested();
         } catch {
             Dispose();
+            token.ThrowIfCancellationRequested();
             throw;
         }
     }

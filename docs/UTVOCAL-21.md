@@ -1,4 +1,6 @@
-# UTvTU · UTVocal 2.1 本地预览
+# UTvTU · UTVocal 2.1
+
+Alpha 安装包从程序旁的 `UTVocal21/engine/python.exe` 和 `UTVocal21/worker.py` 启动本地 CPU 推理，转换使用同目录的 `convert.py`。源码构建请参照下方开发环境说明。
 
 ## 使用
 
@@ -33,6 +35,6 @@
 
 ## 开发环境
 
-本地测试版读取可执行文件旁的 `utvocal.home`，文件内容是 UTVocal 工作目录的绝对路径。环境变量 `UTVOCAL_HOME` 优先。推理和导入入口分别是该目录的 private/gen2/editor/utvtu21/worker.py 和 convert.py，使用其中的 .venv。需要本机 2.1 运行包及对应导入器。支持 `UTVOCAL_DEVICE=cpu` 或 `cuda`，默认先试 CUDA，启动失败回退 CPU。导入使用 CPU。只通过本机管道传输参数和波形。
+未检测到内置运行时时，本地测试版读取可执行文件旁的 `utvocal.home`，文件内容是 UTVocal 工作目录的绝对路径。环境变量 `UTVOCAL_HOME` 优先。推理和导入入口分别是该目录的 private/gen2/editor/utvtu21/worker.py 和 convert.py，使用其中的 .venv。需要本机 2.1 运行包及对应导入器。支持 `UTVOCAL_DEVICE=cpu` 或 `cuda`，默认先试 CUDA，启动失败回退 CPU。导入使用 CPU。只通过本机管道传输参数和波形。
 
 首版支持完整日语乐句。拆音、跨音符延音、复杂别名、超过 60 秒的单个乐句和无生物声库未完成适配。宿主按 250 ms 预留前导。自动音高预览按 5 ms 帧中心换算到宿主 tick。存在 PITD 偏移的区间使用宿主最终音高。复杂曲线、长工程及多轨编辑仍需实机验证。
