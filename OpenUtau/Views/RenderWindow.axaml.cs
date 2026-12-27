@@ -29,6 +29,13 @@ namespace OpenUtau.App.Views {
         public string? Status => ProgressLabel.Text;
         public UProject Project => project;
 
+        bool checkingPlugins;
+        internal void CheckPluginAvailability(bool checking) {
+            if (closed) return;
+            checkingPlugins = checking;
+            if (ready && !rendering && !confirming) RefreshOptions();
+        }
+
         public RenderWindow() {
             InitializeComponent();
             ExportColumns.SizeChanged += (_, _) => {
@@ -164,6 +171,13 @@ namespace OpenUtau.App.Views {
                     MasterGain = RadioMixdown.IsChecked == true && ChkMaster.IsChecked == true ? PlaybackManager.Inst.ExportMasterGain : 1,
                 };
                 plan = new ExportDeliveryPlan(project, OutputPathBox.Text!, RadioPerTrack.IsChecked == true, audio, selected);
+                if (audio.VstEffects && plan.Targets.FirstOrDefault(target => target.Track.VstSlots?.Any(
+                        slot => slot.IsLoaded && !slot.Bypassed && slot.Entry == null) == true) is { } missing) {
+                    error = string.Format(ThemeManager.GetString(checkingPlugins
+                        ? "render.validation.vstChecking" : "render.validation.vstMissing"), missing.Track.TrackName);
+                    plan = null;
+                    return false;
+                }
                 if (OverwritesProjectAudio(plan)) {
                     plan = null;
                     error = ThemeManager.GetString("render.validation.source");

@@ -35,6 +35,35 @@ namespace OpenUtau.Test.App {
             typeof(DocManager).GetProperty(nameof(DocManager.Project))!.SetValue(DocManager.Inst, project);
         }
         [AvaloniaFact]
+        public void DiscoveryOnlyBlocksExportsWhichNeedAnUnresolvedEffect() {
+            var track = DocManager.Inst.Project.tracks[0];
+            track.TrackName = "Test Keys";
+            var slot = new OpenUtau.Core.Vst.VstPluginSlot(0) { PluginUid = "missing:reverb" };
+            track.VstSlots.Add(slot);
+            var render = new RenderWindow();
+            try {
+                render.Show();
+                var vst = Field<CheckBox>(render, "ChkVst");
+                var start = Field<Button>(render, "StartBtn");
+                var warning = Field<TextBlock>(render, "ValidationText");
+                vst.IsChecked = true;
+                render.CheckPluginAvailability(true);
+                Assert.False(start.IsEnabled);
+                Assert.Equal(string.Format(ThemeManager.GetString("render.validation.vstChecking"), track.TrackName), warning.Text);
+                vst.IsChecked = false;
+                Assert.True(start.IsEnabled);
+                vst.IsChecked = true;
+                render.CheckPluginAvailability(false);
+                Assert.False(start.IsEnabled);
+                Assert.Equal(string.Format(ThemeManager.GetString("render.validation.vstMissing"), track.TrackName), warning.Text);
+                slot.Bypassed = true;
+                render.CheckPluginAvailability(false);
+                Assert.True(start.IsEnabled);
+                Assert.Equal("missing:reverb", slot.PluginUid);
+            } finally { render.Close(); }
+        }
+
+        [AvaloniaFact]
         public void ExportOptionsAndJobReflowWithoutLosingInput() {
             var render = new RenderWindow();
             var pages = new ToolWorkspaceView();

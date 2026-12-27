@@ -273,7 +273,7 @@ namespace OpenUtau.App.ViewModels {
     public sealed class FxChainViewModel : ViewModelBase, ICmdSubscriber, IDisposable {
         UTrack? track;
         UProject? project;
-        IDisposable? messageSub;
+        IDisposable? messageSub, librarySub;
         bool subscribed;
         bool disposed;
         int lifetime;
@@ -366,6 +366,10 @@ namespace OpenUtau.App.ViewModels {
             }
             subscribed = true;
             DocManager.Inst.AddSubscriber(this);
+            // A project can be opened while the initial plug-in directory check is still running.
+            librarySub = MessageBus.Current.Listen<VstLibraryChangedNotification>().Subscribe(_ => {
+                if (subscribed && !disposed && track?.VstSlots.Count > 0) Rebuild();
+            });
             // 内置模块参数在 MixFxDialog / 轨道头里直接改模型（不进 undo 队列），
             // 靠这条通知让链行实时跟上（否则开关与旁通状态停留在旧值）。
             messageSub = MessageBus.Current.Listen<MixFxChangedNotification>()
@@ -388,6 +392,8 @@ namespace OpenUtau.App.ViewModels {
             DocManager.Inst.RemoveSubscriber(this);
             messageSub?.Dispose();
             messageSub = null;
+            librarySub?.Dispose();
+            librarySub = null;
         }
 
         public void Dispose() {

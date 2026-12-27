@@ -2132,4 +2132,6 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="studio.scanning">正在扫描 VST 插件…</system:String>
   <system:String x:Key="prefs.next.probeFailed">有 {0} 个 VST3 文件未通过检测。已保留上次可用的记录，重新扫描可重试。</system:String>
   <system:String x:Key="prefs.next.probeMissing">未找到 VST 探针。请在程序目录恢复 vst_probe.exe 后重新扫描。</system:String>
+  <system:String x:Key="render.validation.vstChecking">正在检测「{0}」使用的 VST 效果器，其他轨道仍可导出。</system:String>
+  <system:String x:Key="render.validation.vstMissing">「{0}」有无法使用的 VST 效果器。可在偏好设置重新扫描，旁通该效果器或取消导出 VST 效果。</system:String>
 </ResourceDictionary>

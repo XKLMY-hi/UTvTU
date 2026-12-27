@@ -52,6 +52,25 @@ namespace OpenUtau.Test.App {
             public void BrowsePlugin(UTrack track, int slotIndex) { BrowseCalls++; Slot = slotIndex; }
         }
         [AvaloniaFact]
+        public void CatalogRefreshRebindsTheMountedRackWithoutChangingTheSlot() {
+            var slot = new VstPluginSlot(0) { PluginUid = "rack:unknown", Bypassed = true };
+            Track.VstSlots.Add(slot);
+            using var panel = Panel();
+            panel.ViewModel.Subscribe();
+            var row = Assert.Single(panel.ViewModel.Rows, r => r.Kind == FxChainItemKind.Vst);
+            row.Status = "before scan";
+            VstLibraryChangedNotification.Publish(VstLibraryChangedNotification.SourceLibrary);
+            Pump();
+            Assert.Equal(ThemeManager.GetString("rack.missing"), row.Status);
+            Assert.Same(slot, Assert.Single(Track.VstSlots));
+            Assert.True(slot.Bypassed);
+            panel.ViewModel.Unsubscribe();
+            row.Status = "detached";
+            VstLibraryChangedNotification.Publish(VstLibraryChangedNotification.SourceLibrary);
+            Pump();
+            Assert.Equal("detached", row.Status);
+        }
+        [AvaloniaFact]
         public void LegacyRowsKeepTheirSoundOrderWithoutWritingTheProject() {
             Track.MixFx = new UMixFx { Enabled = true, CompEnabled = false };
             Track.VstSlots.Add(new(0) { PluginUid = "rack:test:missing", Bypassed = true });

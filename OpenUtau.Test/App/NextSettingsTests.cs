@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Linq;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia;
@@ -107,6 +108,26 @@ public sealed class NextSettingsTests {
         Assert.Equal(2, rows.Length);
         Assert.Equal(("Keys", "VST3i", @"F:\keys.vst3"), (rows[0].Name, rows[0].Badge, rows[0].Path));
         Assert.Equal(("delay", "VST3"), (rows[1].Name, rows[1].Badge));
+    }
+
+    [AvaloniaFact]
+    public void PluginDiagnosticsKeepFileNamesSeparateFromAProbeInstallationProblem() {
+        var view = new PreferencesView();
+        try {
+            view.ShowScanIssues([Path.Combine("Synth", "Keys.vst3")], true);
+            var area = view.FindControl<StackPanel>("PluginIssues")!;
+            var message = view.FindControl<TextBlock>("IssueSummary")!;
+            Assert.True(area.IsVisible);
+            Assert.Contains("1", message.Text);
+            var files = view.FindControl<ItemsControl>("IssueFiles")!;
+            Assert.Equal("Keys.vst3", Assert.IsType<VstPluginItem>(Assert.Single(files.Items.Cast<object>())).Name);
+            view.ShowScanIssues([], false);
+            Assert.True(area.IsVisible);
+            Assert.Contains("vst_probe.exe", message.Text);
+            Assert.Empty(files.Items.Cast<object>());
+            view.ShowScanIssues([], true);
+            Assert.False(area.IsVisible);
+        } finally { view.ReleaseSession(); }
     }
 
     [AvaloniaFact]

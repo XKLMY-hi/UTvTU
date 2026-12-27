@@ -2004,4 +2004,6 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="studio.scanning">Scanning VST plug-ins…</system:String>
   <system:String x:Key="prefs.next.probeFailed">Could not verify {0} VST3 files. Rescan to retry. Previous entries are kept.</system:String>
   <system:String x:Key="prefs.next.probeMissing">The VST probe is missing. Restore vst_probe.exe in the application folder and rescan.</system:String>
+  <system:String x:Key="render.validation.vstChecking">Checking a VST effect used on “{0}”. Other tracks can still be exported.</system:String>
+  <system:String x:Key="render.validation.vstMissing">A VST effect on “{0}” is unavailable. Rescan in preferences, bypass it or export without VST effects.</system:String>
 </ResourceDictionary>

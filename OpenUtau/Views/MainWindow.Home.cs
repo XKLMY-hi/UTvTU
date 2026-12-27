@@ -66,6 +66,8 @@ public partial class MainWindow {
     }
 
     void OnHomePluginCountChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) {
+        if (e.PropertyName == nameof(viewModel.PluginBrowser.IsScanning))
+            renderTool?.CheckPluginAvailability(viewModel.PluginBrowser.IsScanning);
         if (e.PropertyName is nameof(viewModel.PluginBrowser.InstrumentCount) or nameof(viewModel.PluginBrowser.IsScanning))
             RefreshHomeSources();
     }
