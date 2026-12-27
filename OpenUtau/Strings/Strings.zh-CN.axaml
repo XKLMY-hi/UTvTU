@@ -2113,4 +2113,9 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="studio.voice.problem.runtimeHint">打开引擎设置。{0}</system:String>
   <system:String x:Key="errors.invalidtempo">请输入 10 至 1000 之间的 BPM。</system:String>
   <system:String x:Key="errors.remaptempo">无法按新速度保留原时间，请检查变速点和片段。</system:String>
+  <system:String x:Key="instrument.panel.mix">合奏试听</system:String>
+  <system:String x:Key="instrument.panel.mixhint">用工程的混音设置试听当前草稿，保留原片段。</system:String>
+  <system:String x:Key="instrument.panel.preparingmix">正在准备草稿，将和其他轨道一起播放…</system:String>
+  <system:String x:Key="instrument.panel.playingmix">正在合奏试听，原片段保持不变。</system:String>
+  <system:String x:Key="instrument.panel.stopmix">停止合奏</system:String>
 </ResourceDictionary>

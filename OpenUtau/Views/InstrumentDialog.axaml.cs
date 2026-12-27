@@ -142,6 +142,10 @@ public partial class InstrumentDialog : WorkspaceToolView {
         Export.Click += (_, _) => TransferMidi(false);
         EditPlugin.Click += (_, _) => EditSound();
         PreviewPlay.Click += (_, _) => TogglePreview();
+        MixPreview.Click += (_, _) => {
+            if (!busy && plugin != null && CommitGrid() && draft.Notes.Count != 0)
+                RenderClip([], DocManager.Inst.Revision, audition: true);
+        };
         PreviewStop.Click += (_, _) => StopPreview();
         ResetSound.Click += (_, _) => Confirm(Text("keep"), Text("reset"), ResetPlugin);
         CancelButton.Click += (_, _) => RequestClose();
@@ -156,6 +160,8 @@ public partial class InstrumentDialog : WorkspaceToolView {
         Closed += (_, _) => Shutdown();
         Opened += (_, _) => Dispatcher.UIThread.Post(() => {
             if (IsClosed) return;
+            var player = PlaybackManager.Inst;
+            if (player.PlayingMaster && !player.IsRecording) player.StopPlayback();
             if (draft.Notes.Count > 0) Piano.Fit();
             Piano.Focus();
         });
@@ -273,7 +279,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
         EditPlugin.IsEnabled = ResetSound.IsEnabled = plugin != null;
         PreviewPlay.IsEnabled = plugin != null && draft.Notes.Count != 0;
         PreviewStop.IsEnabled = session != null;
-        Freeze.IsEnabled = !busy && plugin != null && draft.Notes.Count != 0;
+        MixPreview.IsEnabled = Freeze.IsEnabled = !busy && plugin != null && draft.Notes.Count != 0;
     }
 
     void SetBusy(bool value) {
@@ -559,13 +565,14 @@ public partial class InstrumentDialog : WorkspaceToolView {
         else Confirm(string.Format(Text("applyconfirm"), related.Count), Text("applyall"), () => RenderClip(related, revision));
     }
 
-    async void RenderClip(IReadOnlyList<UWavePart> related, OpenUtau.Core.Pipeline.DocRevision revision) {
+    async void RenderClip(IReadOnlyList<UWavePart> related, OpenUtau.Core.Pipeline.DocRevision revision,
+            bool audition = false) {
         var manager = DocManager.Inst;
         bool IsCurrent() {
             if (manager.Project == project && manager.Revision == revision && !manager.HasOpenUndoGroup &&
                     (previous == null || project.parts.Contains(previous)) &&
                     (destination == null || project.tracks.Contains(destination)) &&
-                    related.SequenceEqual(RelatedClips((InstrumentScope)ApplyScope.SelectedIndex))) return true;
+                    (audition || related.SequenceEqual(RelatedClips((InstrumentScope)ApplyScope.SelectedIndex)))) return true;
             SetStatus(ThemeManager.GetString("instrument.changed"), true);
             return false;
         }
@@ -579,7 +586,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
                 await EndSession();
                 request.Token.ThrowIfCancellationRequested();
                 if (!IsCurrent()) return;
-                SetStatus(ThemeManager.GetString("instrument.busy"));
+                SetStatus(audition ? Text("preparingmix") : ThemeManager.GetString("instrument.busy"));
                 var progress = new Progress<(int Index, int Count)>(p => {
                     if (rendering == request && p.Count > 1) SetStatus(string.Format(Text("progress"), p.Index, p.Count));
                 });
@@ -590,6 +597,26 @@ public partial class InstrumentDialog : WorkspaceToolView {
                     request.Token.ThrowIfCancellationRequested();
                     if (!IsCurrent()) return;
                     var first = batch.Items[0];
+                    if (audition) {
+                        var track = destination ?? (revision == initialRevision ? placeholder : null);
+                        int target = track == null ? project.tracks.Count : project.tracks.IndexOf(track);
+                        // Prepare a private, short-lived source. The batch deletes its own WAV on
+                        // every exit path, so complete the decode before releasing ownership.
+                        var wave = CreateWave(project, previous, first.Sound, first.Wave, origin, target);
+                        await wave.LoadForAuditionAsync(project);
+                        request.Token.ThrowIfCancellationRequested();
+                        if (!IsCurrent()) return;
+                        SetStatus(Text("playingmix"));
+                        CancelButton.Content = Text("stopmix");
+                        try {
+                            await PlaybackManager.Inst.AuditionInstrumentAsync(project, previous, wave,
+                                tick => Piano.Playhead = tick - origin, request.Token);
+                        } finally {
+                            ClearTransport();
+                        }
+                        ShowHint();
+                        return;
+                    }
                     var published = Publish(project, previous, first.Sound, first.Wave, origin,
                         revision == initialRevision ? placeholder : null, destination, batch.Items.Skip(1).ToArray());
                     batch.Accept();
@@ -620,17 +647,22 @@ public partial class InstrumentDialog : WorkspaceToolView {
         return track;
     }
 
-    static UWavePart PrepareWave(UProject project, UWavePart? old, UInstrumentClip clip, string file,
+    static UWavePart CreateWave(UProject project, UWavePart? old, UInstrumentClip clip, string file,
             int startTick, int target) {
         // Never mutate the previous clip, even if an editor passed us that exact object.
         var committed = clip.Copy(false);
         committed.FrozenTiming = InstrumentTiming.Capture(project.timeAxis, project.resolution,
             old == null ? startTick : checked(old.position - old.skip), committed);
-        var wave = new UWavePart {
+        return new UWavePart {
             FilePath = file, instrument = committed, name = old?.name ?? clip.PluginName, Unknown = old?.Unknown,
             comment = old?.comment ?? "", position = old?.position ?? startTick, trackNo = old?.trackNo ?? target,
             fadein = old?.fadein ?? 0, fadeout = old?.fadeout ?? 0, skip = old?.skip ?? 0, trim = old?.trim ?? 0,
         };
+    }
+
+    static UWavePart PrepareWave(UProject project, UWavePart? old, UInstrumentClip clip, string file,
+            int startTick, int target) {
+        var wave = CreateWave(project, old, clip, file, startTick, target);
         wave.Load(project);
         if (wave.Missing || wave.Duration <= 0 || wave.channels == 0)
             throw new InvalidDataException(ThemeManager.GetString("instrument.empty"));

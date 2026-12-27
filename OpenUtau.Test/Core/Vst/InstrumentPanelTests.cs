@@ -83,16 +83,18 @@ public class InstrumentPanelTests {
             Assert.Same(synth, editor.FindControl<ComboBox>("Plugins")!.SelectedItem);
             var piano = editor.FindControl<InstrumentPianoRoll>("Piano")!;
             Assert.True(piano.Bounds.Width > 500 && piano.Bounds.Height > 120, piano.Bounds.ToString());
-            foreach (string name in new[] { "EditPlugin", "PreviewStop", "Freeze", "ListView", "Import" }) {
+            foreach (string name in new[] { "EditPlugin", "PreviewStop", "MixPreview", "Freeze", "ListView", "Import" }) {
                 var button = editor.FindControl<Button>(name)!;
                 var pos = button.TranslatePoint(default, shell)!.Value;
                 Assert.InRange(pos.X, 0, width - button.Bounds.Width);
                 Assert.InRange(pos.Y, 0, height - button.Bounds.Height);
             }
             Assert.False(editor.FindControl<Button>("Freeze")!.IsEnabled);
+            Assert.False(editor.FindControl<Button>("MixPreview")!.IsEnabled);
             Click(editor, "ListView");
             Click(editor, "Add");
             Assert.True(editor.FindControl<Button>("Freeze")!.IsEnabled);
+            Assert.True(editor.FindControl<Button>("MixPreview")!.IsEnabled);
             var table = editor.FindControl<DataGrid>("Notes")!;
             Assert.Single(table.ItemsSource.Cast<UInstrumentNote>());
             Click(editor, "RollView");
@@ -162,10 +164,12 @@ public class InstrumentPanelTests {
             editor.RefreshMissingSound([other]);
             Assert.Null(editor.FindControl<ComboBox>("Plugins")!.SelectedItem);
             Assert.False(editor.FindControl<Button>("Freeze")!.IsEnabled);
+            Assert.False(editor.FindControl<Button>("MixPreview")!.IsEnabled);
             editor.RefreshMissingSound([other, target]);
             Assert.Same(target, editor.FindControl<ComboBox>("Plugins")!.SelectedItem);
             Assert.False(editor.FindControl<Button>("ScanInstruments")!.IsVisible);
             Assert.True(editor.FindControl<Button>("Freeze")!.IsEnabled);
+            Assert.True(editor.FindControl<Button>("MixPreview")!.IsEnabled);
             Assert.Equal("AQID", editor.NewClip().StateBase64);
             Assert.Equal(2, editor.NewClip().Notes.Count);
             Assert.Single(previous.instrument.Notes);
@@ -189,9 +193,11 @@ public class InstrumentPanelTests {
             Assert.True(editor.FindControl<Button>("Export")!.IsEnabled);
             Assert.False(editor.FindControl<Button>("EditPlugin")!.IsEnabled);
             Assert.False(editor.FindControl<Button>("Freeze")!.IsEnabled);
+            Assert.False(editor.FindControl<Button>("MixPreview")!.IsEnabled);
             editor.FindControl<ComboBox>("Plugins")!.SelectedItem = other;
             Dispatcher.UIThread.RunJobs();
             Assert.True(editor.FindControl<Button>("Freeze")!.IsEnabled);
+            Assert.True(editor.FindControl<Button>("MixPreview")!.IsEnabled);
             editor.RequestClose();
             Assert.False(editor.IsClosed);
             Click(editor, "ConfirmButton");

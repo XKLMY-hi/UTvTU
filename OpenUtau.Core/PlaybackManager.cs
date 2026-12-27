@@ -236,7 +236,7 @@ namespace OpenUtau.Core {
         }
     }
 
-    public class PlaybackManager : SingletonBase<PlaybackManager>, ICmdSubscriber {
+    public partial class PlaybackManager : SingletonBase<PlaybackManager>, ICmdSubscriber {
         private PlaybackManager() {
             DocManager.Inst.AddSubscriber(this);
             try {

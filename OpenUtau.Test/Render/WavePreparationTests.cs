@@ -194,6 +194,119 @@ public sealed class WavePreparationTests : IDisposable {
         Assert.True(RenderFirstSample("export") > 0);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MixAuditionReplacesExactlyOneFreezeOrAddsAPrivateChannel(bool replace) {
+        wave.Load(project);
+        var backing = new UWavePart { FilePath = WriteWave("back.wav", .3f), trackNo = 1 };
+        var draft = new UWavePart {
+            FilePath = WriteWave("new.wav", .125f), trackNo = replace ? 0 : 2,
+            instrument = new UInstrumentClip { Notes = { new UInstrumentNote() } },
+        };
+        project.parts.Add(backing);
+        project.tracks[0].Pan = -100;
+        project.tracks.Add(new UTrack(project) { TrackNo = 1, Pan = 100 });
+        backing.Load(project);
+        draft.Load(project);
+        await Task.WhenAll(wave.Peaks, draft.Peaks, backing.Peaks);
+        var active = project.parts.ToArray();
+        var original = RenderFirstSample("playback");
+        CancellationTokenSource slot = null!;
+        try {
+            using var lifetime = RenderCancellationLease.Replace(ref slot);
+            var graph = RenderEngine.RenderPlayback(project, lifetime, 0, draft.End, -1,
+                _ => Assert.Fail("Unexpected missing media"), new InstrumentMixDraft(replace ? wave : null, draft));
+            var samples = new float[128];
+            Assert.Equal(samples.Length, graph!.Item1.Read(samples, 0, samples.Length));
+            float center = .125f * MathF.Sqrt(.5f);
+            Assert.Equal(replace ? .125f : .25f + center, samples[0], 4);
+            Assert.Equal(replace ? .3f : .3f + center, samples[1], 4);
+            Assert.Equal(active, project.parts);
+            Assert.Equal(2, project.tracks.Count);
+            Assert.Equal(original, RenderFirstSample("playback"));
+        } finally { RenderCancellationLease.Retire(ref slot); }
+    }
+
+    sealed class ProbeOutput : IAudioOutput {
+        public PlaybackState PlaybackState { get; private set; }
+        public int DeviceNumber => 0;
+        public ISampleProvider Source = null!;
+        public int Samples;
+        public int Starts;
+        public float Peak;
+        public bool Hold;
+        public readonly TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public void Init(ISampleProvider sampleProvider) => Source = sampleProvider;
+        public void Play() {
+            PlaybackState = PlaybackState.Playing;
+            Starts++;
+            Started.TrySetResult();
+            if (Hold) return;
+            var block = new float[2048];
+            while (Samples < 500000) {
+                int n = Source.Read(block, 0, block.Length);
+                if (n == 0) break;
+                Samples += n;
+                Peak = Math.Max(Peak, block.Take(n).Max());
+            }
+            Stop();
+        }
+        public void Pause() => PlaybackState = PlaybackState.Paused;
+        public void Stop() => PlaybackState = PlaybackState.Stopped;
+        public long GetPosition() => 0;
+        public void SelectDevice(Guid guid, int deviceNumber) { }
+        public List<AudioOutputDevice> GetOutputDevices() => new();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AuditionIsBoundedCanBeCancelledAndNeverTouchesHistoryOrCursor(bool cancel) {
+        var player = PlaybackManager.Inst;
+        var previous = player.AudioOutput;
+        var doc = DocManager.Inst;
+        var previousProject = doc.Project;
+        var output = new ProbeOutput { Hold = cancel };
+        wave.Load(project);
+        var draft = new UWavePart {
+            FilePath = WriteWave("mix.wav", .2f), position = 240, trim = 480,
+            instrument = new UInstrumentClip { Notes = { new UInstrumentNote() } },
+        };
+        await draft.LoadForAuditionAsync(project);
+        File.Delete(draft.FilePath);
+        Assert.Null(await draft.Peaks);
+        await wave.Peaks;
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        try {
+            player.AudioOutput = output;
+            doc.ExecuteCmd(new LoadProjectNotification(project));
+            doc.ExecuteCmd(new SetPlayPosTickNotification(73));
+            var counts = doc.GetUtvCopyCounts();
+            var revision = doc.Revision;
+            var audition = player.AuditionInstrumentAsync(project, wave, draft, _ => { }, stop.Token);
+            await Task.WhenAny(output.Started.Task, audition).WaitAsync(TimeSpan.FromSeconds(10));
+            if (cancel) {
+                stop.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => audition);
+            } else {
+                await audition;
+                Assert.Equal(44100, output.Samples); // exactly half a second of stereo
+                Assert.InRange(output.Peak, .01f, .2f);
+            }
+            Assert.Equal(1, output.Starts);
+            Assert.False(player.PlayingMaster || player.OutputActive || player.StartingToPlay);
+            Assert.Same(wave, Assert.Single(project.parts));
+            Assert.Equal(73, doc.playPosTick);
+            Assert.Equal(revision, doc.Revision);
+            Assert.Equal(counts, doc.GetUtvCopyCounts());
+        } finally {
+            player.StopPlayback();
+            player.AudioOutput = previous;
+            doc.ExecuteCmd(new LoadProjectNotification(previousProject));
+        }
+    }
+
     sealed class TestOutput : IAudioOutput {
         public int Starts;
         public PlaybackState PlaybackState => PlaybackState.Stopped;

@@ -542,7 +542,15 @@ namespace OpenUtau.Core.Ustx {
 
         public void Load(UProject project) => Load(project, Format.Wave.OpenFile);
 
-        internal void Load(UProject project, Func<string, NAudio.Wave.WaveStream> open) {
+        // A private audition is never drawn in the arrangement. Do not resample it for
+        // waveform peaks, and let its owner wait until the temporary file has been closed.
+        public async Task LoadForAuditionAsync(UProject project) {
+            Load(project, Format.Wave.OpenFile, buildPeaks: false);
+            if (await sampleLoad!.Task.ConfigureAwait(false) is { } failure)
+                throw new InvalidDataException("Could not decode instrument preview.", failure);
+        }
+
+        internal void Load(UProject project, Func<string, NAudio.Wave.WaveStream> open, bool buildPeaks = true) {
             string path = FilePath;
             lock (loadLockObj) {
                 if (loadingPath == path && sampleLoad != null && !Missing &&
@@ -573,12 +581,12 @@ namespace OpenUtau.Core.Ustx {
                     return;
                 }
                 int channelCount = channels;
-                Peaks = Task.Run(() => LoadSamples(path, open, channelCount, ready));
+                Peaks = Task.Run(() => LoadSamples(path, open, channelCount, ready, buildPeaks));
             }
         }
 
         DiscreteSignal[] LoadSamples(string path, Func<string, NAudio.Wave.WaveStream> open, int channelCount,
-                TaskCompletionSource<Exception?> ready) {
+                TaskCompletionSource<Exception?> ready, bool buildPeaks) {
             var timer = Stopwatch.StartNew();
             float[] samples;
             try {
@@ -605,6 +613,7 @@ namespace OpenUtau.Core.Ustx {
                 ready.TrySetResult(null);
             }
             Log.Information("Loaded {Path} {Elapsed}", path, timer.Elapsed);
+            if (!buildPeaks) return null!;
             try {
                 timer.Restart();
                 int length = samples.Length / channelCount;

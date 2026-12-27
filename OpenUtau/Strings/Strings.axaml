@@ -1985,4 +1985,9 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="studio.voice.problem.runtimeHint">Open engine preferences. {0}</system:String>
   <system:String x:Key="errors.invalidtempo">Enter a tempo between 10 and 1000 BPM.</system:String>
   <system:String x:Key="errors.remaptempo">Could not preserve timing at the new tempo. Check the tempo map and clips.</system:String>
+  <system:String x:Key="instrument.panel.mix">Play in mix</system:String>
+  <system:String x:Key="instrument.panel.mixhint">Hear this draft through the project mix. The original clip stays unchanged.</system:String>
+  <system:String x:Key="instrument.panel.preparingmix">Preparing this draft for playback with the other tracks…</system:String>
+  <system:String x:Key="instrument.panel.playingmix">Playing in the project mix. The original clip is unchanged.</system:String>
+  <system:String x:Key="instrument.panel.stopmix">Stop mix</system:String>
 </ResourceDictionary>

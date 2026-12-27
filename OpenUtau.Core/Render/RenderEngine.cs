@@ -89,6 +89,10 @@ namespace OpenUtau.Core.Render {
         Live = 2,
     }
 
+    // Exists only for one playback graph. Never insert a draft into the live project, its
+    // recovery log, pre-render requests, or a concurrent file export.
+    internal sealed record InstrumentMixDraft(UWavePart? Previous, UWavePart Audio);
+
     public class RenderEngine {
         readonly UProject project;
         readonly int startTick;
@@ -183,7 +187,7 @@ namespace OpenUtau.Core.Render {
         }
 
         private Tuple<MasterAdapter, List<Fader>>? RenderProject(RenderCancellationLease renderLifetime,
-                Action<MessageCustomizableException>? reportMissing) {
+                Action<MessageCustomizableException>? reportMissing, InstrumentMixDraft? draft = null) {
             double startMs = project.timeAxis.TickPosToMsPos(startTick);
             double endMs = endTick == -1 ? double.PositiveInfinity : project.timeAxis.TickPosToMsPos(endTick);
             var newCancellation = renderLifetime.Source;
@@ -191,9 +195,17 @@ namespace OpenUtau.Core.Render {
 
             var faders = new List<Fader>();
             var requests = FilterRequests(PrepareRequests(newCancellation.Token), startMs, endMs);
-            var waves = PrepareWaves(newCancellation.Token, reportMissing: reportMissing, hasVoice: requests.Length > 0);
+            var waves = PrepareWaves(newCancellation.Token, reportMissing: reportMissing,
+                hasVoice: requests.Length > 0, draft: draft);
             // 播放：内置三件套走实时包装（逐块跟随 UTrack.MixFx），VST 链在其上。
             var trackOutputs = BuildTrackOutputs(requests, waves, MixFxMode.Live, faders);
+            if (draft != null && draft.Audio.trackNo == project.tracks.Count) {
+                // A new track has no effects yet. Use the same centre pan law and unity
+                // gain it will have on commit without adding a track just to hear it.
+                var input = new Fader(draft.Audio.TrimSamples(project)) { Scale = 1, Pan = 0 };
+                input.SetScaleToTarget();
+                trackOutputs.Add(input);
+            }
 
             // master 峰值由 MasterAdapter.Read 统计（主推子 Scale 应用之后 = 实际输出）
             var master = new MasterAdapter(new WaveMix(trackOutputs));
@@ -218,11 +230,19 @@ namespace OpenUtau.Core.Render {
         // ready sample buffers. Cancelling a consumer never cancels decoding for other consumers.
         private ILookup<int, UWavePart> PrepareWaves(CancellationToken token,
                 IReadOnlyCollection<int>? selected = null, Action<MessageCustomizableException>? reportMissing = null,
-                bool hasVoice = false) {
+                bool hasVoice = false, InstrumentMixDraft? draft = null) {
             UWavePart[] parts;
             lock (project) {
-                parts = project.parts.OfType<UWavePart>()
-                    .Where(p => (trackNo == -1 || p.trackNo == trackNo) &&
+                var candidates = project.parts.OfType<UWavePart>();
+                if (draft != null) {
+                    if (draft.Audio.trackNo < 0 || draft.Audio.trackNo > project.tracks.Count ||
+                        draft.Audio.instrument == null || project.parts.Contains(draft.Audio) ||
+                        draft.Previous != null && (!project.parts.Contains(draft.Previous) ||
+                            draft.Previous.trackNo != draft.Audio.trackNo || draft.Previous.instrument == null))
+                        throw new InvalidOperationException("The instrument draft target has changed.");
+                    candidates = candidates.Where(p => p != draft.Previous).Append(draft.Audio);
+                }
+                parts = candidates.Where(p => (trackNo == -1 || p.trackNo == trackNo) &&
                         (selected == null || selected.Contains(p.trackNo)) &&
                         (endTick == -1 || p.position < endTick) && (p.Duration <= 0 || p.End > startTick))
                     .ToArray();
@@ -252,7 +272,8 @@ namespace OpenUtau.Core.Render {
                     first, showStackTrace: false, replaces: new object[] { files });
                 // A live preview can keep playing the other tracks after an explicit warning.
                 // Recording and file export are always strict, even when using the live chain.
-                if (reportMissing == null || (ready.Count == 0 && !hasVoice)) throw message;
+                if (reportMissing == null || (ready.Count == 0 && !hasVoice) ||
+                    draft != null && !ready.Contains(draft.Audio)) throw message;
                 reportMissing(message);
             }
             return ready.ToLookup(p => p.trackNo);
@@ -698,8 +719,8 @@ namespace OpenUtau.Core.Render {
 
         internal static Tuple<MasterAdapter, List<Fader>>? RenderPlayback(UProject project,
                 RenderCancellationLease lifetime, int startTick, int endTick, int trackNo,
-                Action<MessageCustomizableException> reportMissing) =>
-            new RenderEngine(project, startTick, endTick, trackNo, phraseCache).RenderProject(lifetime, reportMissing);
+                Action<MessageCustomizableException> reportMissing, InstrumentMixDraft? draft = null) =>
+            new RenderEngine(project, startTick, endTick, trackNo, phraseCache).RenderProject(lifetime, reportMissing, draft);
 
         /// <summary>
         /// 离线混音渲染（导出用；固定快照，导出确定）。导出干轨传 applyMixFx:false。
