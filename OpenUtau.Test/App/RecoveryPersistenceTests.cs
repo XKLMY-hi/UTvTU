@@ -157,7 +157,14 @@ namespace OpenUtau.Test.App {
             manager.ExecuteCmd(new SaveProjectNotification(branch));
             Assert.Equal(branch,p.FilePath);
             Assert.StartsWith(Path.Combine(directory,"branch","media"),part.FilePath);
-            Assert.True(File.Exists(UtvProject.OpenCopy(path).parts.OfType<UWavePart>().Single().FilePath));
+            // Opening the original starts another decoder. Verify the media is still
+            // readable after Save As and let the decoder release it before teardown.
+            var original = Assert.Single(UtvProject.OpenCopy(path).parts.OfType<UWavePart>());
+            Assert.True(File.Exists(original.FilePath));
+            using var stop = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(15));
+            Assert.Null(original.WaitForSamples(stop.Token));
+            Assert.NotNull(original.Samples);
+            Assert.Equal(part.Samples.Length, original.Samples.Length);
             part.FilePath = Path.Combine(directory,"absent.wav");
             var missing = Path.Combine(directory,"missing.utv");
             Assert.Throws<FileNotFoundException>(() => UtvProject.SaveAs(missing,p,false,false));
