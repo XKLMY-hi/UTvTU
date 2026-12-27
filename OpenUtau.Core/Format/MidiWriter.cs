@@ -256,9 +256,14 @@ namespace OpenUtau.Core.Format {
                 }
                 trackChunks.Add(trackChunk);
             }
-            //voice tracks
+            // Keep polyphonic instruments on their own tracks without passing through phonemization.
             foreach (UPart part in project.parts) {
-                if (part is UVoicePart voicePart) {
+                if (part is UWavePart { instrument: { } clip } wave) {
+                    // Offsets are relative to the source before left trimming. A missing freeze
+                    // can still export its MIDI even if its wave duration is unavailable.
+                    clip.WriteNotes(trackChunks[wave.trackNo], (long)wave.position - wave.skip,
+                        System.Math.Max(0, wave.position), wave.trim > 0 && wave.Duration > 0 ? wave.End : long.MaxValue);
+                } else if (part is UVoicePart voicePart) {
                     var trackChunk = trackChunks[voicePart.trackNo];
                     var partOffset = part.position;
                     using (var objectsManager = new TimedObjectsManager<TimedEvent>(trackChunk.Events)) {
