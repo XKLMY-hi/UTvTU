@@ -1,12 +1,18 @@
 # UTvTU · Vocal Production Workstation
 
-**Edit, synthesize, mix and deliver vocals in one workspace.**
+**Write vocals, arrange instruments, mix and deliver audio in one project.**
 
 Built on [OpenUTAU](https://github.com/openutau/OpenUtau), currently targeting **Windows 10 / 11 x64**. Maintained by [XKLMY](https://github.com/XKLMY-hi), formerly OpenUTAU Plus.
 
 [Download](https://github.com/XKLMY-hi/UTvTU/releases) · [Report an issue](https://github.com/XKLMY-hi/UTvTU/issues) · [简体中文](README.md)
 
-## Product Screenshots
+## NEXT development build
+
+[Studio guide](docs/STUDIO-NEXT.md) · [UTVocal 2.1](docs/UTVOCAL-21.md) · [VST3 instruments](docs/VST-INSTRUMENTS.md) · [Engine integration](docs/UTVOCAL-ENGINES.md) (Chinese)
+
+This page describes the current source tree. See the release notes for the features in a downloaded build.
+
+## Earlier screenshots (October 2026)
 
 ![UTvTU welcome page](screenshots/readme-2026-10-17/welcome.png)
 
@@ -45,16 +51,23 @@ Screenshots captured on Windows, build `UTvTU-26.10.17-011138`. Click an image i
 ### Vocal Editing and Synthesis
 
 - Edit notes, lyrics, pitch, portamento, vibrato and expression curves in the piano roll.
+- [UTVocal](https://github.com/XKLMY-hi/UTVocal) 2.1 supports local voicebanks, voice extraction from UTAU banks, per-note performance controls and filling untouched pitch regions with model predictions. A compatible local runtime and voicebank are required.
 - Use OpenUTAU's voicebank, phonemizer and synthesis workflows, including classic UTAU voicebanks, third-party resamplers and engines such as DiffSinger.
 - WORLDLINE R1.1 and built-in hifisampler, with hnsep / vocoder models supplied as dependency packages; ENUNU capability negotiation and legacy-server fallback.
 - Expression graphs map curves, phoneme parameters and pitch, with renderer defaults, track overrides, `.ougraph` import/export and RPIT / PITO masked pitch.
 - JavaScript phonemizer packages and developer tools for templates, log filtering and optional live reload.
 - Arrange vocal parts and backing audio across tracks, with undo / redo.
-- Save UTvTU projects, effect chains and plugin states as `.ustxp`; retain `.ustx` compatibility and upstream import formats such as UST, MIDI and VSQx. Synthesizer V SVP / SV2 import includes audio tracks.
+- New projects and Save As default to `.utv`, which restores supported undo and redo steps across sessions. You can still read and write `.ustxp`. Export a separate `.ustx` for interchange while retaining plug-ins and editor-specific data in your original project. Import formats include UST, MIDI, VSQx and Synthesizer V SVP / SV2.
 
 ### A Connected Workspace
 
-Switch between arrangement, piano roll and mixer in the main window, or detach the piano roll and mixer. The welcome page provides new, open, recent-project and template entries. Resources, rendering and preferences share the main-window workspace. Smaller tools and confirmations use embedded overlays with keyboard focus, cancellation and reduced-motion support.
+Start at Home with a singer, an instrument or an audio file. Find projects, recover work or resume the current session. Arrangement, piano roll, mixer, resources, rendering and preferences share the main window. Detach and dock the piano roll and mixer.
+
+### Instruments and arrangement
+
+- Audition VST3 instruments and edit patches in a separate process. Write polyphonic notes, edit velocities, import or export MIDI, and preview a draft in the mix.
+- The timeline plays frozen audio. Double-click a clip to edit its notes, patch or MIDI channels. Refresh multiple clips after tempo changes. Copy linked audio when moving projects.
+- Copy vocal melodies to instruments or extract a top line from an instrument clip for a singer.
 
 ### Shared Effects Rack and Mixer
 
@@ -79,9 +92,9 @@ Offline export is the default, with separate plugin instances for the export job
 
 Synthesis and effects use the internal project rate; delivery files can be resampled independently. Offline export aligns selected tracks for plugin latency. Third-party compatibility depends on each plugin's implementation.
 
-### Material Design 3 and DAW Controls
+### NEXT interface and DAW controls
 
-- HCT / CAM16 role colours, custom seeds, the Windows accent, light / dark themes, palette variants and contrast settings.
+- Light and dark themes share [colour, typography and spacing rules](docs/NEXT-DESIGN.md). Adjust workspace colours in Appearance.
 - Shared buttons, inputs, selectors, knobs, faders, menus and overlays, with compact controls where music editing needs them.
 - Consistent primary, secondary, cancel and close controls in embedded dialogs.
 - A track singer picker with real avatars, favorites, recent singers, metadata / folder / custom keyword search and arrow-key, Enter and Esc controls. Large catalogs use a virtual list and background thumbnail caching.
@@ -94,9 +107,9 @@ Get installers from [Releases](https://github.com/XKLMY-hi/UTvTU/releases); the 
 
 In-app update checks understand UTvTU build timestamps and show official releases from this repository. Users download updates from GitHub.
 
-This page describes `plus-develop`; consult release notes for the features in a downloaded build. Fresh installations use `OpenUtau Plus` under Windows Documents for data. Existing portable installations keep their local data mode.
+Fresh installations use `OpenUtau Plus` under Windows Documents for data. Existing portable installations keep their local data mode.
 
-Windows vocal production is the current focus. VST instruments, aux / send buses, sidechains, track groups and complete playback delay compensation remain future work; offline track alignment is available.
+Windows vocal production is the current focus. Live instrument playback on the timeline, aux and send buses, sidechains, track groups and complete playback delay compensation remain future work. Offline track alignment is available.
 
 ## Acknowledgments
 
@@ -139,7 +152,7 @@ UTvTU builds on upstream code, open standards, design resources and community kn
 
 | Project / resource | Use |
 |---|---|
-| [Steinberg VST3 SDK](https://github.com/steinbergmedia/vst3sdk) | VST3 effect hosting and native-editor bridge |
+| [Steinberg VST3 SDK](https://github.com/steinbergmedia/vst3sdk) | VST3 instrument, audio effect and native editor bridge |
 | [Worldline](cpp/worldline), [WORLD](https://github.com/mmorise/World), [libgvps](https://github.com/Sleepwalking/libgvps), [libpyin](https://github.com/Sleepwalking/libpyin) | Native synthesis and audio analysis |
 | [miniaudio](https://github.com/mackron/miniaudio), [libnpy](https://github.com/llohse/libnpy), [spline](https://github.com/ttk592/spline), [Abseil](https://github.com/abseil/abseil-cpp), [xxHash](https://github.com/Cyan4973/xxHash) | Native audio, data and algorithms |
 | [Google Material Design](https://m3.material.io/), [Material Color Utilities](https://github.com/material-foundation/material-color-utilities) | MD3 design and HCT / CAM16 colour algorithms |

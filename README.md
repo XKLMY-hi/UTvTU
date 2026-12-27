@@ -1,12 +1,18 @@
 # UTvTU · 人声制作工作站
 
-**从歌声编辑、合成到混音与音频交付，在一个工作区里完成。**
+**在同一个工程里写歌声、编配乐器、混音和交付音频。**
 
 基于 [OpenUTAU](https://github.com/openutau/OpenUtau) 持续开发，当前面向 **Windows 10 / 11 x64**。由 [XKLMY](https://github.com/XKLMY-hi) 维护，原名 OpenUTAU Plus。
 
 [下载发布版](https://github.com/XKLMY-hi/UTvTU/releases) · [反馈问题](https://github.com/XKLMY-hi/UTvTU/issues) · [English](README-en.md)
 
-## 产品截图
+## NEXT 开发版
+
+[从首页写第一段歌声](docs/STUDIO-NEXT.md) · [UTVocal 2.1](docs/UTVOCAL-21.md) · [VST3 乐器](docs/VST-INSTRUMENTS.md) · [引擎接入](docs/UTVOCAL-ENGINES.md)
+
+下列功能对应这份源码，已发布版本的能力以各自的发行说明为准。
+
+## 早期版本截图（2026 年 10 月）
 
 ![UTvTU 欢迎页](screenshots/readme-2026-10-17/welcome.png)
 
@@ -45,16 +51,23 @@
 ### 歌声编辑与合成
 
 - 在钢琴卷帘中编辑音符、歌词、音高、滑音、颤音和表情曲线。
+- [UTVocal](https://github.com/XKLMY-hi/UTVocal) 2.1 支持导入本地声库、从 UTAU 声库提取声线、逐音符设置唱法与音色，以及把模型音高填到还未手调的曲线区域。需要匹配的本地运行时和声库。
 - 延续 OpenUTAU 的声库、音素化器及合成工作流，支持经典 UTAU 声库、第三方重采样器和 DiffSinger 等引擎。
 - 新增 WORLDLINE R1.1 与内置 hifisampler（所需 hnsep / 声码器模型通过依赖包提供），支持 ENUNU 服务能力协商与旧服务回退。
 - 使用表达式节点图映射曲线、音素参数与音高；支持按渲染器设默认图、轨道覆盖、`.ougraph` 导入导出，以及 RPIT / PITO 遮罩音高。
 - 支持 JavaScript 音素化器包；开发者工具提供模板创建、日志筛选与按需实时重载。
 - 在多轨编排中组织人声片段与伴奏，使用撤销 / 重做调整工程。
-- 使用 `.ustxp` 保存 UTvTU 工程、效果器链和插件状态；兼容 `.ustx`，保留上游提供的 UST、MIDI、VSQx 等导入能力，新增 Synthesizer V 的 SVP / SV2 导入（含音频轨道）。
+- 新建及另存默认使用 `.utv`，可跨会话恢复支持的撤销和重做步骤。`.ustxp` 仍可读写。导出 `.ustx` 交换副本时，插件与专属编辑数据留在原工程。支持 UST、MIDI、VSQx、Synthesizer V SVP / SV2 等导入格式。
 
 ### 连贯的制作工作区
 
-工作台、钢琴卷帘与混音台可在主窗口切换，钢琴卷帘和混音台也可分离使用。欢迎页提供新建、打开、最近工程和模板入口；资源中心、渲染页与偏好设置整合在主窗口中。小型编辑和确认操作使用内嵌浮层，支持键盘焦点、取消和减少动效。
+首页可以直接选歌手写旋律、打开乐器或导入音频，也能恢复、搜索和继续当前工程。编曲、钢琴卷帘、混音台、资源管理、渲染和偏好设置共用主窗口。钢琴卷帘与混音台可以分离和停靠。
+
+### 乐器与编曲
+
+- VST3 乐器可以在独立进程中试听和调整音色。支持复音钢琴卷帘、力度、MIDI 导入导出和合奏试听。
+- 时间线使用冻结音频。双击片段能继续编辑音符、音色和 MIDI 通道，变速后可批量更新。转移工程时请一并复制关联音频。
+- 可从歌声片段复制旋律到乐器，也可从乐器片段提取最高声部写成歌声。
 
 ### 统一效果器链与混音台
 
@@ -79,9 +92,9 @@
 
 合成与效果链按工程内部采样率处理，输出文件可独立重采样；离线交付对所选轨道进行插件延迟对齐。第三方插件的实际兼容性取决于插件实现。
 
-### Material Design 3 与 DAW 控件
+### NEXT 界面与 DAW 控件
 
-- 基于 HCT / CAM16 的动态角色色，支持自定义种子色、Windows 强调色、深浅主题、配色方案和对比度设置。
+- 明暗主题使用同一套[颜色、文字和间距规范](docs/NEXT-DESIGN.md)。可在外观设置中调整工作区配色。
 - 共享按钮、输入、选择、旋钮、推子、菜单及浮层的视觉与状态反馈，保留音乐编辑需要的紧凑密度。
 - 内嵌浮窗使用统一的主操作、次要操作、取消和关闭控件。
 - 轨道歌手选择弹层提供真实头像、收藏与最近使用；按名称、目录和声库自定义关键词搜索，支持方向键、Enter 与 Esc。大声库目录采用虚拟列表和后台缩略图缓存。
@@ -94,9 +107,9 @@
 
 应用内更新检查识别 UTvTU 构建时间标签，只提示本仓库正式发行版；下载仍由用户在 GitHub 完成。
 
-本文介绍 `plus-develop` 的当前能力；下载包包含的功能以对应发布说明为准。新安装的数据目录仍使用 Windows“文档”下的 `OpenUtau Plus`，既有便携版保持原地数据模式。
+新安装的数据目录仍使用 Windows「文档」下的 `OpenUtau Plus`，既有便携版保持原地数据模式。
 
-当前重点是 Windows 人声制作流程。VST 乐器音源、Aux / 发送、侧链、轨道编组和完整播放延迟补偿尚未实现；离线导出的轨道延迟对齐已可用。
+当前聚焦 Windows 人声制作。时间线实时驱动乐器、Aux / 发送、侧链、轨道编组和完整播放延迟补偿尚未实现。离线导出支持轨道延迟对齐。
 
 ## 完整鸣谢
 
@@ -139,7 +152,7 @@ UTvTU 的工作建立在上游代码、开放标准、设计资源和社区经�
 
 | 项目 / 资源 | 用途 |
 |---|---|
-| [Steinberg VST3 SDK](https://github.com/steinbergmedia/vst3sdk) | VST3 音频效果器宿主与原生 GUI 桥接 |
+| [Steinberg VST3 SDK](https://github.com/steinbergmedia/vst3sdk) | VST3 乐器、音频效果器与原生编辑器桥接 |
 | [Worldline](cpp/worldline)、[WORLD](https://github.com/mmorise/World)、[libgvps](https://github.com/Sleepwalking/libgvps)、[libpyin](https://github.com/Sleepwalking/libpyin) | 原生歌声合成与音频分析 |
 | [miniaudio](https://github.com/mackron/miniaudio)、[libnpy](https://github.com/llohse/libnpy)、[spline](https://github.com/ttk592/spline)、[Abseil](https://github.com/abseil/abseil-cpp)、[xxHash](https://github.com/Cyan4973/xxHash) | 原生音频、数据读写与基础算法 |
 | [Google Material Design](https://m3.material.io/)、[Material Color Utilities](https://github.com/material-foundation/material-color-utilities) | MD3 设计、HCT / CAM16 与动态颜色算法参考 |

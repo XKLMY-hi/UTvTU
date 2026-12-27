@@ -10,9 +10,12 @@
 
 ## 获取与运行
 
+本文对应 NEXT 工作区的开发源码。已有本地工作树时，在根目录确认当前分支和提交。不要为了构建切换用户正在编辑的分支。新克隆时应选择含有本文的分支或提交，正式发行版的同名项目可能尚未包含这些功能。
+
 ```powershell
-git clone --branch plus-develop https://github.com/XKLMY-hi/UTvTU.git
-cd UTvTU
+git remote -v
+git status --short --branch
+git log -1 --oneline
 ```
 
 先用 `dotnet --version` 确认当前选中 SDK 9。若安装了多个主版本，可在忽略目录建立选择器，不修改仓库根目录的 SDK 设置：
@@ -40,6 +43,18 @@ try {
 ```
 
 默认输出在 `OpenUtau/bin/Debug/net8.0-windows/`。声库、依赖和重采样器按所用引擎配置。
+
+### 本地 Release 测试版
+
+在上面的 SDK 9 目录中执行以下命令，`$repo` 指向工作树根目录。输出依赖本机 .NET 8 和 Windows x64。保留目录结构以便程序能找到 VST 探针、原生桥接与 Worldline。
+
+```powershell
+$out = Join-Path $repo 'work/UTvTU-Studio'
+dotnet build "$repo/OpenUtau/OpenUtau.csproj" -c Release --no-restore -m:1 -o "$out"
+Get-Item "$out/OpenUtau.exe", "$out/vst_probe.exe", "$out/runtimes/win-x64/native/vst_bridge.dll", "$out/runtimes/win-x64/native/worldline.dll"
+```
+
+本地编译不会复制 UTVocal 的私有模型或 Python 运行环境。可在「偏好设置 → 合成引擎」选本机可信目录，或按[引擎文档](UTVOCAL-ENGINES.md)配置开发路径。真实插件和模型测试的输入见[乐器验证](VST-INSTRUMENTS.md#验证方式)及[声库测试](UTVOCAL-ENGINES.md#验证)。
 
 ## 轻量验证
 
@@ -72,6 +87,7 @@ pwsh -NoProfile -File scripts/build-installer.ps1
 | `OpenUtau/` | 主程序、视图、ViewModel 和宿主控件 |
 | `OpenUtau.Core/` | 工程、合成、信号链、导出与 VST 管理 |
 | `OpenUtau.Plugin.Builtin/` | 内置音素化器 |
+| `UTvTU.Next/` | 首页资源、NEXT 色板与界面基础组件 |
 | `UTvTU.DawUI/` | 共享 Avalonia 控件、主题、动效和令牌 |
 | `UTvTU.Md3/` | 独立颜色算法引擎 |
 | `VstProbe/` | 进程外插件探测 |
@@ -79,4 +95,4 @@ pwsh -NoProfile -File scripts/build-installer.ps1
 | `OpenUtau.Test/` | 核心与界面检查 |
 | `runtimes/`、`cpp/`、`scripts/` | 原生库、源码与开发脚本 |
 
-协作规则见 [AGENTS.md](../AGENTS.md)，具体接手状态见 [HANDOVER.md](../HANDOVER.md)。`master`保留上游同步用途，`plus-develop`为 UTvTU 开发分支。
+协作规则见 [AGENTS.md](../AGENTS.md)，具体接手状态见 [HANDOVER.md](../HANDOVER.md)。`master` 保留上游同步用途。NEXT 开发线与 `plus-develop` 的差异请以具体提交为准。
