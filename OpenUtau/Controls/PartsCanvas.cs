@@ -233,6 +233,12 @@ namespace OpenUtau.App.Controls {
             }
         }
 
+        internal void ShowTimingWarnings(IReadOnlySet<UWavePart> stale) {
+            foreach (var (part, control) in partControls) {
+                if (part is UWavePart { instrument: not null } wave) control.ShowTimingWarning(stale.Contains(wave));
+            }
+        }
+
         void Add(UPart part) {
             var control = new PartControl(part, this);
             Children.Add(control);

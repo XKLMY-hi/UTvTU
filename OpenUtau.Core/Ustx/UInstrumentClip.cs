@@ -24,12 +24,15 @@ namespace OpenUtau.Core.Ustx {
         public string PluginUid { get; set; } = "";
         public string PluginName { get; set; } = "";
         public string? StateBase64 { get; set; }
+        // Optional. Old projects did not record a clock and must remain playable as-is.
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public string? FrozenTiming { get; set; }
         public List<UInstrumentNote> Notes { get; set; } = new();
 
         public UInstrumentClip Copy(bool duplicate) => new() {
             InstanceId = duplicate ? Guid.NewGuid() : InstanceId,
             PluginUid = PluginUid, PluginName = PluginName, StateBase64 = StateBase64,
-            Notes = Notes.Select(n => n.Copy()).ToList()
+            FrozenTiming = FrozenTiming, Notes = Notes.Select(n => n.Copy()).ToList()
         };
 
         public static List<UInstrumentNote> ImportMidi(string file,int resolution) {

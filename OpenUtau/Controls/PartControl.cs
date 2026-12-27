@@ -209,8 +209,17 @@ namespace OpenUtau.App.Controls {
             Height = trackHeight;
         }
 
+        bool needsFreeze;
+
+        internal void ShowTimingWarning(bool value) {
+            if (needsFreeze == value) return;
+            needsFreeze = value;
+            ToolTip.SetTip(this, value ? ThemeManager.GetString("instrument.timing.hint") : null);
+            Refersh();
+        }
+
         public void Refersh() {
-            Text = part.DisplayName;
+            Text = needsFreeze ? ThemeManager.GetString("instrument.timing.short") + " · " + part.DisplayName : part.DisplayName;
             if (part is UWavePart wavePart) {
                 FadeIn = wavePart.fadein;
                 FadeOut = wavePart.fadeout;

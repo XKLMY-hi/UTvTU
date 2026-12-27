@@ -193,6 +193,7 @@ namespace OpenUtau.App.Views {
             WindowState = (WindowState)Preferences.Default.MainWindowSize.State;
 
             DocManager.Inst.AddSubscriber(this);
+            QueueInstrumentStatus();
 
             // 视图切换（S5）：三个视图同格叠放，切换只翻可见性（不参与布局 ⇒ 无抖动）
             viewModel.ViewSwitcher.PropertyChanged += (_, args) => {
@@ -3089,6 +3090,9 @@ namespace OpenUtau.App.Views {
         }
 
         public void OnNext(UCommand cmd, bool isUndo) {
+            if (cmd is ProjectCommand { ChangesTiming: true } or LoadProjectNotification or
+                AddTrackCommand or RemoveTrackCommand or ReplacePartCommand or
+                PartCommand { part: UWavePart { instrument: not null } }) QueueInstrumentStatus();
             if (cmd is SingersRefreshedNotification or SingersChangedNotification) RefreshHomeSources();
             if (cmd is LoadProjectNotification) {
                 if (Home != null) ExitStudioHome(resetView: true);

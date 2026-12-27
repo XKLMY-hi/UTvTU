@@ -77,7 +77,7 @@ namespace OpenUtau.Core.Vst {
         public static int WorkerMain() {
             try {
                 var job = JsonSerializer.Deserialize<Request>(Console.OpenStandardInput())!;
-                long length = checked(job.Notes.Max(n => n.End) + 2*Rate);
+                long length = checked(job.Notes.Max(n => n.End) + InstrumentTiming.TailSeconds*Rate);
                 if (length <= 0 || length > 3600L*Rate) return 2;
                 var timer = Stopwatch.StartNew();
                 using var instrument = new NativeInstrument(job.Path,job.Uid,Rate,Block,

@@ -527,15 +527,20 @@ namespace OpenUtau.App.ViewModels {
                         Parts.Add(partCommand.part);
                     }
                 } else if (partCommand is ReplacePartCommand replacePart) {
-                    if (!isUndo) {
-                        Parts.Remove(replacePart.part);
-                        Parts.Add(replacePart.newPart);
-                    } else {
-                        Parts.Remove(replacePart.newPart);
-                        Parts.Add(replacePart.part);
+                    var before = isUndo ? replacePart.newPart : replacePart.part;
+                    var after = isUndo ? replacePart.part : replacePart.newPart;
+                    Parts.Remove(before);
+                    Parts.Add(after);
+                    int selected = SelectedParts.IndexOf(before);
+                    bool temporary = TempSelectedParts.Remove(before);
+                    if (selected >= 0) SelectedParts[selected] = after;
+                    if (temporary) TempSelectedParts.Add(after);
+                    if (selected >= 0 || temporary) {
+                        MessageBus.Current.SendMessage(new PartsSelectionEvent(SelectedParts.ToArray(), TempSelectedParts.ToArray()));
                     }
                 }
-                MessageBus.Current.SendMessage(new PartRefreshEvent(partCommand.part));
+                MessageBus.Current.SendMessage(new PartRefreshEvent(
+                    partCommand is ReplacePartCommand replacement && !isUndo ? replacement.newPart : partCommand.part));
                 Notify();
             } else if (cmd is TrackCommand) {
                 if (cmd is AddTrackCommand addTrack) {

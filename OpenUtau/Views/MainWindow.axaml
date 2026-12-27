@@ -699,16 +699,22 @@
           </Grid>
           <!-- ══════════ 状态条 32：左侧引擎/进度 · 右侧版本 ══════════ -->
           <Border x:Name="ShellStatusRow" Grid.Row="2" Background="{DynamicResource Next.StudioBase}" BorderThickness="0">
-            <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="16,0">
-              <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="{DynamicResource Next.Gap}" VerticalAlignment="Center">
+            <Grid ColumnDefinitions="*,*,Auto,Auto,Auto" Margin="16,0">
+              <Grid Grid.Column="0" ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Next.Gap}">
                 <Border Width="7" Height="7" CornerRadius="4" VerticalAlignment="Center" Background="{DynamicResource Next.StudioAction}"/>
-                <TextBlock VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource Next.StudioMuted}" MaxWidth="400" TextTrimming="CharacterEllipsis" Text="{Binding ProgressText}"/>
-              </StackPanel>
+                <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource Next.StudioMuted}" MaxWidth="400" TextTrimming="CharacterEllipsis" Text="{Binding ProgressText}"/>
+              </Grid>
               <ProgressBar Grid.Column="1" Height="4" VerticalAlignment="Center" Margin="16,0" Minimum="0" Maximum="100" Value="{Binding Progress}" Background="Transparent"/>
               <Button Name="DeliveryStatusButton" Grid.Column="2" Classes="toolAction" IsVisible="False" Height="28" MinHeight="28" Margin="8,0" Click="OnReturnToDelivery">
                 <TextBlock Name="DeliveryStatusText" FontSize="{DynamicResource Next.LabelSize}" MaxWidth="220" TextTrimming="CharacterEllipsis"/>
               </Button>
-              <TextBlock Grid.Column="3" VerticalAlignment="Center" FontSize="{DynamicResource Next.ReadoutSize}" Foreground="{DynamicResource Next.StudioMuted}" Text="{Binding AppVersion}"/>
+              <Button Grid.Column="3" Name="FrozenTimingButton" Classes="nextAction compact" MinHeight="0" Height="26"
+                      IsVisible="False" Margin="4,0,8,0" Padding="8,0" Click="OnRefreshFrozen"
+                      ToolTip.Tip="{DynamicResource instrument.timing.hint}">
+                <TextBlock Name="FrozenTimingText" FontSize="{DynamicResource Next.LabelSize}" MaxWidth="146"
+                           Foreground="{DynamicResource Next.Warning}" TextTrimming="CharacterEllipsis"/>
+              </Button>
+              <TextBlock Grid.Column="4" VerticalAlignment="Center" FontSize="{DynamicResource Next.ReadoutSize}" Foreground="{DynamicResource Next.StudioMuted}" Text="{Binding AppVersion}"/>
             </Grid>
           </Border>
           <ContentControl Name="StudioHomeHost" Grid.Row="1" Grid.RowSpan="2" IsVisible="False" Focusable="True"

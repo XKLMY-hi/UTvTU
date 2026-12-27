@@ -622,8 +622,12 @@ public partial class InstrumentDialog : WorkspaceToolView {
 
     static UWavePart PrepareWave(UProject project, UWavePart? old, UInstrumentClip clip, string file,
             int startTick, int target) {
+        // Never mutate the previous clip, even if an editor passed us that exact object.
+        var committed = clip.Copy(false);
+        committed.FrozenTiming = InstrumentTiming.Capture(project.timeAxis, project.resolution,
+            old == null ? startTick : checked(old.position - old.skip), committed);
         var wave = new UWavePart {
-            FilePath = file, instrument = clip, name = old?.name ?? clip.PluginName, Unknown = old?.Unknown,
+            FilePath = file, instrument = committed, name = old?.name ?? clip.PluginName, Unknown = old?.Unknown,
             comment = old?.comment ?? "", position = old?.position ?? startTick, trackNo = old?.trackNo ?? target,
             fadein = old?.fadein ?? 0, fadeout = old?.fadeout ?? 0, skip = old?.skip ?? 0, trim = old?.trim ?? 0,
         };
@@ -631,6 +635,29 @@ public partial class InstrumentDialog : WorkspaceToolView {
         if (wave.Missing || wave.Duration <= 0 || wave.channels == 0)
             throw new InvalidDataException(ThemeManager.GetString("instrument.empty"));
         return wave;
+    }
+
+    internal static void PublishRefresh(UProject project, OpenUtau.Core.Pipeline.DocRevision revision,
+            IReadOnlyList<InstrumentBatch.Item> items) {
+        var doc = DocManager.Inst;
+        var existing = project.parts.ToHashSet();
+        var seen = new HashSet<UWavePart>();
+        if (project != doc.Project || revision != doc.Revision || doc.HasOpenUndoGroup || items.Count == 0 ||
+                items.Any(item => item.Previous is not { instrument: { } original } part ||
+                    !seen.Add(part) || !existing.Contains(part) || !InstrumentTiming.NeedsUpdate(project, part) ||
+                    original.InstanceId != item.Sound.InstanceId || original.PluginUid != item.Sound.PluginUid))
+            throw new InvalidOperationException(ThemeManager.GetString("instrument.changed"));
+        var commands = items.Select(item => new ReplacePartCommand(project, item.Previous!,
+            PrepareWave(project, item.Previous, item.Sound, item.Wave, 0, item.Previous!.trackNo))).ToArray();
+        doc.StartUndoGroup("instrument.timing.undo");
+        try {
+            foreach (var command in commands) doc.ExecuteCmd(command);
+        } catch {
+            doc.RollBackUndoGroup();
+            throw;
+        } finally {
+            doc.EndUndoGroup();
+        }
     }
 
     internal static UWavePart Publish(UProject project, UWavePart? old, UInstrumentClip clip, string file,

@@ -16,6 +16,7 @@ using OpenUtau.App.ViewModels;
 using OpenUtau.App.Views;
 using OpenUtau.Core;
 using OpenUtau.Core.Ustx;
+using OpenUtau.Core.Vst;
 using OpenUtau.Core.Util;
 using OpenUtau.Test.TestSupport;
 using UTvTU.Next;
@@ -595,6 +596,120 @@ public sealed class StudioHomeTests : IDisposable {
             if (previousSinger == null) catalogue.Remove(singer.Id);
             else catalogue[singer.Id] = previousSinger;
         }
+    }
+
+    [AvaloniaFact]
+    public void TimingNoticeTracksUndoAndMissingPluginsDoNotReplaceAnyAudio() {
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 800, Height = 520 };
+        try {
+            window.Show();
+            var project = Doc.Project;
+            var wave = InstrumentDialog.Publish(project, null, new UInstrumentClip {
+                PluginName = "Offline", PluginUid = "test:unavailable", StateBase64 = "AA==",
+                Notes = { new UInstrumentNote() },
+            }, AudioFile("offline.wav"), 0);
+            Assert.Null(wave.WaitForSamples(default));
+            wave.Peaks?.GetAwaiter().GetResult();
+            Dispatcher.UIThread.RunJobs();
+            var button = window.FindControl<Button>("FrozenTimingButton")!;
+            var part = Assert.Single(window.GetVisualDescendants().OfType<PartControl>(), p => p.part == wave);
+            Assert.False(button.IsVisible);
+            Assert.Equal(wave.DisplayName, part.Text);
+            Doc.StartUndoGroup();
+            Doc.ExecuteCmd(new BpmCommand(project, 91));
+            Doc.EndUndoGroup();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.True(button.IsEffectivelyVisible);
+            Assert.InRange(button.Bounds.Height, 24, 32);
+            Assert.Contains(ThemeManager.GetString("instrument.timing.short"), part.Text);
+            Click(button);
+            Dispatcher.UIThread.RunJobs();
+            var dialog = Assert.Single(window.GetVisualDescendants().OfType<InstrumentRefreshDialog>());
+            Assert.False(dialog.FindControl<Button>("UpdateButton")!.IsEnabled);
+            Assert.False(Assert.Single(dialog.GetVisualDescendants().OfType<CheckBox>()).IsEnabled);
+            Click(dialog.FindControl<Button>("CancelButton")!);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(dialog.IsClosed);
+            Assert.Same(wave, Assert.Single(project.parts));
+            Doc.Undo();
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(button.IsVisible);
+            Assert.Equal(wave.DisplayName, part.Text);
+            Doc.Redo();
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(button.IsVisible);
+        } finally {
+            Doc.ExecuteCmd(new LoadProjectNotification(new UProject { Saved = true }));
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void TempoRefreshKeepsSelectionAndAcrossTracksIsOneSavedUndoStep() {
+        using var vm = new MainWindowViewModel();
+        vm.NewProject();
+        var project = Doc.Project;
+        string Wave(int seed) {
+            string path = Path.Combine(folder.FullName, seed + ".wav");
+            using var writer = new NAudio.Wave.WaveFileWriter(path, new NAudio.Wave.WaveFormat(44100, 16, 1));
+            writer.Write(Enumerable.Repeat((byte)seed, 88200).ToArray(), 0, 88200);
+            return path;
+        }
+        for (int i = 1; i <= 2; i++) {
+            var clip = new UInstrumentClip {
+                PluginName = "Synth" + i, PluginUid = "missing" + i, StateBase64 = i == 1 ? "AQ==" : "Ag==",
+                Notes = { new UInstrumentNote { Key = 60 + i } },
+            };
+            InstrumentDialog.Publish(project, null, clip, Wave(i), i * 1440);
+        }
+        Assert.Empty(InstrumentTiming.StaleClips(project));
+        var revision = Doc.Revision;
+        Doc.StartUndoGroup();
+        Doc.ExecuteCmd(new BpmCommand(project, 90));
+        Doc.EndUndoGroup();
+        var original = InstrumentTiming.StaleClips(project);
+        Assert.Equal(2, original.Count);
+        vm.TracksViewModel.SelectPart(original[1]);
+        var batch = original.Select((p, i) => new InstrumentBatch.Item(p, p.instrument!.Copy(false), Wave(i + 3))).ToArray();
+        Assert.Throws<InvalidOperationException>(() => InstrumentDialog.PublishRefresh(project, revision, batch));
+        InstrumentDialog.PublishRefresh(project, Doc.Revision, batch);
+        Assert.Empty(InstrumentTiming.StaleClips(project));
+        var selected = Assert.IsType<UWavePart>(Assert.Single(vm.TracksViewModel.SelectedParts));
+        Assert.NotSame(original[1], selected);
+        Assert.Same(selected, project.parts[1]);
+        Doc.Undo();
+        Assert.Same(original[1], Assert.Single(vm.TracksViewModel.SelectedParts));
+        Assert.Equal(2, InstrumentTiming.StaleClips(project).Count);
+        Doc.Redo();
+        Assert.Same(selected, Assert.Single(vm.TracksViewModel.SelectedParts));
+        void ReadAudio() {
+            foreach (var wave in Doc.Project.parts.Cast<UWavePart>()) {
+                Assert.Null(wave.WaitForSamples(default));
+                wave.Peaks?.GetAwaiter().GetResult();
+            }
+        }
+        ReadAudio();
+        foreach (var part in original) {
+            Assert.Null(part.WaitForSamples(default));
+            part.Peaks?.GetAwaiter().GetResult();
+        }
+        Assert.Equal(0, Doc.GetUtvCopyCounts().Omitted);
+        string path = Path.Combine(folder.FullName, "two-synths.utv");
+        Assert.True(vm.SaveProject(path));
+        vm.OpenProject([path]);
+        ReadAudio();
+        Assert.Empty(InstrumentTiming.StaleClips(Doc.Project));
+        Doc.Undo();
+        ReadAudio();
+        Assert.Equal(2, InstrumentTiming.StaleClips(Doc.Project).Count);
+        Doc.Undo();
+        Assert.Empty(InstrumentTiming.StaleClips(Doc.Project));
+        Doc.Redo();
+        Doc.Redo();
+        ReadAudio();
+        Assert.Empty(InstrumentTiming.StaleClips(Doc.Project));
+        Assert.Equal(new[] { "AQ==", "Ag==" }, Doc.Project.parts.Cast<UWavePart>().Select(p => p.instrument!.StateBase64));
     }
 
     [AvaloniaFact]

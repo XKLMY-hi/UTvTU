@@ -32,6 +32,39 @@ public class InstrumentPanelTests {
         Type = VstPluginType.VST3, Role = VstPluginRole.Instrument,
     };
 
+    [AvaloniaFact]
+    public void RefreshOffersOnlyAvailableSoundsAndRequiresOptInForAMissingPreset() {
+        var shell = new Shell { Width = 800, Height = 480 };
+        shell.Content = shell.Host;
+        shell.Show();
+        try {
+            var project = OpenUtau.Core.Format.Ustx.Create();
+            UWavePart Clip(string name, bool state) => new() {
+                name = name, instrument = new UInstrumentClip {
+                    PluginUid = "test:" + name, PluginName = name, StateBase64 = state ? "AA==" : null,
+                },
+            };
+            var dialog = new InstrumentRefreshDialog(project,
+                new[] { Clip("A", true), Clip("B", false), Clip("C", true) },
+                new[] { Synth("A"), Synth("B") });
+            dialog.Show(shell);
+            Dispatcher.UIThread.RunJobs();
+            shell.UpdateLayout();
+            var choices = dialog.FindControl<StackPanel>("Clips")!.Children.Cast<CheckBox>().ToArray();
+            Assert.Equal(new bool?[] { true, false, false }, choices.Select(c => c.IsChecked));
+            Assert.Equal(new[] { true, true, false }, choices.Select(c => c.IsEnabled));
+            var apply = dialog.FindControl<Button>("UpdateButton")!;
+            Assert.True(apply.IsEnabled);
+            choices[0].IsChecked = false;
+            Assert.False(apply.IsEnabled);
+            choices[1].IsChecked = true;
+            Assert.True(apply.IsEnabled);
+            Assert.True(apply.Bounds.Height > 0);
+            dialog.Close();
+            Assert.False(shell.Host.IsBlocking);
+        } finally { shell.Host.Shutdown(); shell.Close(); }
+    }
+
     [AvaloniaTheory]
     [InlineData(800, 560)]
     [InlineData(1440, 900)]

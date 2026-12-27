@@ -2092,4 +2092,15 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="studio.track.blank">空白轨道</system:String>
   <system:String x:Key="studio.voice.gesture">双击写歌声，拖入编排可添加空轨。</system:String>
   <system:String x:Key="studio.voice.track">{0} · 更换本轨所有片段的歌手</system:String>
+  <system:String x:Key="instrument.timing.undo">更新乐器冻结音频</system:String>
+  <system:String x:Key="instrument.timing.pending">更新冻结 · {0} 段</system:String>
+  <system:String x:Key="instrument.timing.short">节奏已变</system:String>
+  <system:String x:Key="instrument.timing.hint">速度或拍号有变化，检查哪些乐器片段需要重新生成音频。</system:String>
+  <system:String x:Key="instrument.timing.explain">节奏已变化，播放和导出仍使用原有音频。更新时会按每段各自的 MIDI 和音色重新生成音频。</system:String>
+  <system:String x:Key="instrument.timing.apply">更新 {0} 段</system:String>
+  <system:String x:Key="instrument.timing.row">轨道 {0} · 第 {1} 小节 · {2}</system:String>
+  <system:String x:Key="instrument.timing.noPlugin">缺少插件</system:String>
+  <system:String x:Key="instrument.timing.noState">无音色快照，将使用插件默认音色</system:String>
+  <system:String x:Key="instrument.timing.skipped">有 {0} 段缺少插件，可在偏好设置中重新扫描后再更新。</system:String>
+  <system:String x:Key="instrument.timing.atomic">整批可一步撤销，取消时保留所有原片段。</system:String>
 </ResourceDictionary>

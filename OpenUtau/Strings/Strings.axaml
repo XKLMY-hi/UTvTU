@@ -1964,4 +1964,15 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="studio.track.blank">Empty track</system:String>
   <system:String x:Key="studio.voice.gesture">Double-click to start writing. Drag to add a track.</system:String>
   <system:String x:Key="studio.voice.track">{0} · Change the singer for this track</system:String>
+  <system:String x:Key="instrument.timing.undo">Refresh frozen instruments</system:String>
+  <system:String x:Key="instrument.timing.pending">Update {0} frozen clips</system:String>
+  <system:String x:Key="instrument.timing.short">Timing changed</system:String>
+  <system:String x:Key="instrument.timing.hint">Tempo or meter has changed. Check which instrument clips need new audio.</system:String>
+  <system:String x:Key="instrument.timing.explain">Tempo or meter changed. Playback and export still use the last freeze. Update the selected clips using each clip’s own MIDI and sound.</system:String>
+  <system:String x:Key="instrument.timing.apply">Update {0}</system:String>
+  <system:String x:Key="instrument.timing.row">Track {0} · Bar {1} · {2}</system:String>
+  <system:String x:Key="instrument.timing.noPlugin">Plug-in unavailable</system:String>
+  <system:String x:Key="instrument.timing.noState">No saved preset. Uses plug-in defaults.</system:String>
+  <system:String x:Key="instrument.timing.skipped">{0} unavailable. Restore those plug-ins in Preferences to update their clips.</system:String>
+  <system:String x:Key="instrument.timing.atomic">Apply together as one undo step. Cancelling keeps every original clip.</system:String>
 </ResourceDictionary>

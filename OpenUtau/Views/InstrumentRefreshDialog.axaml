@@ -1,0 +1,17 @@
+<controls:WorkspaceToolView xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:OpenUtau.App.Controls"
+    x:Class="OpenUtau.App.Views.InstrumentRefreshDialog"
+    Title="{DynamicResource instrument.timing.undo}" Width="560" Classes="refinedTool">
+  <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="{DynamicResource Next.GroupGap}">
+    <TextBlock Classes="nextBody" Text="{DynamicResource instrument.timing.explain}" TextWrapping="Wrap"/>
+    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="264">
+      <StackPanel Name="Clips" Spacing="{DynamicResource Next.SmallGap}"/>
+    </ScrollViewer>
+    <TextBlock Grid.Row="2" Name="Status" Classes="nextHint" TextWrapping="Wrap"/>
+    <StackPanel Grid.Row="3" Classes="dialogActions">
+      <Button Name="CancelButton" Classes="text dialogAction" Content="{DynamicResource button.cancel}"/>
+      <Button Name="UpdateButton" Classes="primary dialogAction" MinWidth="112"/>
+    </StackPanel>
+  </Grid>
+</controls:WorkspaceToolView>

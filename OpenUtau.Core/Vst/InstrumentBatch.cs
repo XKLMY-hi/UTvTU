@@ -44,20 +44,51 @@ public sealed class InstrumentBatch : IDisposable {
                 throw new InvalidOperationException("The selected instrument clips have changed.");
             plan.Add((part, part.instrument.Copy(false), checked(part.position - part.skip)));
         }
+        return await RenderPlanAsync(plan, true, render, progress, token).ConfigureAwait(false);
+    }
+
+    public static Task<InstrumentBatch> RefreshAsync(UProject project, IReadOnlyList<UWavePart> clips, string folder,
+            IProgress<(int Index, int Count)>? progress, CancellationToken token) {
+        var clock = project.timeAxis.Clone();
+        int resolution = project.resolution;
+        return RefreshAsync(project, clips,
+            (clip, tick, ct) => InstrumentRender.RunAsync(clip, clock, tick, folder, ct, resolution), progress, token);
+    }
+
+    internal static Task<InstrumentBatch> RefreshAsync(UProject project, IReadOnlyList<UWavePart> clips,
+            Func<UInstrumentClip, int, CancellationToken, Task<InstrumentRender.Result>> render,
+            IProgress<(int Index, int Count)>? progress, CancellationToken token) {
+        token.ThrowIfCancellationRequested();
+        var plan = new List<(UWavePart? Part, UInstrumentClip Clip, int Tick)>();
+        var seen = new HashSet<UWavePart>();
+        var existing = project.parts.ToHashSet();
+        foreach (var part in clips) {
+            if (!seen.Add(part) || !existing.Contains(part) || !InstrumentTiming.NeedsUpdate(project, part))
+                throw new InvalidOperationException("The selected instrument clips have changed.");
+            plan.Add((part, part.instrument!.Copy(false), checked(part.position - part.skip)));
+        }
+        if (plan.Count == 0) throw new InvalidOperationException("No instrument clips to refresh.");
+        return RenderPlanAsync(plan, false, render, progress, token);
+    }
+
+    static async Task<InstrumentBatch> RenderPlanAsync(
+            IReadOnlyList<(UWavePart? Part, UInstrumentClip Clip, int Tick)> plan, bool shareSound,
+            Func<UInstrumentClip, int, CancellationToken, Task<InstrumentRender.Result>> render,
+            IProgress<(int Index, int Count)>? progress, CancellationToken token) {
         var batch = new InstrumentBatch();
         try {
             // One child at a time bounds the plugin working set even on a long arrangement.
             // Reuse a single snapshot, never the individual worker's post-render state.
-            string? sound = primary.StateBase64;
+            string? sound = plan[0].Clip.StateBase64;
             foreach (var (part, clip, tick) in plan) {
                 token.ThrowIfCancellationRequested();
                 progress?.Report((batch.items.Count + 1, plan.Count));
-                clip.StateBase64 = sound;
+                if (shareSound) clip.StateBase64 = sound;
                 var result = await render(clip, tick, token).ConfigureAwait(false);
                 // A plug-in may serialize transient counters or random IDs on load. Keep an
                 // explicit saved preset byte-identical so an inherited sound still matches.
-                if (batch.items.Count == 0) sound ??= result.Stats.State;
-                clip.StateBase64 = sound;
+                if (shareSound && batch.items.Count == 0) sound ??= result.Stats.State;
+                clip.StateBase64 ??= shareSound ? sound : result.Stats.State;
                 batch.items.Add(new Item(part, clip, result.Wave));
                 token.ThrowIfCancellationRequested();
                 if (!float.IsFinite(result.Stats.Peak) || result.Stats.Peak <= 0) throw new SilentClipException();
