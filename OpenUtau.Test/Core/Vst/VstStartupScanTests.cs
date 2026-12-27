@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using OpenUtau.Core.Vst;
 using Xunit;
 
@@ -101,6 +102,76 @@ public sealed class VstStartupScanTests : IDisposable {
         Assert.Equal(1, failed.Failed);
         Assert.Contains(failed.Entries.Values, plugin => plugin.Name == "Room");
         Assert.Equal(1, Scan(failed).Inspected);
+    }
+
+    [Fact]
+    public void BigSamplersSkippedByOldScansAreRetriedOnceAndCachedByClass() {
+        string path = Path.Combine(root.FullName, "Sampler.vst3");
+        using (var file = File.Create(path)) file.SetLength(101L * 1024 * 1024);
+        var info = new FileInfo(path);
+        var stamps = new Dictionary<string, string> { [path] = $"{info.Length}:{info.LastWriteTimeUtc.Ticks}" };
+        int probes = 0;
+        string Probe(string candidate) {
+            probes++;
+            Assert.Equal(path, candidate);
+            return """
+                {"classes":[{"category":"Audio Module Class","cid":"ABCD","name":"Keys","subs":["Instrument"]},
+                            {"category":"Audio Module Class","cid":"EF01","name":"Room","subs":["Fx"]}]}
+                """;
+        }
+        var first = VstPluginRegistry.BuildIndex([root.FullName], [], stamps, default, probeVst3: Probe);
+        Assert.Equal(1, probes);
+        Assert.Equal(VstPluginRole.Instrument, first.Entries["vst3:abcd"].Role);
+        Assert.True(first.Entries["vst3:ef01"].IsEffect);
+        Assert.Empty(first.UnavailableVst3);
+        var warm = Scan(first);
+        Assert.Equal(0, warm.Inspected);
+        Assert.Equal(2, warm.Entries.Count);
+        var failed = VstPluginRegistry.BuildIndex([root.FullName], first.Entries.Values, first.Stamps,
+            default, force: true, probeVst3: _ => null);
+        Assert.Equal(path, Assert.Single(failed.UnavailableVst3));
+        Assert.Equal(2, failed.Entries.Count);
+    }
+
+    [Fact]
+    public void UnavailablePluginsRemainVisibleAndCanBeRetriedWithoutAnUpdate() {
+        string path = Path.Combine(root.FullName, "Broken.vst3");
+        File.WriteAllText(path, "plugin");
+        var failed = VstPluginRegistry.BuildIndex([root.FullName], [], new Dictionary<string,string>(),
+            default, probeVst3: _ => null);
+        Assert.Equal(path, Assert.Single(failed.UnavailableVst3));
+        Assert.Empty(failed.Entries);
+        if (VstPluginRegistry.ProbeAvailable) {
+            var next = Scan(failed);
+            Assert.Equal(0, next.Inspected);
+            Assert.Equal(path, Assert.Single(next.UnavailableVst3));
+        }
+        var restored = VstPluginRegistry.BuildIndex([root.FullName], [], failed.Stamps, default,
+            force: true, probeVst3: _ => """
+                {"classes":[{"category":"Audio Module Class","cid":"ABCD","name":"Keys","subs":["Instrument"]}]}
+                """);
+        Assert.Empty(restored.UnavailableVst3);
+        Assert.Equal("Keys", Assert.Single(restored.Entries.Values).Name);
+    }
+
+    [Fact]
+    public async Task ProbeDrainsPipesButNeverAcceptsOversizedResults() {
+        string large = new string('a', 65536);
+        using var good = new StringReader(large);
+        Assert.Equal(large, await VstProbeProcess.ReadBoundedAsync(good, default));
+        using var oversized = new StringReader(large + "x" + large);
+        Assert.Null(await VstProbeProcess.ReadBoundedAsync(oversized, default));
+        Assert.Equal(-1, oversized.Peek());
+    }
+
+    [Fact]
+    public void ClosingDuringTheLastProbeDoesNotPublishItsIndex() {
+        using var stop = new CancellationTokenSource();
+        File.WriteAllText(Path.Combine(root.FullName, "Synth.vst3"), "plugin");
+        Assert.Throws<OperationCanceledException>(() =>
+            VstPluginRegistry.BuildIndex([root.FullName], [], new Dictionary<string,string>(), stop.Token,
+                probeVst3: _ => { stop.Cancel(); return null; }));
+        Assert.Throws<OperationCanceledException>(() => VstProbeProcess.ProbeVst3("unused", stop.Token));
     }
 
     [Fact]

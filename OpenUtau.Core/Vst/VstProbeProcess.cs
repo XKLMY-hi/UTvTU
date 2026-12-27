@@ -1,7 +1,10 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Text;
 using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
 using Serilog;
 
 namespace OpenUtau.Core.Vst {
@@ -37,51 +40,68 @@ namespace OpenUtau.Core.Vst {
             return _exePath;
         }
 
-        /// <summary>
-        /// Probe a VST2 DLL in a subprocess.  Returns null on failure,
-        /// otherwise a populated entry with IsEffect determined by the probe.
-        /// </summary>
-        public static VstPluginEntry? ProbeVst2(string dllPath) {
-            if (!OS.IsWindows()) return null;
+        // Drain both pipes before waiting for exit. A full pipe must not turn a
+        // multi-class factory or a noisy plug-in into a false timeout.
+        internal static async Task<string?> ReadBoundedAsync(TextReader source, CancellationToken token) {
+            const int limit = 65536;
+            var text = new StringBuilder();
+            var chunk = new char[2048];
+            bool overflow = false;
+            while (true) {
+                int count = await source.ReadAsync(chunk.AsMemory(), token).ConfigureAwait(false);
+                if (count == 0) return overflow ? null : text.ToString();
+                if (text.Length + count > limit) overflow = true;
+                if (!overflow) text.Append(chunk, 0, count);
+            }
+        }
 
-            string exe = GetExePath();
+        static string? Run(string path, bool vst3, CancellationToken token) {
+            token.ThrowIfCancellationRequested();
+            if (!OS.IsWindows()) return null;
+            var exe = GetExePath();
             if (!File.Exists(exe)) {
-                Log.Warning($"[VstProbe] exe not found: {exe}");
+                Log.Warning("[VstProbe] exe not found: {Path}", exe);
                 return null;
             }
-
+            using var process = new Process {
+                StartInfo = new ProcessStartInfo(exe) {
+                    UseShellExecute = false, CreateNoWindow = true,
+                    RedirectStandardOutput = true, RedirectStandardError = true,
+                },
+            };
+            if (vst3) process.StartInfo.ArgumentList.Add("--vst3");
+            process.StartInfo.ArgumentList.Add(path);
+            // Some large VST3 samplers take several seconds just to return factory metadata.
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+            deadline.CancelAfter(TimeSpan.FromSeconds(vst3 ? 15 : 5));
+            if (!process.Start()) return null;
             try {
-                using var proc = new Process {
-                    StartInfo = new ProcessStartInfo {
-                        FileName = exe,
-                        UseShellExecute = false,
-                        RedirectStandardOutput = true,
-                        RedirectStandardError = true,
-                        CreateNoWindow = true,
-                    },
-                };
-                // ArgumentList 免引号转义（文件名含引号/换行时防参数注入）
-                proc.StartInfo.ArgumentList.Add(dllPath);
-
-                proc.Start();
-                // 先等退出（带超时），超时 Kill——禁止同步 ReadToEnd 先于超时：
-                // 挂死插件永不关 stdout → ReadToEnd 永久阻塞 → 冻结调用线程
-                if (!proc.WaitForExit(5000)) {
-                    Log.Warning($"[VstProbe] Timed out probing '{dllPath}' — killing subprocess.");
-                    try { proc.Kill(entireProcessTree: true); } catch { }
-                    proc.WaitForExit();
-                    return null;
+                var stdout = ReadBoundedAsync(process.StandardOutput, deadline.Token);
+                var stderr = ReadBoundedAsync(process.StandardError, deadline.Token);
+                Task.WhenAll(stdout, stderr, process.WaitForExitAsync(deadline.Token))
+                    .WaitAsync(deadline.Token).GetAwaiter().GetResult();
+                string? result = stdout.GetAwaiter().GetResult();
+                if (result == null) Log.Warning("[VstProbe] Oversized metadata from {Plugin}", path);
+                return process.ExitCode == 0 && !string.IsNullOrWhiteSpace(result) ? result : null;
+            } catch (OperationCanceledException) when (!token.IsCancellationRequested) {
+                Log.Warning("[VstProbe] Timed out probing {Plugin}", path);
+                return null;
+            } finally {
+                if (!process.HasExited) {
+                    try {
+                        process.Kill(entireProcessTree: true);
+                        process.WaitForExit(1000);
+                    } catch (Exception e) {
+                        Log.Warning(e, "[VstProbe] Could not stop probe for {Plugin}", path);
+                    }
                 }
-                // 进程已退出，stdout 已关闭——ReadToEnd 立即返回（限长防刷屏）
-                var stdout = proc.StandardOutput.ReadToEnd();
-                if (stdout.Length > 65536) {
-                    Log.Warning($"[VstProbe] Oversized output from probe of '{dllPath}' ({stdout.Length} bytes) — discarding.");
-                    return null;
-                }
+            }
+        }
 
-                if (proc.ExitCode != 0 || string.IsNullOrWhiteSpace(stdout))
-                    return null;
-
+        public static VstPluginEntry? ProbeVst2(string dllPath, CancellationToken token = default) {
+            try {
+                var stdout = Run(dllPath, false, token);
+                if (stdout == null) return null;
                 using var doc = JsonDocument.Parse(stdout);
                 var root = doc.RootElement;
                 if (root.TryGetProperty("error", out _)) return null;
@@ -99,7 +119,7 @@ namespace OpenUtau.Core.Vst {
                     SubCategories = new System.Collections.Generic.List<string>(),
                     IsEffect = isEffect,
                 };
-            } catch (Exception ex) {
+            } catch (Exception ex) when (ex is not OperationCanceledException) {
                 Log.Warning($"[VstProbe] Subprocess failed for '{dllPath}': {ex.Message}");
                 return null;
             }
@@ -111,49 +131,14 @@ namespace OpenUtau.Core.Vst {
         /// (same format as the old in-process probe), or null on failure —
         /// a crashing plugin DLL only kills the subprocess, not OpenUTAU.
         /// </summary>
-        public static string? ProbeVst3(string dllPath) {
-            if (!OS.IsWindows()) return null;
-
-            string exe = GetExePath();
-            if (!File.Exists(exe)) {
-                Log.Warning($"[VstProbe] exe not found: {exe}");
-                return null;
-            }
-
+        public static string? ProbeVst3(string dllPath, CancellationToken token = default) {
             try {
-                using var proc = new Process {
-                    StartInfo = new ProcessStartInfo {
-                        FileName = exe,
-                        UseShellExecute = false,
-                        RedirectStandardOutput = true,
-                        RedirectStandardError = true,
-                        CreateNoWindow = true,
-                    },
-                };
-                proc.StartInfo.ArgumentList.Add("--vst3");
-                proc.StartInfo.ArgumentList.Add(dllPath);
-
-                proc.Start();
-                // 先等退出（带超时），超时 Kill——见 ProbeVst2 注释
-                if (!proc.WaitForExit(5000)) {
-                    Log.Warning($"[VstProbe] Timed out probing VST3 '{dllPath}' — killing subprocess.");
-                    try { proc.Kill(entireProcessTree: true); } catch { }
-                    proc.WaitForExit();
-                    return null;
-                }
-                var stdout = proc.StandardOutput.ReadToEnd();
-                if (stdout.Length > 65536) {
-                    Log.Warning($"[VstProbe] Oversized output from VST3 probe of '{dllPath}' ({stdout.Length} bytes) — discarding.");
-                    return null;
-                }
-
-                if (proc.ExitCode != 0 || string.IsNullOrWhiteSpace(stdout))
-                    return null;
-
+                var stdout = Run(dllPath, true, token);
+                if (stdout == null) return null;
                 using var doc = JsonDocument.Parse(stdout);
                 if (doc.RootElement.TryGetProperty("error", out _)) return null;
                 return stdout;
-            } catch (Exception ex) {
+            } catch (Exception ex) when (ex is not OperationCanceledException) {
                 Log.Warning($"[VstProbe] Subprocess failed for '{dllPath}': {ex.Message}");
                 return null;
             }

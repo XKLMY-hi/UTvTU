@@ -42,7 +42,9 @@ namespace OpenUtau.Core.Vst {
         public static string ProbeExePath => VstProbeProcess.ExePath;
 
         private VstPluginRegistry() => LoadFromPreferences();
-        private VstPluginRegistry(Dictionary<string, VstPluginEntry> entries) => _entries = entries;
+        // Only the private scan worker probes binaries. A catalog reader never starts a plug-in.
+        readonly Func<string, string?>? probeVst3;
+        private VstPluginRegistry(Func<string, string?> probe) => probeVst3 = probe;
 
         public VstPluginEntry? TryGet(string? uid) {
             if (string.IsNullOrEmpty(uid)) return null;
@@ -193,18 +195,7 @@ namespace OpenUtau.Core.Vst {
             // Skip if file is actually a directory
             if (Directory.Exists(filePath)) return false;
 
-            // Skip huge plugins (>100MB) during auto-scan to avoid hangs.
-            // Users can still manually load them via the plugin browser.
-            try {
-                var fi = new System.IO.FileInfo(filePath);
-                if (fi.Length > 100 * 1024 * 1024) {
-                    Log.Information($"[VST] Skip large plugin: {Path.GetFileName(filePath)} ({fi.Length / 1024 / 1024}MB)");
-                    return false;
-                }
-            } catch (Exception ex) {
-                Log.Warning($"[VST] Cannot stat '{filePath}': {ex.Message}");
-            }
-
+            // Large samplers use the same isolated, time-bounded process as other plug-ins.
             return ProbeVst3Binary(filePath, filePath,
                 Path.GetFileNameWithoutExtension(filePath), null);
         }
@@ -217,13 +208,7 @@ namespace OpenUtau.Core.Vst {
         /// 探针缺失（环境问题）与探针失败（坏插件）走不同日志，便于区分。
         /// </summary>
         private bool ProbeVst3Binary(string probePath, string entryPath, string? nameFallback, string? vendorFallback) {
-            if (!VstProbeProcess.IsAvailable) {
-                Log.Warning($"[VST] Probe unavailable — cannot inspect '{probePath}' " +
-                            $"(expected vst_probe.exe at '{VstProbeProcess.ExePath}')");
-                return false;
-            }
-
-            string? json = VstProbeProcess.ProbeVst3(probePath);
+            string? json = probeVst3!(probePath);
             if (string.IsNullOrEmpty(json)) {
                 Log.Warning($"[VST] Probe returned no metadata for '{probePath}' (unsupported/crashing plugin?)");
                 return false;
@@ -288,13 +273,13 @@ namespace OpenUtau.Core.Vst {
             return sb.ToString();
         }
 
-        private bool ScanVst2Dll(string dllPath) {
+        private bool ScanVst2Dll(string dllPath, System.Threading.CancellationToken token) {
             try {
                 // ── B4: Process-isolated probe ──
                 // Launch a subprocess to safely call VSTPluginMain() and read
                 // AEffect.flags (effFlagsIsSynth). If the DLL crashes, only the
                 // subprocess dies — OpenUTAU keeps running.
-                var isolated = VstProbeProcess.ProbeVst2(dllPath);
+                var isolated = VstProbeProcess.ProbeVst2(dllPath, token);
                 if (isolated != null) {
                     _entries[isolated.Uid] = isolated;
                     return true;
@@ -312,7 +297,7 @@ namespace OpenUtau.Core.Vst {
                     Role = VstPluginRole.Unknown,
                 };
                 return true;
-            } catch (Exception ex) {
+            } catch (Exception ex) when (ex is not OperationCanceledException) {
                 Log.Warning($"[VST] VST2 probe failed '{dllPath}': {ex.Message}");
                 return false;
             }
