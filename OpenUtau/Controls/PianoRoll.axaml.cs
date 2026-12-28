@@ -48,6 +48,7 @@ namespace OpenUtau.App.Controls {
         private bool shouldOpenNotesContextMenu;
 
         private bool isSelectingRange;
+        PlaybackManager.TimelineSeek? timelineSeek;
         private Point rangeSelectStartPoint = default;
         private const double RangeSelectThreshold = 5; // pixels
         IPointer? timelinePointer;
@@ -120,6 +121,7 @@ namespace OpenUtau.App.Controls {
                 !(editState is PitchCurveState { IsInAdjustingPhase: true } && args.Pointer.Captured == null)) FinishNoteEdit();
             if (ReferenceEquals(args.Source, keyboardPlayState?.Control)) FinishKeyboardPlay();
             if (ReferenceEquals(args.Source, timelineControl)) {
+                timelineSeek = null;
                 timelinePointer = null;
                 timelineControl = null;
                 isSelectingRange = false;
@@ -153,6 +155,7 @@ namespace OpenUtau.App.Controls {
             isSelectingRange = false;
             var pointer = timelinePointer;
             var control = timelineControl;
+            timelineSeek = null;
             timelinePointer = null;
             timelineControl = null;
             if (control != null && pointer?.Captured == control) pointer.Capture(null);
@@ -910,7 +913,7 @@ namespace OpenUtau.App.Controls {
                 args.Pointer.Capture(control);
                 ViewModel.NotesViewModel.PointToLineTick(point.Position, out int left, out int right);
                 int tick = left + ViewModel.NotesViewModel.Part?.position ?? 0;
-                ViewModel.PlaybackViewModel?.MovePlayPos(tick);
+                timelineSeek = PlaybackManager.Inst.BeginTimelineSeek(tick);
             } else if (point.Properties.IsRightButtonPressed) {
                 args.Pointer.Capture(control);
                 isSelectingRange = true;
@@ -927,7 +930,7 @@ namespace OpenUtau.App.Controls {
             if (point.Properties.IsLeftButtonPressed) {
                 ViewModel.NotesViewModel.PointToLineTick(point.Position, out int left, out int right);
                 int tick = left + ViewModel.NotesViewModel.Part?.position ?? 0;
-                ViewModel.PlaybackViewModel?.MovePlayPos(tick);
+                timelineSeek?.Move(tick);
             } else if (point.Properties.IsRightButtonPressed && isSelectingRange) {
                 double dx = Math.Abs(point.Position.X - rangeSelectStartPoint.X);
                 if (dx >= RangeSelectThreshold) {
@@ -937,6 +940,10 @@ namespace OpenUtau.App.Controls {
         }
 
         public void TimelinePointerReleased(object sender, PointerReleasedEventArgs args) {
+            if (args.InitialPressMouseButton == MouseButton.Left) {
+                timelineSeek?.Finish();
+                timelineSeek = null;
+            }
             if (isSelectingRange && args.InitialPressMouseButton == MouseButton.Right) {
                 isSelectingRange = false;
                 var control = (Control)sender;

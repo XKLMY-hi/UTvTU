@@ -343,7 +343,7 @@
                     <RowDefinition Height="*"/>
                   </Grid.RowDefinitions>
                   <ScrollBar Name="HScrollBar" Classes="music" Grid.Row="1" Grid.Column="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="0,2,0,2" Orientation="Horizontal" AllowAutoHide="False" DataContext="{Binding TracksViewModel}" Maximum="{Binding HScrollBarMax, Mode=OneWay}" Value="{Binding TickOffset}" ViewportSize="{Binding ViewportTicks}" LargeChange="{Binding ViewportTicks}" SmallChange="{Binding SmallChangeX}" PointerWheelChanged="HScrollPointerWheelChanged"/>
-                  <Canvas Name="TimelineCanvas" ZIndex="2" Grid.Row="0" Grid.Column="0" Background="Transparent" ClipToBounds="True" PointerWheelChanged="TimelinePointerWheelChanged" PointerPressed="TimelinePointerPressed" PointerMoved="TimelinePointerMoved" PointerReleased="TimelinePointerReleased" DoubleTapped="TimelineDoubleTapped">
+                  <Canvas Name="TimelineCanvas" ZIndex="2" Grid.Row="0" Grid.Column="0" Background="Transparent" ClipToBounds="True" PointerWheelChanged="TimelinePointerWheelChanged" PointerPressed="TimelinePointerPressed" PointerMoved="TimelinePointerMoved" PointerReleased="TimelinePointerReleased" PointerCaptureLost="TimelineCaptureLost" DoubleTapped="TimelineDoubleTapped">
                     <Path Name="PlayPos" Canvas.Left="{Binding TracksViewModel.PlayPosX}" Canvas.Top="0" ZIndex="100" IsHitTestVisible="False" Fill="{DynamicResource Next.StudioAction}" Data="M -6 0 L 6 0 L 6 5 L 0 11 L -6 5 Z"/>
                     <Canvas.ContextMenu>
                       <ContextMenu Name="TimelineContextMenu" ItemsSource="{Binding TimelineContextMenuItems}">

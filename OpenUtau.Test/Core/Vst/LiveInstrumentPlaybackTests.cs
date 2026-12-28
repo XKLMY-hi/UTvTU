@@ -24,6 +24,7 @@ public sealed class LiveInstrumentPlaybackTests(ITestOutputHelper log) {
         public PlaybackState PlaybackState { get; private set; }
         public int DeviceNumber => 0;
         public ISampleProvider Output = null!;
+        internal int Stops;
         public readonly SemaphoreSlim Started = new(0);
         public void Init(ISampleProvider sampleProvider) => Output = sampleProvider;
         public void Play() {
@@ -31,7 +32,10 @@ public sealed class LiveInstrumentPlaybackTests(ITestOutputHelper log) {
             Started.Release();
         }
         public void Pause() => PlaybackState = PlaybackState.Paused;
-        public void Stop() => PlaybackState = PlaybackState.Stopped;
+        public void Stop() {
+            Stops++;
+            PlaybackState = PlaybackState.Stopped;
+        }
         public long GetPosition() => 0;
         public void SelectDevice(Guid guid, int deviceNumber) { }
         public List<AudioOutputDevice> GetOutputDevices() => new();
@@ -42,6 +46,86 @@ public sealed class LiveInstrumentPlaybackTests(ITestOutputHelper log) {
         DocManager.Inst.ExecuteCmd(new LoadProjectNotification(project));
         DocManager.Inst.ExecuteCmd(new SetPlayPosTickNotification(position));
         Assert.Same(project, DocManager.Inst.Project);
+    }
+
+    [Fact]
+    public async Task DraggingTheRulerRepositionsOnceAndResumesOnlyAnActiveTransport() {
+        using var synth = new LocalSynth();
+        var project = OpenUtau.Core.Format.Ustx.Create();
+        var part = LocalSynth.Clip(project, 0, synth.Entry.Uid);
+        project.parts.Add(part);
+        var player = PlaybackManager.Inst;
+        var doc = DocManager.Inst;
+        var previous = (doc.Project, doc.playPosTick, doc.Recovered, doc.EnableUtvRecovery, player.AudioOutput);
+        var device = new Device();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var key = LiveSound.For(project, part);
+        async Task Started() {
+            await device.Started.WaitAsync(timeout.Token);
+            while (player.StartingToPlay) await Task.Delay(1, timeout.Token);
+        }
+        try {
+            doc.EnableUtvRecovery = false;
+            player.AudioOutput = device;
+            Load(project);
+            using (DocManagerTestSetup.EnterScopedDispatcher(installScheduler: false)) {
+                player.BeginTimelineSeek(-220)!.Finish();
+                Assert.Equal(0, doc.playPosTick);
+                Assert.False(player.PlayingMaster);
+                doc.ExecuteCmd(new SetRangeSelectionNotification(120, 720));
+                player.PlayOrPause();
+            }
+            await Started();
+            int pid = player.LiveInstruments.Status(key).Pid;
+            Assert.True(pid > 0);
+            using (DocManagerTestSetup.EnterScopedDispatcher(installScheduler: false)) {
+                int stops = device.Stops;
+                var drag = player.BeginTimelineSeek(240)!;
+                for (int i = 0; i < 300; ++i) drag.Move(241 + i);
+                Assert.Equal(stops + 1, device.Stops);
+                Assert.Equal(540, doc.playPosTick);
+                Assert.False(player.PlayingMaster);
+                drag.Finish();
+                drag.Move(0);
+                drag.Finish();
+            }
+            await Started();
+            Assert.Equal(540, player.StartTick);
+            var buffer = new float[1024];
+            Assert.Equal(buffer.Length, device.Output.Read(buffer, 0, buffer.Length));
+            Assert.True(buffer.Any(sample => Math.Abs(sample) > .00001f));
+            Assert.Equal((pid, 0, false), player.LiveInstruments.Status(key));
+            using (DocManagerTestSetup.EnterScopedDispatcher(installScheduler: false)) {
+                player.BeginTimelineSeek(900)!.Finish();
+            }
+            await Started();
+            Assert.Equal(120, player.StartTick);
+            using (DocManagerTestSetup.EnterScopedDispatcher(installScheduler: false)) {
+                var cancel = player.BeginTimelineSeek(400)!;
+                player.StopPlayback();
+                cancel.Move(460);
+                cancel.Finish();
+                Assert.Equal(400, doc.playPosTick);
+                Assert.False(player.PlayingMaster);
+                Assert.Equal(0, device.Started.CurrentCount);
+                player.PlayOrPause();
+            }
+            await Started();
+            using (DocManagerTestSetup.EnterScopedDispatcher(installScheduler: false)) {
+                player.PausePlayback();
+                player.BeginTimelineSeek(250)!.Finish();
+                Assert.False(player.PlayingMaster);
+                Assert.Equal(250, doc.playPosTick);
+                Assert.Equal(0, device.Started.CurrentCount);
+            }
+        } finally {
+            player.StopPlayback();
+            await player.ReleaseInstrumentsAsync();
+            player.AudioOutput = previous.AudioOutput;
+            Load(previous.Project, previous.playPosTick);
+            doc.Recovered = previous.Recovered;
+            doc.EnableUtvRecovery = previous.EnableUtvRecovery;
+        }
     }
 
     [Fact]

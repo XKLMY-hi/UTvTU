@@ -84,9 +84,10 @@ namespace OpenUtau.App.ViewModels {
         }
 
         public void MovePlayPos(int tick) {
-            if (DocManager.Inst.playPosTick != tick) {
-                DocManager.Inst.ExecuteCmd(new SeekPlayPosTickNotification(Math.Max(0, tick)));
-            }
+            var player = PlaybackManager.Inst;
+            if (player.IsRecording || DocManager.Inst.playPosTick == tick) return;
+            if (player.PlayingMaster) player.BeginTimelineSeek(tick)?.Finish();
+            else DocManager.Inst.ExecuteCmd(new SeekPlayPosTickNotification(Math.Max(0, tick)));
         }
 
         public void SetTimeSignature(int beatPerBar, int beatUnit) {

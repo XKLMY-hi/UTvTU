@@ -2064,13 +2064,17 @@ namespace OpenUtau.App.Views {
             trackHeight.By(Math.Sign(args.Delta.Y) * ViewConstants.TrackHeightDelta, SmoothViewport.IsWheelStep(args.Delta.Y));
         }
 
+        PlaybackManager.TimelineSeek? timelineSeek;
+
+        public void TimelineCaptureLost(object? sender, PointerCaptureLostEventArgs args) => timelineSeek = null;
+
         public void TimelinePointerPressed(object sender, PointerPressedEventArgs args) {
             var control = (Control)sender;
             var point = args.GetCurrentPoint(control);
             if (point.Properties.IsLeftButtonPressed) {
                 args.Pointer.Capture(control);
                 viewModel.TracksViewModel.PointToLineTick(point.Position, out int left, out int right);
-                viewModel.PlaybackViewModel.MovePlayPos(left);
+                timelineSeek = PlaybackManager.Inst.BeginTimelineSeek(left);
             } else if (point.Properties.IsRightButtonPressed) {
                 isSelectingRange = true;
                 rangeSelectStartPoint = point.Position;
@@ -2083,7 +2087,7 @@ namespace OpenUtau.App.Views {
             var point = args.GetCurrentPoint(control);
             if (point.Properties.IsLeftButtonPressed) {
                 viewModel.TracksViewModel.PointToLineTick(point.Position, out int left, out int right);
-                viewModel.PlaybackViewModel.MovePlayPos(left);
+                timelineSeek?.Move(left);
             } else if (point.Properties.IsRightButtonPressed && isSelectingRange) {
                 double dx = Math.Abs(point.Position.X - rangeSelectStartPoint.X);
                 if (dx >= RangeSelectThreshold) {
@@ -2094,6 +2098,10 @@ namespace OpenUtau.App.Views {
         }
 
         public void TimelinePointerReleased(object sender, PointerReleasedEventArgs args) {
+            if (args.InitialPressMouseButton == MouseButton.Left) {
+                timelineSeek?.Finish();
+                timelineSeek = null;
+            }
             if (isSelectingRange && args.InitialPressMouseButton == MouseButton.Right) {
                 isSelectingRange = false;
                 var control = (Control)sender;
