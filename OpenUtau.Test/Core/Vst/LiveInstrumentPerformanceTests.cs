@@ -184,12 +184,15 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
                 Math.Clamp(v, min, max) : fallback;
         int voices = Setting("TRACKS", 2, 1, 8);
         int notesPerTrack = Setting("NOTES", 1, 1, 8);
+        // The track fader is nonlinear below -16 and -24 is its mute stop.
+        int fader = Setting("FADER", -12, -23, 0);
+        float gain = OpenUtau.Core.PlaybackManager.DecibelToVolume(fader);
         int frames = Setting("FRAMES", 512, 64, 2048);
         int blocks = Setting("BLOCKS", 128, 64, 2000);
         var project = OpenUtau.Core.Format.Ustx.Create();
         for (int i = 0; i < voices; i++) {
             if (i > 0) project.tracks.Add(new UTrack(project) { TrackNo = i });
-            project.tracks[i].Volume = -12;
+            project.tracks[i].Volume = fader;
             var part = LocalSynth.Clip(project, uid: synth.Entry.Uid);
             part.trackNo = i;
             // A sustained cluster stresses the synth independently of the
@@ -239,7 +242,7 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
                     $"p50={costs[blocks / 2]:F1}us p95={costs[(int)Math.Ceiling(blocks * .95) - 1]:F1}us max={costs[^1]:F1}us " +
                     $"alloc={device.Allocated}B late={device.Late} drops={drops} short={device.Short} peak={device.Peak:F5} " +
                     $"skew={device.SkewMs:F1}ms resyncs={device.Resyncs} pluginCores={cores:F2} private={memory / 1048576}MiB " +
-                    $"slowestIndex={device.SlowestIndex} gen0={device.Collections} notesPerTrack={notesPerTrack}");
+                    $"slowestIndex={device.SlowestIndex} gen0={device.Collections} notesPerTrack={notesPerTrack} fader={fader} gain={gain:F6}");
                 Assert.Equal(0, device.Short);
                 Assert.True(device.Peak > .0001f && float.IsFinite(device.Peak));
                 Assert.Equal(workers.Select(p => p.Id), status.Select(s => s.Pid));
