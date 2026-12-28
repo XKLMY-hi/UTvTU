@@ -703,41 +703,14 @@ namespace OpenUtau.Core.Ustx {
         }
 
         public ISignalSource TrimSamples(UProject project) {
-            double offsetMs = project.timeAxis.TickPosToMsPos(position);
-            double estimatedLengthMs = project.timeAxis.TickPosToMsPos(End) - offsetMs;
-            var waveSource = new WaveSource(
-                offsetMs,
-                estimatedLengthMs,
-                0, channels);
-            int skipCount = (int)(GetSkipMs(project) * sampleRate / 1000) * channels;
-            int trimCount = (int)(GetTrimMs(project) * sampleRate / 1000) * channels;
-            int remainingCount = Samples.Length - skipCount - trimCount;
-            if (remainingCount <= 0) {
-                waveSource.SetSamples(new float[0]);
-                return waveSource;
-            }
-            float[] trimmedSamples = new float[remainingCount];
-            Array.Copy(Samples, skipCount, trimmedSamples, 0, remainingCount);
-
-            int fadeinFrames = (int)(project.timeAxis.MsBetweenTickPos(position, position + fadein) * sampleRate / 1000);
-            for (int i = 0; i < fadeinFrames && i * channels < remainingCount; i++) {
-                float gain = (float)i / fadeinFrames;
-                for (int j = 0; j < channels; j++) {
-                    trimmedSamples[i * channels + j] *= gain;
-                }
-            }
-            int fadeoutFrames = (int)(project.timeAxis.MsBetweenTickPos(End - fadeout, End) * sampleRate / 1000);
-            for (int i = 0; i < fadeoutFrames && i * channels < remainingCount; i++) {
-                float gain = (float)i / fadeoutFrames;
-                for (int j = 0; j < channels; j++) {
-                    int targetIdx = remainingCount - 1 - (i * channels + (channels - 1 - j));
-                    if (targetIdx >= 0) {
-                        trimmedSamples[targetIdx] *= gain;
-                    }
-                }
-            }
-            waveSource.SetSamples(trimmedSamples);
-            return waveSource;
+            var axis = project.timeAxis;
+            var data = Samples ?? throw new InvalidOperationException("The audio clip is not decoded.");
+            int Frames(double ms) => (int)(ms * sampleRate / 1000);
+            return new AudioClipSource(data, channels,
+                (int)(axis.TickPosToMsPos(position) * AudioSettings.SampleRate / 1000),
+                Frames(GetSkipMs(project)), Frames(GetTrimMs(project)),
+                Frames(axis.MsBetweenTickPos(position, position + fadein)),
+                Frames(axis.MsBetweenTickPos(End - fadeout, End)));
         }
     }
 }

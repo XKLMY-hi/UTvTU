@@ -70,7 +70,7 @@ internal sealed class LiveInstrumentSource : ISignalSource {
                     2 * frame >= first && 2 * stop <= end &&
                     frame - plan.First >= plan.FadeIn && plan.End - stop >= plan.FadeOut) {
                 int n = 2 * length;
-                for (int i = 0; i < n; i++) buffer[dest + i] += data[offset + i];
+                AudioClipSource.Sum(data, offset, buffer, dest, n);
                 left = data[offset + n - 2];
                 right = data[offset + n - 1];
                 frame = stop;
