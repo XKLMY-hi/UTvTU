@@ -66,6 +66,51 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
     }
 
     [Fact]
+    public async Task RepeatedLargeScoreSeeksHonorEditsInTheSameInstrumentProcess() {
+        using var synth = new LocalSynth();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
+        var token = timeout.Token;
+        var clock = new InstrumentClock(44100, 0, [new(0, 0, 120, 4, 4)]);
+        var setup = new InstrumentAudition.Setup(Environment.ProcessId, synth.Entry.Path,
+            synth.Entry.Uid, null, clock, InstrumentOutput.Resident);
+        await using var session = await InstrumentAudition.LaunchAsync(setup, token);
+        // The first 24,000 event pairs are before the seek, so this isolates the
+        // cost of sending, preparing and finding the cursor in a dense score.
+        const int count = 24000;
+        var notes = Enumerable.Range(0, count).Select(i => new InstrumentNote(i, i * 1024,
+            i * 1024 + 256, 63, .7f)).ToArray();
+        int first = count * 1024;
+        var job = new InstrumentStreamRequest(1, first, first + 44100, notes, clock);
+        var timer = Stopwatch.StartNew();
+        await session.StartStreamAsync(job, token);
+        double init = timer.Elapsed.TotalMilliseconds;
+        int pid = session.ProcessId;
+        var costs = new double[7];
+        var samples = new float[1024];
+        var copy = notes.ToArray();
+        var ring = session.Stream!;
+        long before = GC.GetTotalAllocatedBytes(false);
+        for (int i = 0; i < costs.Length; i++) {
+            timer.Restart();
+            var seek = job with { Generation = i + 2, First = first + i * 512, Notes = copy };
+            await session.StartStreamAsync(seek, token);
+            costs[i] = timer.Elapsed.TotalMilliseconds;
+            Assert.Equal(512, ring.Read(seek.Generation, seek.First, samples));
+            Assert.True(samples.All(x => Math.Abs(x) < .00001f));
+        }
+        long bytes = GC.GetTotalAllocatedBytes(false) - before;
+        Array.Sort(costs);
+        log.WriteLine($"Live perf score={notes.Length} initial={init:F1}ms seekMedian={costs[3]:F1}ms seekMax={costs[^1]:F1}ms hostAllocated={bytes / 1024}KiB");
+        Assert.Equal(1, session.ScoreUploads);
+        copy[^1] = copy[^1] with { Start = first, End = first + 1200 };
+        await session.StartStreamAsync(job with { Generation = 10, Notes = copy }, token);
+        Assert.Equal(2, session.ScoreUploads);
+        Assert.Equal(512, ring.Read(10, first, samples));
+        Assert.True(samples.Any(x => Math.Abs(x) > .00001f));
+        Assert.Equal(pid, session.ProcessId);
+    }
+
+    [Fact]
     public async Task PacedMasterMixWithConcurrentNativeInstruments() {
         using var synth = new LocalSynth();
         using var dispatcher = DocManagerTestSetup.EnterScopedDispatcher(installScheduler: false);

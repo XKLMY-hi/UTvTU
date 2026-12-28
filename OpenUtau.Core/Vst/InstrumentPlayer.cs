@@ -28,6 +28,7 @@ namespace OpenUtau.Core.Vst {
         readonly IVstInstrumentProcessor processor;
         readonly InstrumentNote[] notes;
         readonly Edge[] edges;
+        readonly long[] lastEnd;
         readonly InstrumentEvent[] scratch;
         readonly PlaybackLoop? loop;
         readonly Dictionary<int, InstrumentNote>? index;
@@ -43,12 +44,16 @@ namespace OpenUtau.Core.Vst {
             this.loop = loop;
             notes = source.OrderBy(n => n.Start).ThenBy(n => n.Id).ToArray();
             var ids = new HashSet<int>();
-            var sorted = new List<Edge>();
+            var sorted = new List<Edge>(checked(notes.Length * 2));
+            lastEnd = new long[notes.Length];
+            long longest = long.MinValue;
+            int pos = 0;
             foreach (var n in notes) {
                 if (n.Id < 0 || !ids.Add(n.Id) || n.Start >= n.End || n.Key is < 0 or > 127 ||
                         n.Channel is < 0 or > 15 || n.Bus < 0 || !float.IsFinite(n.Velocity) ||
                         n.Velocity is <= 0 or > 1)
                     throw new ArgumentException("Invalid instrument note or duplicate note ID.", nameof(source));
+                lastEnd[pos++] = longest = Math.Max(longest, n.End);
                 sorted.Add(new Edge(n.Start,n,true));
                 sorted.Add(new Edge(n.End,n,false));
             }
@@ -65,9 +70,37 @@ namespace OpenUtau.Core.Vst {
                     .Select(n => Event(n, 0, false))
                     .Concat(notes.Where(n => n.Start < range.First && n.End > range.First)
                         .Select(n => Event(n, 0, true))).ToArray();
-                while (loopCursor < edges.Length && (edges[loopCursor].Sample < range.First ||
-                        (edges[loopCursor].Sample == range.First && !edges[loopCursor].On))) loopCursor++;
+                loopCursor = FindEdge(range.First);
             } else wrap = Array.Empty<InstrumentEvent>();
+        }
+
+        int FindEdge(long start) {
+            int lo = 0, hi = edges.Length;
+            while (lo < hi) {
+                int mid = lo + (hi - lo) / 2;
+                var e = edges[mid];
+                if (e.Sample < start || (e.Sample == start && !e.On)) lo = mid + 1;
+                else hi = mid;
+            }
+            return lo;
+        }
+
+        // Prefix maxima preserve arbitrarily long notes spanning the playhead.
+        int FirstPossibleHeldNote(long start) {
+            int lo = 0, hi = lastEnd.Length;
+            while (lo < hi) {
+                int mid = lo + (hi - lo) / 2;
+                if (lastEnd[mid] <= start) lo = mid + 1;
+                else hi = mid;
+            }
+            return lo;
+        }
+
+        // Only after joining the previous producer and releasing its voices.
+        internal void Rewind() {
+            cursor = 0;
+            next = null;
+            previous = null;
         }
 
         internal void ContinueFrom(InstrumentPlayer prior) {
@@ -93,14 +126,13 @@ namespace OpenUtau.Core.Vst {
                         prior.index.TryGetValue(note.Id, out var old) && old.End >= start && Continues(old, start)))
                     scratch[count++] = Event(note, 0, true);
             }
-            while (cursor < edges.Length && (edges[cursor].Sample < start ||
-                    (edges[cursor].Sample == start && !edges[cursor].On))) cursor++;
+            cursor = FindEdge(start);
             return count;
         }
 
         internal void Stop() {
             processor.ResetVoices();
-            next = null;
+            Rewind();
         }
 
         static InstrumentEvent Event(InstrumentNote n, int offset, bool on) =>
@@ -120,16 +152,9 @@ namespace OpenUtau.Core.Vst {
                 cursor = loopCursor;
             } else if (next != start) {
                 if (next.HasValue) processor.ResetVoices();
-                cursor = 0;
-                // A seek or loop starts with no held voices. Retrigger sustained notes only.
-                foreach (var note in notes) {
-                    if (note.Start >= start) break;
-                    if (note.End > start) scratch[count++] = Event(note,0,true);
-                }
-                while (cursor < edges.Length) {
-                    var edge = edges[cursor];
-                    if (edge.Sample > start || (edge.Sample == start && edge.On)) break;
-                    cursor++;
+                cursor = FindEdge(start);
+                for (int i = FirstPossibleHeldNote(start); i < notes.Length && notes[i].Start < start; i++) {
+                    if (notes[i].End > start) scratch[count++] = Event(notes[i], 0, true);
                 }
             }
             while (cursor < edges.Length && edges[cursor].Sample < end) {

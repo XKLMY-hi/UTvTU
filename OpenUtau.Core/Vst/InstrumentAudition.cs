@@ -30,6 +30,8 @@ public sealed class InstrumentAudition : IAsyncDisposable {
     bool started;
     int closed;
     int generation;
+    InstrumentStreamRequest? cachedSchedule;
+    internal int ScoreUploads { get; private set; }
 
     InstrumentAudition() {
         pipe = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
@@ -171,8 +173,22 @@ public sealed class InstrumentAudition : IAsyncDisposable {
             deadline.CancelAfter(TimeSpan.FromSeconds(15));
             Reply reply;
             try {
-                await WritePacket(pipe, command, deadline.Token).ConfigureAwait(false);
+                // The control queue serializes both the cache and the peer. Reuse
+                // only an acknowledged schedule and compare every event, including
+                // channel/velocity and note length. A change always replaces it.
+                var packet = command;
+                bool reuse = command.Stream is { Interactive: false } job && cachedSchedule != null &&
+                    job.Loop == cachedSchedule.Loop && job.Notes.AsSpan().SequenceEqual(cachedSchedule.Notes);
+                if (reuse) packet = command with {
+                    Stream = command.Stream! with { Notes = Array.Empty<InstrumentNote>(), ReuseScore = true }
+                };
+                await WritePacket(pipe, packet, deadline.Token).ConfigureAwait(false);
                 reply = await ReadPacket<Reply>(pipe, deadline.Token).ConfigureAwait(false);
+                if (command.Stream is { } sent && !reuse) {
+                    ScoreUploads++;
+                    cachedSchedule = reply.Success && !sent.Interactive
+                        ? sent with { Notes = (InstrumentNote[])sent.Notes.Clone() } : null;
+                }
             } catch (Exception ex) {
                 // Abandon a partial packet. Retrying on this connection could misapply a stale state.
                 lifetime.Cancel();
@@ -251,6 +267,7 @@ public sealed class InstrumentAudition : IAsyncDisposable {
                 setup.State == null ? null : Convert.FromBase64String(setup.State), false, setup.Clock));
             var source = new InstrumentPreviewSource(instrument, () => ui.Invoke(instrument.ResetVoices), monitor);
             InstrumentStreamWriter? producer = null;
+            InstrumentPlayer? schedule = null;
             try {
                 using var output = new WaveOutEvent { DesiredLatency = 60, NumberOfBuffers = 3 };
                 var block = setup.Output == InstrumentOutput.SharedMemory ? new float[InstrumentPcm.SamplesPerBlock] : null;
@@ -305,7 +322,13 @@ public sealed class InstrumentAudition : IAsyncDisposable {
                             StopAudio();
                             instrument.SetClock(job.Clock);
                             source.Streaming = true;
-                            producer = new InstrumentStreamWriter(stream, source, job, ui.Invoke(() => instrument.LatencyFrames), monitor);
+                            if (job.ReuseScore) {
+                                if (schedule == null || job.Interactive) return new Reply(false);
+                            } else {
+                                schedule = job.Interactive ? null : new InstrumentPlayer(source, job.Notes, job.Loop);
+                            }
+                            producer = new InstrumentStreamWriter(stream, source, job, ui.Invoke(() => instrument.LatencyFrames),
+                                monitor, schedule);
                             producer.Start();
                             break;
                         case Action.UpdateScore:

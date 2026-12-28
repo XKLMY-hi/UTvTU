@@ -7,7 +7,7 @@ namespace OpenUtau.Core.Vst;
 
 internal sealed record InstrumentStreamRequest(int Generation, int First, int End,
     InstrumentNote[] Notes, InstrumentClock Clock, int Ahead = 4096, PlaybackLoop? Loop = null,
-    bool Interactive = false);
+    bool Interactive = false, bool ReuseScore = false);
 
 // A worker owns the plug-in for the whole project session. Only its transport is
 // replaced on stop/seek. A dedicated producer is independent of ThreadPool starvation.
@@ -30,7 +30,8 @@ internal sealed class InstrumentStreamWriter : IDisposable {
     Exception? failure;
 
     internal InstrumentStreamWriter(InstrumentStream target, IVstInstrumentProcessor processor,
-            InstrumentStreamRequest request, int latency = 0, InstrumentPcm? monitor = null) {
+            InstrumentStreamRequest request, int latency = 0, InstrumentPcm? monitor = null,
+            InstrumentPlayer? prepared = null) {
         if (request.Generation < 1 || request.First < 0 || request.End <= request.First ||
             request.End > int.MaxValue / 2 || request.Ahead < Block || request.Ahead > InstrumentStream.Capacity / 2 ||
             request.Loop is { } loop && (loop.First < 0 || loop.First > request.First || loop.End != request.End) ||
@@ -45,7 +46,8 @@ internal sealed class InstrumentStreamWriter : IDisposable {
         if (request.Interactive) {
             foreach (var note in currentNotes) nextNoteId = Math.Max(nextNoteId, checked(note.Id + 1));
         }
-        player = new InstrumentPlayer(processor, currentNotes, request.Loop, request.Interactive);
+        player = prepared ?? new InstrumentPlayer(processor, currentNotes, request.Loop, request.Interactive);
+        player.Rewind();
         thread = new Thread(Produce) {
             IsBackground = true, Name = "VST3 timeline", Priority = ThreadPriority.AboveNormal,
         };
