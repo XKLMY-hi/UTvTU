@@ -100,6 +100,58 @@ public class InstrumentStreamTests(ITestOutputHelper log) {
         }
     }
 
+    sealed class SustainedNote : IVstInstrumentProcessor, IDisposable {
+        internal readonly ManualResetEventSlim Released = new();
+        internal int Resets, NoteOffs;
+        public void Dispose() => Released.Dispose();
+        public void ResetVoices() {
+            Interlocked.Increment(ref Resets);
+            Released.Set();
+        }
+        public void Process(long start, int frames, ReadOnlySpan<InstrumentEvent> events,
+                ReadOnlySpan<InstrumentAudioBus> inputs, ReadOnlySpan<InstrumentAudioBus> outputs) {
+            foreach (var e in events) if (!e.On) ++NoteOffs;
+            Array.Fill(outputs[0].Channels[0], NoteOffs == 0 ? .25f : 0);
+            Array.Fill(outputs[0].Channels[1], NoteOffs == 0 ? -.25f : 0);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void FixedScoreReleasesOnRetirementOrCompletionBeforeTheNextPlay(bool stopEarly) {
+        if (!OperatingSystem.IsWindows()) return;
+        string name = Key();
+        using var host = new InstrumentStream(name, false);
+        using var peer = new InstrumentStream(name, true);
+        using var synth = new SustainedNote();
+        var source = new InstrumentPreviewSource(synth) { Streaming = true };
+        source.Stop(); // Starting a fresh worker must not deactivate the plug-in.
+        Assert.Equal(0, synth.Resets);
+        int end = stopEarly ? 180000 : 4096;
+        var job = new InstrumentStreamRequest(1, 0, end, [new(3, 0, end + 1, 60, .5f)], Clock());
+        using (var writer = new InstrumentStreamWriter(peer, source, job)) {
+            writer.Start();
+            if (stopEarly) {
+                Assert.False(synth.Released.IsSet);
+                host.Retire(1);
+            }
+            Assert.True(synth.Released.Wait(5000));
+            Assert.Equal(1, synth.NoteOffs);
+            Assert.False(host.Failed(1));
+            if (!stopEarly) {
+                // The final sound remains in the ring while the worker idles.
+                var samples = new float[end * 2];
+                Assert.Equal(end, host.Read(1, 0, samples));
+                Assert.Equal(.25f, samples[0]);
+                Assert.Equal(-.25f, samples[^1]);
+            }
+        }
+        source.Stop();
+        Assert.Equal(1, synth.Resets);
+        Assert.Equal(1, synth.NoteOffs);
+    }
+
     sealed class Stall : IVstInstrumentProcessor, IDisposable {
         internal readonly ManualResetEventSlim Entered = new();
         internal readonly ManualResetEventSlim Resume = new();

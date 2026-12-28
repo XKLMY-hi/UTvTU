@@ -102,70 +102,78 @@ internal sealed class InstrumentStreamWriter : IDisposable {
     void Produce() {
         int generation = request.Generation;
         try {
-            int position = request.First;
-            int end = request.Loop.HasValue ? int.MaxValue - InstrumentStream.Capacity : request.End;
-            int ahead = request.Ahead;
-            bool firstFill = true;
-            target.Begin(generation, position);
-            PrimeLatency(position);
-            int observed = position;
-            long lastMove = Environment.TickCount64;
-            while (!stopping) {
-                int read = target.Requested(generation);
-                if (read == int.MaxValue || read >= end) break;
-                if (read > position) {
-                    // Recover on the actual clock. A short underrun keeps envelopes
-                    // intact. For a large jump chase held notes instead of rendering the gap.
-                    ahead = Math.Max(ahead, Math.Min(request.Interactive ? 8192 : Reserve, ahead * 2));
-                    if (read - position > InstrumentRender.Rate / 4) {
-                        position = read;
-                        PrimeLatency(position);
-                    }
-                }
-                if (read != observed) {
-                    observed = read;
-                    lastMove = Environment.TickCount64;
-                }
-                int limit = Math.Min(end, read + ahead);
-                while (!stopping && position < limit) {
-                    // Stop filling immediately on stop, even if a long reserve
-                    // would otherwise keep this instrument busy for many blocks.
-                    if (target.Requested(generation) == int.MaxValue) return;
-                    // Keep full plug-in blocks even with a 64/128/441-frame device.
-                    int frames = Process((long)position + latency, Math.Min(Block, end - position));
-                    var channels = output[0].Channels;
-                    for (int i = 0; i < frames; i++) {
-                        float left = channels[0][i], right = channels[1][i];
-                        if (!float.IsFinite(left) || !float.IsFinite(right))
-                            throw new InvalidOperationException("Non-finite instrument output.");
-                        stereo[2 * i] = left;
-                        stereo[2 * i + 1] = right;
-                    }
-                    target.Write(generation, position, stereo.AsSpan(0, frames * 2));
-                    monitor?.Write(position, stereo, 0, frames);
-                    position += frames;
-                }
-                if (firstFill) {
-                    firstFill = false;
-                    primed.Set();
-                    if (!request.Interactive && position < end) {
-                        // Do not make Play/Seek wait for this extra reserve, and
-                        // do not compete with the device callback at high priority.
-                        thread.Priority = ThreadPriority.Normal;
-                        ahead = Reserve;
-                        continue;
-                    }
-                }
-                if (stopping || position >= end) return;
-                // A full arrangement buffer can sleep through multiple device
-                // periods. Interactive instruments still respond within a block.
-                target.WaitForRead(generation, read, ahead < 2048 || Environment.TickCount64 - lastMove > 250,
-                    request.Interactive ? 6 : 24);
-            }
+            Fill(generation);
+            // Release a retired fixed score while the transport is idle, without
+            // waiting for another Play. Published PCM remains valid in the ring.
+            // A draft may still have live keys or uncommitted controller changes.
+            if (!stopping && !request.Interactive) processor.ResetVoices();
         } catch (Exception ex) {
             failure = ex;
             target.Fail(generation);
         } finally { primed.Set(); }
+    }
+
+    void Fill(int generation) {
+        int position = request.First;
+        int end = request.Loop.HasValue ? int.MaxValue - InstrumentStream.Capacity : request.End;
+        int ahead = request.Ahead;
+        bool firstFill = true;
+        target.Begin(generation, position);
+        PrimeLatency(position);
+        int observed = position;
+        long lastMove = Environment.TickCount64;
+        while (!stopping) {
+            int read = target.Requested(generation);
+            if (read == int.MaxValue || read >= end) break;
+            if (read > position) {
+                // Recover on the actual clock. A short underrun keeps envelopes
+                // intact. For a large jump chase held notes instead of rendering the gap.
+                ahead = Math.Max(ahead, Math.Min(request.Interactive ? 8192 : Reserve, ahead * 2));
+                if (read - position > InstrumentRender.Rate / 4) {
+                    position = read;
+                    PrimeLatency(position);
+                }
+            }
+            if (read != observed) {
+                observed = read;
+                lastMove = Environment.TickCount64;
+            }
+            int limit = Math.Min(end, read + ahead);
+            while (!stopping && position < limit) {
+                // Stop filling immediately on stop, even if a long reserve
+                // would otherwise keep this instrument busy for many blocks.
+                if (target.Requested(generation) == int.MaxValue) return;
+                // Keep full plug-in blocks even with a 64/128/441-frame device.
+                int frames = Process((long)position + latency, Math.Min(Block, end - position));
+                var channels = output[0].Channels;
+                for (int i = 0; i < frames; i++) {
+                    float left = channels[0][i], right = channels[1][i];
+                    if (!float.IsFinite(left) || !float.IsFinite(right))
+                        throw new InvalidOperationException("Non-finite instrument output.");
+                    stereo[2 * i] = left;
+                    stereo[2 * i + 1] = right;
+                }
+                target.Write(generation, position, stereo.AsSpan(0, frames * 2));
+                monitor?.Write(position, stereo, 0, frames);
+                position += frames;
+            }
+            if (firstFill) {
+                firstFill = false;
+                primed.Set();
+                if (!request.Interactive && position < end) {
+                    // Do not make Play/Seek wait for this extra reserve, and
+                    // do not compete with the device callback at high priority.
+                    thread.Priority = ThreadPriority.Normal;
+                    ahead = Reserve;
+                    continue;
+                }
+            }
+            if (stopping || position >= end) return;
+            // A full arrangement buffer can sleep through multiple device
+            // periods. Interactive instruments still respond within a block.
+            target.WaitForRead(generation, read, ahead < 2048 || Environment.TickCount64 - lastMove > 250,
+                request.Interactive ? 6 : 24);
+        }
     }
 
     void PrimeLatency(int position) {

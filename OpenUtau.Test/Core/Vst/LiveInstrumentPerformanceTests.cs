@@ -239,6 +239,25 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
                     Assert.Equal(0, device.Late);
                     Assert.Equal(0, device.Allocated);
                 }
+                // Measure the next Play after a real Stop separately from the
+                // immediate jump above. Keep the same plug-ins and audible notes.
+                int restarts = Setting("RESTARTS", 0, 0, 9);
+                for (int i = 0; i < restarts; ++i) {
+                    long stop = Stopwatch.GetTimestamp();
+                    RenderCancellationLease.Retire(ref active);
+                    double ms = Stopwatch.GetElapsedTime(stop).TotalMilliseconds;
+                    await Task.Delay(600, timeout.Token);
+                    var replay = Prepare(240 + 120 * i);
+                    Assert.Equal(preview.Length, replay.Master.Read(preview, 0, preview.Length));
+                    Assert.True(preview.All(float.IsFinite) && preview.Any(x => Math.Abs(x) > .00001f));
+                    Assert.Equal(workers.Select(p => p.Id), keys.Select(key => rack.Status(key).Pid));
+                    Assert.All(keys, key => {
+                        var state = rack.Status(key);
+                        Assert.False(state.Failed);
+                        Assert.Equal(0, state.Drops);
+                    });
+                    log.WriteLine($"Live perf restart tracks={voices} run={i + 1} stop={ms:F2}ms replay={replay.Ms:F2}ms");
+                }
             } finally { foreach (var worker in workers) worker.Dispose(); }
         } finally {
             RenderCancellationLease.Retire(ref active);

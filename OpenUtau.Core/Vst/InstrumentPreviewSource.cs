@@ -20,7 +20,9 @@ internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentP
     readonly InstrumentEvent[] events = new InstrumentEvent[MaxEvents];
     readonly KeyState[] keys = new KeyState[128];
     readonly Dictionary<int, InstrumentEvent> held = new(MaxEvents);
+    readonly InstrumentPlayer empty;
     InstrumentPlayer timeline;
+    bool needsReset;
     long cursor;
     long keyCursor;
     long end;
@@ -39,7 +41,7 @@ internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentP
         this.instrument = instrument;
         this.monitor = monitor;
         this.resetVoices = resetVoices ?? instrument.ResetVoices;
-        timeline = new InstrumentPlayer(this, Array.Empty<InstrumentNote>());
+        timeline = empty = new InstrumentPlayer(this, Array.Empty<InstrumentNote>());
     }
 
     public void Press(int key, int velocity) {
@@ -66,7 +68,7 @@ internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentP
         long length = checked(notes.Max(n => n.End) + Rate * 2);
         if (length <= 0 || length > 3600L * Rate) throw new ArgumentOutOfRangeException(nameof(notes));
         lock (sync) {
-            Reset();
+            Reset(startPreview: true);
             timeline = player;
             end = length;
         }
@@ -75,14 +77,17 @@ internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentP
 
     public void Stop() {
         lock (sync) {
-            Reset();
-            timeline = new InstrumentPlayer(this, Array.Empty<InstrumentNote>());
+            Reset(startPreview: false);
+            empty.Rewind();
+            timeline = empty;
         }
     }
 
-    void Reset() {
+    void Reset(bool startPreview) {
         monitor?.Reset();
-        ReleaseVoices();
+        // The arrangement producer normally released its own voices on stop.
+        // Do not cycle an already idle (or newly loaded) native processor again.
+        if (startPreview || needsReset) ReleaseVoices();
         Array.Clear(keys);
         cursor = end = keyCursor = 0;
     }
@@ -97,6 +102,7 @@ internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentP
         lock (sync) {
             // Some controllers commit their last gesture when the native view detaches.
             finishEditing?.Invoke();
+            needsReset = true;
             instrument.Process(cursor, Block, default, default, outputs);
             return save();
         }
@@ -166,6 +172,7 @@ internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentP
             }
         }
         resetVoices();
+        needsReset = false;
     }
 
     void IVstInstrumentProcessor.Process(long position, int frames, ReadOnlySpan<InstrumentEvent> scheduled,
@@ -198,6 +205,7 @@ internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentP
         if (scheduled.Length > events.Length - count) throw new InvalidOperationException("Too many events in one block.");
         scheduled.CopyTo(events.AsSpan(count));
         var block = events.AsSpan(0, count + scheduled.Length);
+        needsReset = true;
         instrument.Process(position, frames, block, inputs, buses);
         // A physical key can span many repetitions of a short selection.
         keyCursor += frames;
