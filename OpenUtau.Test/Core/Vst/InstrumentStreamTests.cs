@@ -82,13 +82,69 @@ public class InstrumentStreamTests(ITestOutputHelper log) {
         }
     }
 
+    sealed class Stall : IVstInstrumentProcessor, IDisposable {
+        internal readonly ManualResetEventSlim Entered = new();
+        internal readonly ManualResetEventSlim Resume = new();
+        public void Dispose() { Entered.Dispose(); Resume.Dispose(); }
+        public void ResetVoices() { }
+        public void Process(long start, int frames, ReadOnlySpan<InstrumentEvent> events,
+                ReadOnlySpan<InstrumentAudioBus> inputs, ReadOnlySpan<InstrumentAudioBus> output) {
+            if (start >= InstrumentStreamWriter.Reserve) {
+                Entered.Set();
+                if (!Resume.Wait(TimeSpan.FromSeconds(5))) throw new TimeoutException();
+            }
+            Array.Fill(output[0].Channels[0], .125f);
+            Array.Fill(output[0].Channels[1], -.125f);
+        }
+    }
+
+    [Fact]
+    public void AStalledArrangementProducerCannotHoldUpTheDeviceOrExhaustAOneSecondReserve() {
+        if (!OperatingSystem.IsWindows()) return;
+        string name = Key();
+        using var consumer = new InstrumentStream(name, false);
+        using var producer = new InstrumentStream(name, true);
+        var job = new InstrumentStreamRequest(1, 0, 150000, [], Clock());
+        using var instrument = new Stall();
+        using var writer = new InstrumentStreamWriter(producer, instrument, job);
+        writer.Start();
+        try {
+            Assert.True(SpinWait.SpinUntil(() => consumer.BufferedFrames(1) >= InstrumentStreamWriter.Reserve, 5000));
+            var output = new float[1024];
+            Assert.Equal(512, consumer.Read(1, 0, output));
+            Assert.True(instrument.Entered.Wait(5000));
+            for (int i = 1; i <= 87; i++) {
+                Assert.Equal(512, consumer.Read(1, i * 512, output));
+                Assert.Equal(.125f, output[0]);
+                Assert.Equal(-.125f, output[^1]);
+            }
+            Assert.False(consumer.Failed(1));
+        } finally { instrument.Resume.Set(); }
+    }
+
+    [Fact]
+    public void DraftControlsNeverInheritTheLongArrangementReserve() {
+        if (!OperatingSystem.IsWindows()) return;
+        string name = Key();
+        using var consumer = new InstrumentStream(name, false);
+        using var producer = new InstrumentStream(name, true);
+        var job = new InstrumentStreamRequest(1, 0, 150000, [], Clock(), Ahead: 2048, Interactive: true);
+        using var writer = new InstrumentStreamWriter(producer, new DelayedPulse(0), job);
+        writer.Start();
+        Assert.Equal(2048, consumer.BufferedFrames(1));
+        var output = new float[1024];
+        Assert.Equal(512, consumer.Read(1, 0, output));
+        Assert.True(SpinWait.SpinUntil(() => consumer.BufferedFrames(1) >= 2048, 5000));
+        Assert.Equal(2048, consumer.BufferedFrames(1));
+    }
+
     [Fact]
     public void ProducerParksOnPauseAndResumesWithSmallDevicePeriods() {
         if (!OperatingSystem.IsWindows()) return;
         string name = Key();
         using var consumer = new InstrumentStream(name, false);
         using var producer = new InstrumentStream(name, true);
-        var job = new InstrumentStreamRequest(1, 0, 12288, [new(1, 4097, 5000, 65, .5f)], Clock());
+        var job = new InstrumentStreamRequest(1, 0, 12288, [new(1, 4097, 5000, 65, .5f)], Clock(), Interactive: true);
         using var writer = new InstrumentStreamWriter(producer, new DelayedPulse(0), job);
         writer.Start();
         Thread.Sleep(360);

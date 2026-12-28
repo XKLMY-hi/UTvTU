@@ -13,6 +13,10 @@ internal sealed record InstrumentStreamRequest(int Generation, int First, int En
 // replaced on stop/seek. A dedicated producer is independent of ThreadPool starvation.
 internal sealed class InstrumentStreamWriter : IDisposable {
     const int Block = InstrumentRender.Block;
+    // A fixed arrangement can be prepared well ahead of the device. Gain, pan
+    // and inserts are downstream and remain interactive. An editor draft has a
+    // different latency budget and stays close to the read cursor.
+    internal const int Reserve = 48 * 1024;
     readonly InstrumentStream target;
     readonly InstrumentStreamRequest request;
     readonly IVstInstrumentProcessor processor;
@@ -90,6 +94,7 @@ internal sealed class InstrumentStreamWriter : IDisposable {
             int position = request.First;
             int end = request.Loop.HasValue ? int.MaxValue - InstrumentStream.Capacity : request.End;
             int ahead = request.Ahead;
+            bool firstFill = true;
             target.Begin(generation, position);
             PrimeLatency(position);
             int observed = position;
@@ -100,8 +105,8 @@ internal sealed class InstrumentStreamWriter : IDisposable {
                 if (read > position) {
                     // Recover on the actual clock. A short underrun keeps envelopes
                     // intact. For a large jump chase held notes instead of rendering the gap.
-                    ahead = Math.Min(InstrumentStream.Capacity / 2, ahead * 2);
-                    if (read - position > InstrumentStream.Capacity) {
+                    ahead = Math.Max(ahead, Math.Min(request.Interactive ? 8192 : Reserve, ahead * 2));
+                    if (read - position > InstrumentRender.Rate / 4) {
                         position = read;
                         PrimeLatency(position);
                     }
@@ -112,6 +117,9 @@ internal sealed class InstrumentStreamWriter : IDisposable {
                 }
                 int limit = Math.Min(end, read + ahead);
                 while (!stopping && position < limit) {
+                    // Stop filling immediately on stop, even if a long reserve
+                    // would otherwise keep this instrument busy for many blocks.
+                    if (target.Requested(generation) == int.MaxValue) return;
                     // Keep full plug-in blocks even with a 64/128/441-frame device.
                     int frames = Process((long)position + latency, Math.Min(Block, end - position));
                     var channels = output[0].Channels;
@@ -126,9 +134,22 @@ internal sealed class InstrumentStreamWriter : IDisposable {
                     monitor?.Write(position, stereo, 0, frames);
                     position += frames;
                 }
-                primed.Set();
+                if (firstFill) {
+                    firstFill = false;
+                    primed.Set();
+                    if (!request.Interactive && position < end) {
+                        // Do not make Play/Seek wait for this extra reserve, and
+                        // do not compete with the device callback at high priority.
+                        thread.Priority = ThreadPriority.Normal;
+                        ahead = Reserve;
+                        continue;
+                    }
+                }
                 if (stopping || position >= end) return;
-                target.WaitForRead(generation, read, ahead < 2048 || Environment.TickCount64 - lastMove > 250);
+                // A full arrangement buffer can sleep through multiple device
+                // periods. Interactive instruments still respond within a block.
+                target.WaitForRead(generation, read, ahead < 2048 || Environment.TickCount64 - lastMove > 250,
+                    request.Interactive ? 6 : 24);
             }
         } catch (Exception ex) {
             failure = ex;

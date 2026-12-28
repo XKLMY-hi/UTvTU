@@ -8,7 +8,7 @@ namespace OpenUtau.Core.Vst;
 // is not involved in audio delivery. Both cursors carry a generation so an old output
 // callback cannot consume or advance samples belonging to a new seek.
 internal unsafe sealed class InstrumentStream : IDisposable {
-    internal const int Capacity = 32768; // stereo frames, power of two
+    internal const int Capacity = 65536; // stereo frames, power of two
     const int Header = 192;
     const int Size = Header + Capacity * 2 * sizeof(float);
     readonly MemoryMappedFile mapping;
@@ -78,9 +78,9 @@ internal unsafe sealed class InstrumentStream : IDisposable {
     // Windows can run the high-priority producer synchronously on Set(), costing
     // the audio callback a sizable part of its deadline. Poll *only on the worker*
     // during playback. Park indefinitely on pause or before a distant first part.
-    internal void WaitForRead(int generation, int observed, bool park) {
+    internal void WaitForRead(int generation, int observed, bool park, int milliseconds) {
         if (!park) {
-            wake.WaitOne(7);
+            wake.WaitOne(milliseconds);
             return;
         }
         Interlocked.Exchange(ref Parked, 1);
