@@ -20,9 +20,7 @@ namespace OpenUtau.Core.SignalChain {
         }
 
         public int Read(float[] buffer, int offset, int count) {
-            for (int i = offset; i < offset + count; ++i) {
-                buffer[i] = 0;
-            }
+            Array.Clear(buffer, offset, count);
             if (!source.IsReady(position, count)) {
                 Waited += count;
                 IsWaiting = true;

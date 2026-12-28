@@ -39,6 +39,7 @@ internal unsafe sealed class InstrumentStream : IDisposable {
 
     ref long Produced => ref *(long*)address;
     ref long Consumed => ref *(long*)(address + 64);
+    ref int Parked => ref *(int*)(address + 132);
     ref int Failure => ref *(int*)(address + 128);
     Span<float> Samples => new(address + Header, Capacity * 2);
     static long Cursor(int generation, int frame) => ((long)generation << 32) | (uint)frame;
@@ -74,7 +75,20 @@ internal unsafe sealed class InstrumentStream : IDisposable {
 
     internal void Fail(int generation) => Volatile.Write(ref Failure, generation);
     internal void Signal() => wake.Set();
-    internal void Wait() => wake.WaitOne();
+    // Windows can run the high-priority producer synchronously on Set(), costing
+    // the audio callback a sizable part of its deadline. Poll *only on the worker*
+    // during playback. Park indefinitely on pause or before a distant first part.
+    internal void WaitForRead(int generation, int observed, bool park) {
+        if (!park) {
+            wake.WaitOne(7);
+            return;
+        }
+        Interlocked.Exchange(ref Parked, 1);
+        try {
+            // The consumer may have advanced between filling the ring and arming.
+            if (Requested(generation) == observed) wake.WaitOne();
+        } finally { Volatile.Write(ref Parked, 0); }
+    }
 
     // No locks, allocations, IPC requests, spin or waiting on the host audio thread.
     // Retirement and unmapping can race with a final callback on a detached output.
@@ -112,7 +126,7 @@ internal unsafe sealed class InstrumentStream : IDisposable {
             // never shift other tracks or be replayed after the playhead has moved.
             if (Interlocked.CompareExchange(ref Consumed, Cursor(generation, next), head) != head ||
                 Epoch(Volatile.Read(ref Produced)) != generation) return 0;
-            if ((next >> 9) != (Frame(head) >> 9) || available < frames) wake.Set();
+            if (Volatile.Read(ref Parked) != 0 && Interlocked.Exchange(ref Parked, 0) != 0) wake.Set();
             return available;
         } finally { Interlocked.Decrement(ref readers); }
     }

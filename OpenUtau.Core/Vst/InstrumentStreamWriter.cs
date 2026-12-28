@@ -51,6 +51,8 @@ internal sealed class InstrumentStreamWriter : IDisposable {
             int ahead = request.Ahead;
             target.Begin(generation, position);
             PrimeLatency(position);
+            int observed = position;
+            long lastMove = Environment.TickCount64;
             while (!stopping) {
                 int read = target.Requested(generation);
                 if (read == int.MaxValue || read >= request.End) break;
@@ -63,9 +65,14 @@ internal sealed class InstrumentStreamWriter : IDisposable {
                         PrimeLatency(position);
                     }
                 }
+                if (read != observed) {
+                    observed = read;
+                    lastMove = Environment.TickCount64;
+                }
                 int limit = Math.Min(request.End, read + ahead);
                 while (!stopping && position < limit) {
-                    int frames = Math.Min(Block, limit - position);
+                    // Keep full plug-in blocks even with a 64/128/441-frame device.
+                    int frames = Math.Min(Block, request.End - position);
                     player.Process((long)position + latency, frames, default, output);
                     var channels = output[0].Channels;
                     for (int i = 0; i < frames; i++) {
@@ -80,7 +87,7 @@ internal sealed class InstrumentStreamWriter : IDisposable {
                 }
                 primed.Set();
                 if (stopping || position >= request.End) return;
-                target.Wait();
+                target.WaitForRead(generation, read, ahead < 2048 || Environment.TickCount64 - lastMove > 250);
             }
         } catch (Exception ex) {
             failure = ex;

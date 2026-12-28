@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using OpenUtau.Core.SignalChain;
 using System.Diagnostics;
 using System.Linq;
 using System.Threading;
@@ -79,6 +80,54 @@ public class InstrumentStreamTests(ITestOutputHelper log) {
                 outputs[0].Channels[1][i] = start + i == pulse ? -.35f : 0;
             }
         }
+    }
+
+    [Fact]
+    public void ProducerParksOnPauseAndResumesWithSmallDevicePeriods() {
+        if (!OperatingSystem.IsWindows()) return;
+        string name = Key();
+        using var consumer = new InstrumentStream(name, false);
+        using var producer = new InstrumentStream(name, true);
+        var job = new InstrumentStreamRequest(1, 0, 12288, [new(1, 4097, 5000, 65, .5f)], Clock());
+        using var writer = new InstrumentStreamWriter(producer, new DelayedPulse(0), job);
+        writer.Start();
+        Thread.Sleep(360);
+        var output = new float[128];
+        for (int i = 0; i < 4096; i += 64)
+            Assert.Equal(64, consumer.Read(1, i, output));
+        Thread.Sleep(150);
+        Assert.Equal(64, consumer.Read(1, 4096, output));
+        Assert.Equal(.7f, output[2]);
+        Assert.Equal(-.35f, output[3]);
+        consumer.Retire(1);
+    }
+
+    sealed class Constant : ISignalSource {
+        public bool IsReady(int position, int count) => true;
+        public int Mix(int position, float[] buffer, int index, int count) {
+            for (int i = 0; i < count; i++) buffer[index + i] += .25f;
+            return position + count;
+        }
+    }
+
+    [Fact]
+    public void BusAndChannelMixingHaveNoCallbackAllocation() {
+        var bus = new WaveMix(Enumerable.Range(0, 8).Select(_ =>
+            new Fader(new WaveMix([new Constant()]))));
+        var output = new float[1024];
+        for (int i = 0; i < 64; ++i) {
+            bus.IsReady(i * 1024, 1024);
+            bus.Mix(i * 1024, output, 0, 1024);
+        }
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        int end = 0;
+        for (int i = 0; i < 512; ++i) {
+            if (bus.IsReady(end, 1024)) end = bus.Mix(end, output, 0, 1024);
+        }
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(0, allocated);
+        Assert.Equal(1024 * 512, end);
+        Assert.True(output[100] > 0);
     }
 
     [Theory]

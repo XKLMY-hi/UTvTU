@@ -6,7 +6,7 @@ namespace OpenUtau.Core.SignalChain {
         private float pan = 0;
         private float scale = 1;
         private float scaleTarget = 1;
-        private float[] scaleBuffer;
+        private float[] scaleBuffer = new float[AudioSettings.BlockSize * AudioSettings.Channels];
 
         public Fader(ISignalSource source) {
             this.source = source;
@@ -31,12 +31,10 @@ namespace OpenUtau.Core.SignalChain {
         }
 
         public int Mix(int position, float[] buffer, int index, int count) {
-            if (scaleBuffer == null || scaleBuffer.Length < count) {
+            if (scaleBuffer.Length < count) {
                 scaleBuffer = new float[count];
             }
-            for (int i = 0; i < count; ++i) {
-                scaleBuffer[i] = 0;
-            }
+            Array.Clear(scaleBuffer, 0, count);
             (float volumeLeft, float volumeRight) = MusicMath.PanToChannelVolumes(pan);
             int ret = source.Mix(position, scaleBuffer, 0, count);
             for (int i = 0; i < count; ++i) {

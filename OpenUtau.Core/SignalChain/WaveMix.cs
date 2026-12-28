@@ -10,14 +10,18 @@ namespace OpenUtau.Core.SignalChain {
         }
 
         public bool IsReady(int position, int count) {
-            return sources.Count == 0 || sources.All(source => source.IsReady(position, count));
+            foreach (var source in sources) {
+                if (!source.IsReady(position, count)) return false;
+            }
+            return true;
         }
 
         public int Mix(int position, float[] buffer, int index, int count) {
-            if (sources.Count == 0) {
-                return 0;
+            int end = 0;
+            foreach (var source in sources) {
+                end = System.Math.Max(end, source.Mix(position, buffer, index, count));
             }
-            return sources.Max(source => source.Mix(position, buffer, index, count));
+            return end;
         }
     }
 }
