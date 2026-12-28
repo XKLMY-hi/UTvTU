@@ -801,7 +801,9 @@ namespace OpenUtau.App.Views {
         /// **它不解决"原版重存丢 Plus 字段"**：原版保存时依然会丢掉它不认识的键，
         /// 那需要侧车文件或容器化格式（审计 A+/B 方案）。
         /// </summary>
+        CancellationTokenSource? cleanCopy;
         async void OnMenuExportCleanUstx(object sender, RoutedEventArgs args) {
+            if (cleanCopy != null) return;
             var project = DocManager.Inst.Project;
             var file = await FilePicker.SaveFileAboutProject(this, "menu.file.exportcleanustx", FilePicker.USTX);
             if (string.IsNullOrEmpty(file) || project != DocManager.Inst.Project || shellDisposed) return;
@@ -813,12 +815,34 @@ namespace OpenUtau.App.Views {
                     await MessageBox.Show(this, ThemeManager.GetString("ustxp.exportclean.source"), title, MessageBox.MessageBoxButtons.Ok);
                     return;
                 }
-                string warning = ThemeManager.GetString("ustxp.exportclean.confirm");
+                var revision = DocManager.Inst.Revision;
+                bool live = project.parts.OfType<UWavePart>().Any(p => p.IsLiveInstrument);
+                string warning = live ? string.Format(ThemeManager.GetString("instrument.live.copy"),
+                    Path.GetFileNameWithoutExtension(file) + ".instruments") : ThemeManager.GetString("ustxp.exportclean.confirm");
                 bool overwrite = File.Exists(file);
                 if (overwrite) warning += "\n\n" + string.Format(ThemeManager.GetString("project.replace"), file);
                 if (await MessageBox.Show(this, warning, title, MessageBox.MessageBoxButtons.YesNo) != MessageBox.MessageBoxResult.Yes ||
                         project != DocManager.Inst.Project || shellDisposed || (!overwrite && File.Exists(file))) return;
-                Ustxp.ExportCleanUstx(file, project);
+                if (revision != DocManager.Inst.Revision || cleanCopy != null) return;
+                if (live) {
+                    using var request = new CancellationTokenSource();
+                    cleanCopy = request;
+                    bool Current() => !shellDisposed && project == DocManager.Inst.Project && revision == DocManager.Inst.Revision &&
+                        !DocManager.Inst.HasOpenUndoGroup && (overwrite || !File.Exists(file));
+                    var progress = new Progress<(int Index, int Count)>(step => {
+                        if (cleanCopy != request || !Current()) return;
+                        DocManager.Inst.ExecuteCmd(new ProgressBarNotification(100d * (step.Index - 1) / step.Count,
+                            string.Format(ThemeManager.GetString("instrument.panel.progress"), step.Index, step.Count)));
+                    });
+                    try {
+                        await Ustxp.ExportCleanUstxAsync(file, project, Current, progress, request.Token);
+                    } catch (OperationCanceledException) when (request.IsCancellationRequested) {
+                        return;
+                    } finally {
+                        cleanCopy = null;
+                        if (!shellDisposed) DocManager.Inst.ExecuteCmd(new ProgressBarNotification(0, string.Empty));
+                    }
+                } else Ustxp.ExportCleanUstx(file, project);
                 DocManager.Inst.ExecuteCmd(new ProgressBarNotification(0,
                     $"{ThemeManager.GetString("ustxp.exportclean.done")} {file}"));
             } catch (Exception ex) {
@@ -3018,6 +3042,7 @@ namespace OpenUtau.App.Views {
             autosaveTimer.Stop();
             PreferencesHost.ReleaseSession();
             ShutdownTools();
+            cleanCopy?.Cancel();
             _ = PlaybackManager.Inst.ReleaseInstrumentsAsync();
             pianoRoll?.Dispose();
             viewModel.PluginBrowser.PropertyChanged -= OnHomePluginCountChanged;
@@ -3103,6 +3128,7 @@ namespace OpenUtau.App.Views {
                 PartCommand { part: UWavePart { instrument: not null } }) QueueInstrumentStatus();
             if (cmd is SingersRefreshedNotification or SingersChangedNotification) RefreshHomeSources();
             if (cmd is LoadProjectNotification) {
+                cleanCopy?.Cancel();
                 if (Home != null) ExitStudioHome(resetView: true);
                 if (PreferencesHost.IsVisible) PreferencesHost.TryLeavePage();
                 ResetProjectTools();

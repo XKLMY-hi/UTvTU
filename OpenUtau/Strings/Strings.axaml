@@ -2026,4 +2026,5 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="instrument.panel.loopmix">Loop mix</system:String>
   <system:String x:Key="instrument.panel.loophint">Repeat up to the last beat of the current draft. Restart to change the loop length.</system:String>
   <system:String x:Key="instrument.panel.repeating">Looping the mix. Edit notes or the plug-in to hear changes on the next pass.</system:String>
+  <system:String x:Key="instrument.live.copy">Render live instruments to “{0}” beside the USTX copy? Send this folder and any other referenced audio with the copy. Keep the UTV or USTXP project for MIDI, plug-in sounds, effects and undo history.</system:String>
 </ResourceDictionary>

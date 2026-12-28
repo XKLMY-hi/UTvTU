@@ -47,6 +47,21 @@ public sealed class InstrumentBatch : IDisposable {
         return await RenderPlanAsync(plan, true, render, progress, token).ConfigureAwait(false);
     }
 
+    // A plain USTX receiver knows only WAV clips. Capture the inputs before
+    // going to a worker and keep every file private until the copy commits.
+    internal static Task<InstrumentBatch> ForCopyAsync(UProject project, UWavePart[] clips, string folder,
+            IProgress<(int Index, int Count)>? progress, CancellationToken token) {
+        var axis = project.timeAxis.Clone();
+        int resolution = project.resolution;
+        var plan = new List<(UWavePart? Part, UInstrumentClip Clip, int Tick)>();
+        foreach (var part in clips) {
+            token.ThrowIfCancellationRequested();
+            plan.Add((part, part.instrument!.Copy(false), checked(part.position - part.skip)));
+        }
+        return Task.Run(() => RenderPlanAsync(plan, false, (clip, tick, ct) =>
+            InstrumentRender.RunAsync(clip, axis, tick, folder, ct, resolution), progress, token), token);
+    }
+
     public static Task<InstrumentBatch> RefreshAsync(UProject project, IReadOnlyList<UWavePart> clips, string folder,
             IProgress<(int Index, int Count)>? progress, CancellationToken token) {
         var clock = project.timeAxis.Clone();

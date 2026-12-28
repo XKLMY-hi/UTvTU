@@ -3,6 +3,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using OpenUtau.Core.Vst;
 using OpenUtau.Classic;
 using OpenUtau.Core.Ustx;
 using OpenUtau.Core.Util;
@@ -237,9 +240,44 @@ namespace OpenUtau.Core.Format {
         /// Export an OpenUtau copy. This is not a save point, and must not capture
         /// plug-in state, rewrite live part paths or change the active document.
         /// </summary>
-        public static void ExportCleanUstx(string filePath, UProject project) {
+        public static void ExportCleanUstx(string filePath, UProject project) =>
+            ExportCleanUstxAsync(filePath, project).GetAwaiter().GetResult();
+
+        public static async Task ExportCleanUstxAsync(string filePath, UProject project, Func<bool>? isCurrent = null,
+                IProgress<(int Index, int Count)>? progress = null, CancellationToken token = default) {
+            token.ThrowIfCancellationRequested();
             filePath = Path.GetFullPath(Path.ChangeExtension(filePath, LegacyExtension));
             CheckCopyDestination(filePath, project);
+            var clips = project.parts.OfType<UWavePart>().Where(p => p.IsLiveInstrument).ToArray();
+            if (clips.Length == 0) {
+                WriteCleanCopy(filePath, project, null);
+                return;
+            }
+            string folder = Path.ChangeExtension(filePath, ".instruments");
+            bool existed = Directory.Exists(folder);
+            try {
+                using var batch = await InstrumentBatch.ForCopyAsync(project, clips, folder, progress, token)
+                    .ConfigureAwait(isCurrent != null);
+                token.ThrowIfCancellationRequested();
+                if (isCurrent?.Invoke() == false) {
+                    throw new MessageCustomizableException("The project changed during delivery.",
+                        "<translate:instrument.changed>", new InvalidOperationException(), false);
+                }
+                var paths = batch.Items.ToDictionary(item => item.Previous!, item => item.Wave);
+                WriteCleanCopy(filePath, project, paths);
+                batch.Accept();
+            } finally {
+                if (!existed && Directory.Exists(folder)) {
+                    try {
+                        if (!Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder);
+                    } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
+                        Log.Warning(e, "Could not remove empty USTX instrument directory");
+                    }
+                }
+            }
+        }
+
+        static void WriteCleanCopy(string filePath, UProject project, Dictionary<UWavePart, string>? rendered) {
             var directory = Path.GetDirectoryName(filePath)!;
             // Project only the serializable USTX fields. Voice data is read-only here:
             // do not run BeforeSave on the source (it also sorts live note expressions).
@@ -257,7 +295,7 @@ namespace OpenUtau.Core.Format {
                     .OrderBy(p => p.trackNo).ThenBy(p => p.position).ToList(),
                 waveParts = project.parts.OfType<UWavePart>()
                     .OrderBy(p => p.trackNo).ThenBy(p => p.position)
-                    .Select(wave => CleanWave(project, wave, directory)).ToList(),
+                    .Select(wave => CleanWave(project, wave, directory, rendered)).ToList(),
             };
             AtomicFile.WriteAllText(filePath, Yaml.DefaultSerializer.Serialize(clean));
             Log.Information("Exported clean .ustx copy: {Path}", filePath);
@@ -284,10 +322,12 @@ namespace OpenUtau.Core.Format {
             return track;
         }
 
-        static UWavePart CleanWave(UProject project, UWavePart wave, string directory) {
+        static UWavePart CleanWave(UProject project, UWavePart wave, string directory,
+                Dictionary<UWavePart, string>? rendered) {
             // Clone() loads samples and duplicates instrument state. A clean copy needs
             // only the existing audio reference and trim/fade metadata.
-            string path = string.IsNullOrWhiteSpace(wave.FilePath) ? wave.relativePath : wave.FilePath;
+            string path = wave.IsLiveInstrument && rendered != null ? rendered[wave] :
+                string.IsNullOrWhiteSpace(wave.FilePath) ? wave.relativePath : wave.FilePath;
             if (string.IsNullOrWhiteSpace(path)) throw new InvalidDataException($"No audio path for {wave.name}.");
             if (!Path.IsPathFullyQualified(path) && !string.IsNullOrWhiteSpace(project.FilePath)) {
                 path = Path.GetFullPath(path, Path.GetDirectoryName(Path.GetFullPath(project.FilePath))!);

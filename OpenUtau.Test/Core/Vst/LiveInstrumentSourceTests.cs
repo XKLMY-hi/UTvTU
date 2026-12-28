@@ -1,5 +1,8 @@
 #nullable enable
 using System;
+using System.IO;
+using OpenUtau.Core;
+using OpenUtau.Core.Format;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -144,6 +147,50 @@ public sealed class LiveInstrumentSourceTests {
         }
         long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
         Assert.Equal(0, allocated);
+    }
+
+    [Fact]
+    public async Task PlainUstxReceivesIndependentAudioWhileTheWorkingDocumentStaysLive() {
+        using var synth = new LocalSynth();
+        var folder = Directory.CreateTempSubdirectory("utv-live-copy-");
+        try {
+            var part = LocalSynth.Clip(project, 240, synth.Entry.Uid);
+            part.fadein = 11;
+            part.trim = 41;
+            part.Load(project);
+            project.parts.Add(part);
+            var destination = Path.Combine(folder.FullName, "交付.ustx");
+            await Ustxp.ExportCleanUstxAsync(destination, project);
+            Assert.DoesNotContain("instrument:", await File.ReadAllTextAsync(destination));
+            var copy = Ustxp.Load(destination);
+            var audio = Assert.IsType<UWavePart>(Assert.Single(copy.parts));
+            await audio.Peaks;
+            Assert.Null(audio.instrument);
+            Assert.True(audio.Samples.Any(v => Math.Abs(v) > .0001f));
+            Assert.Equal((240, 11, 41), (audio.position, audio.fadein, audio.trim));
+            Assert.False(Path.IsPathRooted(audio.relativePath));
+            Assert.StartsWith("交付.instruments", audio.relativePath);
+            Assert.Empty(part.FilePath);
+            Assert.True(part.IsLiveInstrument);
+            Assert.Null(part.Samples);
+            Assert.Null(part.instrument!.StateBase64);
+        } finally { folder.Delete(true); }
+    }
+
+    [Fact]
+    public async Task StalePlainUstxCopyDoesNotReplaceTheDestinationOrLeaveAnAudioFolder() {
+        using var synth = new LocalSynth();
+        var folder = Directory.CreateTempSubdirectory("utv-stale-copy-");
+        try {
+            project.parts.Add(LocalSynth.Clip(project, 240, synth.Entry.Uid));
+            string path = Path.Combine(folder.FullName, "prior.ustx");
+            await File.WriteAllTextAsync(path, "previous");
+            await Assert.ThrowsAsync<MessageCustomizableException>(() =>
+                Ustxp.ExportCleanUstxAsync(path, project, () => false));
+            Assert.Equal("previous", await File.ReadAllTextAsync(path));
+            Assert.Empty(folder.EnumerateDirectories());
+            Assert.Single(folder.EnumerateFiles());
+        } finally { folder.Delete(true); }
     }
 
     [Fact]
