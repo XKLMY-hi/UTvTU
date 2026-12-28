@@ -23,6 +23,7 @@ internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentP
     readonly InstrumentPlayer empty;
     InstrumentPlayer timeline;
     bool needsReset;
+    bool noteOffSinceReset;
     long cursor;
     long keyCursor;
     long end;
@@ -161,7 +162,10 @@ internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentP
                 count = 0;
             }
         }
-        if (held.Count > 0) {
+        // Prefetch may already have sent the last NoteOff just before
+        // retirement. The plug-in can still have a release envelope even
+        // with no held IDs. Drain it without sending duplicate NoteOffs.
+        if (held.Count > 0 || noteOffSinceReset) {
             held.Clear();
             for (int i = 0; i < 16; i++) {
                 instrument.Process(cursor, Block, events.AsSpan(0, count), default, outputs);
@@ -173,6 +177,7 @@ internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentP
         }
         resetVoices();
         needsReset = false;
+        noteOffSinceReset = false;
     }
 
     void IVstInstrumentProcessor.Process(long position, int frames, ReadOnlySpan<InstrumentEvent> scheduled,
@@ -211,7 +216,10 @@ internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentP
         keyCursor += frames;
         foreach (var e in block) {
             if (e.On) held[e.Id] = e;
-            else held.Remove(e.Id);
+            else {
+                held.Remove(e.Id);
+                noteOffSinceReset = true;
+            }
         }
     }
 }

@@ -41,6 +41,41 @@ public class InstrumentAuditionTests {
         Assert.Equal(6, processor.Events.Count);
     }
 
+    // Like an instrument with a release envelope that survives reactivation.
+    sealed class NaturalRelease : IVstInstrumentProcessor {
+        int tail;
+        public int Releases;
+        public void ResetVoices() { }
+        public void Process(long position, int frames, ReadOnlySpan<InstrumentEvent> input,
+                ReadOnlySpan<InstrumentAudioBus> ins, ReadOnlySpan<InstrumentAudioBus> outs) {
+            foreach (var e in input) {
+                if (!e.On) {
+                    Releases++;
+                    tail = 4;
+                }
+            }
+            float value = tail > 0 ? .2f : 0;
+            if (tail > 0) --tail;
+            Array.Fill(outs[0].Channels[0], value);
+            Array.Fill(outs[0].Channels[1], -value);
+        }
+    }
+
+    [Fact]
+    public void AReleasedNoteCannotLeakItsEnvelopeIntoTheNextScore() {
+        var synth = new NaturalRelease();
+        var source = new InstrumentPreviewSource(synth);
+        var output = new float[1024];
+        source.Play([new(1, 0, 511, 60, .7f)]);
+        source.Read(output, 0, output.Length);
+        Assert.NotEqual(0, output[0]);
+        source.Stop();
+        source.Play([new(2, 4096, 8192, 61, .7f)]);
+        source.Read(output, 0, output.Length);
+        Assert.Equal(0, output.Max(Math.Abs));
+        Assert.Equal(1, synth.Releases);
+    }
+
     [Fact]
     public void KeyTapsDuringStartupStayAudibleAndDoNotCollideWithTheScore() {
         var processor = new Processor();

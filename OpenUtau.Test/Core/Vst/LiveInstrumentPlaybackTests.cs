@@ -239,6 +239,40 @@ public sealed class LiveInstrumentPlaybackTests(ITestOutputHelper log) {
     }
 
     [Fact]
+    public async Task NaturalNoteOffNearThePrefetchBoundaryLeavesTheNextPickupSilent() {
+        using var synth = new LocalSynth();
+        var project = OpenUtau.Core.Format.Ustx.Create();
+        var part = LocalSynth.Clip(project, 0, synth.Entry.Uid);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var token = timeout.Token;
+        await using var session = await InstrumentAudition.OpenAsync(part.instrument!, project, 0, token, InstrumentOutput.Resident);
+        var ring = session.Stream!;
+        var clock = InstrumentClock.Capture(project.timeAxis, 0, 44100, project.resolution);
+        int pid = session.ProcessId, generation = 0;
+        const int reserve = InstrumentStreamWriter.Reserve;
+        var samples = new float[4096];
+        float residual = 0;
+        foreach (int distance in new[] { 1, 256, 1024, 4096, 5052, 8192 }) {
+            // No consumer reads yet, so the last block always ends at reserve.
+            // The note is no longer held, but the envelope may still be audible.
+            await session.StartStreamAsync(new(++generation, 0, reserve * 2,
+                [new(0, 0, reserve - distance, 66, .7f)], clock), token);
+            Assert.True(SpinWait.SpinUntil(() => ring.BufferedFrames(generation) >= reserve, 5000));
+            if ((generation & 2) != 0) ring.Retire(generation);
+            await session.StartStreamAsync(new(++generation, 0, reserve * 2,
+                [new(0, 2048, reserve * 2, 62, .7f)], clock), token);
+            Assert.Equal(2048, ring.Read(generation, 0, samples));
+            var peak = samples.Max(Math.Abs);
+            log.WriteLine($"Release distance={distance} silencePeak={peak:F7}");
+            residual = Math.Max(peak, residual);
+            Assert.Equal(2048, ring.Read(generation, 2048, samples));
+            Assert.True(samples.Any(x => Math.Abs(x) > .00001f));
+            Assert.Equal(pid, session.ProcessId);
+        }
+        Assert.True(residual < .00001f, $"Residual peak after note-off: {residual:F7}");
+    }
+
+    [Fact]
     public async Task LostWorkerIsReportedAndTheNextPlayRestoresOnlyThatSound() {
         using var synth = new LocalSynth();
         var project = OpenUtau.Core.Format.Ustx.Create();
