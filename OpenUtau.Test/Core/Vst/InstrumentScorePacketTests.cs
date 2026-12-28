@@ -9,6 +9,10 @@ using Xunit;
 namespace OpenUtau.Test.Core.Vst;
 
 public sealed class InstrumentScorePacketTests {
+    sealed class FragmentedStream : MemoryStream {
+        public override int Read(Span<byte> buffer) => base.Read(buffer[..Math.Min(7, buffer.Length)]);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
@@ -17,12 +21,12 @@ public sealed class InstrumentScorePacketTests {
     public async Task DenseScoresRoundTripWithoutConsumingTheNextCommand(int count) {
         var notes = Enumerable.Range(0, count).Select(i => new InstrumentNote(i, (long)i << 35,
             ((long)i << 35) + 12345678, i % 128, (i % 127 + 1) / 127f, i % 16, i % 3)).ToArray();
-        using var pipe = new MemoryStream();
+        using var pipe = new FragmentedStream();
         await InstrumentScorePacket.WriteAsync(pipe, notes, default);
         Assert.Equal(count * 36L, pipe.Length);
         pipe.WriteByte(42);
         pipe.Position = 0;
-        var received = await InstrumentScorePacket.ReadAsync(pipe, count, default);
+        var received = InstrumentScorePacket.Read(pipe, count, default);
         Assert.Equal(notes, received);
         Assert.Equal(42, pipe.ReadByte());
     }
@@ -30,12 +34,12 @@ public sealed class InstrumentScorePacketTests {
     [Fact]
     public async Task RejectsInvalidSizesIncompleteAndCancelledTransfers() {
         using var pipe = new MemoryStream(new byte[35]);
-        await Assert.ThrowsAsync<InvalidDataException>(() => InstrumentScorePacket.ReadAsync(pipe, -1, default));
-        await Assert.ThrowsAsync<InvalidDataException>(() =>
-            InstrumentScorePacket.ReadAsync(pipe, InstrumentScorePacket.Limit + 1, default));
-        await Assert.ThrowsAsync<EndOfStreamException>(() => InstrumentScorePacket.ReadAsync(pipe, 1, default));
+        Assert.Throws<InvalidDataException>(() => InstrumentScorePacket.Read(pipe, -1, default));
+        Assert.Throws<InvalidDataException>(() =>
+            InstrumentScorePacket.Read(pipe, InstrumentScorePacket.Limit + 1, default));
+        Assert.Throws<EndOfStreamException>(() => InstrumentScorePacket.Read(pipe, 1, default));
         var cancelled = new CancellationToken(true);
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => InstrumentScorePacket.ReadAsync(pipe, 1, cancelled));
+        Assert.ThrowsAny<OperationCanceledException>(() => InstrumentScorePacket.Read(pipe, 1, cancelled));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             InstrumentScorePacket.WriteAsync(pipe, new InstrumentNote[1], cancelled));
     }

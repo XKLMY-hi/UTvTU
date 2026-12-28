@@ -29,18 +29,16 @@ internal static class InstrumentScorePacket {
         } finally { ArrayPool<byte>.Shared.Return(buffer); }
     }
 
-    internal static async Task<InstrumentNote[]> ReadAsync(Stream stream, int count, CancellationToken token) {
+    internal static InstrumentNote[] Read(Stream stream, int count, CancellationToken token = default) {
         if (count < 0 || count > Limit) throw new InvalidDataException("Invalid instrument score length.");
         if (count == 0) return Array.Empty<InstrumentNote>();
+        token.ThrowIfCancellationRequested();
         var notes = new InstrumentNote[count];
-        var buffer = ArrayPool<byte>.Shared.Rent(Math.Min(Chunk, count) * Size);
-        try {
-            for (int start = 0; start < count; start += Chunk) {
-                int n = Math.Min(count - start, Chunk);
-                await stream.ReadExactlyAsync(buffer.AsMemory(0, n * Size), token).ConfigureAwait(false);
-                buffer.AsSpan(0, n * Size).CopyTo(MemoryMarshal.AsBytes(notes.AsSpan(start, n)));
-            }
-            return notes;
-        } finally { ArrayPool<byte>.Shared.Return(buffer); }
+        for (int start = 0; start < count; start += Chunk) {
+            token.ThrowIfCancellationRequested();
+            int n = Math.Min(count - start, Chunk);
+            stream.ReadExactly(MemoryMarshal.AsBytes(notes.AsSpan(start, n)));
+        }
+        return notes;
     }
 }

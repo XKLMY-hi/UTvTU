@@ -4,7 +4,6 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
 using System.Text;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using NAudio.Wave;
@@ -24,6 +23,7 @@ public sealed class InstrumentAudition : IAsyncDisposable {
 
     readonly string name = "utvtu-midi-" + Guid.NewGuid().ToString("N");
     readonly NamedPipeServerStream pipe;
+    readonly InstrumentControlPipe control;
     readonly Process child = new();
     readonly CancellationTokenSource lifetime = new();
     readonly SemaphoreSlim commands = new(1);
@@ -36,6 +36,7 @@ public sealed class InstrumentAudition : IAsyncDisposable {
     InstrumentAudition() {
         pipe = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
             PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        control = new InstrumentControlPipe(pipe);
     }
 
     internal int ProcessId => child.Id;
@@ -97,8 +98,8 @@ public sealed class InstrumentAudition : IAsyncDisposable {
             await child.StandardInput.WriteLineAsync(name.AsMemory(), deadline.Token).ConfigureAwait(false);
             child.StandardInput.Close();
             await pipe.WaitForConnectionAsync(deadline.Token).ConfigureAwait(false);
-            await WritePacket(pipe, setup, deadline.Token).ConfigureAwait(false);
-            var result = await ReadPacket<Reply>(pipe, deadline.Token).ConfigureAwait(false);
+            await control.WriteAsync(setup, deadline.Token).ConfigureAwait(false);
+            var result = await control.ReadReplyAsync<Reply>(deadline.Token).ConfigureAwait(false);
             if (!result.Success) throw new InvalidOperationException("The VST3 instrument could not be loaded.");
         } catch (OperationCanceledException) when (!token.IsCancellationRequested) {
             throw child.HasExited ? new IOException("Instrument worker exited.") :
@@ -182,8 +183,8 @@ public sealed class InstrumentAudition : IAsyncDisposable {
                 if (reuse) packet = command with {
                     Stream = command.Stream! with { Notes = Array.Empty<InstrumentNote>(), ReuseScore = true }
                 };
-                await WriteCommand(pipe, packet, deadline.Token).ConfigureAwait(false);
-                reply = await ReadPacket<Reply>(pipe, deadline.Token).ConfigureAwait(false);
+                await WriteCommand(packet, deadline.Token).ConfigureAwait(false);
+                reply = await control.ReadReplyAsync<Reply>(deadline.Token).ConfigureAwait(false);
                 if (command.Stream is { } sent && !reuse) {
                     ScoreUploads++;
                     cachedSchedule = reply.Success && !sent.Interactive
@@ -229,11 +230,10 @@ public sealed class InstrumentAudition : IAsyncDisposable {
         }
     }
 
-    const int MaxPacketSize = 64 * 1024 * 1024;
-    static async Task WriteCommand(Stream pipe, Command command, CancellationToken token) {
+    async Task WriteCommand(Command command, CancellationToken token) {
         var notes = command.Stream?.Notes ?? command.Score;
         if (notes is not { Length: > 0 }) {
-            await WritePacket(pipe, command, token).ConfigureAwait(false);
+            await control.WriteAsync(command, token).ConfigureAwait(false);
             return;
         }
         if (notes.Length > InstrumentScorePacket.Limit) throw new InvalidDataException("Instrument score is too large.");
@@ -241,33 +241,17 @@ public sealed class InstrumentAudition : IAsyncDisposable {
             NoteCount = notes.Length, Score = null,
             Stream = command.Stream is { } job ? job with { Notes = Array.Empty<InstrumentNote>() } : null
         };
-        await WritePacket(pipe, header, token).ConfigureAwait(false);
+        await control.WriteAsync(header, token).ConfigureAwait(false);
         await InstrumentScorePacket.WriteAsync(pipe, notes, token).ConfigureAwait(false);
     }
 
-    static async Task<Command> ReadCommand(Stream pipe) {
-        var command = await ReadPacket<Command>(pipe, default).ConfigureAwait(false);
+    static Command ReadCommand(InstrumentControlPipe channel, Stream pipe) {
+        var command = channel.Read<Command>();
         if (command.NoteCount == 0) return command;
-        var notes = await InstrumentScorePacket.ReadAsync(pipe, command.NoteCount, default).ConfigureAwait(false);
+        var notes = InstrumentScorePacket.Read(pipe, command.NoteCount);
         return command.Stream is { } job
             ? command with { Stream = job with { Notes = notes } }
             : command with { Score = notes };
-    }
-
-    static async Task WritePacket<T>(Stream pipe, T data, CancellationToken token) {
-        var payload = JsonSerializer.SerializeToUtf8Bytes(data);
-        if (payload.Length > MaxPacketSize) throw new InvalidDataException("Instrument packet is too large.");
-        await pipe.WriteAsync(BitConverter.GetBytes(payload.Length), token).ConfigureAwait(false);
-        await pipe.WriteAsync(payload, token).ConfigureAwait(false);
-    }
-    static async Task<T> ReadPacket<T>(Stream pipe, CancellationToken token) where T : class {
-        var header = new byte[sizeof(int)];
-        await pipe.ReadExactlyAsync(header, token).ConfigureAwait(false);
-        int size = BitConverter.ToInt32(header);
-        if (size is <= 0 or > MaxPacketSize) throw new InvalidDataException("Invalid instrument packet.");
-        var payload = new byte[size];
-        await pipe.ReadExactlyAsync(payload, token).ConfigureAwait(false);
-        return JsonSerializer.Deserialize<T>(payload) ?? throw new InvalidDataException("Missing instrument data.");
     }
 
     // The helper deliberately runs before single-instance handling and desktop initialization.
@@ -276,9 +260,10 @@ public sealed class InstrumentAudition : IAsyncDisposable {
             string? address = Console.ReadLine();
             if (address == null || !address.StartsWith("utvtu-midi-", StringComparison.Ordinal) ||
                     !Guid.TryParseExact(address["utvtu-midi-".Length..], "N", out _)) return 2;
-            using var pipe = new NamedPipeClientStream(".", address, PipeDirection.InOut, PipeOptions.Asynchronous);
+            using var pipe = new NamedPipeClientStream(".", address, PipeDirection.InOut, PipeOptions.None);
             pipe.Connect(10000);
-            var setup = ReadPacket<Setup>(pipe, default).GetAwaiter().GetResult();
+            var channel = new InstrumentControlPipe(pipe);
+            var setup = channel.Read<Setup>();
             using var parent = Process.GetProcessById(setup.Parent);
             parent.Exited += (_, _) => Environment.Exit(2);
             parent.EnableRaisingEvents = true;
@@ -371,15 +356,15 @@ public sealed class InstrumentAudition : IAsyncDisposable {
                     return new Reply();
                 }
 
-                WritePacket(pipe, new Reply(), default).GetAwaiter().GetResult();
+                channel.Write(new Reply());
                 while (true) {
                     Command command;
-                    try { command = ReadCommand(pipe).GetAwaiter().GetResult(); }
+                    try { command = ReadCommand(channel, pipe); }
                     catch (EndOfStreamException) { return 0; }
                     Reply reply;
                     try { reply = Execute(command); }
                     catch (Exception) { reply = new Reply(false); }
-                    WritePacket(pipe, reply, default).GetAwaiter().GetResult();
+                    channel.Write(reply);
                 }
             } finally {
                 producer?.Dispose();
