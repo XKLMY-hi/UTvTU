@@ -1,10 +1,11 @@
 using System;
 using System.Threading;
+using OpenUtau.Core.SignalChain;
 
 namespace OpenUtau.Core.Vst;
 
 internal sealed record InstrumentStreamRequest(int Generation, int First, int End,
-    InstrumentNote[] Notes, InstrumentClock Clock, int Ahead = 4096);
+    InstrumentNote[] Notes, InstrumentClock Clock, int Ahead = 4096, PlaybackLoop? Loop = null);
 
 // A worker owns the plug-in for the whole project session. Only its transport is
 // replaced on stop/seek. A dedicated producer is independent of ThreadPool starvation.
@@ -25,12 +26,13 @@ internal sealed class InstrumentStreamWriter : IDisposable {
             InstrumentStreamRequest request, int latency = 0) {
         if (request.Generation < 1 || request.First < 0 || request.End <= request.First ||
             request.End > int.MaxValue / 2 || request.Ahead < Block || request.Ahead > InstrumentStream.Capacity / 2 ||
+            request.Loop is { } loop && (loop.First < 0 || loop.First > request.First || loop.End != request.End) ||
             request.Clock.Rate != InstrumentRender.Rate || latency is < 0 or > InstrumentRender.Rate * 10)
             throw new ArgumentException("Invalid instrument stream range.");
         this.target = target;
         this.request = request;
         this.latency = latency;
-        player = new InstrumentPlayer(processor, request.Notes);
+        player = new InstrumentPlayer(processor, request.Notes, request.Loop);
         thread = new Thread(Produce) {
             IsBackground = true, Name = "VST3 timeline", Priority = ThreadPriority.AboveNormal,
         };
@@ -48,6 +50,7 @@ internal sealed class InstrumentStreamWriter : IDisposable {
         int generation = request.Generation;
         try {
             int position = request.First;
+            int end = request.Loop.HasValue ? int.MaxValue - InstrumentStream.Capacity : request.End;
             int ahead = request.Ahead;
             target.Begin(generation, position);
             PrimeLatency(position);
@@ -55,7 +58,7 @@ internal sealed class InstrumentStreamWriter : IDisposable {
             long lastMove = Environment.TickCount64;
             while (!stopping) {
                 int read = target.Requested(generation);
-                if (read == int.MaxValue || read >= request.End) break;
+                if (read == int.MaxValue || read >= end) break;
                 if (read > position) {
                     // Recover on the actual clock. A short underrun keeps envelopes
                     // intact. For a large jump chase held notes instead of rendering the gap.
@@ -69,11 +72,10 @@ internal sealed class InstrumentStreamWriter : IDisposable {
                     observed = read;
                     lastMove = Environment.TickCount64;
                 }
-                int limit = Math.Min(request.End, read + ahead);
+                int limit = Math.Min(end, read + ahead);
                 while (!stopping && position < limit) {
                     // Keep full plug-in blocks even with a 64/128/441-frame device.
-                    int frames = Math.Min(Block, request.End - position);
-                    player.Process((long)position + latency, frames, default, output);
+                    int frames = Process((long)position + latency, Math.Min(Block, end - position));
                     var channels = output[0].Channels;
                     for (int i = 0; i < frames; i++) {
                         float left = channels[0][i], right = channels[1][i];
@@ -86,7 +88,7 @@ internal sealed class InstrumentStreamWriter : IDisposable {
                     position += frames;
                 }
                 primed.Set();
-                if (stopping || position >= request.End) return;
+                if (stopping || position >= end) return;
                 target.WaitForRead(generation, read, ahead < 2048 || Environment.TickCount64 - lastMove > 250);
             }
         } catch (Exception ex) {
@@ -96,8 +98,17 @@ internal sealed class InstrumentStreamWriter : IDisposable {
     }
 
     void PrimeLatency(int position) {
-        for (int i = 0; !stopping && i < latency; i += Block)
-            player.Process((long)position + i, Math.Min(Block, latency - i), default, output);
+        for (int i = 0; !stopping && i < latency;)
+            i += Process((long)position + i, Math.Min(Block, latency - i));
+    }
+
+    int Process(long cursor, int frames) {
+        if (request.Loop is { } loop) {
+            cursor = loop.MapFrame(cursor);
+            frames = Math.Min(frames, loop.End - (int)cursor);
+        }
+        player.Process(cursor, frames, default, output);
+        return frames;
     }
 
     public void Dispose() {

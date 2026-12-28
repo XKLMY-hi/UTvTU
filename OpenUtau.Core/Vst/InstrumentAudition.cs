@@ -136,8 +136,10 @@ public sealed class InstrumentAudition : IAsyncDisposable {
         if (Stream == null) throw new InvalidOperationException("A resident instrument is required.");
         token.ThrowIfCancellationRequested();
         int ticket = Interlocked.Increment(ref generation);
-        var source = new LiveInstrumentSource(plan, Stream, ticket);
-        await StartStreamAsync(new(ticket, Math.Max(plan.First, start), plan.End, plan.Notes, plan.Clock), token)
+        int first = plan.Loop.HasValue ? start : Math.Max(plan.First, start);
+        var source = new LiveInstrumentSource(plan, Stream, ticket, first);
+        await StartStreamAsync(new(ticket, first, plan.Loop?.End ?? plan.End, plan.Notes, plan.Clock,
+            Loop: plan.Loop), token)
             .ConfigureAwait(false);
         // The render lease is retained by the transport until stop/replacement.
         // Registration also runs immediately if cancellation raced the prefill.

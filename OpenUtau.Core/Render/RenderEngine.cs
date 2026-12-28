@@ -189,7 +189,7 @@ namespace OpenUtau.Core.Render {
 
         private Tuple<MasterAdapter, List<Fader>>? RenderProject(RenderCancellationLease renderLifetime,
                 Action<MessageCustomizableException>? reportMissing, InstrumentMixDraft? draft = null,
-                LiveInstrumentRack? rack = null) {
+                LiveInstrumentRack? rack = null, int? loopPlayTick = null) {
             double startMs = project.timeAxis.TickPosToMsPos(startTick);
             double endMs = endTick == -1 ? double.PositiveInfinity : project.timeAxis.TickPosToMsPos(endTick);
             var newCancellation = renderLifetime.Source;
@@ -197,8 +197,11 @@ namespace OpenUtau.Core.Render {
 
             var faders = new List<Fader>();
             var requests = FilterRequests(PrepareRequests(newCancellation.Token), startMs, endMs);
+            var firstFrame = LiveInstrumentPlan.Frame(project.timeAxis, loopPlayTick ?? startTick);
+            PlaybackLoop? loop = loopPlayTick.HasValue ? new PlaybackLoop(
+                LiveInstrumentPlan.Frame(project.timeAxis, startTick), LiveInstrumentPlan.Frame(project.timeAxis, endTick), startTick) : null;
             var waves = PrepareWaves(newCancellation.Token, reportMissing: reportMissing,
-                hasVoice: requests.Length > 0, draft: draft, rack: rack);
+                hasVoice: requests.Length > 0, draft: draft, rack: rack, loop: loop, firstFrame: firstFrame);
             // 播放：内置三件套走实时包装（逐块跟随 UTrack.MixFx），VST 链在其上。
             var trackOutputs = BuildTrackOutputs(requests, waves, MixFxMode.Live, faders);
             if (draft != null && draft.Audio.trackNo == project.tracks.Count) {
@@ -210,8 +213,10 @@ namespace OpenUtau.Core.Render {
             }
 
             // master 峰值由 MasterAdapter.Read 统计（主推子 Scale 应用之后 = 实际输出）
-            var master = new MasterAdapter(new WaveMix(trackOutputs));
-            master.SetPosition((int)(startMs * SignalChain.AudioSettings.SampleRate / 1000) * SignalChain.AudioSettings.Channels);
+            ISignalSource bus = new WaveMix(trackOutputs);
+            if (loop.HasValue) bus = new LoopingSource(bus, loop.Value);
+            var master = new MasterAdapter(bus);
+            master.SetPosition(firstFrame * SignalChain.AudioSettings.Channels);
 
             // 两批渲染：等批 1 完成即返回（播放头前方数据必在）；批 2 后台继续
             RenderPlaybackAsync(requests, newCancellation, renderLifetime).GetAwaiter().GetResult();
@@ -233,7 +238,7 @@ namespace OpenUtau.Core.Render {
         private ILookup<int, ISignalSource> PrepareWaves(CancellationToken token,
                 IReadOnlyCollection<int>? selected = null, Action<MessageCustomizableException>? reportMissing = null,
                 bool hasVoice = false, InstrumentMixDraft? draft = null, LiveInstrumentRack? rack = null,
-                bool validateOnly = false) {
+                bool validateOnly = false, PlaybackLoop? loop = null, int? firstFrame = null) {
             UWavePart[] parts;
             LiveInstrumentPlan[] plans;
             int start;
@@ -252,7 +257,10 @@ namespace OpenUtau.Core.Render {
                         (endTick == -1 || p.position < endTick) && (p.Duration <= 0 || p.End > startTick))
                     .ToArray();
                 plans = LiveInstrumentPlan.Capture(project, parts, draft?.Audio);
-                start = LiveInstrumentPlan.Frame(project.timeAxis, startTick);
+                start = firstFrame ?? LiveInstrumentPlan.Frame(project.timeAxis, startTick);
+                if (loop.HasValue) {
+                    for (int i = 0; i < plans.Length; i++) plans[i] = plans[i] with { Loop = loop };
+                }
             }
             var ready = new List<UWavePart>(parts.Length);
             var unavailable = new List<string>();
@@ -781,8 +789,13 @@ namespace OpenUtau.Core.Render {
         internal static Tuple<MasterAdapter, List<Fader>>? RenderPlayback(UProject project,
                 RenderCancellationLease lifetime, int startTick, int endTick, int trackNo,
                 Action<MessageCustomizableException> reportMissing, InstrumentMixDraft? draft = null,
-                LiveInstrumentRack? rack = null) =>
-            new RenderEngine(project, startTick, endTick, trackNo, phraseCache).RenderProject(lifetime, reportMissing, draft, rack);
+                LiveInstrumentRack? rack = null, int? loopStart = null) {
+            if (loopStart < 0 || loopStart > startTick || startTick >= endTick) loopStart = null;
+            // Prepare the entire selection, including clips before an initial
+            // mid-loop playhead. The first device sample still starts at startTick.
+            return new RenderEngine(project, loopStart ?? startTick, endTick, trackNo, phraseCache)
+                .RenderProject(lifetime, reportMissing, draft, rack, loopStart.HasValue ? startTick : null);
+        }
 
         /// <summary>
         /// 离线混音渲染（导出用；固定快照，导出确定）。导出干轨传 applyMixFx:false。

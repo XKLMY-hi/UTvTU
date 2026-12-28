@@ -85,6 +85,12 @@ namespace OpenUtau.Core.SignalChain {
             }
         }
 
+        internal void Wrap(int tick) {
+            lock (lockObj) {
+                if (Enabled && playbackTimeAxis != null) scheduler.Reset(playbackTimeAxis, tick);
+            }
+        }
+
         private void ScheduleBuffer(int position, int count) {
             lock (lockObj) {
                 if (!Enabled || playbackTimeAxis == null || !scheduler.IsScheduled) {

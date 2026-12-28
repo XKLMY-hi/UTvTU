@@ -6,6 +6,8 @@ namespace OpenUtau.Core.SignalChain {
         private readonly WaveFormat waveFormat;
         private readonly ISignalSource source;
         private int position;
+        internal PlaybackLoop? Loop => (source as LoopingSource)?.Loop;
+        internal int Position => position;
 
         public WaveFormat WaveFormat => waveFormat;
         public int Waited { get; private set; }
@@ -30,7 +32,7 @@ namespace OpenUtau.Core.SignalChain {
             } else {
                 int pos = source.Mix(position, buffer, offset, count);
                 int n = Math.Max(0, pos - position);
-                position = pos;
+                position = Loop?.Sample(pos) ?? pos;
                 IsWaiting = false;
                 if (Scale != 1.0) {
                     for (int i = offset; i < offset + count; ++i) {

@@ -227,7 +227,21 @@ namespace OpenUtau.Core {
         }
 
         public int Read(float[] buffer, int offset, int count) {
+            int cursor = master.Position;
             int n = master.Read(buffer, offset, count);
+            if (master.Loop is { } loop) {
+                if (master.IsWaiting || !metronome.Enabled) return n;
+                int remaining = n;
+                while (remaining > 0) {
+                    int chunk = loop.Span(cursor, remaining);
+                    if (cursor == loop.First * 2) metronome.Wrap(loop.FirstTick);
+                    metronome.Mix(cursor, buffer, offset, chunk);
+                    cursor = loop.Sample(cursor + chunk);
+                    remaining -= chunk;
+                    offset += chunk;
+                }
+                return n;
+            }
             // 有效全局位置 = 起点偏移 + 已读样本数 - 渲染等待静音（等待期间播放时间冻结）
             int effective = startOffsetSamples + position - master.Waited;
             metronome.Mix(effective, buffer, offset, n);
@@ -592,6 +606,7 @@ namespace OpenUtau.Core {
             // pending decode even if this worker has not started yet.
             int myEpoch = Interlocked.Increment(ref renderEpoch);
             var lifetime = RenderCancellationLease.Replace(ref renderCancellation);
+            int? loop = loopEndTick == endTick && loopEndTick > loopStartTick ? loopStartTick : null;
             Task.Run(() => {
                 using var operation = lifetime;
                 var token = lifetime.Source.Token;
@@ -599,7 +614,7 @@ namespace OpenUtau.Core {
                     if (token.IsCancellationRequested || myEpoch != Volatile.Read(ref renderEpoch)) return;
                     var result = RenderEngine.RenderPlayback(project, lifetime, tick, endTick, trackNo,
                         error => RenderNotificationPublisher.Queue(project, token, new ErrorMessageNotification(error)),
-                        rack: LiveInstruments);
+                        rack: LiveInstruments, loopStart: loop);
                     if (result == null) {
                         // 被新渲染周期取消——不启动旧链（C-3 两批策略的取消保护）
                         return;
@@ -634,8 +649,14 @@ namespace OpenUtau.Core {
                 // 硬件位置（字节）→ float 采样数 → 扣除等待静音（帧数）→ ms（格式显式化）
                 double ms = (position / sizeof(float) - master.Waited / master.WaveFormat.Channels)
                     * 1000.0 / master.WaveFormat.SampleRate;
-                int tick = DocManager.Inst.Project.timeAxis.MsPosToTickPos(startMs + ms);
-                if (loopEndTick > 0 && tick >= loopEndTick) {
+                double absoluteMs = startMs + ms;
+                if (master.Loop is { } loop) {
+                    int rate = master.WaveFormat.SampleRate;
+                    long frame = (long)(startMs * rate / 1000) + (long)Math.Round(ms * rate / 1000);
+                    absoluteMs = loop.MapFrame(frame) * 1000d / rate;
+                }
+                int tick = DocManager.Inst.Project.timeAxis.MsPosToTickPos(absoluteMs);
+                if (!master.Loop.HasValue && loopEndTick > 0 && tick >= loopEndTick) {
                     // Loop back to range start
                     Play(DocManager.Inst.Project, tick: loopStartTick, endTick: loopEndTick);
                     return;

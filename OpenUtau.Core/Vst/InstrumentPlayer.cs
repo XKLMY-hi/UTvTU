@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using OpenUtau.Core.SignalChain;
 
 namespace OpenUtau.Core.Vst {
     // One prepared timeline per instrument instance. IDs identify individual note lifetimes,
@@ -28,11 +29,16 @@ namespace OpenUtau.Core.Vst {
         readonly InstrumentNote[] notes;
         readonly Edge[] edges;
         readonly InstrumentEvent[] scratch;
+        readonly PlaybackLoop? loop;
+        readonly InstrumentEvent[] wrap;
+        readonly int loopCursor;
         long? next;
         int cursor;
 
-        internal InstrumentPlayer(IVstInstrumentProcessor processor, IEnumerable<InstrumentNote> source) {
+        internal InstrumentPlayer(IVstInstrumentProcessor processor, IEnumerable<InstrumentNote> source,
+                PlaybackLoop? loop = null) {
             this.processor = processor;
+            this.loop = loop;
             notes = source.OrderBy(n => n.Start).ThenBy(n => n.Id).ToArray();
             var ids = new HashSet<int>();
             var sorted = new List<Edge>();
@@ -47,6 +53,16 @@ namespace OpenUtau.Core.Vst {
             // Release before retrigger at the same sample.
             edges = sorted.OrderBy(e => e.Sample).ThenBy(e => e.On).ThenBy(e => e.Note.Id).ToArray();
             scratch = new InstrumentEvent[edges.Length];
+            if (loop is { } range) {
+                // The last block excludes End. Release each still-held ID before
+                // chasing ties and retriggering notes at First. No reset of DSP/FX.
+                wrap = notes.Where(n => n.Start < range.End && n.End >= range.End)
+                    .Select(n => Event(n, 0, false))
+                    .Concat(notes.Where(n => n.Start < range.First && n.End > range.First)
+                        .Select(n => Event(n, 0, true))).ToArray();
+                while (loopCursor < edges.Length && (edges[loopCursor].Sample < range.First ||
+                        (edges[loopCursor].Sample == range.First && !edges[loopCursor].On))) loopCursor++;
+            } else wrap = Array.Empty<InstrumentEvent>();
         }
 
         internal void Stop() {
@@ -62,7 +78,11 @@ namespace OpenUtau.Core.Vst {
             if (frames <= 0) throw new ArgumentOutOfRangeException(nameof(frames));
             long end = checked(start + frames);
             int count = 0;
-            if (next != start) {
+            if (loop is { } range && next == range.End && start == range.First) {
+                wrap.CopyTo(scratch, 0);
+                count = wrap.Length;
+                cursor = loopCursor;
+            } else if (next != start) {
                 if (next.HasValue) processor.ResetVoices();
                 cursor = 0;
                 // A seek or loop starts with no held voices. Retrigger sustained notes only.

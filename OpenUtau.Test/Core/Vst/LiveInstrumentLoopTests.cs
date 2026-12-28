@@ -1,0 +1,133 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using OpenUtau.Core.Render;
+using OpenUtau.Core.SignalChain;
+using OpenUtau.Core.Ustx;
+using OpenUtau.Core.Vst;
+using OpenUtau.Test.TestSupport;
+using Xunit;
+
+namespace OpenUtau.Test.Core.Vst;
+
+[Collection("UtvDesktop")]
+public sealed class LiveInstrumentLoopTests {
+    sealed class Trace : IVstInstrumentProcessor {
+        internal readonly List<(long Position, int Id, bool On)> Edges = new();
+        internal int Resets;
+        public void ResetVoices() => Resets++;
+        public void Process(long start, int frames, ReadOnlySpan<InstrumentEvent> events,
+                ReadOnlySpan<InstrumentAudioBus> inputs, ReadOnlySpan<InstrumentAudioBus> outputs) {
+            foreach (var e in events) Edges.Add((start + e.Offset, e.Id, e.On));
+            for (int i = 0; i < frames; i++) {
+                outputs[0].Channels[0][i] = start + i;
+                outputs[0].Channels[1][i] = -start - i;
+            }
+        }
+    }
+
+    [Fact]
+    public void UnalignedSeamReleasesBeforeChaseWithNoReinitializationOrLostOutputFrames() {
+        if (!OperatingSystem.IsWindows()) return;
+        var project = OpenUtau.Core.Format.Ustx.Create();
+        var loop = new PlaybackLoop(153, 586, 3);
+        const int start = 511;
+        var plan = Assert.Single(LiveInstrumentPlan.Capture(project, [LocalSynth.Clip(project)])) with {
+            Loop = loop,
+            Notes = [new(1, 30, 700, 61, .9f), new(2, 153, 586, 61, .5f), new(3, 300, 350, 61, .7f)],
+        };
+        var key = Guid.NewGuid().ToString("N");
+        using var ring = new InstrumentStream(key, false);
+        using var producer = new InstrumentStream(key, true);
+        var trace = new Trace();
+        var request = new InstrumentStreamRequest(1, start, loop.End, plan.Notes, plan.Clock, Loop: loop);
+        using (var writer = new InstrumentStreamWriter(producer, trace, request)) writer.Start();
+        Assert.Equal(0, trace.Resets);
+        Assert.Equal(new[] { (511L, 1, true), (511L, 2, true),
+            (153L, 1, false), (153L, 2, false), (153L, 1, true), (153L, 2, true),
+            (300L, 3, true), (350L, 3, false) }, trace.Edges.Take(8));
+        var source = new LiveInstrumentSource(plan, ring, 1, start);
+        var master = new MasterAdapter(new LoopingSource(new WaveMix([source]), loop));
+        master.SetPosition(2 * start);
+        var samples = new float[2500 * 2];
+        int done = 0;
+        foreach (int frames in new[] { 63, 128, 512, 1100, 697 }) {
+            Assert.Equal(frames * 2, master.Read(samples, done * 2, frames * 2));
+            done += frames;
+            Assert.Equal(loop.MapFrame(start + done) * 2, master.Position);
+        }
+        for (int i = 0; i < done; i++) {
+            int expected = loop.MapFrame(start + i);
+            Assert.Equal((float)expected, samples[2 * i]);
+            Assert.Equal((float)-expected, samples[2 * i + 1]);
+        }
+        Assert.Equal(0, source.Underruns);
+    }
+
+    sealed class Audio : ISignalSource {
+        internal bool Ready;
+        internal int Calls;
+        public bool IsReady(int position, int count) => position >= 14 || Ready;
+        public int Mix(int position, float[] buffer, int index, int count) {
+            Calls++;
+            if (position == 4) buffer[index] += 1;
+            return 5;
+        }
+    }
+
+    [Fact]
+    public void PendingSynthesisOnTheOtherSideOfALoopNeverPartiallyConsumesTheFirstBlock() {
+        var audio = new Audio();
+        var master = new MasterAdapter(new LoopingSource(audio, new(2, 10, 0)));
+        master.SetPosition(14);
+        var data = new float[40];
+        Assert.Equal(40, master.Read(data, 0, 40));
+        Assert.True(master.IsWaiting);
+        Assert.Equal(14, master.Position);
+        Assert.Equal(0, audio.Calls);
+        audio.Ready = true;
+        Assert.Equal(40, master.Read(data, 0, 40));
+        Assert.False(master.IsWaiting);
+        Assert.Equal(6, master.Position);
+        Assert.Equal(4, audio.Calls);
+        Assert.Equal(1f, data[6]);
+        Assert.Equal(1f, data[22]);
+        Assert.Equal(1f, data[38]);
+        Assert.Equal(3f, data.Sum());
+    }
+
+    [Fact]
+    public void ARealLoopIncludesAnInstrumentThatEndedBeforeTheInitialPlayhead() {
+        using var synth = new LocalSynth();
+        using var dispatcher = DocManagerTestSetup.EnterScopedDispatcher(installScheduler: false);
+        var project = OpenUtau.Core.Format.Ustx.Create();
+        var part = LocalSynth.Clip(project, 0, synth.Entry.Uid);
+        part.trim = part.Duration - 100;
+        part.Load(project);
+        Assert.Equal(100, part.Duration);
+        project.parts.Add(part);
+        var rack = new LiveInstrumentRack();
+        CancellationTokenSource handle = null!;
+        try {
+            using var lifetime = RenderCancellationLease.Replace(ref handle);
+            var result = RenderEngine.RenderPlayback(project, lifetime, 117, 120, -1, e => throw e, rack: rack, loopStart: 0);
+            var master = result!.Item1;
+            Assert.NotNull(master.Loop);
+            var key = LiveSound.For(project, part);
+            int pid = rack.Status(key).Pid;
+            Assert.True(pid > 0);
+            var output = new float[2 * 1024];
+            Assert.Equal(output.Length, master.Read(output, 0, output.Length));
+            int silence = LiveInstrumentPlan.Frame(project.timeAxis, 120) - LiveInstrumentPlan.Frame(project.timeAxis, 117);
+            Assert.True(output.AsSpan(0, silence * 2).IndexOfAnyExcept(0f) < 0);
+            Assert.True(output.Max(Math.Abs) > .001);
+            Assert.Equal(2 * (1024 - silence), master.Position);
+            Assert.Equal((pid, 0, false), rack.Status(key));
+        } finally {
+            RenderCancellationLease.Retire(ref handle);
+            rack.ClearAsync().GetAwaiter().GetResult();
+        }
+    }
+}

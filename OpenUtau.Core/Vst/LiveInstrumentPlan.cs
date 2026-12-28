@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using OpenUtau.Core.Ustx;
+using OpenUtau.Core.SignalChain;
 
 namespace OpenUtau.Core.Vst;
 
@@ -32,7 +33,7 @@ internal readonly record struct LiveSound(UTrack? Track, string Uid, string? Sta
 // The job is captured while the arrangement is stable. All positions, including
 // those sent to the instrument, are absolute stereo frames on the project clock.
 internal sealed record LiveInstrumentPlan(LiveSound Sound, int TrackNo, string Name, int First, int End,
-        int FadeIn, int FadeOut, InstrumentNote[] Notes, InstrumentClock Clock, bool Draft) {
+        int FadeIn, int FadeOut, InstrumentNote[] Notes, InstrumentClock Clock, bool Draft, PlaybackLoop? Loop = null) {
     internal const int Rate = InstrumentRender.Rate;
     internal static int Frame(TimeAxis axis, int tick) => checked((int)(axis.TickPosToMsPos(tick) * Rate / 1000));
 

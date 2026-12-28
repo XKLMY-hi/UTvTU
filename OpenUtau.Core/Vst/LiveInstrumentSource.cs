@@ -13,13 +13,15 @@ internal sealed class LiveInstrumentSource : ISignalSource {
     readonly float[] data;
     readonly int generation;
     int underruns;
+    int loopCursor;
     float left, right;
     int missing, recovering;
     int carryPosition = -1;
     float carry;
 
-    internal LiveInstrumentSource(LiveInstrumentPlan plan, InstrumentStream ring, int generation) {
+    internal LiveInstrumentSource(LiveInstrumentPlan plan, InstrumentStream ring, int generation, int start = 0) {
         this.plan = plan;
+        loopCursor = start;
         this.ring = ring;
         this.generation = generation;
         data = new float[2 * AudioSettings.BlockSize];
@@ -38,8 +40,9 @@ internal sealed class LiveInstrumentSource : ISignalSource {
     public bool IsReady(int position, int count) => true;
 
     public int Mix(int position, float[] buffer, int index, int count) {
-        int first = Math.Max(position, plan.First * 2);
-        int end = Math.Min(position + count, plan.End * 2);
+        bool looping = plan.Loop.HasValue;
+        int first = looping ? position : Math.Max(position, plan.First * 2);
+        int end = looping ? position + count : Math.Min(position + count, plan.End * 2);
         if (first >= end) return end;
         if ((first & 1) != 0 && first == carryPosition) {
             buffer[index + first - position] += carry;
@@ -52,7 +55,10 @@ internal sealed class LiveInstrumentSource : ISignalSource {
             int length = Math.Min(last - frame, data.Length / 2);
             int offset = 0, ready = length;
             if (ring != null) {
-                ready = ring.Read(generation, frame, data.AsSpan(0, 2 * length));
+                // The shared cursor is monotonic even when the project position
+                // wraps in the middle of the output buffer.
+                ready = ring.Read(generation, looping ? loopCursor : frame, data.AsSpan(0, 2 * length));
+                if (looping) loopCursor += length;
                 shortBlock |= ready < length;
             } else {
                 offset = 2 * (frame - plan.First);
@@ -77,6 +83,10 @@ internal sealed class LiveInstrumentSource : ISignalSource {
                     if (missing > 0) {
                         missing = 0;
                         recovering = RampFrames;
+                    }
+                    if (frame < plan.First || frame >= plan.End) {
+                        left = right = 0;
+                        continue;
                     }
                     float gain = 1;
                     if (frame - plan.First < plan.FadeIn) gain *= (float)(frame - plan.First) / plan.FadeIn;
