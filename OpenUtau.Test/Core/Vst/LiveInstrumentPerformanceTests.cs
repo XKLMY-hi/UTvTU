@@ -183,6 +183,7 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
             int.TryParse(Environment.GetEnvironmentVariable("UTVTU_PERF_" + name), out int v) ?
                 Math.Clamp(v, min, max) : fallback;
         int voices = Setting("TRACKS", 2, 1, 8);
+        int notesPerTrack = Setting("NOTES", 1, 1, 8);
         int frames = Setting("FRAMES", 512, 64, 2048);
         int blocks = Setting("BLOCKS", 128, 64, 2000);
         var project = OpenUtau.Core.Format.Ustx.Create();
@@ -191,7 +192,16 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
             project.tracks[i].Volume = -12;
             var part = LocalSynth.Clip(project, uid: synth.Entry.Uid);
             part.trackNo = i;
-            part.instrument!.Notes[0].Length = 480 * 80;
+            // A sustained cluster stresses the synth independently of the
+            // number of isolated instances. This is MIDI load, not proof of
+            // the number of internal voices a particular preset actually uses.
+            var notes = part.instrument!.Notes;
+            notes[0].Length = 480 * 80;
+            for (int key = 1; key < notesPerTrack; key++) {
+                var note = notes[0].Copy();
+                note.Key += key;
+                notes.Add(note);
+            }
             part.Load(project);
             project.parts.Add(part);
         }
@@ -229,7 +239,7 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
                     $"p50={costs[blocks / 2]:F1}us p95={costs[(int)Math.Ceiling(blocks * .95) - 1]:F1}us max={costs[^1]:F1}us " +
                     $"alloc={device.Allocated}B late={device.Late} drops={drops} short={device.Short} peak={device.Peak:F5} " +
                     $"skew={device.SkewMs:F1}ms resyncs={device.Resyncs} pluginCores={cores:F2} private={memory / 1048576}MiB " +
-                    $"slowestIndex={device.SlowestIndex} gen0={device.Collections}");
+                    $"slowestIndex={device.SlowestIndex} gen0={device.Collections} notesPerTrack={notesPerTrack}");
                 Assert.Equal(0, device.Short);
                 Assert.True(device.Peak > .0001f && float.IsFinite(device.Peak));
                 Assert.Equal(workers.Select(p => p.Id), status.Select(s => s.Pid));
