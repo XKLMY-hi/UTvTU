@@ -13,7 +13,6 @@ namespace OpenUtau.App.Views;
 public partial class InstrumentDialog {
     CancellationTokenSource? mixCancellation;
     Task? mixTask;
-    int draftVersion;
 
     void RequestLive() {
         if (busy || plugin == null || !CommitGrid() || draft.Notes.Count == 0) return;
@@ -99,17 +98,17 @@ public partial class InstrumentDialog {
             var clip = NewClip();
             clip.Live = true;
             var wave = PrepareWave(project, previous, clip, string.Empty, origin, target);
-            int sent = draftVersion;
+            int sent = draft.Revision;
             bool sending = false;
             bool repeat = LoopMix.IsChecked == true;
             async Task SendLatest() {
                 sending = true;
                 try {
                     await Serialized(async () => {
-                        if (request.IsCancellationRequested || worker != session || draft.InvalidIndex >= 0) return;
-                        // Coalesce drag and selection changes into at most one
+                        if (request.IsCancellationRequested || worker != session || draft.IsEditing || draft.InvalidIndex >= 0) return;
+                        // Coalesce committed MIDI edits into at most one
                         // update per UI transport tick. Keep the pass bounds fixed.
-                        sent = draftVersion;
+                        sent = draft.Revision;
                         await worker.UpdateDraftAsync(project, wave, draft.Notes, request.Token);
                     });
                 } finally { sending = false; }
@@ -118,7 +117,7 @@ public partial class InstrumentDialog {
             transport.Start();
             await PlaybackManager.Inst.AuditionInstrumentAsync(project, previous, wave, tick => {
                 Piano.Playhead = tick - origin;
-                if (sent != draftVersion && !sending && draft.InvalidIndex < 0) _ = SendLatest();
+                if (sent != draft.Revision && !sending && !draft.IsEditing && draft.InvalidIndex < 0) _ = SendLatest();
             }, request.Token, worker, repeat);
         } catch (OperationCanceledException) when (request.IsCancellationRequested || IsClosed) { }
         catch (Exception error) {

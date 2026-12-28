@@ -186,9 +186,9 @@ public sealed class InstrumentPianoRoll : Control {
                 tick = next;
             }
         }
+        var visible = draft.VisibleNotes(scroll, scroll + VisibleTicks);
         using (context.PushClip(new Rect(KeyWidth, Header, width - KeyWidth, Bottom - Header))) {
-            foreach (var note in draft.Notes) {
-                if (!note.IsValid() || note.Tick + note.Length < scroll || note.Tick > scroll + VisibleTicks) continue;
+            foreach (var note in visible) {
                 var rect = NoteRect(note);
                 if (rect.Bottom < Header || rect.Top >= Bottom) continue;
                 bool active = draft.Selection.Contains(note);
@@ -197,8 +197,8 @@ public sealed class InstrumentPianoRoll : Control {
             }
             if (gesture == Gesture.Box) context.DrawRectangle(null, major, marquee);
         }
-        foreach (var note in draft.Notes) {
-            if (!note.IsValid() || note.Tick < scroll || note.Tick > scroll + VisibleTicks) continue;
+        foreach (var note in visible) {
+            if (note.Tick < scroll) continue;
             double top = (Lane - 8d) * note.Velocity / 127;
             context.DrawRectangle(draft.Selection.Contains(note) ? selected : ink, null, new Rect(X(note.Tick), height - top - 4, 4, top));
         }

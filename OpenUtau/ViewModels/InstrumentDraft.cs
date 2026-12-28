@@ -1,13 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.InteropServices;
 using OpenUtau.Core.Ustx;
 
 namespace OpenUtau.App.ViewModels;
 
 internal enum InstrumentImportMode { Replace, Append, Layer }
 
-// All edits are local to this tool until one undoable freeze publishes the part. Values, not
+// All edits are local to this tool until an undoable apply or freeze. Values, not
 // references to a mutable DataGrid row, form the undo history. One drag is one edit.
 internal sealed class InstrumentDraft {
     readonly record struct Note(int Tick, int Length, int Key, int Velocity, int Channel) {
@@ -21,12 +22,16 @@ internal sealed class InstrumentDraft {
     readonly Note[] original;
     readonly List<Snapshot> undo = new();
     readonly List<Snapshot> redo = new();
+    readonly List<UInstrumentNote> visible = new();
+    double visibleStart = double.NaN, visibleEnd;
     Snapshot? before;
 
     public List<UInstrumentNote> Notes { get; }
     public HashSet<UInstrumentNote> Selection { get; } = new();
     public bool CanUndo => undo.Count > 0;
     public bool CanRedo => redo.Count > 0;
+    public int Revision { get; private set; }
+    public bool IsEditing => before != null;
     public bool HasChanges => !Matches(original);
     public int InvalidIndex => Notes.FindIndex(n => !n.IsValid());
 
@@ -36,6 +41,22 @@ internal sealed class InstrumentDraft {
     }
 
     Note[] Values() => Notes.Select(n => new Note(n)).ToArray();
+
+    // A playhead repaint or a change in selection needs the same notes as the
+    // previous frame. Preserve drawing order even for unsorted MIDI and chords.
+    public ReadOnlySpan<UInstrumentNote> VisibleNotes(double start, double end) {
+        if (IsEditing || visibleStart != start || visibleEnd != end) {
+            visible.Clear();
+            foreach (var note in Notes) {
+                if (note.IsValid() && note.Tick + note.Length >= start && note.Tick <= end)
+                    visible.Add(note);
+            }
+            visibleStart = IsEditing ? double.NaN : start;
+            visibleEnd = end;
+        }
+        return CollectionsMarshal.AsSpan(visible);
+    }
+
     Snapshot Capture() => new(Values(), Enumerable.Range(0, Notes.Count).Where(i => Selection.Contains(Notes[i])).ToArray());
 
     bool Matches(Note[] values) {
@@ -49,6 +70,8 @@ internal sealed class InstrumentDraft {
     public void Commit() {
         if (before == null) return;
         if (!Matches(before.Values)) {
+            Revision++;
+            visibleStart = double.NaN;
             undo.Add(before);
             redo.Clear();
             // Bound both the gesture count and memory used by very large imported files.
@@ -64,6 +87,7 @@ internal sealed class InstrumentDraft {
 
     void Restore(Snapshot snapshot) {
         before = null;
+        visibleStart = double.NaN;
         Selection.Clear();
         Notes.Clear();
         Notes.AddRange(snapshot.Values.Select(n => n.Copy()));
@@ -74,6 +98,7 @@ internal sealed class InstrumentDraft {
         if (source.Count == 0 || before != null) return;
         destination.Add(Capture());
         Restore(source[^1]);
+        Revision++;
         source.RemoveAt(source.Count - 1);
     }
 

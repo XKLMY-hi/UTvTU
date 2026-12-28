@@ -8,6 +8,51 @@ namespace OpenUtau.Test.Core.Vst;
 
 public class InstrumentDraftTests {
     [Fact]
+    public void SelectionAndPlayheadRepaintsDoNotRepublishLargeScores() {
+        var input = new UInstrumentClip {
+            Notes = Enumerable.Range(0, 24000).Select(i => new UInstrumentNote {
+                Tick = i * 120, Length = 60
+            }).Reverse().ToList()
+        };
+        var draft = new InstrumentDraft(input);
+        int first = 120 * 12000, end = first + 960;
+        var slice = draft.VisibleNotes(first, end);
+        Assert.Equal(9, slice.Length);
+        Assert.Equal(end, slice[0].Tick);
+        Assert.Equal(first, slice[^1].Tick);
+        draft.SelectOnly(slice[^1]);
+        int total = 0;
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 1000; ++i) total += draft.VisibleNotes(first, end).Length;
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(9000, total);
+        Assert.Equal(0, draft.Revision);
+        draft.Begin();
+        draft.Transform(-120, 0);
+        Assert.True(draft.IsEditing);
+        Assert.Equal(8, draft.VisibleNotes(first, end).Length);
+        draft.Revert();
+        Assert.Equal(0, draft.Revision);
+        Assert.Same(draft.Selection.Single(), draft.VisibleNotes(first, end)[^1]);
+        draft.Begin();
+        draft.Commit();
+        Assert.Equal(0, draft.Revision);
+        draft.Begin();
+        draft.Transform(-120, 0);
+        draft.Commit();
+        Assert.Equal(1, draft.Revision);
+        Assert.False(draft.IsEditing);
+        Assert.Equal(8, draft.VisibleNotes(first, end).Length);
+        draft.Undo();
+        Assert.Equal(2, draft.Revision);
+        Assert.Equal(9, draft.VisibleNotes(first, end).Length);
+        draft.Redo();
+        Assert.Equal(3, draft.Revision);
+        Assert.Equal(8, draft.VisibleNotes(first, end).Length);
+        Assert.Equal(9, draft.VisibleNotes(first + 1200, end + 1200).Length);
+    }
+
+    [Fact]
     public void OneDragIsOneUndoStepAndNeverMutatesTheOriginal() {
         var clip = new UInstrumentClip { Notes = {
             new UInstrumentNote { Key = 2, Tick = 40, Length = 120, Velocity = 2 },

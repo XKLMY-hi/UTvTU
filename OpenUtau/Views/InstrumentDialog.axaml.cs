@@ -194,11 +194,14 @@ public partial class InstrumentDialog : WorkspaceToolView {
     }
 
     void RefreshDraft() {
-        draftVersion++;
         syncing = true;
         try {
-            Notes.ItemsSource = null;
-            Notes.ItemsSource = draft.Notes;
+            // The roll and table already share the same list. Only rebuild the
+            // grid when it is shown, not on every pencil or selection gesture.
+            if (Notes.IsVisible || Notes.ItemsSource == null) {
+                Notes.ItemsSource = null;
+                Notes.ItemsSource = draft.Notes;
+            }
             if (Notes.IsVisible) {
                 foreach (var item in draft.Selection) Notes.SelectedItems.Add(item);
             }
