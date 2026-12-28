@@ -10,6 +10,7 @@ using OpenUtau.Core.Ustx;
 using OpenUtau.Core.Util;
 using OpenUtau.Classic;
 using OpenUtau.Core.Export;
+using OpenUtau.Core.Vst;
 using Serilog;
 
 namespace OpenUtau.Core.Render {
@@ -91,7 +92,7 @@ namespace OpenUtau.Core.Render {
 
     // Exists only for one playback graph. Never insert a draft into the live project, its
     // recovery log, pre-render requests, or a concurrent file export.
-    internal sealed record InstrumentMixDraft(UWavePart? Previous, UWavePart Audio);
+    internal sealed record InstrumentMixDraft(UWavePart? Previous, UWavePart Audio, InstrumentAudition? Session = null);
 
     public class RenderEngine {
         readonly UProject project;
@@ -187,7 +188,8 @@ namespace OpenUtau.Core.Render {
         }
 
         private Tuple<MasterAdapter, List<Fader>>? RenderProject(RenderCancellationLease renderLifetime,
-                Action<MessageCustomizableException>? reportMissing, InstrumentMixDraft? draft = null) {
+                Action<MessageCustomizableException>? reportMissing, InstrumentMixDraft? draft = null,
+                LiveInstrumentRack? rack = null) {
             double startMs = project.timeAxis.TickPosToMsPos(startTick);
             double endMs = endTick == -1 ? double.PositiveInfinity : project.timeAxis.TickPosToMsPos(endTick);
             var newCancellation = renderLifetime.Source;
@@ -196,13 +198,13 @@ namespace OpenUtau.Core.Render {
             var faders = new List<Fader>();
             var requests = FilterRequests(PrepareRequests(newCancellation.Token), startMs, endMs);
             var waves = PrepareWaves(newCancellation.Token, reportMissing: reportMissing,
-                hasVoice: requests.Length > 0, draft: draft);
+                hasVoice: requests.Length > 0, draft: draft, rack: rack);
             // 播放：内置三件套走实时包装（逐块跟随 UTrack.MixFx），VST 链在其上。
             var trackOutputs = BuildTrackOutputs(requests, waves, MixFxMode.Live, faders);
             if (draft != null && draft.Audio.trackNo == project.tracks.Count) {
                 // A new track has no effects yet. Use the same centre pan law and unity
                 // gain it will have on commit without adding a track just to hear it.
-                var input = new Fader(draft.Audio.TrimSamples(project)) { Scale = 1, Pan = 0 };
+                var input = new Fader(new WaveMix(waves[draft.Audio.trackNo])) { Scale = 1, Pan = 0 };
                 input.SetScaleToTarget();
                 trackOutputs.Add(input);
             }
@@ -228,10 +230,13 @@ namespace OpenUtau.Core.Render {
 
         // Wait on the render worker, outside the project lock. The audio callback only receives
         // ready sample buffers. Cancelling a consumer never cancels decoding for other consumers.
-        private ILookup<int, UWavePart> PrepareWaves(CancellationToken token,
+        private ILookup<int, ISignalSource> PrepareWaves(CancellationToken token,
                 IReadOnlyCollection<int>? selected = null, Action<MessageCustomizableException>? reportMissing = null,
-                bool hasVoice = false, InstrumentMixDraft? draft = null) {
+                bool hasVoice = false, InstrumentMixDraft? draft = null, LiveInstrumentRack? rack = null,
+                bool validateOnly = false) {
             UWavePart[] parts;
+            LiveInstrumentPlan[] plans;
+            int start;
             lock (project) {
                 var candidates = project.parts.OfType<UWavePart>();
                 if (draft != null) {
@@ -246,12 +251,15 @@ namespace OpenUtau.Core.Render {
                         (selected == null || selected.Contains(p.trackNo)) &&
                         (endTick == -1 || p.position < endTick) && (p.Duration <= 0 || p.End > startTick))
                     .ToArray();
+                plans = LiveInstrumentPlan.Capture(project, parts, draft?.Audio);
+                start = LiveInstrumentPlan.Frame(project.timeAxis, startTick);
             }
             var ready = new List<UWavePart>(parts.Length);
             var unavailable = new List<string>();
             Exception? first = null;
             foreach (var part in parts) {
                 token.ThrowIfCancellationRequested();
+                if (part.IsLiveInstrument) continue;
                 var error = part.WaitForSamples(token);
                 if (error == null && !part.Missing && part.Samples is { Length: > 0 }) {
                     ready.Add(part);
@@ -272,18 +280,71 @@ namespace OpenUtau.Core.Render {
                     first, showStackTrace: false, replaces: new object[] { files });
                 // A live preview can keep playing the other tracks after an explicit warning.
                 // Recording and file export are always strict, even when using the live chain.
-                if (reportMissing == null || (ready.Count == 0 && !hasVoice) ||
-                    draft != null && !ready.Contains(draft.Audio)) throw message;
+                if (reportMissing == null || (ready.Count == 0 && plans.Length == 0 && !hasVoice) ||
+                    draft != null && !draft.Audio.IsLiveInstrument && !ready.Contains(draft.Audio)) throw message;
                 reportMissing(message);
             }
-            return ready.ToLookup(p => p.trackNo);
+            var signals = new List<(int Track, ISignalSource Signal)>(ready.Count + plans.Length);
+            if (plans.Length > 0) {
+                var prepared = PrepareInstruments(plans, start, rack, draft?.Session, validateOnly, token)
+                    .GetAwaiter().GetResult();
+                var errors = prepared.Where(item => item.Error != null).ToArray();
+                if (errors.Length > 0) {
+                    var names = string.Join(Environment.NewLine, errors.Select(item => item.Plan.Name).Distinct().Take(8));
+                    var message = new MessageCustomizableException("Instrument unavailable: " + names,
+                        "<translate:instrument.live.unavailable>", errors[0].Error!, showStackTrace: false,
+                        replaces: new object[] { names });
+                    if (reportMissing == null || errors.Any(item => item.Plan.Draft) ||
+                            (!hasVoice && ready.Count == 0 && prepared.All(item => item.Source == null))) throw message;
+                    reportMissing(message);
+                }
+                foreach (var item in prepared) {
+                    if (item.Source != null) signals.Add((item.Plan.TrackNo, item.Source));
+                }
+            }
+            if (!validateOnly) {
+                foreach (var part in ready) {
+                    token.ThrowIfCancellationRequested();
+                    signals.Add((part.trackNo, part.TrimSamples(project)));
+                }
+            }
+            return signals.ToLookup(item => item.Track, item => item.Signal);
+        }
+
+        sealed record PreparedInstrument(LiveInstrumentPlan Plan, LiveInstrumentSource? Source, Exception? Error);
+
+        static async Task<PreparedInstrument[]> PrepareInstruments(LiveInstrumentPlan[] plans, int start,
+                LiveInstrumentRack? rack, InstrumentAudition? draft, bool validateOnly, CancellationToken token) {
+            using var offline = new SemaphoreSlim(2);
+            async Task<PreparedInstrument> Prepare(LiveInstrumentPlan plan) {
+                token.ThrowIfCancellationRequested();
+                try {
+                    if (validateOnly) {
+                        plan.Sound.Resolve(plan.Name);
+                        return new(plan, null, null);
+                    }
+                    LiveInstrumentSource source;
+                    if (rack != null) {
+                        source = await rack.PrepareAsync(plan, start, token, draft).ConfigureAwait(false);
+                    } else {
+                        await offline.WaitAsync(token).ConfigureAwait(false);
+                        try { source = await InstrumentRender.RenderSnapshot(plan, token).ConfigureAwait(false); }
+                        finally { offline.Release(); }
+                    }
+                    return new(plan, source, null);
+                } catch (Exception ex) when (!token.IsCancellationRequested) {
+                    Log.Warning(ex, "Instrument {Name} could not start", plan.Name);
+                    return new(plan, null, ex);
+                }
+            }
+            return await Task.WhenAll(plans.Select(Prepare)).ConfigureAwait(false);
         }
 
         /// <summary>
         /// 逐轨构建信号链（WaveMix → Fader → MixFxSource(内置三件套) → EffectChain(VST) → LevelTracker）。
         /// 同步操作，不含任何渲染。播放与导出共用，效果接线由 <paramref name="mode"/> 决定。
         /// </summary>
-        private List<ISignalSource> BuildTrackOutputs(RenderPartRequest[] requests, ILookup<int, UWavePart> waves,
+        private List<ISignalSource> BuildTrackOutputs(RenderPartRequest[] requests, ILookup<int, ISignalSource> waves,
             MixFxMode mode, List<Fader> faders,
             ExportAudioOptions export = null) {
             // 每轨各自持有 UMixFx（没有全局 FX 总线）。Off 时整条效果链不接；
@@ -303,7 +364,7 @@ namespace OpenUtau.Core.Render {
                 var trackSources = trackRequests.Select(req => req.mix)
                     .OfType<ISignalSource>()
                     .ToList();
-                trackSources.AddRange(waves[i].Select(part => part.TrimSamples(project)));
+                trackSources.AddRange(waves[i]);
                 ISignalSource trackMix = new WaveMix(trackSources);
                 if (export != null) {
                     int end = checked((int)Math.Round(project.timeAxis.TickPosToMsPos(export.EndTick) * AudioSettings.SampleRate / 1000)) * AudioSettings.Channels;
@@ -411,7 +472,7 @@ namespace OpenUtau.Core.Render {
 
         // Validate the whole selection before replacing the first file of a multi-stem delivery.
         internal static void ValidateExportWaves(UProject project, ExportAudioOptions options, CancellationToken token) {
-            new RenderEngine(project, options.StartTick, options.EndTick).PrepareWaves(token, options.TrackIndices);
+            new RenderEngine(project, options.StartTick, options.EndTick).PrepareWaves(token, options.TrackIndices, validateOnly: true);
         }
 
         public List<WaveMix?> RenderTracks(TaskScheduler uiScheduler, ref CancellationTokenSource cancellation) =>
@@ -443,7 +504,7 @@ namespace OpenUtau.Core.Render {
                 }
                 // A voice request does not replace imported audio on the same track.
                 var sources = trackRequests.Select(req => req.mix).OfType<ISignalSource>().ToList();
-                sources.AddRange(waves[i].Select(part => part.TrimSamples(project)));
+                sources.AddRange(waves[i]);
                 trackMixes.Add(sources.Count > 0 ? new WaveMix(sources) : null);
             }
             return trackMixes;
@@ -719,8 +780,9 @@ namespace OpenUtau.Core.Render {
 
         internal static Tuple<MasterAdapter, List<Fader>>? RenderPlayback(UProject project,
                 RenderCancellationLease lifetime, int startTick, int endTick, int trackNo,
-                Action<MessageCustomizableException> reportMissing, InstrumentMixDraft? draft = null) =>
-            new RenderEngine(project, startTick, endTick, trackNo, phraseCache).RenderProject(lifetime, reportMissing, draft);
+                Action<MessageCustomizableException> reportMissing, InstrumentMixDraft? draft = null,
+                LiveInstrumentRack? rack = null) =>
+            new RenderEngine(project, startTick, endTick, trackNo, phraseCache).RenderProject(lifetime, reportMissing, draft, rack);
 
         /// <summary>
         /// 离线混音渲染（导出用；固定快照，导出确定）。导出干轨传 applyMixFx:false。

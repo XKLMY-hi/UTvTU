@@ -3018,6 +3018,7 @@ namespace OpenUtau.App.Views {
             autosaveTimer.Stop();
             PreferencesHost.ReleaseSession();
             ShutdownTools();
+            _ = PlaybackManager.Inst.ReleaseInstrumentsAsync();
             pianoRoll?.Dispose();
             viewModel.PluginBrowser.PropertyChanged -= OnHomePluginCountChanged;
             sidebarViewModel.Dispose();

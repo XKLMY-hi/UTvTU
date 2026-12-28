@@ -26,6 +26,22 @@ public class InstrumentAuditionTests {
     }
 
     [Fact]
+    public void ATransportStopReleasesEveryHeldIdBeforeTheNextSchedule() {
+        var processor = new Processor();
+        var source = new InstrumentPreviewSource(processor);
+        source.Play([new InstrumentNote(0, 0, 8000, 60, .8f), new InstrumentNote(1, 10, 9000, 60, .5f)]);
+        source.Press(60, 98);
+        source.Read(new float[1024], 0, 1024);
+        source.Stop();
+        var releases = processor.Events.Where(e => !e.On).ToArray();
+        Assert.Equal(3, releases.Length);
+        Assert.Equal(3, releases.Select(e => e.Id).Distinct().Count());
+        Assert.All(releases, e => Assert.Equal(512, e.Frame));
+        source.Stop();
+        Assert.Equal(6, processor.Events.Count);
+    }
+
+    [Fact]
     public void KeyTapsDuringStartupStayAudibleAndDoNotCollideWithTheScore() {
         var processor = new Processor();
         var source = new InstrumentPreviewSource(processor);

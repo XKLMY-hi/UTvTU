@@ -169,16 +169,24 @@ public class InstrumentStreamTests(ITestOutputHelper log) {
         double prefill = timer.Elapsed.TotalMilliseconds;
         var costs = new double[128];
         int missed = 0;
+        int firstMiss = -1;
+        double maxSkew = 0;
+        int low = int.MaxValue;
         float peak = 0;
         timer.Restart();
         for (int i = 0; i < costs.Length; i++) {
             int frames = i == costs.Length - 1 ? 128 : 512;
             // Model a paced device. Only the actual host read is measured.
             if (i > 0) Thread.Sleep(Math.Max(0, (int)(i * 512000d / 44100 - timer.Elapsed.TotalMilliseconds)));
+            maxSkew = Math.Max(maxSkew, timer.Elapsed.TotalMilliseconds - i * 512000d / 44100);
+            low = Math.Min(low, ring.BufferedFrames(1));
             long begin = Stopwatch.GetTimestamp();
             int ready = ring.Read(1, i * 512, audio.AsSpan(0, frames * 2));
             costs[i] = Stopwatch.GetElapsedTime(begin).TotalMicroseconds;
-            if (ready != frames) missed++;
+            if (ready != frames) {
+                if (firstMiss < 0) firstMiss = i;
+                missed++;
+            }
             for (int j = 0; j < 2 * ready; j++) peak = Math.Max(peak, Math.Abs(audio[j]));
         }
         Assert.False(ring.Failed(1));
@@ -196,6 +204,6 @@ public class InstrumentStreamTests(ITestOutputHelper log) {
         Assert.True(client.IsAlive);
         Array.Sort(costs);
         log.WriteLine($"Resident startup={startup:F1}ms prefill={prefill:F2}ms seek={seek:F2}ms median={costs[64]:F2}us p95={costs[121]:F2}us max={costs[^1]:F2}us " +
-            $"late={costs.Count(c => c > 512000000d / 44100)} underruns={missed}/128 peak={peak:F5}");
+            $"late={costs.Count(c => c > 512000000d / 44100)} underruns={missed}/128 low={low} firstMiss={firstMiss} maxSkew={maxSkew:F1}ms peak={peak:F5}");
     }
 }

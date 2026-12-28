@@ -1,0 +1,128 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using OpenUtau.Core.Ustx;
+using Serilog;
+
+namespace OpenUtau.Core.Vst;
+
+// Owns a project's resident synth processes. A playback lease owns only a stream.
+// Stopping/looping the transport must never repeat plug-in discovery or creation.
+internal sealed class LiveInstrumentRack {
+    sealed class Slot {
+        internal readonly CancellationTokenSource Lifetime = new();
+        internal readonly Task<InstrumentAudition> Instrument;
+        internal LiveInstrumentSource? Source;
+        internal bool Lost => Instrument.IsCompleted && (!Instrument.IsCompletedSuccessfully || !Instrument.Result.IsAlive);
+
+        internal Slot(LiveInstrumentPlan plan, InstrumentAudition? adopted) {
+            Instrument = adopted != null ? Task.FromResult(adopted) : Task.Run(() => Load(plan, Lifetime.Token));
+        }
+
+        static async Task<InstrumentAudition> Load(LiveInstrumentPlan plan, CancellationToken token) {
+            var entry = plan.Sound.Resolve(plan.Name);
+            var setup = new InstrumentAudition.Setup(Environment.ProcessId, entry.Path, entry.Uid,
+                plan.Sound.State, plan.Clock, InstrumentOutput.Resident);
+            await startup.WaitAsync(token).ConfigureAwait(false);
+            try { return await InstrumentAudition.LaunchAsync(setup, token).ConfigureAwait(false); }
+            finally { startup.Release(); }
+        }
+
+        internal async Task Release() {
+            try {
+                Lifetime.Cancel();
+                var session = await Instrument.ConfigureAwait(false);
+                await session.DisposeAsync().ConfigureAwait(false);
+            } catch (OperationCanceledException) { }
+            catch (Exception ex) { Log.Debug(ex, "Releasing a VST3 instrument"); }
+            finally { Lifetime.Dispose(); }
+        }
+    }
+
+    // Limit simultaneous DLL initializations and sample-library disk pressure.
+    static readonly SemaphoreSlim startup = new(2);
+    readonly object gate = new();
+    readonly Dictionary<LiveSound, Slot> slots = new();
+
+    internal int Count { get { lock (gate) return slots.Count; } }
+
+    internal (int Pid, int Drops, bool Failed) Status(LiveSound key) {
+        lock (gate) {
+            if (!slots.TryGetValue(key, out var slot)) return default;
+            return (slot.Instrument.IsCompletedSuccessfully && !slot.Lost ? slot.Instrument.Result.ProcessId : 0,
+                slot.Source?.Underruns ?? 0, slot.Lost || slot.Source?.Failed == true);
+        }
+    }
+
+    Slot Get(LiveInstrumentPlan plan, CancellationToken token, InstrumentAudition? adopted = null) {
+        lock (gate) {
+            token.ThrowIfCancellationRequested();
+            if (slots.TryGetValue(plan.Sound, out var slot)) {
+                if (!slot.Lost && slot.Source?.Failed != true) {
+                    if (adopted != null && (!slot.Instrument.IsCompletedSuccessfully || slot.Instrument.Result != adopted))
+                        _ = Task.Run(async () => await adopted.DisposeAsync());
+                    return slot;
+                }
+                _ = Task.Run(slot.Release);
+            }
+            return slots[plan.Sound] = new Slot(plan, adopted);
+        }
+    }
+
+    // Explicit Apply in the MIDI editor can hand over its warm synth. Loading an
+    // untrusted project by itself never causes any third-party binaries to run.
+    internal async Task WarmAsync(LiveInstrumentPlan plan, InstrumentAudition? adopted = null) {
+        var slot = Get(plan, CancellationToken.None, adopted);
+        try { await slot.Instrument.ConfigureAwait(false); }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { Log.Warning(ex, "Could not warm instrument {Name}", plan.Name); }
+    }
+
+    internal async Task<LiveInstrumentSource> PrepareAsync(LiveInstrumentPlan plan, int first,
+            CancellationToken token, InstrumentAudition? draft = null) {
+        if (plan.Draft) {
+            if (draft == null) throw new InvalidOperationException("The instrument editor is no longer available.");
+            return await draft.PrepareAsync(plan, first, token).ConfigureAwait(false);
+        }
+        var slot = Get(plan, token);
+        var session = await slot.Instrument.WaitAsync(token).ConfigureAwait(false);
+        var source = await session.PrepareAsync(plan, first, token).ConfigureAwait(false);
+        lock (gate) {
+            token.ThrowIfCancellationRequested();
+            if (slots.TryGetValue(plan.Sound, out var current) && current == slot)
+                slot.Source = source;
+            else {
+                source.Retire();
+                throw new OperationCanceledException("The instrument left the arrangement.");
+            }
+        }
+        return source;
+    }
+
+    internal Task Reconcile(UProject project) {
+        if (Count == 0) return Task.CompletedTask;
+        HashSet<LiveSound> keep;
+        lock (project) {
+            keep = project.parts.OfType<UWavePart>()
+                .Where(p => p.IsLiveInstrument && p.trackNo >= 0 && p.trackNo < project.tracks.Count)
+                .Select(p => LiveSound.For(project, p)).ToHashSet();
+        }
+        return ReleaseExcept(keep);
+    }
+
+    internal Task ClearAsync() => ReleaseExcept(null);
+
+    Task ReleaseExcept(HashSet<LiveSound>? keep) {
+        List<Slot>? removed = null;
+        lock (gate) {
+            foreach (var key in slots.Keys.ToArray()) {
+                if (keep?.Contains(key) == true) continue;
+                (removed ??= new()).Add(slots[key]);
+                slots.Remove(key);
+            }
+        }
+        return removed == null ? Task.CompletedTask : Task.WhenAll(removed.Select(s => Task.Run(s.Release)));
+    }
+}

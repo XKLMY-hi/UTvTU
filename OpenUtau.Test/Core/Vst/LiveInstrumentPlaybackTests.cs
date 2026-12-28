@@ -1,0 +1,180 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using NAudio.Wave;
+using OpenUtau.Audio;
+using OpenUtau.Core;
+using OpenUtau.Core.Export;
+using OpenUtau.Core.Render;
+using OpenUtau.Core.Ustx;
+using OpenUtau.Core.Vst;
+using OpenUtau.Test.TestSupport;
+using Xunit;
+
+namespace OpenUtau.Test.Core.Vst;
+
+[Collection("UtvDesktop")]
+public sealed class LiveInstrumentPlaybackTests(ITestOutputHelper log) {
+    sealed class Device : IAudioOutput {
+        public PlaybackState PlaybackState { get; private set; }
+        public int DeviceNumber => 0;
+        public ISampleProvider Output = null!;
+        public readonly SemaphoreSlim Started = new(0);
+        public void Init(ISampleProvider sampleProvider) => Output = sampleProvider;
+        public void Play() {
+            PlaybackState = PlaybackState.Playing;
+            Started.Release();
+        }
+        public void Pause() => PlaybackState = PlaybackState.Paused;
+        public void Stop() => PlaybackState = PlaybackState.Stopped;
+        public long GetPosition() => 0;
+        public void SelectDevice(Guid guid, int deviceNumber) { }
+        public List<AudioOutputDevice> GetOutputDevices() => new();
+    }
+
+    static void Load(UProject project, int position = 0) {
+        using var ui = DocManagerTestSetup.EnterScopedDispatcher(installScheduler: false);
+        DocManager.Inst.ExecuteCmd(new LoadProjectNotification(project));
+        DocManager.Inst.ExecuteCmd(new SetPlayPosTickNotification(position));
+        Assert.Same(project, DocManager.Inst.Project);
+    }
+
+    [Fact]
+    public async Task MasterTransportKeepsARealInstrumentThroughStopPauseSeekAndDisposesItOnProjectChange() {
+        using var synth = new LocalSynth();
+        var project = OpenUtau.Core.Format.Ustx.Create();
+        var part = LocalSynth.Clip(project, 0, synth.Entry.Uid);
+        project.parts.Add(part);
+        var player = PlaybackManager.Inst;
+        var doc = DocManager.Inst;
+        var previous = (doc.Project, doc.playPosTick, doc.Recovered, doc.EnableUtvRecovery, player.AudioOutput);
+        var device = new Device();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var token = timeout.Token;
+        var key = LiveSound.For(project, part);
+        try {
+            doc.EnableUtvRecovery = false;
+            player.AudioOutput = device;
+            Load(project);
+            Assert.Equal(0, player.LiveInstruments.Count);
+            async Task<double> Play(int tick) {
+                var begin = Stopwatch.GetTimestamp();
+                player.Play(project, tick);
+                await device.Started.WaitAsync(token);
+                while (player.StartingToPlay) await Task.Delay(1, token);
+                return Stopwatch.GetElapsedTime(begin).TotalMilliseconds;
+            }
+            var buffer = new float[1024];
+            void CheckAudio() {
+                Assert.Equal(buffer.Length, device.Output.Read(buffer, 0, buffer.Length));
+                Assert.True(buffer.All(float.IsFinite));
+                Assert.True(buffer.Any(val => Math.Abs(val) > .00001f));
+            }
+            var cold = await Play(0);
+            int pid = player.LiveInstruments.Status(key).Pid;
+            Assert.True(pid > 0);
+            CheckAudio();
+            player.PausePlayback();
+            Assert.Equal(PlaybackState.Paused, device.PlaybackState);
+            var graph = device.Output;
+            await Play(0);
+            Assert.Same(graph, device.Output);
+            CheckAudio();
+            player.StopPlayback();
+            Assert.Equal(pid, player.LiveInstruments.Status(key).Pid);
+            var warm = await Play(0);
+            Assert.NotSame(graph, device.Output);
+            CheckAudio();
+            // Do not reset the plug-in or recreate its worker for a fader movement.
+            player.OnNext(new VolumeChangeNotification(0, -24), false);
+            device.Output.Read(buffer, 0, buffer.Length);
+            device.Output.Read(buffer, 0, buffer.Length);
+            device.Output.Read(buffer, 0, buffer.Length);
+            Assert.True(buffer.All(x => Math.Abs(x) < 0.00001f));
+            var seek = await Play(480);
+            CheckAudio();
+            Assert.Equal((pid, 0, false), player.LiveInstruments.Status(key));
+            Assert.Empty(part.FilePath);
+            Assert.Null(part.Samples);
+            log.WriteLine($"Live perf transport cold={cold:F1}ms warm={warm:F1}ms seek={seek:F1}ms, one PID={pid}");
+            using var child = Process.GetProcessById(pid);
+            Load(OpenUtau.Core.Format.Ustx.Create());
+            Assert.Equal(0, player.LiveInstruments.Count);
+            await child.WaitForExitAsync(token);
+        } finally {
+            player.StopPlayback();
+            await player.ReleaseInstrumentsAsync();
+            player.AudioOutput = previous.AudioOutput;
+            Load(previous.Project, previous.playPosTick);
+            doc.Recovered = previous.Recovered;
+            doc.EnableUtvRecovery = previous.EnableUtvRecovery;
+        }
+    }
+
+    [Fact]
+    public async Task CancelledSeekDoesNotDestroyTheAdoptedSessionOrPlayAnOldSchedule() {
+        using var synth = new LocalSynth();
+        var project = OpenUtau.Core.Format.Ustx.Create();
+        var part = LocalSynth.Clip(project, 0, synth.Entry.Uid);
+        project.parts.Add(part);
+        var rack = new LiveInstrumentRack();
+        var plan = Assert.Single(LiveInstrumentPlan.Capture(project, [part]));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var token = timeout.Token;
+        await using var session = await InstrumentAudition.OpenAsync(part.instrument!, project, 0, token, InstrumentOutput.Resident);
+        try {
+            await rack.WarmAsync(plan, session);
+            using var transport = new CancellationTokenSource();
+            var stale = rack.PrepareAsync(plan, 0, transport.Token);
+            transport.Cancel();
+            try { await stale; } catch (OperationCanceledException) { }
+            var before = await rack.PrepareAsync(plan, 0, token);
+            var mix = new float[1024];
+            Assert.Equal(1024, before.Mix(0, mix, 0, 1024));
+            Assert.True(mix.Any(x => x != 0));
+            part.instrument!.Notes[0].Tick = 120;
+            part.Load(project);
+            var edited = Assert.Single(LiveInstrumentPlan.Capture(project, [part]));
+            var next = await rack.PrepareAsync(edited, 0, token);
+            before.Retire();
+            Assert.Equal(session.ProcessId, rack.Status(plan.Sound).Pid);
+            Array.Clear(mix);
+            Assert.Equal(1024, next.Mix(0, mix, 0, 1024));
+            Assert.True(mix.All(x => Math.Abs(x) < .00001f), $"Residual peak: {mix.Max(Math.Abs):F7}");
+            Assert.Equal(0, next.Underruns);
+            project.parts.Clear();
+            await rack.Reconcile(project);
+            Assert.Equal(0, rack.Count);
+            Assert.False(session.IsAlive);
+        } finally { await rack.ClearAsync(); }
+    }
+
+    [Fact]
+    public void UnavailableInstrumentIsNotMisreportedAsAnEmptyWaveOrSilentlyExported() {
+        using var ui = DocManagerTestSetup.EnterScopedDispatcher(installScheduler: false);
+        var project = OpenUtau.Core.Format.Ustx.Create();
+        var part = LocalSynth.Clip(project, uid: "unregistered-" + Guid.NewGuid());
+        project.parts.Add(part);
+        var options = new ExportAudioOptions { EndTick = part.End };
+        var problem = Assert.Throws<MessageCustomizableException>(() =>
+            RenderEngine.ValidateExportWaves(project, options, default));
+        Assert.Contains("Synth", problem.Message);
+        CancellationTokenSource handle = null!;
+        var rack = new LiveInstrumentRack();
+        try {
+            using var lifetime = RenderCancellationLease.Replace(ref handle);
+            var error = Assert.Throws<MessageCustomizableException>(() =>
+                RenderEngine.RenderPlayback(project, lifetime, 0, -1, -1, _ => Assert.Fail("Expected failure"), rack: rack));
+            Assert.Contains("Synth", error.Message);
+            Assert.IsType<FileNotFoundException>(error.SubstanceException);
+        } finally {
+            RenderCancellationLease.Retire(ref handle);
+            rack.ClearAsync().GetAwaiter().GetResult();
+        }
+    }
+}

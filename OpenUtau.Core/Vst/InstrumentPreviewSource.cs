@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using NAudio.Wave;
 
@@ -18,6 +19,7 @@ internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentP
     readonly InstrumentAudioBus[] outputs = { new(new[] { new float[Block], new float[Block] }) };
     readonly InstrumentEvent[] events = new InstrumentEvent[MaxEvents];
     readonly KeyState[] keys = new KeyState[128];
+    readonly Dictionary<int, InstrumentEvent> held = new(MaxEvents);
     InstrumentPlayer timeline;
     long cursor;
     long end;
@@ -79,9 +81,9 @@ internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentP
 
     void Reset() {
         monitor?.Reset();
+        ReleaseVoices();
         Array.Clear(keys);
         cursor = end = 0;
-        resetVoices();
     }
 
     // Wait out a callback already in progress and prevent any later callback touching the DLL.
@@ -135,7 +137,35 @@ internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentP
     // The standalone device and the project producer are mutually exclusive.
     // When streaming, share key state with the editor without opening a second audio device.
     internal bool Streaming { get; set; }
-    void IVstInstrumentProcessor.ResetVoices() => resetVoices();
+    void IVstInstrumentProcessor.ResetVoices() {
+        lock (sync) ReleaseVoices();
+    }
+
+    void ReleaseVoices() {
+        // setActive(false) alone can leave held voices in a resident synth.
+        // End the exact IDs (including overlapping keys) and discard a bounded
+        // amount of release before starting the next transport generation.
+        int count = 0;
+        foreach (var note in held.Values) {
+            events[count++] = note with { Offset = 0, On = false, Velocity = 0 };
+            if (count == MaxEvents) {
+                instrument.Process(cursor, Block, events, default, outputs);
+                cursor += Block;
+                count = 0;
+            }
+        }
+        if (held.Count > 0) {
+            held.Clear();
+            for (int i = 0; i < 16; i++) {
+                instrument.Process(cursor, Block, events.AsSpan(0, count), default, outputs);
+                cursor += Block;
+                count = 0;
+                if (outputs[0].Channels[0].AsSpan().IndexOfAnyExceptInRange(-.000001f, .000001f) < 0 &&
+                        outputs[0].Channels[1].AsSpan().IndexOfAnyExceptInRange(-.000001f, .000001f) < 0) break;
+            }
+        }
+        resetVoices();
+    }
 
     void IVstInstrumentProcessor.Process(long position, int frames, ReadOnlySpan<InstrumentEvent> scheduled,
             ReadOnlySpan<InstrumentAudioBus> inputs, ReadOnlySpan<InstrumentAudioBus> buses) {
@@ -166,6 +196,11 @@ internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentP
         }
         if (scheduled.Length > events.Length - count) throw new InvalidOperationException("Too many events in one block.");
         scheduled.CopyTo(events.AsSpan(count));
-        instrument.Process(position, frames, events.AsSpan(0, count + scheduled.Length), inputs, buses);
+        var block = events.AsSpan(0, count + scheduled.Length);
+        instrument.Process(position, frames, block, inputs, buses);
+        foreach (var e in block) {
+            if (e.On) held[e.Id] = e;
+            else held.Remove(e.Id);
+        }
     }
 }

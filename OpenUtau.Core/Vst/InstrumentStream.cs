@@ -105,6 +105,15 @@ internal unsafe sealed class InstrumentStream : IDisposable {
         finally { Interlocked.Decrement(ref readers); }
     }
 
+    internal int BufferedFrames(int generation) {
+        if (!Enter()) return 0;
+        try {
+            long head = Volatile.Read(ref Consumed);
+            long tail = Volatile.Read(ref Produced);
+            return Epoch(head) == generation && Epoch(tail) == generation ? Math.Max(0, Frame(tail) - Frame(head)) : 0;
+        } finally { Interlocked.Decrement(ref readers); }
+    }
+
     internal int Read(int generation, int frame, Span<float> output) {
         if (frame < 0 || output.Length % 2 != 0 || output.Length > Capacity * 2) throw new ArgumentOutOfRangeException();
         if (!Enter()) return 0;

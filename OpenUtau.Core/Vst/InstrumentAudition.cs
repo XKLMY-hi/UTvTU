@@ -28,6 +28,7 @@ public sealed class InstrumentAudition : IAsyncDisposable {
     readonly SemaphoreSlim commands = new(1);
     bool started;
     int closed;
+    int generation;
 
     InstrumentAudition() {
         pipe = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
@@ -131,11 +132,29 @@ public sealed class InstrumentAudition : IAsyncDisposable {
         return SendAsync(new Command(Action.Stream, Stream: request), token);
     }
 
+    internal async Task<LiveInstrumentSource> PrepareAsync(LiveInstrumentPlan plan, int start, CancellationToken token) {
+        if (Stream == null) throw new InvalidOperationException("A resident instrument is required.");
+        token.ThrowIfCancellationRequested();
+        int ticket = Interlocked.Increment(ref generation);
+        var source = new LiveInstrumentSource(plan, Stream, ticket);
+        await StartStreamAsync(new(ticket, Math.Max(plan.First, start), plan.End, plan.Notes, plan.Clock), token)
+            .ConfigureAwait(false);
+        // The render lease is retained by the transport until stop/replacement.
+        // Registration also runs immediately if cancellation raced the prefill.
+        token.Register(static state => ((LiveInstrumentSource)state!).Retire(), source);
+        token.ThrowIfCancellationRequested();
+        return source;
+    }
+
     async Task<Reply> SendAsync(Command command, CancellationToken token) {
         await commands.WaitAsync(token).ConfigureAwait(false);
         try {
             if (!IsAlive) throw new IOException("Instrument worker disconnected.");
-            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token, lifetime.Token);
+            // Cancel a queued seek immediately. Once a packet is in flight always
+            // finish that exchange so a transport stop never tears down the synth.
+            token.ThrowIfCancellationRequested();
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(
+                command.Operation == Action.Stream ? CancellationToken.None : token, lifetime.Token);
             deadline.CancelAfter(TimeSpan.FromSeconds(15));
             Reply reply;
             try {

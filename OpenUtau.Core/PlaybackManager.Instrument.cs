@@ -1,4 +1,6 @@
 using System;
+using System.Linq;
+using OpenUtau.Core.Vst;
 using System.Threading;
 using System.Threading.Tasks;
 using NAudio.Wave;
@@ -9,10 +11,50 @@ using OpenUtau.Core.Ustx;
 namespace OpenUtau.Core;
 
 public partial class PlaybackManager {
-    /// <summary>Play the rendered draft through its real channel and the project master.
+    internal LiveInstrumentRack LiveInstruments { get; } = new();
+    bool instrumentArrangementChanged;
+    int playingTrack = -1, playingEnd = -1;
+
+    // Takes ownership of the preview session only on success. A warmed session
+    // stays with the track after the editor has closed.
+    public bool AttachInstrument(UProject project, UWavePart part, InstrumentAudition? session) {
+        if (!ReferenceEquals(project, DocManager.Inst.Project) || !part.IsLiveInstrument ||
+                !project.parts.Contains(part) || session != null && (!session.IsAlive || session.Stream == null))
+            return false;
+        var plan = LiveInstrumentPlan.Capture(project, [part]).SingleOrDefault();
+        if (plan == null) return false;
+        _ = LiveInstruments.WarmAsync(plan, session);
+        return true;
+    }
+
+    public Task ReleaseInstrumentsAsync() => LiveInstruments.ClearAsync();
+
+    void UpdateInstruments(UCommand command) {
+        if (command is LoadProjectNotification) {
+            instrumentArrangementChanged = false;
+            _ = ReleaseInstrumentsAsync();
+        } else if (command is PartCommand { part: UWavePart { IsLiveInstrument: true } } ||
+                command is ReplacePartCommand { newPart: UWavePart { IsLiveInstrument: true } } ||
+                LiveInstruments.Count != 0 && command is TrackCommand or ProjectCommand { ChangesTiming: true }) {
+            instrumentArrangementChanged = true;
+        } else if (command is PreRenderNotification && instrumentArrangementChanged) {
+            // Validation, a whole undo group and any track renumbering have now finished.
+            instrumentArrangementChanged = false;
+            var doc = DocManager.Inst;
+            if (!IsRecording && PlayingMaster) {
+                Play(doc.Project, doc.playPosTick, playingEnd, playingTrack < doc.Project.tracks.Count ? playingTrack : -1);
+            } else if (AudioOutput.PlaybackState == PlaybackState.Paused) {
+                // A paused graph contains its previous note schedule.
+                StopPlayback();
+            }
+            _ = LiveInstruments.Reconcile(doc.Project);
+        }
+    }
+
+    /// <summary>Play the draft through its real channel and the project master.
     /// The edit transport owns this request. It does not move the project cursor or loop.</summary>
     public async Task AuditionInstrumentAsync(UProject project, UWavePart? previous, UWavePart draft,
-            Action<double> reportTick, CancellationToken cancellation) {
+            Action<double> reportTick, CancellationToken cancellation, InstrumentAudition? session = null) {
         cancellation.ThrowIfCancellationRequested();
         if (IsRecording || draft.Duration <= 0 || !ReferenceEquals(project, DocManager.Inst.Project))
             throw new InvalidOperationException("The project is not available for audition.");
@@ -29,7 +71,7 @@ public partial class PlaybackManager {
         try {
             var result = await Task.Run(() => RenderEngine.RenderPlayback(project, lifetime, draft.position,
                 draft.End, -1, error => RenderNotificationPublisher.Queue(project, token, new ErrorMessageNotification(error)),
-                new InstrumentMixDraft(previous, draft)), token);
+                new InstrumentMixDraft(previous, draft, session), LiveInstruments), token);
             token.ThrowIfCancellationRequested();
             if (result == null || !IsCurrent()) return;
             var mix = result.Item1;

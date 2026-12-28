@@ -528,6 +528,8 @@ namespace OpenUtau.Core {
             StartingToPlay = true;
             PlayingMaster = true;
             // Publish the starting state before a warm-cache render can finish on its worker.
+            playingEnd = endTick;
+            playingTrack = trackNo;
             Render(project, tick, endTick, trackNo);
         }
 
@@ -596,7 +598,8 @@ namespace OpenUtau.Core {
                 try {
                     if (token.IsCancellationRequested || myEpoch != Volatile.Read(ref renderEpoch)) return;
                     var result = RenderEngine.RenderPlayback(project, lifetime, tick, endTick, trackNo,
-                        error => RenderNotificationPublisher.Queue(project, token, new ErrorMessageNotification(error)));
+                        error => RenderNotificationPublisher.Queue(project, token, new ErrorMessageNotification(error)),
+                        rack: LiveInstruments);
                     if (result == null) {
                         // 被新渲染周期取消——不启动旧链（C-3 两批策略的取消保护）
                         return;
@@ -614,7 +617,8 @@ namespace OpenUtau.Core {
                     if (token.IsCancellationRequested || myEpoch != Volatile.Read(ref renderEpoch)) return;
                     Log.Error(e, "Failed to render.");
                     StopPlayback();
-                    var customEx = new MessageCustomizableException("Failed to render.", "<translate:errors.failed.render>", e);
+                    var customEx = e as MessageCustomizableException ??
+                        new MessageCustomizableException("Failed to render.", "<translate:errors.failed.render>", e);
                     DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(customEx));
                 }
             });
@@ -851,7 +855,8 @@ namespace OpenUtau.Core {
                     DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(customEx));
                     DocManager.Inst.ExecuteCmd(new ProgressBarNotification(0, $"Failed to export {file}."));
                 } catch (Exception e) {
-                    var customEx = new MessageCustomizableException("Failed to render.", "<translate:errors.failed.render>", e);
+                    var customEx = e as MessageCustomizableException ??
+                        new MessageCustomizableException("Failed to render.", "<translate:errors.failed.render>", e);
                     DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(customEx));
                     DocManager.Inst.ExecuteCmd(new ProgressBarNotification(0, $"Failed to render."));
                 }
@@ -960,6 +965,7 @@ namespace OpenUtau.Core {
                 Vst.VstPluginManager.Inst.UnloadAllTracks();
                 DocManager.Inst.ExecuteCmd(new SetPlayPosTickNotification(0));
             }
+            UpdateInstruments(cmd);
             if (cmd is PreRenderNotification || cmd is LoadProjectNotification) {
                 if (Util.Preferences.Default.PreRender) {
                     SchedulePreRender();
