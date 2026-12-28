@@ -105,13 +105,14 @@ namespace OpenUtau.App {
 
         async void InitializeTheme() {
             Log.Information("Initializing theme.");
+            Task packages;
             try {
                 CustomTheme.ListThemes();
-                await ApplyStartupThemeAsync(OudepLoaderRegistry.LoadAllAsync());
+                packages = OudepLoaderRegistry.LoadAllAsync();
             } catch (Exception e) {
-                Log.Error(e, "Failed to load themes from packages.");
-                if (ReferenceEquals(Current, this)) SetTheme();
+                packages = Task.FromException(e);
             }
+            await ApplyStartupThemeAsync(packages);
             Log.Information("Initialized theme.");
         }
 
@@ -123,10 +124,13 @@ namespace OpenUtau.App {
                 initial = Core.Util.Preferences.Default.ThemeName == "Light" ? "Light" : "Dark";
                 ThemeManager.Apply(initial);
             }
-            await packages;
-            // Reinstalling an unchanged built-in theme invalidates the entire
-            // visual tree and can clobber a theme preview opened during startup.
-            if (ReferenceEquals(Current, this) &&
+            var palette = Theming.ColorPool.Current;
+            try { await packages; }
+            catch (Exception e) { Log.Error(e, "Failed to load themes from packages."); }
+            // A newer preview or theme selection owns its palette. An older
+            // discovery must not replace it, even if the preference changed.
+            // Reinstalling the same built-in theme also invalidates the whole UI.
+            if (ReferenceEquals(Current, this) && ReferenceEquals(palette, Theming.ColorPool.Current) &&
                     (initial == null || initial != Core.Util.Preferences.Default.ThemeName)) {
                 SetTheme();
             }

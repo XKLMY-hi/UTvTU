@@ -99,6 +99,12 @@ namespace OpenUtau.Test.App {
             var preferences = OpenUtau.Core.Util.Preferences.Default;
             var original = preferences.ThemeName;
             try {
+                // A previous discovery can still be pending when another
+                // preference or preview takes ownership of the current palette.
+                preferences.ThemeName = "Dark";
+                var earlierPackages = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                var earlier = app.ApplyStartupThemeAsync(earlierPackages.Task);
+                Assert.True(ColorPool.Current.IsDark);
                 preferences.ThemeName = "Light";
                 var packages = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 var startup = app.ApplyStartupThemeAsync(packages.Task);
@@ -107,6 +113,9 @@ namespace OpenUtau.Test.App {
 
                 ColorPool.Initialize(ColorPool.DefaultSeed, Md3SchemeVariant.TonalSpot, true);
                 var preview = ColorPool.Current;
+                earlierPackages.SetResult();
+                await earlier;
+                Assert.Same(preview, ColorPool.Current);
                 packages.SetResult();
                 await startup;
                 Assert.Same(preview, ColorPool.Current);
