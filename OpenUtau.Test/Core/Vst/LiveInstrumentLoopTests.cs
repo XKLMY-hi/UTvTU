@@ -52,6 +52,26 @@ public sealed class LiveInstrumentLoopTests {
     }
 
     [Fact]
+    public void EditingCoincidentKeysKeepsTheFirstVoiceAndTheOtherChannel() {
+        if (!OperatingSystem.IsWindows()) return;
+        var key = Guid.NewGuid().ToString("N");
+        using var consumer = new InstrumentStream(key, false);
+        using var producer = new InstrumentStream(key, true);
+        var trace = new Trace();
+        InstrumentNote[] score = [new(0, 0, 5000, 54, .4f), new(1, 0, 4800, 54, .8f), new(2, 0, 5000, 54, .6f, 3)];
+        var clock = new InstrumentClock(44100, 0, [new(0, 0, 120, 4, 4)]);
+        var request = new InstrumentStreamRequest(1, 0, 30000, score, clock, Ahead: 512, Interactive: true);
+        using (var writer = new InstrumentStreamWriter(producer, trace, request)) {
+            writer.Start();
+            writer.UpdateScore(1, [score[2], score[0], score[1]]);
+            writer.UpdateScore(1, [score[2], score[0]]);
+            Assert.Equal(512, consumer.Read(1, 0, new float[1024]));
+            Assert.True(SpinWait.SpinUntil(() => consumer.BufferedFrames(1) >= 512, 5000));
+        }
+        Assert.Equal(new[] { (0L, 0, true), (0L, 1, true), (0L, 2, true), (512L, 1, false) }, trace.Edges);
+    }
+
+    [Fact]
     public void LiveKeysReleaseEvenAcrossLoopsShorterThanTheMinimumTapTime() {
         var trace = new Trace();
         var source = new InstrumentPreviewSource(trace) { Streaming = true };

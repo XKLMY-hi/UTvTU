@@ -92,7 +92,24 @@ namespace OpenUtau.Test.Core.Vst {
         }
 
         [Fact]
+        public void InterleavedChordsKeepEventOrderAndDoNotReorderTheSource() {
+            var notes = Enumerable.Range(0, 1500).Select(i =>
+                new InstrumentNote(i, i / 12 * 64, i / 12 * 64 + (i % 3 + 1) * 64, 40 + i % 12, .85f))
+                .Reverse().ToArray();
+            var probe = new Probe();
+            var player = new InstrumentPlayer(probe, notes);
+            Assert.Equal(1499, notes[0].Id);
+            for (int i = 0; i < 8300; i += 137) player.Process(i, 137, default, default);
+            var expected = notes.SelectMany(n => new[] { (Sample: n.Start, n.Id, On: true), (Sample: n.End, n.Id, On: false) })
+                .OrderBy(e => e.Sample).ThenBy(e => e.On).ThenBy(e => e.Id).ToArray();
+            Assert.Equal(expected, probe.Events);
+        }
+
+        [Fact]
         public void InvalidAndDuplicateNotesAreRejectedAtPreparation() {
+            Assert.Throws<ArgumentException>(() => new InstrumentPlayer(new Probe(), new[] {
+                score[0] with { Id = 0 }, score[1] with { Id = 1 }, score[2] with { Id = 0 }
+            }));
             Assert.Throws<ArgumentException>(() => new InstrumentPlayer(new Probe(),new[] { score[0],score[0] }));
             Assert.Throws<ArgumentException>(() => new InstrumentPlayer(new Probe(),new[] { score[0] with { End=0 } }));
             Assert.Throws<ArgumentException>(() => new InstrumentPlayer(new Probe(),new[] { score[0] with { Velocity=float.NaN } }));

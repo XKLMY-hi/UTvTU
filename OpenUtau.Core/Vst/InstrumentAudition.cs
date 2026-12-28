@@ -19,7 +19,7 @@ public sealed class InstrumentAudition : IAsyncDisposable {
         InstrumentOutput Output = InstrumentOutput.Device);
     enum Action { Press, Release, Play, Stop, Editor, Capture, Render, Stream, UpdateScore }
     sealed record Command(Action Operation, int Key = 0, int Velocity = 0, InstrumentNote[]? Score = null, int Frames = 0,
-        InstrumentStreamRequest? Stream = null, int Generation = 0);
+        InstrumentStreamRequest? Stream = null, int Generation = 0, int NoteCount = 0);
     sealed record Reply(bool Success = true, string? State = null, double Duration = 0, long Sequence = 0);
 
     readonly string name = "utvtu-midi-" + Guid.NewGuid().ToString("N");
@@ -182,7 +182,7 @@ public sealed class InstrumentAudition : IAsyncDisposable {
                 if (reuse) packet = command with {
                     Stream = command.Stream! with { Notes = Array.Empty<InstrumentNote>(), ReuseScore = true }
                 };
-                await WritePacket(pipe, packet, deadline.Token).ConfigureAwait(false);
+                await WriteCommand(pipe, packet, deadline.Token).ConfigureAwait(false);
                 reply = await ReadPacket<Reply>(pipe, deadline.Token).ConfigureAwait(false);
                 if (command.Stream is { } sent && !reuse) {
                     ScoreUploads++;
@@ -230,6 +230,30 @@ public sealed class InstrumentAudition : IAsyncDisposable {
     }
 
     const int MaxPacketSize = 64 * 1024 * 1024;
+    static async Task WriteCommand(Stream pipe, Command command, CancellationToken token) {
+        var notes = command.Stream?.Notes ?? command.Score;
+        if (notes is not { Length: > 0 }) {
+            await WritePacket(pipe, command, token).ConfigureAwait(false);
+            return;
+        }
+        if (notes.Length > InstrumentScorePacket.Limit) throw new InvalidDataException("Instrument score is too large.");
+        var header = command with {
+            NoteCount = notes.Length, Score = null,
+            Stream = command.Stream is { } job ? job with { Notes = Array.Empty<InstrumentNote>() } : null
+        };
+        await WritePacket(pipe, header, token).ConfigureAwait(false);
+        await InstrumentScorePacket.WriteAsync(pipe, notes, token).ConfigureAwait(false);
+    }
+
+    static async Task<Command> ReadCommand(Stream pipe) {
+        var command = await ReadPacket<Command>(pipe, default).ConfigureAwait(false);
+        if (command.NoteCount == 0) return command;
+        var notes = await InstrumentScorePacket.ReadAsync(pipe, command.NoteCount, default).ConfigureAwait(false);
+        return command.Stream is { } job
+            ? command with { Stream = job with { Notes = notes } }
+            : command with { Score = notes };
+    }
+
     static async Task WritePacket<T>(Stream pipe, T data, CancellationToken token) {
         var payload = JsonSerializer.SerializeToUtf8Bytes(data);
         if (payload.Length > MaxPacketSize) throw new InvalidDataException("Instrument packet is too large.");
@@ -350,7 +374,7 @@ public sealed class InstrumentAudition : IAsyncDisposable {
                 WritePacket(pipe, new Reply(), default).GetAwaiter().GetResult();
                 while (true) {
                     Command command;
-                    try { command = ReadPacket<Command>(pipe, default).GetAwaiter().GetResult(); }
+                    try { command = ReadCommand(pipe).GetAwaiter().GetResult(); }
                     catch (EndOfStreamException) { return 0; }
                     Reply reply;
                     try { reply = Execute(command); }

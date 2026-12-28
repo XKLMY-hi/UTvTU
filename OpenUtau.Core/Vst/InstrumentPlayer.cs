@@ -1,11 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.InteropServices;
 using OpenUtau.Core.SignalChain;
 
 namespace OpenUtau.Core.Vst {
     // One prepared timeline per instrument instance. IDs identify individual note lifetimes,
     // including overlapping notes on the same bus, channel and key.
+    // The local control pipe transmits this value between two copies of the same
+    // executable. Pack explicitly so no uninitialized padding crosses the pipe.
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
     internal readonly record struct InstrumentNote(int Id, long Start, long End, int Key,
         float Velocity, int Channel = 0, int Bus = 0);
 
@@ -24,14 +28,14 @@ namespace OpenUtau.Core.Vst {
 
     // Prepare off the audio thread. A player belongs to one playback or export session.
     internal sealed class InstrumentPlayer {
-        readonly record struct Edge(long Sample, InstrumentNote Note, bool On);
+        readonly record struct Edge(long Sample, int Index, bool On);
         readonly IVstInstrumentProcessor processor;
         readonly InstrumentNote[] notes;
         readonly Edge[] edges;
         readonly long[] lastEnd;
         readonly InstrumentEvent[] scratch;
         readonly PlaybackLoop? loop;
-        readonly Dictionary<int, InstrumentNote>? index;
+        readonly Dictionary<int, int>? index;
         InstrumentPlayer? previous;
         readonly InstrumentEvent[] wrap;
         readonly int loopCursor;
@@ -42,26 +46,50 @@ namespace OpenUtau.Core.Vst {
                 PlaybackLoop? loop = null, bool editable = false) {
             this.processor = processor;
             this.loop = loop;
-            notes = source.OrderBy(n => n.Start).ThenBy(n => n.Id).ToArray();
-            var ids = new HashSet<int>();
-            var sorted = new List<Edge>(checked(notes.Length * 2));
+            // A captured piano roll is frequently already ordered. For polyphony
+            // sort small references to notes instead of two full copies per note.
+            notes = source.ToArray();
+            static int CompareNotes(InstrumentNote a, InstrumentNote b) =>
+                a.Start != b.Start ? a.Start.CompareTo(b.Start) : a.Id.CompareTo(b.Id);
+            for (int i = 1; i < notes.Length; ++i) {
+                if (CompareNotes(notes[i - 1], notes[i]) <= 0) continue;
+                Array.Sort(notes, CompareNotes);
+                break;
+            }
+            HashSet<int>? ids = null;
+            int CompareEdges(Edge a, Edge b) {
+                if (a.Sample != b.Sample) return a.Sample.CompareTo(b.Sample);
+                // Release before retrigger at the same sample.
+                return a.On != b.On ? a.On.CompareTo(b.On) : notes[a.Index].Id.CompareTo(notes[b.Index].Id);
+            }
+            edges = new Edge[checked(notes.Length * 2)];
+            bool ordered = true;
             lastEnd = new long[notes.Length];
             long longest = long.MinValue;
-            int pos = 0;
-            foreach (var n in notes) {
-                if (n.Id < 0 || !ids.Add(n.Id) || n.Start >= n.End || n.Key is < 0 or > 127 ||
+            for (int i = 0; i < notes.Length; ++i) {
+                var n = notes[i];
+                // Consecutive IDs are unique by construction. As soon as the
+                // order differs, validate against the entire preceding prefix.
+                if (ids == null && n.Id != i) {
+                    ids = new HashSet<int>(notes.Length);
+                    for (int p = 0; p < i; ++p) ids.Add(p);
+                }
+                if (n.Id < 0 || ids?.Add(n.Id) == false || n.Start >= n.End || n.Key is < 0 or > 127 ||
                         n.Channel is < 0 or > 15 || n.Bus < 0 || !float.IsFinite(n.Velocity) ||
                         n.Velocity is <= 0 or > 1)
                     throw new ArgumentException("Invalid instrument note or duplicate note ID.", nameof(source));
-                lastEnd[pos++] = longest = Math.Max(longest, n.End);
-                sorted.Add(new Edge(n.Start,n,true));
-                sorted.Add(new Edge(n.End,n,false));
+                if (n.Start < longest) ordered = false;
+                lastEnd[i] = longest = Math.Max(longest, n.End);
+                edges[i * 2] = new Edge(n.Start, i, true);
+                edges[i * 2 + 1] = new Edge(n.End, i, false);
             }
-            // Release before retrigger at the same sample.
-            edges = sorted.OrderBy(e => e.Sample).ThenBy(e => e.On).ThenBy(e => e.Note.Id).ToArray();
+            if (!ordered) Array.Sort(edges, CompareEdges);
             // The interactive worker can replace the score at the next unrendered
             // block. Allocate its lookup and release capacity on the control thread.
-            if (editable) index = notes.ToDictionary(n => n.Id);
+            if (editable) {
+                index = new Dictionary<int, int>(notes.Length);
+                for (int i = 0; i < notes.Length; ++i) index.Add(notes[i].Id, i);
+            }
             scratch = new InstrumentEvent[edges.Length + (editable ? 4096 : 0)];
             if (loop is { } range) {
                 // The last block excludes End. Release each still-held ID before
@@ -107,23 +135,28 @@ namespace OpenUtau.Core.Vst {
             if (prior.next.HasValue) previous = prior;
         }
 
-        bool Continues(InstrumentNote old, long start) =>
-            index != null && index.TryGetValue(old.Id, out var note) && note.Start == old.Start &&
-            note.End > start && note.Key == old.Key && note.Velocity == old.Velocity &&
-            note.Channel == old.Channel && note.Bus == old.Bus;
+        bool Continues(InstrumentNote old, long start) {
+            if (index == null || !index.TryGetValue(old.Id, out int i)) return false;
+            ref readonly var note = ref notes[i];
+            return note.Start == old.Start && note.End > start && note.Key == old.Key &&
+                note.Velocity == old.Velocity && note.Channel == old.Channel && note.Bus == old.Bus;
+        }
 
         int Transition(InstrumentPlayer prior, long start) {
             long oldEnd = prior.next!.Value;
             int count = 0;
-            foreach (var note in prior.notes) {
+            for (int i = prior.FirstPossibleHeldNote(oldEnd - 1); i < prior.notes.Length; ++i) {
+                var note = prior.notes[i];
                 if (note.Start >= oldEnd) break;
                 if (note.End >= oldEnd && !(oldEnd == start && Continues(note, start)))
                     scratch[count++] = Event(note, 0, false);
             }
-            foreach (var note in notes) {
+            for (int i = FirstPossibleHeldNote(start); i < notes.Length; ++i) {
+                var note = notes[i];
                 if (note.Start >= start) break;
                 if (note.End > start && !(oldEnd == start && prior.index != null &&
-                        prior.index.TryGetValue(note.Id, out var old) && old.End >= start && Continues(old, start)))
+                        prior.index.TryGetValue(note.Id, out int old) && prior.notes[old].End >= start &&
+                        Continues(prior.notes[old], start)))
                     scratch[count++] = Event(note, 0, true);
             }
             cursor = FindEdge(start);
@@ -159,7 +192,7 @@ namespace OpenUtau.Core.Vst {
             }
             while (cursor < edges.Length && edges[cursor].Sample < end) {
                 var edge = edges[cursor++];
-                scratch[count++] = Event(edge.Note,(int)(edge.Sample-start),edge.On);
+                scratch[count++] = Event(notes[edge.Index],(int)(edge.Sample-start),edge.On);
             }
             // Empty blocks still advance envelopes and release tails.
             processor.Process(start,frames,scratch.AsSpan(0,count),inputs,outputs);

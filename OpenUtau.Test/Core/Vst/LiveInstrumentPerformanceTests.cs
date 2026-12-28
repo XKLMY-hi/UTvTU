@@ -66,6 +66,58 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
     }
 
     [Fact]
+    public void RebuildingDenseArrangementChecksEveryNoteAndFollowsTempoChanges() {
+        var project = OpenUtau.Core.Format.Ustx.Create();
+        var parts = new[] { LocalSynth.Clip(project), LocalSynth.Clip(project, 12000 * 24) };
+        foreach (var part in parts) {
+            part.instrument!.Notes = Enumerable.Range(0, 12000)
+                .Select(i => new UInstrumentNote { Tick = i * 24, Length = 12, Key = 60 + i % 12 }).ToList();
+            part.Load(project);
+            project.parts.Add(part);
+        }
+        LiveInstrumentPlan ProjectScore() => LiveInstrumentPlan.Capture(project, parts)[0];
+        var original = ProjectScore();
+        Assert.Equal(24000, original.Notes.Length);
+        var projected = original;
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        long started = Stopwatch.GetTimestamp();
+        for (int i = 0; i < 16; ++i) projected = ProjectScore();
+        var elapsed = Stopwatch.GetElapsedTime(started);
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        log.WriteLine($"Live perf score projection notes=24000 passes=16 elapsed={elapsed.TotalMilliseconds:F2}ms allocated={bytes / 1024}KiB");
+        Assert.Equal(original.Notes[^1], projected.Notes[^1]);
+        var last = parts[1].instrument!.Notes[^1];
+        last.Velocity = 110;
+        var edited = ProjectScore();
+        Assert.Equal(110 / 127f, edited.Notes[^1].Velocity);
+        Assert.Equal(100 / 127f, original.Notes[^1].Velocity);
+        last.Tick--;
+        last.Key = 83;
+        last.Length = 30;
+        last.Channel = 12;
+        var displaced = ProjectScore();
+        Assert.Equal(11, displaced.Notes[^1].Channel);
+        Assert.Equal(83, displaced.Notes[^1].Key);
+        Assert.True(edited.Notes[^1].Start > displaced.Notes[^1].Start);
+        Assert.True(edited.Notes[^1].End < displaced.Notes[^1].End);
+        project.tempos[0].bpm = 60;
+        project.ValidateFull();
+        var slow = ProjectScore();
+        Assert.True(slow.Notes[^1].Start > displaced.Notes[^1].Start);
+        parts[1].position += 960;
+        var shifted = ProjectScore();
+        Assert.Equal(slow.Notes[^1].Start + 88200, shifted.Notes[^1].Start);
+        parts[1].skip += 240;
+        // The cropped clip now needs its own envelope and leaves the shared voice.
+        var layers = LiveInstrumentPlan.Capture(project, parts);
+        Assert.Equal(2, layers.Length);
+        var cropped = layers.Single(p => p.Sound.Layer == parts[1].instrument!.InstanceId);
+        Assert.Equal(shifted.Notes[^1].Start - 22050, cropped.Notes[^1].Start);
+        parts[1].skip = 0;
+        Assert.Equal(12000, LiveInstrumentPlan.Capture(project, [parts[0]])[0].Notes.Length);
+    }
+
+    [Fact]
     public async Task RepeatedLargeScoreSeeksHonorEditsInTheSameInstrumentProcess() {
         using var synth = new LocalSynth();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
@@ -103,7 +155,10 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
         log.WriteLine($"Live perf score={notes.Length} initial={init:F1}ms seekMedian={costs[3]:F1}ms seekMax={costs[^1]:F1}ms hostAllocated={bytes / 1024}KiB");
         Assert.Equal(1, session.ScoreUploads);
         copy[^1] = copy[^1] with { Start = first, End = first + 1200 };
+        before = GC.GetTotalAllocatedBytes(false);
+        timer.Restart();
         await session.StartStreamAsync(job with { Generation = 10, Notes = copy }, token);
+        log.WriteLine($"Live perf score update={timer.Elapsed.TotalMilliseconds:F1}ms hostAllocated={(GC.GetTotalAllocatedBytes(false) - before) / 1024}KiB");
         Assert.Equal(2, session.ScoreUploads);
         Assert.Equal(512, ring.Read(10, first, samples));
         Assert.True(samples.Any(x => Math.Abs(x) > .00001f));

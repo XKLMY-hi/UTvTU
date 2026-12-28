@@ -24,6 +24,9 @@ internal sealed class InstrumentStreamWriter : IDisposable {
     InstrumentPlayer player;
     InstrumentPlayer? pending;
     InstrumentNote[] currentNotes;
+    // Used only by the serialized control thread, never by the audio producer.
+    readonly Dictionary<(long, int, int, int), int> heads = new();
+    int[] next = Array.Empty<int>();
     int nextNoteId;
     readonly int latency;
     readonly float[] stereo = new float[Block * 2];
@@ -62,22 +65,30 @@ internal sealed class InstrumentStreamWriter : IDisposable {
         // Deleting one event renumbers the editor's array. Retain IDs for
         // unchanged voices even after reordering, including overlapping keys.
         static (long, int, int, int) Identity(InstrumentNote n) => (n.Start, n.Key, n.Channel, n.Bus);
-        var existing = new Dictionary<(long, int, int, int), Queue<int>>();
-        foreach (var note in currentNotes) {
-            var key = Identity(note);
-            if (!existing.TryGetValue(key, out var ids)) existing[key] = ids = new();
-            ids.Enqueue(note.Id);
+        // Build chains backwards to preserve FIFO pairing for coincident notes
+        // without allocating one queue (and backing array) for every onset.
+        heads.Clear();
+        heads.EnsureCapacity(currentNotes.Length);
+        if (next.Length < currentNotes.Length) next = new int[currentNotes.Length];
+        for (int i = currentNotes.Length - 1; i >= 0; --i) {
+            var key = Identity(currentNotes[i]);
+            next[i] = heads.GetValueOrDefault(key, -1);
+            heads[key] = i;
         }
         var score = new InstrumentNote[notes.Length];
         for (int i = 0; i < notes.Length; i++) {
             var note = notes[i];
-            int id = existing.TryGetValue(Identity(note), out var ids) && ids.TryDequeue(out var oldId)
-                ? oldId : checked(nextNoteId++);
+            var key = Identity(note);
+            int id;
+            if (heads.TryGetValue(key, out int old) && old >= 0) {
+                id = currentNotes[old].Id;
+                heads[key] = next[old];
+            } else id = checked(nextNoteId++);
             score[i] = note with { Id = id };
         }
-        var next = new InstrumentPlayer(processor, score, request.Loop, editable: true);
+        var replacement = new InstrumentPlayer(processor, score, request.Loop, editable: true);
         currentNotes = score;
-        Interlocked.Exchange(ref pending, next);
+        Interlocked.Exchange(ref pending, replacement);
     }
 
     internal void Start() {
