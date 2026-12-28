@@ -5,6 +5,7 @@ namespace OpenUtau.Core.SignalChain {
     public class MasterAdapter : ISampleProvider {
         private readonly WaveFormat waveFormat;
         private readonly ISignalSource source;
+        private readonly SpectrumBus spectrum = SpectrumBus.Inst;
         private int position;
         internal PlaybackLoop? Loop => (source as LoopingSource)?.Loop;
         internal int Position => position;
@@ -27,7 +28,7 @@ namespace OpenUtau.Core.SignalChain {
                 Waited += count;
                 IsWaiting = true;
                 // 频谱 tap：buffer 已在函数开头清零 → 频谱自然衰减归零
-                SpectrumBus.Inst.AddSamples(buffer, offset, count, waveFormat.Channels);
+                spectrum.AddSamples(buffer, offset, count, waveFormat.Channels);
                 return count;
             } else {
                 int pos = source.Mix(position, buffer, offset, count);
@@ -40,14 +41,10 @@ namespace OpenUtau.Core.SignalChain {
                     }
                 }
                 // 峰值统计（Scale 之后 = 实际可听输出）
-                float max = 0;
-                for (int i = offset; i < offset + count; ++i) {
-                    float v = Math.Abs(buffer[i]);
-                    if (v > max) max = v;
-                }
+                float max = MixBuffer.Peak(buffer, offset, count);
                 if (max > peak) peak = max;
                 // 频谱 tap：Scale 之后 = 最终可听混音（含效果器链）；用 n（实际有数据的长度）
-                SpectrumBus.Inst.AddSamples(buffer, offset, n, waveFormat.Channels);
+                spectrum.AddSamples(buffer, offset, n, waveFormat.Channels);
                 return n;
             }
         }

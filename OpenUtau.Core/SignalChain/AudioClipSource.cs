@@ -1,5 +1,5 @@
 using System;
-using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace OpenUtau.Core.SignalChain;
 
@@ -27,6 +27,7 @@ internal sealed class AudioClipSource : ISignalSource {
 
     public bool IsReady(int position, int count) => true;
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public int Mix(int position, float[] buffer, int index, int count) {
         int first = Math.Max(position, offset);
         int last = Math.Min(position + count, end);
@@ -36,7 +37,7 @@ internal sealed class AudioClipSource : ISignalSource {
         int length = last - first;
         if (start / 2 >= fadeIn && (end - last) / 2 >= fadeOut) {
             if (copies == 1) {
-                Sum(samples, skip + start, buffer, dest, length);
+                MixBuffer.Sum(samples, skip + start, buffer, dest, length);
             } else {
                 for (int i = 0; i < length; i++) buffer[dest + i] += samples[skip + (start + i) / 2];
             }
@@ -51,16 +52,5 @@ internal sealed class AudioClipSource : ISignalSource {
             buffer[dest + i] += sample;
         }
         return last;
-    }
-
-    internal static void Sum(float[] input, int start, float[] buffer, int dest, int count) {
-        int i = 0;
-        if (Vector.IsHardwareAccelerated) {
-            for (; i <= count - Vector<float>.Count; i += Vector<float>.Count) {
-                var sum = new Vector<float>(input, start + i) + new Vector<float>(buffer, dest + i);
-                sum.CopyTo(buffer, dest + i);
-            }
-        }
-        for (; i < count; i++) buffer[dest + i] += input[start + i];
     }
 }

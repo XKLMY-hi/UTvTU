@@ -127,7 +127,7 @@ namespace OpenUtau.Audio {
             PlaybackState = PlaybackState.Stopped;
         }
 
-        float[] temp = new float[0];
+        float[] temp = new float[Core.SignalChain.MixBuffer.Capacity];
         private unsafe void DataCallback(float* buffer, uint channels, uint frame_count) {
             int samples = (int)(channels * frame_count);
             if (temp.Length < samples) {

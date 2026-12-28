@@ -39,10 +39,6 @@ namespace OpenUtau.Core.SignalChain {
     public partial class MixFxSource : ISignalSource {
         /// <summary>交叉淡化时长（毫秒）。帧数按实际采样率换算（44.1k → 661 帧）。</summary>
         private const double FadeMs = 15.0;
-        /// <summary>scratch 预分配下限（帧）。</summary>
-        private const int MinScratchFrames = 4096;
-        /// <summary>预分配覆盖的后端缓冲时长（1/10 秒 = WASAPI shared 100ms / CreateWaveFile16 块）。</summary>
-        private const int ScratchSecondsDivisor = 10;
 
         private readonly ISignalSource source;
         private readonly Func<UMixFx?> getFx;
@@ -84,8 +80,7 @@ namespace OpenUtau.Core.SignalChain {
             eq = new BiquadEQ(SampleRate, Channels);
             comp = new SimpleCompressor(SampleRate, Channels);
             reverb = new Freeverb(SampleRate, Channels);
-            int capacity = Math.Max(MinScratchFrames,
-                Math.Max(AudioSettings.BlockSize, SampleRate / ScratchSecondsDivisor)) * Channels;
+            int capacity = MixBuffer.Capacity;
             scratch = new float[capacity];
             masterDry = new float[capacity];
             stageDry = new float[capacity];
@@ -157,9 +152,7 @@ namespace OpenUtau.Core.SignalChain {
             }
 
             // 加法混音写回输出（与 Fader / WaveMix 约定一致）。
-            for (int i = 0; i < count; i++) {
-                buffer[index + i] += scratch[i];
-            }
+            MixBuffer.Sum(scratch, 0, buffer, index, count);
             return ret;
         }
 

@@ -1,5 +1,6 @@
 using System;
 using System.Threading;
+using System.Runtime.CompilerServices;
 using OpenUtau.Core.SignalChain;
 
 namespace OpenUtau.Core.Vst;
@@ -39,6 +40,7 @@ internal sealed class LiveInstrumentSource : ISignalSource {
     internal void Retire() => ring?.Retire(generation);
     public bool IsReady(int position, int count) => true;
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public int Mix(int position, float[] buffer, int index, int count) {
         bool looping = plan.Loop.HasValue;
         int first = looping ? position : Math.Max(position, plan.First * 2);
@@ -70,7 +72,7 @@ internal sealed class LiveInstrumentSource : ISignalSource {
                     2 * frame >= first && 2 * stop <= end &&
                     frame - plan.First >= plan.FadeIn && plan.End - stop >= plan.FadeOut) {
                 int n = 2 * length;
-                AudioClipSource.Sum(data, offset, buffer, dest, n);
+                MixBuffer.Sum(data, offset, buffer, dest, n);
                 left = data[offset + n - 2];
                 right = data[offset + n - 1];
                 frame = stop;

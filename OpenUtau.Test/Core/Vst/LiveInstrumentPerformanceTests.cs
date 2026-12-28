@@ -22,7 +22,7 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
         readonly float[] samples = new float[frames * 2];
         internal readonly double[] Microseconds = new double[count];
         internal long Allocated;
-        internal int Resyncs, Short, Late;
+        internal int Resyncs, Short, Late, SlowestIndex, Collections;
         internal double SkewMs;
         internal float Peak;
         Exception? failure;
@@ -38,6 +38,7 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
         void Read() {
             try {
                 var elapsed = Stopwatch.StartNew();
+                int initial = GC.CollectionCount(0);
                 double period = frames * 1000d / 44100;
                 double adjust = 0;
                 for (int i = 0; i < count; ++i) {
@@ -58,9 +59,11 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
                     if (i >= 4) Allocated += GC.GetAllocatedBytesForCurrentThread() - bytes;
                     if (read != samples.Length || mix.IsWaiting) Short++;
                     Microseconds[i] = us;
+                    if (us > Microseconds[SlowestIndex]) SlowestIndex = i;
                     if (us > period * 1000) Late++;
                     foreach (float value in samples) Peak = Math.Max(Peak, Math.Abs(value));
                 }
+                Collections = GC.CollectionCount(0) - initial;
             } catch (Exception ex) { failure = ex; }
         }
     }
@@ -225,7 +228,8 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
                 log.WriteLine($"Live perf tracks={voices} frames={frames} blocks={blocks} cold={cold.Ms:F1}ms warm={warm.Ms:F1}ms " +
                     $"p50={costs[blocks / 2]:F1}us p95={costs[(int)Math.Ceiling(blocks * .95) - 1]:F1}us max={costs[^1]:F1}us " +
                     $"alloc={device.Allocated}B late={device.Late} drops={drops} short={device.Short} peak={device.Peak:F5} " +
-                    $"skew={device.SkewMs:F1}ms resyncs={device.Resyncs} pluginCores={cores:F2} private={memory / 1048576}MiB");
+                    $"skew={device.SkewMs:F1}ms resyncs={device.Resyncs} pluginCores={cores:F2} private={memory / 1048576}MiB " +
+                    $"slowestIndex={device.SlowestIndex} gen0={device.Collections}");
                 Assert.Equal(0, device.Short);
                 Assert.True(device.Peak > .0001f && float.IsFinite(device.Peak));
                 Assert.Equal(workers.Select(p => p.Id), status.Select(s => s.Pid));
