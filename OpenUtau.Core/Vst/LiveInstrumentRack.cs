@@ -51,6 +51,7 @@ internal sealed class LiveInstrumentRack {
     static readonly SemaphoreSlim startup = new(2);
     readonly object gate = new();
     readonly Dictionary<LiveSound, Slot> slots = new();
+    internal InstrumentScoreCache Scores { get; } = new();
 
     internal int Count { get { lock (gate) return slots.Count; } }
 
@@ -130,6 +131,7 @@ internal sealed class LiveInstrumentRack {
     }
 
     internal Task Reconcile(UProject project) {
+        Scores.Clear();
         if (Count == 0) return Task.CompletedTask;
         HashSet<LiveSound> keep;
         lock (project) {
@@ -140,7 +142,10 @@ internal sealed class LiveInstrumentRack {
         return ReleaseExcept(keep);
     }
 
-    internal Task ClearAsync() => ReleaseExcept(null);
+    internal Task ClearAsync() {
+        Scores.Clear();
+        return ReleaseExcept(null);
+    }
 
     Task ReleaseExcept(HashSet<LiveSound>? keep) {
         List<Slot>? removed = null;

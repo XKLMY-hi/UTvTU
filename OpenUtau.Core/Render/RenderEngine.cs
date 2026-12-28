@@ -256,7 +256,7 @@ namespace OpenUtau.Core.Render {
                         (selected == null || selected.Contains(p.trackNo)) &&
                         (endTick == -1 || p.position < endTick) && (p.Duration <= 0 || p.End > startTick))
                     .ToArray();
-                plans = LiveInstrumentPlan.Capture(project, parts, draft?.Audio);
+                plans = LiveInstrumentPlan.Capture(project, parts, draft?.Audio, rack?.Scores);
                 start = firstFrame ?? LiveInstrumentPlan.Frame(project.timeAxis, startTick);
                 if (loop.HasValue) {
                     for (int i = 0; i < plans.Length; i++) plans[i] = plans[i] with { Loop = loop };

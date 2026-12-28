@@ -75,7 +75,8 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
             part.Load(project);
             project.parts.Add(part);
         }
-        LiveInstrumentPlan ProjectScore() => LiveInstrumentPlan.Capture(project, parts)[0];
+        var cache = new InstrumentScoreCache();
+        LiveInstrumentPlan ProjectScore() => LiveInstrumentPlan.Capture(project, parts, cache: cache)[0];
         var original = ProjectScore();
         Assert.Equal(24000, original.Notes.Length);
         var projected = original;
@@ -85,7 +86,8 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
         var elapsed = Stopwatch.GetElapsedTime(started);
         long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
         log.WriteLine($"Live perf score projection notes=24000 passes=16 elapsed={elapsed.TotalMilliseconds:F2}ms allocated={bytes / 1024}KiB");
-        Assert.Equal(original.Notes[^1], projected.Notes[^1]);
+        Assert.Same(original.Notes, projected.Notes);
+        Assert.True(bytes < 256 * 1024);
         var last = parts[1].instrument!.Notes[^1];
         last.Velocity = 110;
         var edited = ProjectScore();
@@ -109,12 +111,17 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
         Assert.Equal(slow.Notes[^1].Start + 88200, shifted.Notes[^1].Start);
         parts[1].skip += 240;
         // The cropped clip now needs its own envelope and leaves the shared voice.
-        var layers = LiveInstrumentPlan.Capture(project, parts);
+        var layers = LiveInstrumentPlan.Capture(project, parts, cache: cache);
         Assert.Equal(2, layers.Length);
         var cropped = layers.Single(p => p.Sound.Layer == parts[1].instrument!.InstanceId);
         Assert.Equal(shifted.Notes[^1].Start - 22050, cropped.Notes[^1].Start);
         parts[1].skip = 0;
-        Assert.Equal(12000, LiveInstrumentPlan.Capture(project, [parts[0]])[0].Notes.Length);
+        var subset = LiveInstrumentPlan.Capture(project, [parts[0]], cache: cache)[0];
+        Assert.Equal(12000, subset.Notes.Length);
+        Assert.Equal(24000, ProjectScore().Notes.Length);
+        var prior = ProjectScore().Notes;
+        cache.Clear();
+        Assert.NotSame(prior, ProjectScore().Notes);
     }
 
     [Fact]

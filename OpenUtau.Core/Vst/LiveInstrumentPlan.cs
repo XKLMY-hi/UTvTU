@@ -57,30 +57,38 @@ internal sealed record LiveInstrumentPlan(LiveSound Sound, int TrackNo, string N
         }
     }
 
-    internal static LiveInstrumentPlan[] Capture(UProject project, UWavePart[] parts, UWavePart? draft = null) {
+    internal static LiveInstrumentPlan[] Capture(UProject project, UWavePart[] parts, UWavePart? draft = null,
+            InstrumentScoreCache? cache = null) {
         if (!parts.Any(p => p.IsLiveInstrument)) return Array.Empty<LiveInstrumentPlan>();
         var axis = project.timeAxis;
         var clock = InstrumentClock.Capture(axis, 0, Rate, project.resolution);
         var plans = new List<LiveInstrumentPlan>();
         foreach (var group in parts.Where(p => p.IsLiveInstrument).GroupBy(p =>
                 (Sound: LiveSound.For(project, p, p == draft), Draft: p == draft))) {
-            var part = group.First();
+            var clips = group.ToArray();
+            var part = clips[0];
             int first = int.MaxValue, end = 0;
-            var notes = new List<InstrumentNote>();
-            foreach (var clip in group) {
+            var scores = group.Key.Draft ? null : cache;
+            var score = scores?.Find(clips, clock, project.resolution);
+            var notes = score == null ? new List<InstrumentNote>(clips.Sum(c => c.instrument!.Notes.Count)) : null;
+            foreach (var clip in clips) {
                 int left = Math.Max(0, Frame(axis, clip.position));
                 int right = Frame(axis, clip.End);
                 if (right <= left) continue;
                 if (right > int.MaxValue / 2) throw new InvalidDataException("Instrument timeline is too long.");
                 first = Math.Min(first, left);
                 end = Math.Max(end, right);
-                AppendNotes(axis, clip, clip.instrument!.Notes, left, right, notes);
+                if (notes != null) AppendNotes(axis, clip, clip.instrument!.Notes, left, right, notes);
             }
             if (end <= first) continue;
+            if (score == null) {
+                score = notes!.ToArray();
+                scores?.Store(clips, clock, project.resolution, score);
+            }
             int fadeIn = Math.Max(0, Frame(axis, checked(part.position + part.fadein)) - Frame(axis, part.position));
             int fadeOut = Math.Max(0, Frame(axis, part.End) - Frame(axis, checked(part.End - part.fadeout)));
             plans.Add(new(group.Key.Sound, part.trackNo, part.instrument!.PluginName, first, end, fadeIn, fadeOut,
-                notes.ToArray(), clock, group.Key.Draft));
+                score, clock, group.Key.Draft));
         }
         return plans.ToArray();
     }
