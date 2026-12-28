@@ -8,6 +8,8 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using OpenUtau.App.Controls;
 using OpenUtau.App.Views;
+using OpenUtau.Core;
+using OpenUtau.Test.TestSupport;
 using OpenUtau.Core.Ustx;
 using OpenUtau.Core.Vst;
 using Xunit;
@@ -84,16 +86,18 @@ public class InstrumentPanelTests {
             Assert.Same(synth, editor.FindControl<ComboBox>("Plugins")!.SelectedItem);
             var piano = editor.FindControl<InstrumentPianoRoll>("Piano")!;
             Assert.True(piano.Bounds.Width > 500 && piano.Bounds.Height > 120, piano.Bounds.ToString());
-            foreach (string name in new[] { "EditPlugin", "PreviewStop", "MixPreview", "Freeze", "ListView", "Import" }) {
+            foreach (string name in new[] { "EditPlugin", "PreviewStop", "MixPreview", "ApplyLive", "Freeze", "ListView", "Import" }) {
                 var button = editor.FindControl<Button>(name)!;
                 var pos = button.TranslatePoint(default, shell)!.Value;
                 Assert.InRange(pos.X, 0, width - button.Bounds.Width);
                 Assert.InRange(pos.Y, 0, height - button.Bounds.Height);
             }
+            Assert.False(editor.FindControl<Button>("ApplyLive")!.IsEnabled);
             Assert.False(editor.FindControl<Button>("Freeze")!.IsEnabled);
             Assert.False(editor.FindControl<Button>("MixPreview")!.IsEnabled);
             Click(editor, "ListView");
             Click(editor, "Add");
+            Assert.True(editor.FindControl<Button>("ApplyLive")!.IsEnabled);
             Assert.True(editor.FindControl<Button>("Freeze")!.IsEnabled);
             Assert.True(editor.FindControl<Button>("MixPreview")!.IsEnabled);
             var table = editor.FindControl<DataGrid>("Notes")!;
@@ -109,6 +113,65 @@ public class InstrumentPanelTests {
             Assert.True(session.IsCompleted);
             Assert.Empty(project.parts);
         } finally { shell.Host.Shutdown(); shell.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task RealDraftPlaysThroughTheMasterAndCanApplyWithoutRenderingAFile() {
+        using var synth = new LocalSynth();
+        using var ui = DocManagerTestSetup.EnterScopedDispatcher(nullChannel: true, installScheduler: false);
+        var shell = new Shell { Width = 960, Height = 610 };
+        shell.Content = shell.Host;
+        shell.Show();
+        var doc = DocManager.Inst;
+        var player = PlaybackManager.Inst;
+        var before = (doc.Project, doc.Recovered, doc.EnableUtvRecovery, doc.playPosTick, player.AudioOutput);
+        var device = new LiveInstrumentPlaybackTests.Device();
+        var project = OpenUtau.Core.Format.Ustx.Create();
+        try {
+            doc.EnableUtvRecovery = false;
+            player.AudioOutput = device;
+            doc.ExecuteCmd(new LoadProjectNotification(project));
+            var editor = new InstrumentDialog(project, null, synth.Entry.Uid, 0, [synth.Entry],
+                destinationTrack: project.tracks[0], initialNotes: [new UInstrumentNote { Length = 1920 }]);
+            var dialog = editor.ShowDialog(shell);
+            Dispatcher.UIThread.RunJobs();
+            Click(editor, "MixPreview");
+            Assert.True(await device.Started.WaitAsync(TimeSpan.FromSeconds(45)));
+            var samples = new float[1024];
+            Assert.Equal(1024, device.Output.Read(samples, 0, samples.Length));
+            Assert.True(samples.Any(x => Math.Abs(x) > .00001f));
+            Assert.Empty(project.parts);
+            Assert.True(editor.FindControl<Button>("EditPlugin")!.IsEffectivelyEnabled);
+            Click(editor, "ApplyLive");
+            await dialog.WaitAsync(TimeSpan.FromSeconds(20));
+            var part = Assert.IsType<UWavePart>(Assert.Single(project.parts));
+            Assert.Same(editor.CommittedPart, part);
+            Assert.True(part.IsLiveInstrument);
+            Assert.Empty(part.FilePath);
+            Assert.Null(part.Samples);
+            Assert.NotEmpty(part.instrument.StateBase64);
+            int pid = player.LiveInstruments.Status(LiveSound.For(project, part)).Pid;
+            Assert.True(pid > 0);
+            player.Play(project, 0);
+            Assert.True(await device.Started.WaitAsync(TimeSpan.FromSeconds(15)));
+            Assert.Equal(pid, player.LiveInstruments.Status(LiveSound.For(project, part)).Pid);
+            player.StopPlayback();
+            doc.Undo();
+            Assert.Empty(project.parts);
+            Assert.Equal(0, player.LiveInstruments.Count);
+            doc.Redo();
+            Assert.True(Assert.IsType<UWavePart>(Assert.Single(project.parts)).IsLiveInstrument);
+        } finally {
+            shell.Host.Shutdown();
+            shell.Close();
+            player.StopPlayback();
+            await player.ReleaseInstrumentsAsync();
+            player.AudioOutput = before.AudioOutput;
+            doc.ExecuteCmd(new LoadProjectNotification(before.Project));
+            doc.ExecuteCmd(new SetPlayPosTickNotification(before.playPosTick));
+            doc.Recovered = before.Recovered;
+            doc.EnableUtvRecovery = before.EnableUtvRecovery;
+        }
     }
 
     [AvaloniaFact]
@@ -190,11 +253,13 @@ public class InstrumentPanelTests {
             var other = Synth("Other");
             editor.RefreshMissingSound([other]);
             Assert.Null(editor.FindControl<ComboBox>("Plugins")!.SelectedItem);
+            Assert.False(editor.FindControl<Button>("ApplyLive")!.IsEnabled);
             Assert.False(editor.FindControl<Button>("Freeze")!.IsEnabled);
             Assert.False(editor.FindControl<Button>("MixPreview")!.IsEnabled);
             editor.RefreshMissingSound([other, target]);
             Assert.Same(target, editor.FindControl<ComboBox>("Plugins")!.SelectedItem);
             Assert.False(editor.FindControl<Button>("ScanInstruments")!.IsVisible);
+            Assert.True(editor.FindControl<Button>("ApplyLive")!.IsEnabled);
             Assert.True(editor.FindControl<Button>("Freeze")!.IsEnabled);
             Assert.True(editor.FindControl<Button>("MixPreview")!.IsEnabled);
             Assert.Equal("AQID", editor.NewClip().StateBase64);
@@ -219,10 +284,12 @@ public class InstrumentPanelTests {
             Assert.Null(editor.FindControl<ComboBox>("Plugins")!.SelectedItem);
             Assert.True(editor.FindControl<Button>("Export")!.IsEnabled);
             Assert.False(editor.FindControl<Button>("EditPlugin")!.IsEnabled);
+            Assert.False(editor.FindControl<Button>("ApplyLive")!.IsEnabled);
             Assert.False(editor.FindControl<Button>("Freeze")!.IsEnabled);
             Assert.False(editor.FindControl<Button>("MixPreview")!.IsEnabled);
             editor.FindControl<ComboBox>("Plugins")!.SelectedItem = other;
             Dispatcher.UIThread.RunJobs();
+            Assert.True(editor.FindControl<Button>("ApplyLive")!.IsEnabled);
             Assert.True(editor.FindControl<Button>("Freeze")!.IsEnabled);
             Assert.True(editor.FindControl<Button>("MixPreview")!.IsEnabled);
             editor.RequestClose();

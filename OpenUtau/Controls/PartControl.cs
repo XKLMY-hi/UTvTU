@@ -167,7 +167,9 @@ namespace OpenUtau.App.Controls {
             SetPosition();
             Refersh();
 
-            if (part is UWavePart wavePart) {
+            if (part is UWavePart { IsLiveInstrument: true }) {
+                ToolTip.SetTip(this, ThemeManager.GetString("instrument.live.hint"));
+            } else if (part is UWavePart { Peaks: not null } wavePart) {
                 var scheduler = TaskScheduler.FromCurrentSynchronizationContext();
                 wavePart.Peaks.ContinueWith((task) => {
                     if (task.IsFaulted) {
@@ -219,7 +221,9 @@ namespace OpenUtau.App.Controls {
         }
 
         public void Refersh() {
-            Text = needsFreeze ? ThemeManager.GetString("instrument.timing.short") + " · " + part.DisplayName : part.DisplayName;
+            Text = part is UWavePart { IsLiveInstrument: true }
+                ? ThemeManager.GetString("instrument.live.short") + " · " + part.DisplayName
+                : needsFreeze ? ThemeManager.GetString("instrument.timing.short") + " · " + part.DisplayName : part.DisplayName;
             if (part is UWavePart wavePart) {
                 FadeIn = wavePart.fadein;
                 FadeOut = wavePart.fadeout;
@@ -308,24 +312,28 @@ namespace OpenUtau.App.Controls {
                     }
                 }
             } else if (part is UWavePart wavePart) {
-                // A quiet zero line keeps silent sections legible without changing the waveform samples.
-                using (context.PushOpacity(.18)) {
-                    context.DrawLine(new Pen(colors.Detail, 1), new Point(clip.Left, contentTop + contentHeight / 2),
-                        new Point(clip.Right, contentTop + contentHeight / 2));
-                }
-                // Waveform
-                try {
-                    DrawWaveform(wavePart, GetBitmap(ViewWidth), colors.Detail.Color);
-                    if (bitmap != null) {
-                        // Peaks are rasterized in viewport coordinates; translate only the image.
-                        var srcRect = new Rect(0, 0, bitmap.PixelSize.Width, TrackHeight);
-                        var dstRect = new Rect(-Canvas.GetLeft(this), contentTop, bitmap.PixelSize.Width, contentHeight);
-                        using (context.PushClip(new Rect(clip.X, contentTop, clip.Width, contentHeight))) {
-                            context.DrawImage(bitmap, srcRect, dstRect);
-                        }
+                if (wavePart.IsLiveInstrument) {
+                    DrawLiveNotes(context, wavePart, clip, contentTop, contentHeight, colors.Detail);
+                } else {
+                    // A quiet zero line keeps silent sections legible without changing the waveform samples.
+                    using (context.PushOpacity(.18)) {
+                        context.DrawLine(new Pen(colors.Detail, 1), new Point(clip.Left, contentTop + contentHeight / 2),
+                            new Point(clip.Right, contentTop + contentHeight / 2));
                     }
-                } catch (Exception e) {
-                    Log.Error(e, "failed to draw bitmap");
+                    // Waveform
+                    try {
+                        DrawWaveform(wavePart, GetBitmap(ViewWidth), colors.Detail.Color);
+                        if (bitmap != null) {
+                            // Peaks are rasterized in viewport coordinates; translate only the image.
+                            var srcRect = new Rect(0, 0, bitmap.PixelSize.Width, TrackHeight);
+                            var dstRect = new Rect(-Canvas.GetLeft(this), contentTop, bitmap.PixelSize.Width, contentHeight);
+                            using (context.PushClip(new Rect(clip.X, contentTop, clip.Width, contentHeight))) {
+                                context.DrawImage(bitmap, srcRect, dstRect);
+                            }
+                        }
+                    } catch (Exception e) {
+                        Log.Error(e, "failed to draw bitmap");
+                    }
                 }
                 // Fade
                 var brush = colors.Ink;
@@ -344,6 +352,29 @@ namespace OpenUtau.App.Controls {
                 }
             }
             if (Selected && clip.Width > 2 && clip.Height > 2) context.DrawRectangle(null, outline, clip.Deflate(1), Math.Max(0, radius - 1), Math.Max(0, radius - 1));
+        }
+
+        void DrawLiveNotes(DrawingContext context, UWavePart wave, Rect clip, double top, double height, IBrush brush) {
+            if (height < 2 || wave.instrument?.Notes is not { Count: > 0 } notes) return;
+            int low = 127, high = 0;
+            foreach (var note in notes) {
+                low = Math.Min(low, note.Key);
+                high = Math.Max(high, note.Key);
+            }
+            double step = Math.Min(4, (height - 2) / Math.Max(6, high - low + 1));
+            double baseline = top + height / 2 + (high + low) * .5 * step;
+            double left = Math.Max(clip.Left, -Canvas.GetLeft(this));
+            double right = Math.Min(clip.Right, ViewWidth - Canvas.GetLeft(this));
+            if (right <= left) return;
+            using (context.PushClip(new Rect(left, top, right - left, height))) {
+                foreach (var note in notes) {
+                    double x = (note.Tick - wave.skip) * TickWidth;
+                    double width = Math.Max(1.5, note.Length * TickWidth - .8);
+                    if (x > right || x + width < left) continue;
+                    double h = Math.Clamp(step * .8, 1.2, 3);
+                    context.FillRectangle(brush, new Rect(x, baseline - note.Key * step - h / 2, width, h));
+                }
+            }
         }
 
         void DrawKindIcon(DrawingContext context, IBrush brush, double x, double y) {

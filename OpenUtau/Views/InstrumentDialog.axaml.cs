@@ -76,8 +76,10 @@ public partial class InstrumentDialog : WorkspaceToolView {
             sound.Notes.Clear();
             sounds.Add(old.PluginUid, sound);
         }
-        if (previous != null) Freeze.Content = Text("refresh");
-        else Title = ThemeManager.GetString("studio.instrument.add");
+        if (previous != null) {
+            if (!previous.IsLiveInstrument) Freeze.Content = Text("refresh");
+            ApplyLive.Content = Text(previous.IsLiveInstrument ? "applylive" : "unfreeze");
+        } else Title = ThemeManager.GetString("studio.instrument.add");
         requestedUid = originalSound?.PluginUid ?? initialPluginUid;
         SetChoices(instruments);
         ScanInstruments.Click += async (_, _) => {
@@ -140,10 +142,8 @@ public partial class InstrumentDialog : WorkspaceToolView {
         Export.Click += (_, _) => TransferMidi(false);
         EditPlugin.Click += (_, _) => EditSound();
         PreviewPlay.Click += (_, _) => TogglePreview();
-        MixPreview.Click += (_, _) => {
-            if (!busy && plugin != null && CommitGrid() && draft.Notes.Count != 0)
-                RenderClip([], DocManager.Inst.Revision, audition: true);
-        };
+        MixPreview.Click += (_, _) => ToggleMix();
+        ApplyLive.Click += (_, _) => RequestLive();
         PreviewStop.Click += (_, _) => StopPreview();
         ResetSound.Click += (_, _) => Confirm(Text("keep"), Text("reset"), ResetPlugin);
         CancelButton.Click += (_, _) => RequestClose();
@@ -158,8 +158,6 @@ public partial class InstrumentDialog : WorkspaceToolView {
         Closed += (_, _) => Shutdown();
         Opened += (_, _) => Dispatcher.UIThread.Post(() => {
             if (IsClosed) return;
-            var player = PlaybackManager.Inst;
-            if (player.PlayingMaster && !player.IsRecording) player.StopPlayback();
             if (draft.Notes.Count > 0) Piano.Fit();
             Piano.Focus();
         });
@@ -292,7 +290,8 @@ public partial class InstrumentDialog : WorkspaceToolView {
         if (plugin == null) {
             SetStatus(previous?.instrument != null ? Text("missingSound") :
                 ThemeManager.GetString("instrument.scan"), true);
-        } else if (playback.IsRunning) SetStatus(Text("monitor"));
+        } else if (mixCancellation != null) SetStatus(Text("playingmix"));
+        else if (playback.IsRunning) SetStatus(Text("monitor"));
         else if (Notes.IsVisible) SetStatus(ThemeManager.GetString("instrument.help"));
         else if (!soundChanged && previous == null && originalSound?.PluginUid == plugin.Uid)
             SetStatus(string.Format(Text("tracksource"), originalSound.PluginName) + " · " + Text("monitorhint"));
@@ -302,10 +301,15 @@ public partial class InstrumentDialog : WorkspaceToolView {
     void UpdateButtons() {
         ScanInstruments.IsVisible = plugin == null;
         EditPlugin.IsVisible = plugin != null;
-        EditPlugin.IsEnabled = ResetSound.IsEnabled = plugin != null;
-        PreviewPlay.IsEnabled = plugin != null && draft.Notes.Count != 0;
-        PreviewStop.IsEnabled = session != null;
-        MixPreview.IsEnabled = Freeze.IsEnabled = !busy && plugin != null && draft.Notes.Count != 0;
+        bool mixing = mixCancellation != null;
+        Plugins.IsEnabled = !mixing;
+        EditPlugin.IsEnabled = plugin != null;
+        ResetSound.IsEnabled = plugin != null && !mixing;
+        PreviewPlay.IsEnabled = !mixing && plugin != null && draft.Notes.Count != 0;
+        PreviewStop.IsEnabled = session != null || mixing;
+        ApplyLive.IsEnabled = Freeze.IsEnabled = !busy && plugin != null && draft.Notes.Count != 0;
+        MixPreview.IsEnabled = !busy && (mixing || ApplyLive.IsEnabled);
+        MixPreview.Content = Text(mixing ? "stopmix" : "mix");
     }
 
     void SetBusy(bool value) {
@@ -388,7 +392,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
             await EndSession();
         }
         SetStatus(Text("loading"));
-        session = await InstrumentAudition.OpenAsync(NewClip(), project, origin, lifetime.Token, InstrumentOutput.DeviceWithMeter);
+        session = await InstrumentAudition.OpenAsync(NewClip(), project, origin, lifetime.Token, InstrumentOutput.Resident);
         ShowHint();
         return session;
     }
@@ -400,10 +404,11 @@ public partial class InstrumentDialog : WorkspaceToolView {
         if (old != null) await old.DisposeAsync();
     }
 
-    async Task<bool> SaveSound() {
-        if (!nativeEdited || plugin == null) return true;
+    async Task<bool> SaveSound(bool captureDefault = false) {
+        if (plugin == null || !nativeEdited && !captureDefault) return true;
         string? state = session == null ? null : await session.CaptureAsync(lifetime.Token);
         if (string.IsNullOrEmpty(state)) {
+            if (!nativeEdited) return true;
             SetStatus(Text("nostate"), true);
             return false;
         }
@@ -473,6 +478,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
     }
 
     async void TogglePreview() {
+        if (mixCancellation != null) { await StopMix(); return; }
         if (busy || plugin == null || !CommitGrid() || draft.Notes.Count == 0) return;
         if (playback.IsRunning) { StopPreview(); return; }
         await Serialized(async () => {
@@ -486,6 +492,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
 
     async void StopPreview() {
         Piano.ReleaseKeys();
+        if (mixCancellation != null) { await StopMix(); return; }
         await Serialized(async () => {
             ClearTransport();
             if (session != null) await session.StopAsync(lifetime.Token);
@@ -567,6 +574,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
     internal override void RequestClose() {
         if (busy) { rendering?.Cancel(); return; }
         if (Confirmation.IsVisible) { ContinueEditing(); return; }
+        mixCancellation?.Cancel();
         if (Notes.IsVisible) Notes.CommitEdit();
         if (draft.HasChanges || soundChanged || previous?.instrument is { } old && plugin != null && old.PluginUid != plugin.Uid)
             Confirm(Text("discard"), Text("discardbutton"), () => Close());
@@ -591,14 +599,13 @@ public partial class InstrumentDialog : WorkspaceToolView {
         else Confirm(string.Format(Text("applyconfirm"), related.Count), Text("applyall"), () => RenderClip(related, revision));
     }
 
-    async void RenderClip(IReadOnlyList<UWavePart> related, OpenUtau.Core.Pipeline.DocRevision revision,
-            bool audition = false) {
+    async void RenderClip(IReadOnlyList<UWavePart> related, OpenUtau.Core.Pipeline.DocRevision revision) {
         var manager = DocManager.Inst;
         bool IsCurrent() {
             if (manager.Project == project && manager.Revision == revision && !manager.HasOpenUndoGroup &&
                     (previous == null || project.parts.Contains(previous)) &&
                     (destination == null || project.tracks.Contains(destination)) &&
-                    (audition || related.SequenceEqual(RelatedClips((InstrumentScope)ApplyScope.SelectedIndex)))) return true;
+                    related.SequenceEqual(RelatedClips((InstrumentScope)ApplyScope.SelectedIndex))) return true;
             SetStatus(ThemeManager.GetString("instrument.changed"), true);
             return false;
         }
@@ -607,12 +614,13 @@ public partial class InstrumentDialog : WorkspaceToolView {
         rendering = request;
         SetBusy(true);
         try {
+            await StopMix();
             await Serialized(async () => {
                 if (!await SaveSound()) return;
                 await EndSession();
                 request.Token.ThrowIfCancellationRequested();
                 if (!IsCurrent()) return;
-                SetStatus(audition ? Text("preparingmix") : ThemeManager.GetString("instrument.busy"));
+                SetStatus(ThemeManager.GetString("instrument.busy"));
                 var progress = new Progress<(int Index, int Count)>(p => {
                     if (rendering == request && p.Count > 1) SetStatus(string.Format(Text("progress"), p.Index, p.Count));
                 });
@@ -623,26 +631,6 @@ public partial class InstrumentDialog : WorkspaceToolView {
                     request.Token.ThrowIfCancellationRequested();
                     if (!IsCurrent()) return;
                     var first = batch.Items[0];
-                    if (audition) {
-                        var track = destination ?? (revision == initialRevision ? placeholder : null);
-                        int target = track == null ? project.tracks.Count : project.tracks.IndexOf(track);
-                        // Prepare a private, short-lived source. The batch deletes its own WAV on
-                        // every exit path, so complete the decode before releasing ownership.
-                        var wave = CreateWave(project, previous, first.Sound, first.Wave, origin, target);
-                        await wave.LoadForAuditionAsync(project);
-                        request.Token.ThrowIfCancellationRequested();
-                        if (!IsCurrent()) return;
-                        SetStatus(Text("playingmix"));
-                        CancelButton.Content = Text("stopmix");
-                        try {
-                            await PlaybackManager.Inst.AuditionInstrumentAsync(project, previous, wave,
-                                tick => Piano.Playhead = tick - origin, request.Token);
-                        } finally {
-                            ClearTransport();
-                        }
-                        ShowHint();
-                        return;
-                    }
                     var published = Publish(project, previous, first.Sound, first.Wave, origin,
                         revision == initialRevision ? placeholder : null, destination, batch.Items.Skip(1).ToArray());
                     batch.Accept();

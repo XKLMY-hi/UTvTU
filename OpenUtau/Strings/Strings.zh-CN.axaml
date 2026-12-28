@@ -1976,13 +1976,13 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="instrument.panel.invalid">请检查第 {0} 个音符。起点不能为负，时长须大于零，音高 0–127，力度 1–127，通道 1–16。</system:String>
   <system:String x:Key="instrument.panel.apply">冻结到轨道</system:String>
   <system:String x:Key="instrument.panel.refresh">更新冻结音频</system:String>
-  <system:String x:Key="instrument.panel.missingSound">乐器不可用。可选择其他乐器替换，或取消以保留当前冻结片段。</system:String>
+  <system:String x:Key="instrument.panel.missingSound">乐器不可用。可换用其他乐器，或取消以保留原片段。</system:String>
   <system:String x:Key="instrument.panel.discard">要放弃本次乐器和 MIDI 修改吗？</system:String>
   <system:String x:Key="instrument.panel.discardbutton">放弃修改</system:String>
   <system:String x:Key="instrument.panel.back">继续编辑</system:String>
   <system:String x:Key="instrument.panel.keep">要重置为插件的默认音色吗？</system:String>
   <system:String x:Key="instrument.panel.scan">刷新列表</system:String>
-  <system:String x:Key="instrument.panel.unsaved">冻结后，当前音色和 MIDI 会一起写入工程。</system:String>
+  <system:String x:Key="instrument.panel.unsaved">实时播放随工程节奏变化，冻结可节省处理器开销。</system:String>
   <system:String x:Key="instrument.panel.wheel">滚轮切换音域，Shift + 滚轮平移，Ctrl + 滚轮缩放。</system:String>
   <system:String x:Key="instrument.panel.loadingfailed">乐器停止响应，音符仍然保留。请重新打开插件重试。</system:String>
   <system:String x:Key="instrument.panel.notes">MIDI 音符</system:String>
@@ -2143,4 +2143,12 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="prefs.next.probe.TooLarge">插件返回的清单超出 64 KiB 检测上限。</system:String>
   <system:String x:Key="instrument.live.undo">编辑实时乐器</system:String>
   <system:String x:Key="instrument.live.unavailable">以下实时乐器无法启动，请在资源中心检查插件，或更换音色。{0}</system:String>
+  <system:String x:Key="instrument.panel.live">添加实时乐器</system:String>
+  <system:String x:Key="instrument.panel.applylive">应用修改</system:String>
+  <system:String x:Key="instrument.panel.unfreeze">切换为实时</system:String>
+  <system:String x:Key="instrument.panel.livehint">将 MIDI 和音色存入工程，播放时由乐器实时发声。</system:String>
+  <system:String x:Key="instrument.panel.freezehint">生成音频以便在没有插件时播放，保留可编辑的 MIDI。</system:String>
+  <system:String x:Key="instrument.panel.liveconfirm">将本轨另外 {0} 段一并切到实时播放并使用当前音色吗？各段 MIDI 将保留。</system:String>
+  <system:String x:Key="instrument.live.short">实时</system:String>
+  <system:String x:Key="instrument.live.hint">双击编辑 MIDI 或调整音色。需要脱离插件播放时可以冻结音频。</system:String>
 </ResourceDictionary>

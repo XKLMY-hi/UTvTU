@@ -20,7 +20,7 @@ namespace OpenUtau.Test.Core.Vst;
 
 [Collection("UtvDesktop")]
 public sealed class LiveInstrumentPlaybackTests(ITestOutputHelper log) {
-    sealed class Device : IAudioOutput {
+    internal sealed class Device : IAudioOutput {
         public PlaybackState PlaybackState { get; private set; }
         public int DeviceNumber => 0;
         public ISampleProvider Output = null!;

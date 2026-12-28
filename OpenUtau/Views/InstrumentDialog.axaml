@@ -92,7 +92,7 @@
         <Border Grid.Row="1" Name="RightMeter" Background="{DynamicResource Next.StudioText}" Width="0" HorizontalAlignment="Left"/>
       </Grid>
     </Grid>
-    <Grid Grid.Row="2" Name="Actions" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+    <Grid Grid.Row="2" Name="Actions" ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
       <TextBlock Name="UnsavedHint" Classes="nextHint" VerticalAlignment="Center" TextWrapping="Wrap"
                  Text="{DynamicResource instrument.panel.unsaved}"/>
       <Grid Name="TargetScope" ColumnDefinitions="Auto,*" ColumnSpacing="8" IsVisible="False">
@@ -107,7 +107,10 @@
       <Button Grid.Column="1" Name="CancelButton" Classes="nextAction quiet" Content="{DynamicResource button.cancel}"/>
       <Button Grid.Column="2" Name="MixPreview" Classes="nextAction" Content="{DynamicResource instrument.panel.mix}"
               ToolTip.Tip="{DynamicResource instrument.panel.mixhint}"/>
-      <Button Grid.Column="3" Classes="nextAction primary" Name="Freeze" Content="{DynamicResource instrument.panel.apply}"/>
+      <Button Grid.Column="3" Name="Freeze" Classes="nextAction" Content="{DynamicResource instrument.panel.apply}"
+              ToolTip.Tip="{DynamicResource instrument.panel.freezehint}"/>
+      <Button Grid.Column="4" Name="ApplyLive" Classes="nextAction primary" Content="{DynamicResource instrument.panel.live}"
+              ToolTip.Tip="{DynamicResource instrument.panel.livehint}"/>
     </Grid>
     <Grid Grid.Row="2" Name="Confirmation" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsVisible="False">
       <TextBlock Name="Question" Classes="nextBody" TextWrapping="Wrap" VerticalAlignment="Center"/>

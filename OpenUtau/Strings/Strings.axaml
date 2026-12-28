@@ -1848,13 +1848,13 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="instrument.panel.invalid">Check note {0}. Start must be nonnegative, length positive, key 0–127, velocity 1–127 and channel 1–16.</system:String>
   <system:String x:Key="instrument.panel.apply">Freeze to track</system:String>
   <system:String x:Key="instrument.panel.refresh">Update audio</system:String>
-  <system:String x:Key="instrument.panel.missingSound">The instrument is unavailable. Choose one to replace it, or cancel to keep the frozen clip.</system:String>
+  <system:String x:Key="instrument.panel.missingSound">The instrument is unavailable. Choose another one or cancel to keep the original clip.</system:String>
   <system:String x:Key="instrument.panel.discard">Discard changes to the instrument and MIDI?</system:String>
   <system:String x:Key="instrument.panel.discardbutton">Discard</system:String>
   <system:String x:Key="instrument.panel.back">Continue editing</system:String>
   <system:String x:Key="instrument.panel.keep">Reset sound to the plug-in default?</system:String>
   <system:String x:Key="instrument.panel.scan">Refresh list</system:String>
-  <system:String x:Key="instrument.panel.unsaved">Changes are kept in this editor until you freeze the clip.</system:String>
+  <system:String x:Key="instrument.panel.unsaved">Live MIDI follows tempo changes. Freeze to reduce CPU use.</system:String>
   <system:String x:Key="instrument.panel.wheel">Scroll to change pitch range. Shift + wheel to pan. Ctrl + wheel to zoom.</system:String>
   <system:String x:Key="instrument.panel.loadingfailed">The instrument stopped responding. Your notes are safe. Reopen the plug-in to retry.</system:String>
   <system:String x:Key="instrument.panel.notes">MIDI notes</system:String>
@@ -2015,4 +2015,12 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="prefs.next.probe.TooLarge">The plug-in list exceeds the scanner’s 64 KiB limit.</system:String>
   <system:String x:Key="instrument.live.undo">Edit live instrument</system:String>
   <system:String x:Key="instrument.live.unavailable">Could not start these live instruments. Check the plug-ins in Resources or replace the sound. {0}</system:String>
+  <system:String x:Key="instrument.panel.live">Add live</system:String>
+  <system:String x:Key="instrument.panel.applylive">Apply live</system:String>
+  <system:String x:Key="instrument.panel.unfreeze">Go live</system:String>
+  <system:String x:Key="instrument.panel.livehint">Play this MIDI directly through the instrument on the track.</system:String>
+  <system:String x:Key="instrument.panel.freezehint">Render a copy for playback without the plug-in. MIDI remains editable.</system:String>
+  <system:String x:Key="instrument.panel.liveconfirm">Switch {0} other clips on this track to live playback with this sound? Each clip keeps its own MIDI.</system:String>
+  <system:String x:Key="instrument.live.short">Live</system:String>
+  <system:String x:Key="instrument.live.hint">Double-click to edit MIDI or change the sound. Freeze to play without this plug-in.</system:String>
 </ResourceDictionary>
