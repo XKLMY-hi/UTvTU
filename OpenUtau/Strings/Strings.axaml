@@ -2023,4 +2023,7 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="instrument.panel.liveconfirm">Switch {0} other clips on this track to live playback with this sound? Each clip keeps its own MIDI.</system:String>
   <system:String x:Key="instrument.live.short">Live</system:String>
   <system:String x:Key="instrument.live.hint">Double-click to edit MIDI or change the sound. Freeze to play without this plug-in.</system:String>
+  <system:String x:Key="instrument.panel.loopmix">Loop mix</system:String>
+  <system:String x:Key="instrument.panel.loophint">Repeat up to the last beat of the current draft. Restart to change the loop length.</system:String>
+  <system:String x:Key="instrument.panel.repeating">Looping the mix. Edit notes or the plug-in to hear changes on the next pass.</system:String>
 </ResourceDictionary>

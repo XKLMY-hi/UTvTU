@@ -1,11 +1,13 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using OpenUtau.Core.SignalChain;
 
 namespace OpenUtau.Core.Vst;
 
 internal sealed record InstrumentStreamRequest(int Generation, int First, int End,
-    InstrumentNote[] Notes, InstrumentClock Clock, int Ahead = 4096, PlaybackLoop? Loop = null);
+    InstrumentNote[] Notes, InstrumentClock Clock, int Ahead = 4096, PlaybackLoop? Loop = null,
+    bool Interactive = false);
 
 // A worker owns the plug-in for the whole project session. Only its transport is
 // replaced on stop/seek. A dedicated producer is independent of ThreadPool starvation.
@@ -13,7 +15,12 @@ internal sealed class InstrumentStreamWriter : IDisposable {
     const int Block = InstrumentRender.Block;
     readonly InstrumentStream target;
     readonly InstrumentStreamRequest request;
-    readonly InstrumentPlayer player;
+    readonly IVstInstrumentProcessor processor;
+    readonly InstrumentPcm? monitor;
+    InstrumentPlayer player;
+    InstrumentPlayer? pending;
+    InstrumentNote[] currentNotes;
+    int nextNoteId;
     readonly int latency;
     readonly float[] stereo = new float[Block * 2];
     readonly InstrumentAudioBus[] output = { new(new[] { new float[Block], new float[Block] }) };
@@ -23,7 +30,7 @@ internal sealed class InstrumentStreamWriter : IDisposable {
     Exception? failure;
 
     internal InstrumentStreamWriter(InstrumentStream target, IVstInstrumentProcessor processor,
-            InstrumentStreamRequest request, int latency = 0) {
+            InstrumentStreamRequest request, int latency = 0, InstrumentPcm? monitor = null) {
         if (request.Generation < 1 || request.First < 0 || request.End <= request.First ||
             request.End > int.MaxValue / 2 || request.Ahead < Block || request.Ahead > InstrumentStream.Capacity / 2 ||
             request.Loop is { } loop && (loop.First < 0 || loop.First > request.First || loop.End != request.End) ||
@@ -32,10 +39,39 @@ internal sealed class InstrumentStreamWriter : IDisposable {
         this.target = target;
         this.request = request;
         this.latency = latency;
-        player = new InstrumentPlayer(processor, request.Notes, request.Loop);
+        this.processor = processor;
+        this.monitor = request.Interactive ? monitor : null;
+        currentNotes = request.Notes;
+        if (request.Interactive) {
+            foreach (var note in currentNotes) nextNoteId = Math.Max(nextNoteId, checked(note.Id + 1));
+        }
+        player = new InstrumentPlayer(processor, currentNotes, request.Loop, request.Interactive);
         thread = new Thread(Produce) {
             IsBackground = true, Name = "VST3 timeline", Priority = ThreadPriority.AboveNormal,
         };
+    }
+
+    internal void UpdateScore(int generation, InstrumentNote[] notes) {
+        if (!request.Interactive || generation != request.Generation || stopping) return;
+        // Deleting one event renumbers the editor's array. Retain IDs for
+        // unchanged voices even after reordering, including overlapping keys.
+        static (long, int, int, int) Identity(InstrumentNote n) => (n.Start, n.Key, n.Channel, n.Bus);
+        var existing = new Dictionary<(long, int, int, int), Queue<int>>();
+        foreach (var note in currentNotes) {
+            var key = Identity(note);
+            if (!existing.TryGetValue(key, out var ids)) existing[key] = ids = new();
+            ids.Enqueue(note.Id);
+        }
+        var score = new InstrumentNote[notes.Length];
+        for (int i = 0; i < notes.Length; i++) {
+            var note = notes[i];
+            int id = existing.TryGetValue(Identity(note), out var ids) && ids.TryDequeue(out var oldId)
+                ? oldId : checked(nextNoteId++);
+            score[i] = note with { Id = id };
+        }
+        var next = new InstrumentPlayer(processor, score, request.Loop, editable: true);
+        currentNotes = score;
+        Interlocked.Exchange(ref pending, next);
     }
 
     internal void Start() {
@@ -85,6 +121,7 @@ internal sealed class InstrumentStreamWriter : IDisposable {
                         stereo[2 * i + 1] = right;
                     }
                     target.Write(generation, position, stereo.AsSpan(0, frames * 2));
+                    monitor?.Write(position, stereo, 0, frames);
                     position += frames;
                 }
                 primed.Set();
@@ -103,6 +140,10 @@ internal sealed class InstrumentStreamWriter : IDisposable {
     }
 
     int Process(long cursor, int frames) {
+        if (Volatile.Read(ref pending) != null && Interlocked.Exchange(ref pending, null) is { } next) {
+            next.ContinueFrom(player);
+            player = next;
+        }
         if (request.Loop is { } loop) {
             cursor = loop.MapFrame(cursor);
             frames = Math.Min(frames, loop.End - (int)cursor);

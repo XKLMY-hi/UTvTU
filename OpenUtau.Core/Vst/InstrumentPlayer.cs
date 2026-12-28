@@ -30,13 +30,15 @@ namespace OpenUtau.Core.Vst {
         readonly Edge[] edges;
         readonly InstrumentEvent[] scratch;
         readonly PlaybackLoop? loop;
+        readonly Dictionary<int, InstrumentNote>? index;
+        InstrumentPlayer? previous;
         readonly InstrumentEvent[] wrap;
         readonly int loopCursor;
         long? next;
         int cursor;
 
         internal InstrumentPlayer(IVstInstrumentProcessor processor, IEnumerable<InstrumentNote> source,
-                PlaybackLoop? loop = null) {
+                PlaybackLoop? loop = null, bool editable = false) {
             this.processor = processor;
             this.loop = loop;
             notes = source.OrderBy(n => n.Start).ThenBy(n => n.Id).ToArray();
@@ -52,7 +54,10 @@ namespace OpenUtau.Core.Vst {
             }
             // Release before retrigger at the same sample.
             edges = sorted.OrderBy(e => e.Sample).ThenBy(e => e.On).ThenBy(e => e.Note.Id).ToArray();
-            scratch = new InstrumentEvent[edges.Length];
+            // The interactive worker can replace the score at the next unrendered
+            // block. Allocate its lookup and release capacity on the control thread.
+            if (editable) index = notes.ToDictionary(n => n.Id);
+            scratch = new InstrumentEvent[edges.Length + (editable ? 4096 : 0)];
             if (loop is { } range) {
                 // The last block excludes End. Release each still-held ID before
                 // chasing ties and retriggering notes at First. No reset of DSP/FX.
@@ -63,6 +68,34 @@ namespace OpenUtau.Core.Vst {
                 while (loopCursor < edges.Length && (edges[loopCursor].Sample < range.First ||
                         (edges[loopCursor].Sample == range.First && !edges[loopCursor].On))) loopCursor++;
             } else wrap = Array.Empty<InstrumentEvent>();
+        }
+
+        internal void ContinueFrom(InstrumentPlayer prior) {
+            if (prior.next.HasValue) previous = prior;
+        }
+
+        bool Continues(InstrumentNote old, long start) =>
+            index != null && index.TryGetValue(old.Id, out var note) && note.Start == old.Start &&
+            note.End > start && note.Key == old.Key && note.Velocity == old.Velocity &&
+            note.Channel == old.Channel && note.Bus == old.Bus;
+
+        int Transition(InstrumentPlayer prior, long start) {
+            long oldEnd = prior.next!.Value;
+            int count = 0;
+            foreach (var note in prior.notes) {
+                if (note.Start >= oldEnd) break;
+                if (note.End >= oldEnd && !(oldEnd == start && Continues(note, start)))
+                    scratch[count++] = Event(note, 0, false);
+            }
+            foreach (var note in notes) {
+                if (note.Start >= start) break;
+                if (note.End > start && !(oldEnd == start && prior.index != null &&
+                        prior.index.TryGetValue(note.Id, out var old) && old.End >= start && Continues(old, start)))
+                    scratch[count++] = Event(note, 0, true);
+            }
+            while (cursor < edges.Length && (edges[cursor].Sample < start ||
+                    (edges[cursor].Sample == start && !edges[cursor].On))) cursor++;
+            return count;
         }
 
         internal void Stop() {
@@ -78,7 +111,10 @@ namespace OpenUtau.Core.Vst {
             if (frames <= 0) throw new ArgumentOutOfRangeException(nameof(frames));
             long end = checked(start + frames);
             int count = 0;
-            if (loop is { } range && next == range.End && start == range.First) {
+            if (previous != null) {
+                count = Transition(previous, start);
+                previous = null;
+            } else if (loop is { } range && next == range.End && start == range.First) {
                 wrap.CopyTo(scratch, 0);
                 count = wrap.Length;
                 cursor = loopCursor;

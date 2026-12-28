@@ -37,6 +37,26 @@ internal sealed record LiveInstrumentPlan(LiveSound Sound, int TrackNo, string N
     internal const int Rate = InstrumentRender.Rate;
     internal static int Frame(TimeAxis axis, int tick) => checked((int)(axis.TickPosToMsPos(tick) * Rate / 1000));
 
+    internal static InstrumentNote[] EditedScore(TimeAxis axis, UWavePart part, IEnumerable<UInstrumentNote> edited) {
+        var notes = new List<InstrumentNote>();
+        AppendNotes(axis, part, edited, Math.Max(0, Frame(axis, part.position)), Frame(axis, part.End), notes);
+        return notes.ToArray();
+    }
+
+    static void AppendNotes(TimeAxis axis, UWavePart clip, IEnumerable<UInstrumentNote> input,
+            int left, int right, List<InstrumentNote> notes) {
+        int origin = checked(clip.position - clip.skip);
+        foreach (var note in input) {
+            if (!note.IsValid()) throw new InvalidDataException("Invalid MIDI note.");
+            int tick = checked(origin + note.Tick);
+            int start = Math.Max(left, Frame(axis, tick));
+            int finish = Math.Min(right, Frame(axis, checked(tick + note.Length)));
+            if (finish <= start) continue;
+            notes.Add(new InstrumentNote(notes.Count, start, finish, note.Key,
+                note.Velocity / 127f, note.Channel - 1));
+        }
+    }
+
     internal static LiveInstrumentPlan[] Capture(UProject project, UWavePart[] parts, UWavePart? draft = null) {
         if (!parts.Any(p => p.IsLiveInstrument)) return Array.Empty<LiveInstrumentPlan>();
         var axis = project.timeAxis;
@@ -54,16 +74,7 @@ internal sealed record LiveInstrumentPlan(LiveSound Sound, int TrackNo, string N
                 if (right > int.MaxValue / 2) throw new InvalidDataException("Instrument timeline is too long.");
                 first = Math.Min(first, left);
                 end = Math.Max(end, right);
-                int origin = checked(clip.position - clip.skip);
-                foreach (var note in clip.instrument!.Notes) {
-                    if (!note.IsValid()) throw new InvalidDataException("Invalid MIDI note.");
-                    int tick = checked(origin + note.Tick);
-                    int start = Math.Max(left, Frame(axis, tick));
-                    int finish = Math.Min(right, Frame(axis, checked(tick + note.Length)));
-                    if (finish <= start) continue;
-                    notes.Add(new InstrumentNote(notes.Count, start, finish, note.Key,
-                        note.Velocity / 127f, note.Channel - 1));
-                }
+                AppendNotes(axis, clip, clip.instrument!.Notes, left, right, notes);
             }
             if (end <= first) continue;
             int fadeIn = Math.Max(0, Frame(axis, checked(part.position + part.fadein)) - Frame(axis, part.position));

@@ -82,7 +82,9 @@
         <TextBlock Name="NoteCount" Grid.Column="4" Classes="nextHint" VerticalAlignment="Center"/>
       </Grid>
     </Grid>
-    <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+    <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+      <CheckBox Grid.Column="2" Name="LoopMix" VerticalAlignment="Center"
+                Content="{DynamicResource instrument.panel.loopmix}" ToolTip.Tip="{DynamicResource instrument.panel.loophint}"/>
       <TextBlock Name="Status" Classes="nextHint" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"/>
       <Grid Name="Meter" Grid.Column="1" RowDefinitions="3,3" RowSpacing="3" Width="84"
             VerticalAlignment="Center" IsVisible="False" IsHitTestVisible="False">

@@ -54,7 +54,8 @@ public partial class PlaybackManager {
     /// <summary>Play the draft through its real channel and the project master.
     /// The edit transport owns this request. It does not move the project cursor or loop.</summary>
     public async Task AuditionInstrumentAsync(UProject project, UWavePart? previous, UWavePart draft,
-            Action<double> reportTick, CancellationToken cancellation, InstrumentAudition? session = null) {
+            Action<double> reportTick, CancellationToken cancellation, InstrumentAudition? session = null,
+            bool repeat = false) {
         cancellation.ThrowIfCancellationRequested();
         if (IsRecording || draft.Duration <= 0 || !ReferenceEquals(project, DocManager.Inst.Project))
             throw new InvalidOperationException("The project is not available for audition.");
@@ -69,15 +70,18 @@ public partial class PlaybackManager {
         bool IsCurrent() => OwnsOutput() && !IsRecording && revision == DocManager.Inst.Revision &&
             ReferenceEquals(project, DocManager.Inst.Project);
         try {
+            int end = draft.End;
+            if (repeat && draft.IsLiveInstrument) end = RepeatEnd(project, draft);
             var result = await Task.Run(() => RenderEngine.RenderPlayback(project, lifetime, draft.position,
-                draft.End, -1, error => RenderNotificationPublisher.Queue(project, token, new ErrorMessageNotification(error)),
-                new InstrumentMixDraft(previous, draft, session), LiveInstruments), token);
+                end, -1, error => RenderNotificationPublisher.Queue(project, token, new ErrorMessageNotification(error)),
+                new InstrumentMixDraft(previous, draft, session), LiveInstruments,
+                repeat ? draft.position : null), token);
             token.ThrowIfCancellationRequested();
             if (result == null || !IsCurrent()) return;
             var mix = result.Item1;
             mix.Scale = MasterMuted ? 0 : DecibelToVolume(masterVolumeDb);
             double start = project.timeAxis.TickPosToMsPos(draft.position);
-            double duration = project.timeAxis.TickPosToMsPos(draft.End) - start;
+            double duration = project.timeAxis.TickPosToMsPos(end) - start;
             var provider = new InstrumentRange(mix, duration);
             toneGenerator.EndAllTones();
             masterMix = mix;
@@ -100,6 +104,17 @@ public partial class PlaybackManager {
         }
     }
 
+    internal static int RepeatEnd(UProject project, UWavePart draft) {
+        // Do not include the frozen-audio release allowance in a rhythmic loop.
+        int tick = checked(draft.position - draft.skip + draft.instrument!.Notes.Max(n => n.Tick + n.Length));
+        if (tick <= draft.position || tick >= draft.End) return draft.End;
+        var axis = project.timeAxis;
+        axis.TickPosToBarBeat(tick, out int bar, out int beat, out int fraction);
+        if (fraction == 0) return tick;
+        axis.NextBarBeat(bar, beat, out bar, out beat);
+        return Math.Min(draft.End, axis.BarBeatToTickPos(bar, beat));
+    }
+
     // Count rendered frames, not callback time. Silence inserted while the singer is
     // rendering must not consume the user's audition interval.
     sealed class InstrumentRange : ISampleProvider {
@@ -115,6 +130,11 @@ public partial class PlaybackManager {
         }
 
         public int Read(float[] buffer, int offset, int count) {
+            if (master.Loop is { } loop) {
+                int n = master.Read(buffer, offset, count);
+                Volatile.Write(ref played, master.Position - loop.First * 2);
+                return n;
+            }
             if (played >= length) return 0;
             int samples = master.Read(buffer, offset, Math.Min(count, length - played));
             if (!master.IsWaiting) Volatile.Write(ref played, played + samples);

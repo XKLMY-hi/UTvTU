@@ -194,6 +194,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
     }
 
     void RefreshDraft() {
+        draftVersion++;
         syncing = true;
         try {
             Notes.ItemsSource = null;
@@ -303,6 +304,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
         EditPlugin.IsVisible = plugin != null;
         bool mixing = mixCancellation != null;
         Plugins.IsEnabled = !mixing;
+        LoopMix.IsEnabled = !mixing && !busy;
         EditPlugin.IsEnabled = plugin != null;
         ResetSound.IsEnabled = plugin != null && !mixing;
         PreviewPlay.IsEnabled = !mixing && plugin != null && draft.Notes.Count != 0;
@@ -508,14 +510,14 @@ public partial class InstrumentDialog : WorkspaceToolView {
     void UpdateMeter() {
         var monitor = session?.Monitor;
         if (monitor == null) {
-            if (!playback.IsRunning) transport.Stop();
+            if (!playback.IsRunning && mixCancellation == null) transport.Stop();
             return;
         }
         long newest = monitor.Latest;
         if (newest == 0 || newest <= lastBlock) {
             if (++idleTicks >= 12) {
                 Meter.IsVisible = false;
-                if (!playback.IsRunning) transport.Stop();
+                if (!playback.IsRunning && mixCancellation == null) transport.Stop();
             }
             return;
         }

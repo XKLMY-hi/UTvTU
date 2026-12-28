@@ -22,6 +22,7 @@ internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentP
     readonly Dictionary<int, InstrumentEvent> held = new(MaxEvents);
     InstrumentPlayer timeline;
     long cursor;
+    long keyCursor;
     long end;
     bool closed;
 
@@ -47,8 +48,8 @@ internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentP
             ref var state = ref keys[key];
             state.Trigger = velocity / 127f;
             // Very short clicks can arrive together while a plug-in is loading.
-            state.EarliestRelease = cursor + Rate / 8;
-            state.ReleaseAt = cursor + Rate * 30; // Failsafe for a lost key-up or inactive UI.
+            state.EarliestRelease = keyCursor + Rate / 8;
+            state.ReleaseAt = keyCursor + Rate * 30; // Failsafe for a lost key-up or inactive UI.
         }
     }
 
@@ -56,7 +57,7 @@ internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentP
         if (key is < 0 or > 127) throw new ArgumentOutOfRangeException();
         lock (sync) {
             ref var state = ref keys[key];
-            state.ReleaseAt = Math.Max(state.EarliestRelease, cursor);
+            state.ReleaseAt = Math.Max(state.EarliestRelease, keyCursor);
         }
     }
 
@@ -83,7 +84,7 @@ internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentP
         monitor?.Reset();
         ReleaseVoices();
         Array.Clear(keys);
-        cursor = end = 0;
+        cursor = end = keyCursor = 0;
     }
 
     // Wait out a callback already in progress and prevent any later callback touching the DLL.
@@ -183,7 +184,7 @@ internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentP
         // Live edges are always at offset zero. Each key has its own ID outside the score ID range.
         for (int i = 0; i < keys.Length; ++i) {
             ref var key = ref keys[i];
-            if (key.Active && (key.Trigger > 0 || position >= key.ReleaseAt)) {
+            if (key.Active && (key.Trigger > 0 || keyCursor >= key.ReleaseAt)) {
                 events[count++] = new InstrumentEvent(0, FirstLiveId + i, false, i, 0, 0, 0);
                 key.Active = false;
                 end = Math.Max(end, position + 2 * Rate);
@@ -198,6 +199,8 @@ internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentP
         scheduled.CopyTo(events.AsSpan(count));
         var block = events.AsSpan(0, count + scheduled.Length);
         instrument.Process(position, frames, block, inputs, buses);
+        // A physical key can span many repetitions of a short selection.
+        keyCursor += frames;
         foreach (var e in block) {
             if (e.On) held[e.Id] = e;
             else held.Remove(e.Id);

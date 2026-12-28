@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using OpenUtau.Core;
 using OpenUtau.Core.Render;
 using OpenUtau.Core.SignalChain;
 using OpenUtau.Core.Ustx;
@@ -26,6 +27,55 @@ public sealed class LiveInstrumentLoopTests {
                 outputs[0].Channels[1][i] = -start - i;
             }
         }
+    }
+
+    [Fact]
+    public void EditingTheDraftKeepsUnchangedHeldVoicesAndOnlyUpdatesTheUnrenderedFuture() {
+        if (!OperatingSystem.IsWindows()) return;
+        var key = Guid.NewGuid().ToString("N");
+        using var consumer = new InstrumentStream(key, false);
+        using var producer = new InstrumentStream(key, true);
+        var trace = new Trace();
+        InstrumentNote[] score = [new(0, 0, 5000, 52, .4f), new(1, 0, 5000, 54, .5f)];
+        var clock = new InstrumentClock(44100, 0, [new(0, 0, 120, 4, 4)]);
+        var request = new InstrumentStreamRequest(6, 0, 30000, score, clock, Ahead: 512, Interactive: true);
+        using (var writer = new InstrumentStreamWriter(producer, trace, request)) {
+            writer.Start();
+            writer.UpdateScore(6, [new(0, 0, 8000, 54, .5f), new(1, 0, 1700, 66, .8f)]);
+            writer.UpdateScore(5, []); // stale edit targeting an old generation
+            var samples = new float[1024];
+            Assert.Equal(512, consumer.Read(6, 0, samples));
+            Assert.True(SpinWait.SpinUntil(() => consumer.BufferedFrames(6) >= 512, 5000));
+        }
+        Assert.Equal(new[] { (0L, 0, true), (0L, 1, true), (512L, 0, false), (512L, 2, true) }, trace.Edges);
+        Assert.Equal(0, trace.Resets);
+    }
+
+    [Fact]
+    public void LiveKeysReleaseEvenAcrossLoopsShorterThanTheMinimumTapTime() {
+        var trace = new Trace();
+        var source = new InstrumentPreviewSource(trace) { Streaming = true };
+        var bus = new InstrumentAudioBus[] { new([new float[128], new float[128]]) };
+        source.Press(62, 99);
+        source.Release(62);
+        for (int i = 0; i < 60; ++i) ((IVstInstrumentProcessor)source).Process(11025, 128, default, default, bus);
+        Assert.Equal(2, trace.Edges.Count);
+        Assert.True(trace.Edges[0].On);
+        Assert.False(trace.Edges[1].On);
+        Assert.Equal(trace.Edges[0].Id, trace.Edges[1].Id);
+    }
+
+    [Fact]
+    public void RehearsalLoopsToTheLastBeatWithoutTheReleaseAllowance() {
+        var project = OpenUtau.Core.Format.Ustx.Create();
+        var part = LocalSynth.Clip(project, 480);
+        Assert.Equal(1440, PlaybackManager.RepeatEnd(project, part));
+        part.instrument!.Notes[0].Length = 980;
+        part.Load(project);
+        Assert.Equal(1920, PlaybackManager.RepeatEnd(project, part));
+        part.trim = part.Duration - 700;
+        part.Load(project);
+        Assert.Equal(1180, PlaybackManager.RepeatEnd(project, part));
     }
 
     [Fact]

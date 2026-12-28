@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
@@ -16,9 +17,9 @@ namespace OpenUtau.Core.Vst;
 public sealed class InstrumentAudition : IAsyncDisposable {
     internal sealed record Setup(int Parent, string Path, string Uid, string? State, InstrumentClock Clock,
         InstrumentOutput Output = InstrumentOutput.Device);
-    enum Action { Press, Release, Play, Stop, Editor, Capture, Render, Stream }
+    enum Action { Press, Release, Play, Stop, Editor, Capture, Render, Stream, UpdateScore }
     sealed record Command(Action Operation, int Key = 0, int Velocity = 0, InstrumentNote[]? Score = null, int Frames = 0,
-        InstrumentStreamRequest? Stream = null);
+        InstrumentStreamRequest? Stream = null, int Generation = 0);
     sealed record Reply(bool Success = true, string? State = null, double Duration = 0, long Sequence = 0);
 
     readonly string name = "utvtu-midi-" + Guid.NewGuid().ToString("N");
@@ -132,6 +133,16 @@ public sealed class InstrumentAudition : IAsyncDisposable {
         return SendAsync(new Command(Action.Stream, Stream: request), token);
     }
 
+    // The editor keeps the audition range fixed for a pass. Replace future MIDI
+    // without reopening the controller or interrupting the master audio graph.
+    public Task UpdateDraftAsync(UProject project, UWavePart draft, IEnumerable<UInstrumentNote> notes,
+            CancellationToken token) {
+        int ticket = Volatile.Read(ref generation);
+        if (ticket == 0 || !draft.IsLiveInstrument) return Task.CompletedTask;
+        return SendAsync(new Command(Action.UpdateScore,
+            Score: LiveInstrumentPlan.EditedScore(project.timeAxis, draft, notes), Generation: ticket), token);
+    }
+
     internal async Task<LiveInstrumentSource> PrepareAsync(LiveInstrumentPlan plan, int start, CancellationToken token) {
         if (Stream == null) throw new InvalidOperationException("A resident instrument is required.");
         token.ThrowIfCancellationRequested();
@@ -139,7 +150,7 @@ public sealed class InstrumentAudition : IAsyncDisposable {
         int first = plan.Loop.HasValue ? start : Math.Max(plan.First, start);
         var source = new LiveInstrumentSource(plan, Stream, ticket, first);
         await StartStreamAsync(new(ticket, first, plan.Loop?.End ?? plan.End, plan.Notes, plan.Clock,
-            Loop: plan.Loop), token)
+            Ahead: plan.Draft ? 2048 : 4096, Loop: plan.Loop, Interactive: plan.Draft), token)
             .ConfigureAwait(false);
         // The render lease is retained by the transport until stop/replacement.
         // Registration also runs immediately if cancellation raced the prefill.
@@ -156,7 +167,7 @@ public sealed class InstrumentAudition : IAsyncDisposable {
             // finish that exchange so a transport stop never tears down the synth.
             token.ThrowIfCancellationRequested();
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(
-                command.Operation == Action.Stream ? CancellationToken.None : token, lifetime.Token);
+                command.Operation is Action.Stream or Action.UpdateScore ? CancellationToken.None : token, lifetime.Token);
             deadline.CancelAfter(TimeSpan.FromSeconds(15));
             Reply reply;
             try {
@@ -294,8 +305,11 @@ public sealed class InstrumentAudition : IAsyncDisposable {
                             StopAudio();
                             instrument.SetClock(job.Clock);
                             source.Streaming = true;
-                            producer = new InstrumentStreamWriter(stream, source, job, ui.Invoke(() => instrument.LatencyFrames));
+                            producer = new InstrumentStreamWriter(stream, source, job, ui.Invoke(() => instrument.LatencyFrames), monitor);
                             producer.Start();
+                            break;
+                        case Action.UpdateScore:
+                            if (command.Score != null) producer?.UpdateScore(command.Generation, command.Score);
                             break;
                         case Action.Capture:
                             StopStream();
