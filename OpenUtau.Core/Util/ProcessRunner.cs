@@ -40,8 +40,12 @@ namespace OpenUtau.Core.Util {
                     }
                 };
                 proc.Start();
+                bool lowered = false;
                 if (background) {
-                    try { proc.PriorityClass = ProcessPriorityClass.BelowNormal; }
+                    try {
+                        proc.PriorityClass = ProcessPriorityClass.BelowNormal;
+                        lowered = true;
+                    }
                     catch (Exception e) { logger.Debug(e, "Could not lower renderer process priority"); }
                 }
                 if (DebugSwitch) {
@@ -59,6 +63,16 @@ namespace OpenUtau.Core.Util {
                     cancellation.ThrowIfCancellationRequested();
                     proc.WaitForExit(); // Drain redirected output before disposing the process.
                 } catch {
+                    // Under CPU load Windows can leave a below-normal process
+                    // unsignaled long after Kill returns. Let it finish teardown
+                    // at normal priority without boosting the renderer during work.
+                    if (lowered) {
+                        try {
+                            if (!proc.HasExited) proc.PriorityClass = ProcessPriorityClass.Normal;
+                        } catch (Exception e) {
+                            logger.Debug(e, "Could not restore renderer priority before termination");
+                        }
+                    }
                     try {
                         if (!proc.HasExited) proc.Kill(entireProcessTree: true);
                         proc.WaitForExit(5000);
