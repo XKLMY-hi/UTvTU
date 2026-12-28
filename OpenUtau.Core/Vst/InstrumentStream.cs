@@ -142,9 +142,16 @@ internal unsafe sealed class InstrumentStream : IDisposable {
             // never shift other tracks or be replayed after the playhead has moved.
             if (Interlocked.CompareExchange(ref Consumed, Cursor(generation, next), head) != head ||
                 Epoch(Volatile.Read(ref Produced)) != generation) return 0;
-            if (Volatile.Read(ref Parked) != 0 && Interlocked.Exchange(ref Parked, 0) != 0) wake.Set();
+            WakeParkedWriter();
             return available;
         } finally { Interlocked.Decrement(ref readers); }
+    }
+
+    internal bool WriterParked => Volatile.Read(ref Parked) != 0;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    void WakeParkedWriter() {
+        if (WriterParked && Interlocked.Exchange(ref Parked, 0) != 0) wake.Set();
     }
 
     internal void Retire(int generation) {
@@ -154,7 +161,10 @@ internal unsafe sealed class InstrumentStream : IDisposable {
                 long value = Volatile.Read(ref Consumed);
                 if (Epoch(value) != generation || Frame(value) == int.MaxValue) return;
                 if (Interlocked.CompareExchange(ref Consumed, Cursor(generation, int.MaxValue), value) == value) {
-                    wake.Set();
+                    // Active producers check this cursor before each block and
+                    // after a bounded wait. Waking all of them from Stop can
+                    // preempt the UI with several plug-in resets at once.
+                    WakeParkedWriter();
                     return;
                 }
             }

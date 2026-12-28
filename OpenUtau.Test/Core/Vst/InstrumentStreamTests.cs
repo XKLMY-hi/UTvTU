@@ -152,6 +152,27 @@ public class InstrumentStreamTests(ITestOutputHelper log) {
         Assert.Equal(1, synth.NoteOffs);
     }
 
+    [Fact]
+    public void RetiringAParkedArrangementAlsoReleasesTheSustainedNote() {
+        if (!OperatingSystem.IsWindows()) return;
+        string name = Key();
+        using var host = new InstrumentStream(name, false);
+        using var peer = new InstrumentStream(name, true);
+        using var synth = new SustainedNote();
+        var source = new InstrumentPreviewSource(synth) { Streaming = true };
+        var job = new InstrumentStreamRequest(3, 0, 180000, [new(0, 0, 170000, 60, .5f)], Clock());
+        using var writer = new InstrumentStreamWriter(peer, source, job);
+        writer.Start();
+        Assert.True(SpinWait.SpinUntil(() => host.BufferedFrames(3) >= InstrumentStreamWriter.Reserve, 5000));
+        Assert.True(SpinWait.SpinUntil(() => peer.WriterParked, 5000));
+        host.Retire(2);
+        Assert.False(synth.Released.IsSet);
+        host.Retire(3);
+        Assert.True(synth.Released.Wait(5000));
+        Assert.Equal(1, synth.NoteOffs);
+        Assert.Equal(1, synth.Resets);
+    }
+
     sealed class Stall : IVstInstrumentProcessor, IDisposable {
         internal readonly ManualResetEventSlim Entered = new();
         internal readonly ManualResetEventSlim Resume = new();
