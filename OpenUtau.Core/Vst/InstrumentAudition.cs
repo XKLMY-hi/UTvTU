@@ -254,6 +254,24 @@ public sealed class InstrumentAudition : IAsyncDisposable {
             : command with { Score = notes };
     }
 
+    // The producer starts at AboveNormal. While it primes, a saturated machine
+    // can strand its normal-priority controller or its reply for several quanta.
+    // Only boost our own normal-priority threads during these short operations.
+    internal readonly struct PrefillPriority : IDisposable {
+        readonly Thread? boosted;
+
+        internal PrefillPriority(Thread thread) {
+            if (thread.Priority == ThreadPriority.Normal) {
+                thread.Priority = ThreadPriority.AboveNormal;
+                boosted = thread;
+            }
+        }
+
+        public void Dispose() {
+            if (boosted != null) boosted.Priority = ThreadPriority.Normal;
+        }
+    }
+
     // The helper deliberately runs before single-instance handling and desktop initialization.
     public static int WorkerMain() {
         try {
@@ -271,9 +289,9 @@ public sealed class InstrumentAudition : IAsyncDisposable {
             using var monitor = OpenMonitor(address, setup.Output, writer: true);
             using var stream = setup.Output == InstrumentOutput.Resident ? new InstrumentStream(address, producer: true) : null;
             using var ui = new VstThread("Instrument controller");
-            var instrument = ui.Invoke(() => new NativeInstrument(setup.Path, setup.Uid,
-                InstrumentRender.Rate, InstrumentRender.Block,
-                setup.State == null ? null : Convert.FromBase64String(setup.State), false, setup.Clock));
+            var (controller, instrument) = ui.Invoke(() => (Thread.CurrentThread,
+                new NativeInstrument(setup.Path, setup.Uid, InstrumentRender.Rate, InstrumentRender.Block,
+                    setup.State == null ? null : Convert.FromBase64String(setup.State), false, setup.Clock)));
             var source = new InstrumentPreviewSource(instrument, () => ui.Invoke(instrument.ResetVoices), monitor);
             InstrumentStreamWriter? producer = null;
             InstrumentPlayer? schedule = null;
@@ -300,6 +318,12 @@ public sealed class InstrumentAudition : IAsyncDisposable {
                     StopStream();
                     if (initialized) output.Stop();
                     source.Stop();
+                }
+                int ReadLatency() {
+                    // A plug-in can change latency while stopped. Ask on its own
+                    // controller every time, even when the MIDI itself is unchanged.
+                    using var priority = new PrefillPriority(controller);
+                    return ui.Invoke(() => instrument.LatencyFrames);
                 }
                 Reply Execute(Command command) {
                     switch (command.Operation) {
@@ -336,7 +360,7 @@ public sealed class InstrumentAudition : IAsyncDisposable {
                             } else {
                                 schedule = job.Interactive ? null : new InstrumentPlayer(source, job.Notes, job.Loop);
                             }
-                            producer = new InstrumentStreamWriter(stream, source, job, ui.Invoke(() => instrument.LatencyFrames),
+                            producer = new InstrumentStreamWriter(stream, source, job, ReadLatency(),
                                 monitor, schedule);
                             producer.Start();
                             break;
@@ -361,6 +385,10 @@ public sealed class InstrumentAudition : IAsyncDisposable {
                     Command command;
                     try { command = ReadCommand(channel, pipe); }
                     catch (EndOfStreamException) { return 0; }
+                    // Acknowledged scores skip parsing/sorting. Limit the priority
+                    // change to resuming them and sending the ready notification.
+                    using var priority = command.Stream is { ReuseScore: true }
+                        ? new PrefillPriority(Thread.CurrentThread) : default;
                     Reply reply;
                     try { reply = Execute(command); }
                     catch (Exception) { reply = new Reply(false); }

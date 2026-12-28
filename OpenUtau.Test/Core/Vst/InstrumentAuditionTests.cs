@@ -26,6 +26,23 @@ public class InstrumentAuditionTests {
     }
 
     [Fact]
+    public void PrefillOnlyBoostsTheControllerInsideTheRequestEvenOnFailure() {
+        if (!OperatingSystem.IsWindows()) return;
+        using var ui = new VstThread("Test instrument controller");
+        var controller = ui.Invoke(() => Thread.CurrentThread);
+        Assert.Equal(ThreadPriority.Normal, controller.Priority);
+        Assert.Throws<InvalidOperationException>(() => {
+            using var priority = new InstrumentAudition.PrefillPriority(controller);
+            using (new InstrumentAudition.PrefillPriority(controller)) {
+                Assert.Equal(ThreadPriority.AboveNormal, ui.Invoke(() => Thread.CurrentThread.Priority));
+            }
+            Assert.Equal(ThreadPriority.AboveNormal, controller.Priority);
+            ui.Invoke(() => { throw new InvalidOperationException("Failed latency query"); });
+        });
+        Assert.Equal(ThreadPriority.Normal, ui.Invoke(() => Thread.CurrentThread.Priority));
+    }
+
+    [Fact]
     public void ATransportStopReleasesEveryHeldIdBeforeTheNextSchedule() {
         var processor = new Processor();
         var source = new InstrumentPreviewSource(processor);
