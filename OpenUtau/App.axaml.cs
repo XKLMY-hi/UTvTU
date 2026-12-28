@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -102,23 +103,33 @@ namespace OpenUtau.App {
             UiFontManager.Apply();
         }
 
-        static async void InitializeTheme() {
+        async void InitializeTheme() {
             Log.Information("Initializing theme.");
             try {
                 CustomTheme.ListThemes();
-                var packages = OudepLoaderRegistry.LoadAllAsync();
-                // Controls can mount before package discovery finishes. Supply a
-                // built-in palette immediately, then apply the final package resources.
-                if (!packages.IsCompleted) {
-                    var preferred = Core.Util.Preferences.Default.ThemeName;
-                    ThemeManager.Apply(preferred == "Light" ? "Light" : "Dark");
-                }
-                await packages;
+                await ApplyStartupThemeAsync(OudepLoaderRegistry.LoadAllAsync());
             } catch (Exception e) {
                 Log.Error(e, "Failed to load themes from packages.");
+                if (ReferenceEquals(Current, this)) SetTheme();
             }
-            SetTheme();
             Log.Information("Initialized theme.");
+        }
+
+        internal async Task ApplyStartupThemeAsync(Task packages) {
+            string? initial = null;
+            if (!packages.IsCompleted) {
+                // Controls can mount before discovery completes. Only package
+                // themes need another pass after this built-in palette is ready.
+                initial = Core.Util.Preferences.Default.ThemeName == "Light" ? "Light" : "Dark";
+                ThemeManager.Apply(initial);
+            }
+            await packages;
+            // Reinstalling an unchanged built-in theme invalidates the entire
+            // visual tree and can clobber a theme preview opened during startup.
+            if (ReferenceEquals(Current, this) &&
+                    (initial == null || initial != Core.Util.Preferences.Default.ThemeName)) {
+                SetTheme();
+            }
         }
 
         public static async void ReloadPackages() {

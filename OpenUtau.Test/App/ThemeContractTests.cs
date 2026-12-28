@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -91,6 +92,45 @@ namespace OpenUtau.Test.App {
 
         private static bool Resolves(string key) =>
             Application.Current!.Resources.TryGetResource(key, Application.Current.ActualThemeVariant, out _);
+
+        [AvaloniaFact]
+        public async Task PackageDiscoveryDoesNotReplaceAnActivePreviewOrRepeatBuiltInThemes() {
+            var app = Assert.IsType<OpenUtau.App.App>(Application.Current);
+            var preferences = OpenUtau.Core.Util.Preferences.Default;
+            var original = preferences.ThemeName;
+            try {
+                preferences.ThemeName = "Light";
+                var packages = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                var startup = app.ApplyStartupThemeAsync(packages.Task);
+                Assert.False(ColorPool.Current.IsDark);
+                Assert.False(startup.IsCompleted);
+
+                ColorPool.Initialize(ColorPool.DefaultSeed, Md3SchemeVariant.TonalSpot, true);
+                var preview = ColorPool.Current;
+                packages.SetResult();
+                await startup;
+                Assert.Same(preview, ColorPool.Current);
+                Assert.True(ColorPool.Current.IsDark);
+
+                // A preference changed while waiting must still take effect.
+                var nextPackages = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                var next = app.ApplyStartupThemeAsync(nextPackages.Task);
+                Assert.False(ColorPool.Current.IsDark);
+                preferences.ThemeName = "Dark";
+                nextPackages.SetResult();
+                await next;
+                Assert.True(ColorPool.Current.IsDark);
+                Assert.Equal(ThemeVariant.Dark, app.RequestedThemeVariant);
+
+                preferences.ThemeName = "Light";
+                await app.ApplyStartupThemeAsync(Task.CompletedTask);
+                Assert.False(ColorPool.Current.IsDark);
+                Assert.Equal(ThemeVariant.Light, app.RequestedThemeVariant);
+            } finally {
+                preferences.ThemeName = original;
+                ThemeManager.Apply(original);
+            }
+        }
 
         [AvaloniaFact]
         public void DarkTheme_AllTokensResolve() {
