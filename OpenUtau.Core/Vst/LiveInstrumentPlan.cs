@@ -1,0 +1,75 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using OpenUtau.Core.Ustx;
+
+namespace OpenUtau.Core.Vst;
+
+// Track identity survives reordering. Share a synth when more than one clip uses
+// the same sound on a track. A trimmed/faded clip needs its own audio envelope.
+internal readonly record struct LiveSound(UTrack? Track, string Uid, string? State, Guid Layer) {
+    internal static LiveSound For(UProject project, UWavePart part, bool draft = false) {
+        var clip = part.instrument!;
+        bool isolated = draft || part.skip != 0 || part.trim != 0 || part.fadein != 0 || part.fadeout != 0;
+        var track = part.trackNo == project.tracks.Count && draft ? null : project.tracks[part.trackNo];
+        return new(track, clip.PluginUid, clip.StateBase64, isolated ? clip.InstanceId : Guid.Empty);
+    }
+
+    // Presets can be megabytes. Compare strings on equality, avoid hashing pages
+    // of identical base64 when rebuilding a transport on the same project.
+    public override int GetHashCode() => HashCode.Combine(Track, Uid, State?.Length, Layer);
+
+    internal VstPluginEntry Resolve(string name) {
+        var entry = VstPluginRegistry.Inst.TryGet(Uid);
+        if (entry is not { Type: VstPluginType.VST3, Role: VstPluginRole.Instrument } ||
+                !(File.Exists(entry.Path) || Directory.Exists(entry.Path)))
+            throw new FileNotFoundException("Missing VST3 instrument: " + name);
+        return entry;
+    }
+}
+
+// The job is captured while the arrangement is stable. All positions, including
+// those sent to the instrument, are absolute stereo frames on the project clock.
+internal sealed record LiveInstrumentPlan(LiveSound Sound, int TrackNo, string Name, int First, int End,
+        int FadeIn, int FadeOut, InstrumentNote[] Notes, InstrumentClock Clock, bool Draft) {
+    internal const int Rate = InstrumentRender.Rate;
+    internal static int Frame(TimeAxis axis, int tick) => checked((int)(axis.TickPosToMsPos(tick) * Rate / 1000));
+
+    internal static LiveInstrumentPlan[] Capture(UProject project, UWavePart[] parts, UWavePart? draft = null) {
+        if (!parts.Any(p => p.IsLiveInstrument)) return Array.Empty<LiveInstrumentPlan>();
+        var axis = project.timeAxis;
+        var clock = InstrumentClock.Capture(axis, 0, Rate, project.resolution);
+        var plans = new List<LiveInstrumentPlan>();
+        foreach (var group in parts.Where(p => p.IsLiveInstrument).GroupBy(p =>
+                (Sound: LiveSound.For(project, p, p == draft), Draft: p == draft))) {
+            var part = group.First();
+            int first = int.MaxValue, end = 0;
+            var notes = new List<InstrumentNote>();
+            foreach (var clip in group) {
+                int left = Math.Max(0, Frame(axis, clip.position));
+                int right = Frame(axis, clip.End);
+                if (right <= left) continue;
+                if (right > int.MaxValue / 2) throw new InvalidDataException("Instrument timeline is too long.");
+                first = Math.Min(first, left);
+                end = Math.Max(end, right);
+                int origin = checked(clip.position - clip.skip);
+                foreach (var note in clip.instrument!.Notes) {
+                    if (!note.IsValid()) throw new InvalidDataException("Invalid MIDI note.");
+                    int tick = checked(origin + note.Tick);
+                    int start = Math.Max(left, Frame(axis, tick));
+                    int finish = Math.Min(right, Frame(axis, checked(tick + note.Length)));
+                    if (finish <= start) continue;
+                    notes.Add(new InstrumentNote(notes.Count, start, finish, note.Key,
+                        note.Velocity / 127f, note.Channel - 1));
+                }
+            }
+            if (end <= first) continue;
+            int fadeIn = Math.Max(0, Frame(axis, checked(part.position + part.fadein)) - Frame(axis, part.position));
+            int fadeOut = Math.Max(0, Frame(axis, part.End) - Frame(axis, checked(part.End - part.fadeout)));
+            plans.Add(new(group.Key.Sound, part.trackNo, part.instrument!.PluginName, first, end, fadeIn, fadeOut,
+                notes.ToArray(), clock, group.Key.Draft));
+        }
+        return plans.ToArray();
+    }
+}

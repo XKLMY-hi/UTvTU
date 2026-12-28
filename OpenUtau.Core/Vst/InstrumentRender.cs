@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -14,7 +15,7 @@ namespace OpenUtau.Core.Vst {
         internal const int Rate = 44100;
         internal const int Block = 512;
         internal sealed record Request(string Path,string Uid,string? State,InstrumentNote[] Notes,
-            InstrumentClock? Clock = null);
+            InstrumentClock? Clock = null, int First = 0, int? End = null);
         public sealed record Report(string? State,double StartupMs,double RenderMs,double AudioSeconds,
             double BlockP95Ms,double BlockMaxMs,int LateBlocks,long AllocatedBytes,long PeakWorkingSet,float Peak);
         public sealed record Result(string Wave, Report Stats);
@@ -27,6 +28,35 @@ namespace OpenUtau.Core.Vst {
             var request = new Request(entry.Path,entry.Uid,clip.StateBase64,clip.Schedule(axis,origin,Rate),
                 InstrumentClock.Capture(axis,origin,Rate,resolution));
             return await RunWorker(request,directory,token).ConfigureAwait(false);
+        }
+
+        // Offline delivery owns an isolated, deterministic snapshot. Do not borrow,
+        // rewind or race a synth on the user's live transport.
+        internal static async Task<LiveInstrumentSource> RenderSnapshot(LiveInstrumentPlan plan,
+                CancellationToken token) {
+            var entry = plan.Sound.Resolve(plan.Name);
+            var request = new Request(entry.Path, entry.Uid, plan.Sound.State, plan.Notes,
+                plan.Clock, plan.First, plan.End);
+            var result = await RunWorker(request, Path.GetTempPath(), token).ConfigureAwait(false);
+            try {
+                token.ThrowIfCancellationRequested();
+                using var stream = new WaveFileReader(result.Wave);
+                int count = checked((plan.End - plan.First) * 2);
+                if (stream.WaveFormat.SampleRate != Rate || stream.WaveFormat.Channels != 2 ||
+                        stream.WaveFormat.Encoding != WaveFormatEncoding.IeeeFloat ||
+                        stream.Length != (long)count * sizeof(float))
+                    throw new InvalidDataException("Invalid instrument snapshot.");
+                var samples = GC.AllocateUninitializedArray<float>(count);
+                for (int i = 0; i < count; i += 65536) {
+                    token.ThrowIfCancellationRequested();
+                    stream.ReadExactly(MemoryMarshal.AsBytes(samples.AsSpan(i, Math.Min(65536, count - i))));
+                }
+                return new(plan, samples);
+            } finally {
+                File.Delete(result.Wave);
+                string folder = Path.GetDirectoryName(result.Wave)!;
+                if (!Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder);
+            }
         }
 
         internal static async Task<Result> RunWorker(Request request,string directory,CancellationToken token) {
@@ -77,13 +107,15 @@ namespace OpenUtau.Core.Vst {
         public static int WorkerMain() {
             try {
                 var job = JsonSerializer.Deserialize<Request>(Console.OpenStandardInput())!;
-                long length = checked(job.Notes.Max(n => n.End) + InstrumentTiming.TailSeconds*Rate);
-                if (length <= 0 || length > 3600L*Rate) return 2;
+                long length = checked((job.End ?? job.Notes.Max(n => n.End) + InstrumentTiming.TailSeconds*Rate) - job.First);
+                if (job.First < 0 || length <= 0 || length > 3600L*Rate) return 2;
                 var timer = Stopwatch.StartNew();
                 using var instrument = new NativeInstrument(job.Path,job.Uid,Rate,Block,
                     job.State == null ? null : Convert.FromBase64String(job.State),true,job.Clock);
                 var player = new InstrumentPlayer(instrument,job.Notes);
-                var state = instrument.SaveState();
+                var state = job.End.HasValue ? null : instrument.SaveState();
+                int latency = instrument.LatencyFrames;
+                if (latency > Rate * 10) return 2;
                 var channels = new[] { new float[Block],new float[Block] };
                 var outputs = new[] { new InstrumentAudioBus(channels) };
                 var stereo = new float[2*Block];
@@ -95,11 +127,13 @@ namespace OpenUtau.Core.Vst {
                 timer.Restart();
                 using (var stream = new FileStream("instrument.wav",FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None))
                 using (var writer = new WaveFileWriter(stream,WaveFormat.CreateIeeeFloatWaveFormat(Rate,2))) {
+                    for (int i = 0; i < latency; i += Block)
+                        player.Process((long)job.First + i, Math.Min(Block, latency - i), default, outputs);
                     for (long pos=0;pos<length;pos+=Block) {
                         int frames = (int)Math.Min(Block,length-pos);
                         long bytes = GC.GetAllocatedBytesForCurrentThread();
                         long begin = Stopwatch.GetTimestamp();
-                        player.Process(pos,frames,default,outputs);
+                        player.Process(job.First + pos + latency,frames,default,outputs);
                         double ms = Stopwatch.GetElapsedTime(begin).TotalMilliseconds;
                         allocated += GC.GetAllocatedBytesForCurrentThread()-bytes;
                         costs[pos/Block] = ms;
@@ -115,7 +149,7 @@ namespace OpenUtau.Core.Vst {
                 }
                 double elapsed = timer.Elapsed.TotalMilliseconds;
                 Array.Sort(costs);
-                var result = new Report(state == null ? job.State : Convert.ToBase64String(state),startup,elapsed,
+                var result = new Report(job.End.HasValue ? null : state == null ? job.State : Convert.ToBase64String(state),startup,elapsed,
                     length/(double)Rate,costs[(int)Math.Ceiling(costs.Length*0.95)-1],costs[^1],late,allocated,
                     Process.GetCurrentProcess().PeakWorkingSet64,peak);
                 using var output = new FileStream("result.json",FileMode.CreateNew);

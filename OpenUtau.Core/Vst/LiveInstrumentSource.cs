@@ -1,0 +1,104 @@
+using System;
+using System.Threading;
+using OpenUtau.Core.SignalChain;
+
+namespace OpenUtau.Core.Vst;
+
+// Sums stereo at absolute project positions. Never blocks the vocal or audio tracks
+// on plug-in DSP. A drop is local to this voice, with a short ramp to/from silence.
+internal sealed class LiveInstrumentSource : ISignalSource {
+    const int RampFrames = 64;
+    readonly LiveInstrumentPlan plan;
+    readonly InstrumentStream? ring;
+    readonly float[] data;
+    readonly int generation;
+    int underruns;
+    float left, right;
+    int missing, recovering;
+    int carryPosition = -1;
+    float carry;
+
+    internal LiveInstrumentSource(LiveInstrumentPlan plan, InstrumentStream ring, int generation) {
+        this.plan = plan;
+        this.ring = ring;
+        this.generation = generation;
+        data = new float[2 * AudioSettings.BlockSize];
+    }
+
+    // An independent offline render uses the exact same positions and gain envelope.
+    internal LiveInstrumentSource(LiveInstrumentPlan plan, float[] samples) {
+        this.plan = plan;
+        data = samples;
+        if (samples.Length != 2 * (plan.End - plan.First)) throw new ArgumentException(nameof(samples));
+    }
+
+    internal int Underruns => Volatile.Read(ref underruns);
+    internal bool Failed => ring?.Failed(generation) == true;
+    internal void Retire() => ring?.Retire(generation);
+    public bool IsReady(int position, int count) => true;
+
+    public int Mix(int position, float[] buffer, int index, int count) {
+        int first = Math.Max(position, plan.First * 2);
+        int end = Math.Min(position + count, plan.End * 2);
+        if (first >= end) return end;
+        if ((first & 1) != 0 && first == carryPosition) {
+            buffer[index + first - position] += carry;
+            first++;
+        }
+        int frame = first / 2;
+        int last = (end + 1) / 2;
+        bool shortBlock = false;
+        while (frame < last) {
+            int length = Math.Min(last - frame, data.Length / 2);
+            int offset = 0, ready = length;
+            if (ring != null) {
+                ready = ring.Read(generation, frame, data.AsSpan(0, 2 * length));
+                shortBlock |= ready < length;
+            } else {
+                offset = 2 * (frame - plan.First);
+            }
+
+            int stop = frame + length;
+            int dest = index + 2 * frame - position;
+            if (ready == length && missing == 0 && recovering == 0 &&
+                    2 * frame >= first && 2 * stop <= end &&
+                    frame - plan.First >= plan.FadeIn && plan.End - stop >= plan.FadeOut) {
+                int n = 2 * length;
+                for (int i = 0; i < n; i++) buffer[dest + i] += data[offset + i];
+                left = data[offset + n - 2];
+                right = data[offset + n - 1];
+                frame = stop;
+                continue;
+            }
+            int availableEnd = frame + ready;
+            for (; frame < stop; frame++, offset += 2, dest += 2) {
+                float l, r;
+                if (frame < availableEnd) {
+                    if (missing > 0) {
+                        missing = 0;
+                        recovering = RampFrames;
+                    }
+                    float gain = 1;
+                    if (frame - plan.First < plan.FadeIn) gain *= (float)(frame - plan.First) / plan.FadeIn;
+                    if (plan.End - frame <= plan.FadeOut) gain *= (float)(plan.End - frame - 1) / plan.FadeOut;
+                    if (recovering > 0) gain *= 1 - (float)--recovering / RampFrames;
+                    left = l = data[offset] * gain;
+                    right = r = data[offset + 1] * gain;
+                } else {
+                    missing = Math.Min(RampFrames, missing + 1);
+                    float gain = 1 - (float)missing / RampFrames;
+                    l = left * gain;
+                    r = right * gain;
+                }
+                if (2 * frame >= first) buffer[dest] += l;
+                if (2 * frame + 1 < end) buffer[dest + 1] += r;
+                else {
+                    carryPosition = 2 * frame + 1;
+                    carry = r;
+                }
+            }
+        }
+        if (shortBlock) Interlocked.Increment(ref underruns);
+        return end;
+    }
+}
