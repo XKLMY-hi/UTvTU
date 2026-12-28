@@ -9,7 +9,7 @@ using OpenUtau.Core.Ustx;
 
 namespace OpenUtau.Core.Format {
     internal sealed partial class UtvHistory {
-        const int MaxHistoryVersion = 14;
+        const int MaxHistoryVersion = 15;
         internal sealed record Value(int Tick, int Pitch, string Lyric) {
             public static Value Of(UNote note) => new(note.position, note.tone, note.lyric);
         }
@@ -120,11 +120,16 @@ namespace OpenUtau.Core.Format {
             else if (recorded.Any(step => step.Membership != null)) version = 3;
             else if (recorded.Any(step => step.Wave != null || step.Mix != null)) version = 2;
             var doc = new Document(version,bindings,gestures,cursor,ArchiveVoices(p,gestures,cursor),ArchiveNotes(recorded));
+            if (p.parts.OfType<UWavePart>().Any(w => w.IsLiveInstrument) ||
+                Retained(p,doc).Any(pair => pair.Wave.IsLiveInstrument)) doc = doc with { Version = 15 };
             Bind(p,doc,this); // Check identity and both replay directions before publishing a new copy.
             return doc;
         }
 
         internal static void Attach(UProject p, Document? doc, JsonObject body, Guid[]? waveIds, Dormant[]? dormant, SavedTrack[]? inactive) {
+            if ((doc?.Version ?? 0) < 15 && (p.parts.OfType<UWavePart>().Any(w => w.IsLiveInstrument) ||
+                dormant?.Any(r => r.Instrument?.Live == true) == true))
+                throw new InvalidDataException("The history version does not support live instruments.");
             var ids = new UtvHistory();
             ids.BindArrangement(p,body,waveIds);
             foreach (var clip in body["clips"]!.AsObject()) {

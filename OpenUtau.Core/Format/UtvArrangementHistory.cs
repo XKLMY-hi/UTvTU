@@ -40,19 +40,22 @@ namespace OpenUtau.Core.Format {
             if (order.Length != p.tracks.Count || order.Distinct().Count() != order.Length)
                 throw new InvalidDataException("Invalid UTV track order.");
             for (int i = 0; i < order.Length; i++) trackIds.Add(p.tracks[i], order[i]);
-            var waves = p.parts.OfType<UWavePart>().ToLookup(w => (WaveValue.Of(w),Path.GetFileName(w.FilePath)));
+            var waves = p.parts.OfType<UWavePart>().ToLookup(w =>
+                (WaveValue.Of(w), w.IsLiveInstrument ? w.instrument!.InstanceId.ToString() : Path.GetFileName(w.FilePath)));
             var ordered = p.parts.OfType<UWavePart>().ToArray();
             if (serializedIds != null && serializedIds.Length != ordered.Length) throw new InvalidDataException("Invalid audio identity table.");
             var explicitIds = serializedIds?.Zip(ordered).ToDictionary(i => i.First,i => i.Second);
             foreach (var pair in body["clips"]!.AsObject()) {
                 var clip = pair.Value!;
                 var source = body["sources"]![(string)clip["source"]!]!;
-                if ((string?)source["kind"] != "audio") continue;
-                var resource = body["resources"]![(string)source["resource"]!]!;
+                bool live = (string?)source["kind"] == "midi" && source["utvtu_instance"] != null;
+                if (!live && (string?)source["kind"] != "audio") continue;
+                string key = live ? (string)source["utvtu_instance"]! :
+                    (string)body["resources"]![(string)source["resource"]!]!["sha256"]!;
                 var state = new WaveValue(Array.IndexOf(order,Guid.Parse((string)clip["track"]!)),
                     (int)clip["tick"]!, (int)clip["skip_ticks"]!, (int)clip["trim_ticks"]!,
                     (int)clip["fadein_ticks"]!, (int)clip["fadeout_ticks"]!);
-                var matches = waves[(state,(string)resource["sha256"]!)].ToArray();
+                var matches = waves[(state,key)].ToArray();
                 Guid id = Guid.Parse(pair.Key);
                 if (explicitIds != null) {
                     if (!explicitIds.TryGetValue(id,out var wave) || !matches.Contains(wave))
@@ -180,10 +183,12 @@ namespace OpenUtau.Core.Format {
             var hashes = body["resources"]!.AsObject().Select(r => (string?)r.Value?["sha256"]).ToHashSet();
             var used = waveIds.Values.ToHashSet();
             foreach (var r in records) {
-                if (!used.Add(r.Id) || r.Hash.Length != 64 || !r.Hash.All(Uri.IsHexDigit) || !hashes.Contains(r.Hash)
+                bool live = r.Instrument?.Live == true;
+                if (!used.Add(r.Id) || (live ? r.Hash != string.Empty :
+                    r.Hash.Length != 64 || !r.Hash.All(Uri.IsHexDigit) || !hashes.Contains(r.Hash))
                     || r.Value.Track < -1 || r.Value.Track >= trackIds.Count)
                     throw new InvalidDataException("Invalid retained audio reference.");
-                string relative = "media/" + r.Hash;
+                string relative = live ? string.Empty : "media/" + r.Hash;
                 var wave = new UWavePart { relativePath=relative, instrument=r.Instrument, fileDurationMs=r.Milliseconds, comment=r.Comment };
                 if (r.ExtraYaml != null) {
                     wave.Unknown = new UnknownYaml();
@@ -191,13 +196,15 @@ namespace OpenUtau.Core.Format {
                         wave.Unknown.Add(entry.Key.ToString(),entry.Value);
                 }
                 r.Value.Apply(wave);
-                var path = Path.Combine(Path.GetDirectoryName(p.FilePath)!,relative);
-                if (File.Exists(path)) {
-                    using var stream = File.OpenRead(path);
-                    if (Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream)).ToLowerInvariant() != r.Hash)
-                        throw new InvalidDataException("Retained media checksum mismatch.");
+                if (!live) {
+                    var path = Path.Combine(Path.GetDirectoryName(p.FilePath)!,relative);
+                    if (File.Exists(path)) {
+                        using var stream = File.OpenRead(path);
+                        if (Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream)).ToLowerInvariant() != r.Hash)
+                            throw new InvalidDataException("Retained media checksum mismatch.");
+                    }
+                    wave.FilePath = Path.GetFullPath(path);
                 }
-                wave.FilePath = Path.GetFullPath(path);
                 wave.Load(p);
                 wave.name = r.Name;
                 waveIds.Add(wave,r.Id);

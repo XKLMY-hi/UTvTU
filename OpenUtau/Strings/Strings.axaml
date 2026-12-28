@@ -2013,4 +2013,5 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="prefs.next.probe.Bridge">The VST bridge is unavailable. Restore the matching vst_bridge.dll and scan again.</system:String>
   <system:String x:Key="prefs.next.probe.FileAccess">Cannot read this file. Check its location and access permissions.</system:String>
   <system:String x:Key="prefs.next.probe.TooLarge">The plug-in list exceeds the scanner’s 64 KiB limit.</system:String>
+  <system:String x:Key="instrument.live.undo">Edit live instrument</system:String>
 </ResourceDictionary>

@@ -445,6 +445,7 @@ namespace OpenUtau.Core.Ustx {
         [YamlMember(Order = 104)] public int fadein;
         [YamlMember(Order = 105)] public int fadeout;
         [YamlMember(Order = 106)] public UInstrumentClip? instrument;
+        [YamlIgnore] public bool IsLiveInstrument => instrument?.Live == true;
 
         [YamlIgnore]
         public override string DisplayName => Missing ? $"[Missing] {name}" : name;
@@ -551,6 +552,17 @@ namespace OpenUtau.Core.Ustx {
         }
 
         internal void Load(UProject project, Func<string, NAudio.Wave.WaveStream> open, bool buildPeaks = true) {
+            if (IsLiveInstrument) {
+                // Reuse the arrangement's trim, fade and undo model, without inventing
+                // a WAV, queuing a decoder, or opening the plug-in while loading a file.
+                _filePath = relativePath = string.Empty;
+                sampleRate = Vst.InstrumentRender.Rate;
+                channels = 2;
+                Missing = false;
+                Peaks = Task.FromResult<DiscreteSignal[]>(null!);
+                UpdateDuration(project);
+                return;
+            }
             string path = FilePath;
             lock (loadLockObj) {
                 if (loadingPath == path && sampleLoad != null && !Missing &&
@@ -645,16 +657,35 @@ namespace OpenUtau.Core.Ustx {
 
         private void UpdateDuration(UProject project) {
             double fileStartMs = project.timeAxis.TickPosToMsPos(position - skip);
+            if (IsLiveInstrument) {
+                int origin = checked(position - skip);
+                var clip = instrument!;
+                if (string.IsNullOrWhiteSpace(clip.PluginUid) || clip.InstanceId == Guid.Empty ||
+                    clip.Notes is not { Count: > 0 } || clip.Notes.Any(n => n == null || !n.IsValid()))
+                    throw new System.IO.InvalidDataException("Invalid live instrument clip.");
+                int end = checked(origin + clip.Notes.Max(n => n.Tick + n.Length));
+                fileDurationMs = project.timeAxis.TickPosToMsPos(end) - fileStartMs + Vst.InstrumentTiming.TailSeconds * 1000d;
+                if (!double.IsFinite(fileDurationMs) || fileDurationMs <= 0)
+                    throw new System.IO.InvalidDataException("Invalid live instrument duration.");
+            }
             int fileEnd = project.timeAxis.MsPosToTickPos(fileStartMs + fileDurationMs);
             duration = fileEnd - trim - position;
         }
 
         public override void BeforeSave(UProject project, UTrack track) {
+            if (IsLiveInstrument) {
+                relativePath = string.Empty;
+                return;
+            }
             var directory = Path.GetDirectoryName(project.FilePath);
             relativePath = string.IsNullOrEmpty(directory) ? FilePath : Path.GetRelativePath(directory,FilePath);
         }
 
         public override void AfterLoad(UProject project, UTrack track) {
+            if (IsLiveInstrument) {
+                Load(project);
+                return;
+            }
             try {
                 // A project may carry a renamed clip or a frozen instrument whose file name is a hash.
                 if (!string.IsNullOrWhiteSpace(relativePath) || string.IsNullOrEmpty(_filePath)) {

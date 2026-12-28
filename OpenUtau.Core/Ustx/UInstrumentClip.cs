@@ -18,9 +18,13 @@ namespace OpenUtau.Core.Ustx {
             Key is >= 0 and <= 127 && Velocity is >= 1 and <= 127 && Channel is >= 1 and <= 16;
     }
 
-    // The containing wave is the playable freeze. No executable path comes from the project.
+    // Older clips have an audio freeze. Live clips carry their score and sound without
+    // a media file. Neither representation can supply an executable path.
     public sealed class UInstrumentClip {
         public Guid InstanceId { get; set; } = Guid.NewGuid();
+        [YamlDotNet.Serialization.YamlMember(DefaultValuesHandling = YamlDotNet.Serialization.DefaultValuesHandling.OmitDefaults)]
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+        public bool Live { get; set; }
         public string PluginUid { get; set; } = "";
         public string PluginName { get; set; } = "";
         public string? StateBase64 { get; set; }
@@ -31,7 +35,7 @@ namespace OpenUtau.Core.Ustx {
 
         public UInstrumentClip Copy(bool duplicate) => new() {
             InstanceId = duplicate ? Guid.NewGuid() : InstanceId,
-            PluginUid = PluginUid, PluginName = PluginName, StateBase64 = StateBase64,
+            Live = Live, PluginUid = PluginUid, PluginName = PluginName, StateBase64 = StateBase64,
             FrozenTiming = FrozenTiming, Notes = Notes.Select(n => n.Copy()).ToList()
         };
 

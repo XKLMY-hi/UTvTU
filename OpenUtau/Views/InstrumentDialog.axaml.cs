@@ -677,7 +677,8 @@ public partial class InstrumentDialog : WorkspaceToolView {
             int startTick, int target) {
         // Never mutate the previous clip, even if an editor passed us that exact object.
         var committed = clip.Copy(false);
-        committed.FrozenTiming = InstrumentTiming.Capture(project.timeAxis, project.resolution,
+        committed.Live = clip.Live && string.IsNullOrEmpty(file);
+        committed.FrozenTiming = committed.Live ? null : InstrumentTiming.Capture(project.timeAxis, project.resolution,
             old == null ? startTick : checked(old.position - old.skip), committed);
         return new UWavePart {
             FilePath = file, instrument = committed, name = old?.name ?? clip.PluginName, Unknown = old?.Unknown,
@@ -718,6 +719,20 @@ public partial class InstrumentDialog : WorkspaceToolView {
         }
     }
 
+    internal static UWavePart PublishLive(UProject project, UWavePart? old, UInstrumentClip clip,
+            int startTick = 0, UTrack? initialTrack = null, UTrack? destinationTrack = null,
+            IReadOnlyList<UWavePart>? linked = null) {
+        var sound = clip.Copy(false);
+        sound.Live = true;
+        var related = (linked ?? Array.Empty<UWavePart>()).Select(part => {
+            var other = part.instrument!.Copy(false);
+            other.Live = true;
+            other.StateBase64 = sound.StateBase64;
+            return new InstrumentBatch.Item(part, other, string.Empty);
+        }).ToArray();
+        return Publish(project, old, sound, string.Empty, startTick, initialTrack, destinationTrack, related);
+    }
+
     internal static UWavePart Publish(UProject project, UWavePart? old, UInstrumentClip clip, string file,
             int startTick = 0, UTrack? initialTrack = null, UTrack? destinationTrack = null,
             IReadOnlyList<InstrumentBatch.Item>? linked = null) {
@@ -733,7 +748,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
         var wave = PrepareWave(project, old, clip, file, startTick, reuse ? 0 : target);
         var replacements = linked.Select(item => new ReplacePartCommand(project, item.Previous!,
             PrepareWave(project, item.Previous, item.Sound, item.Wave, startTick, target))).ToArray();
-        manager.StartUndoGroup("instrument.render");
+        manager.StartUndoGroup(wave.IsLiveInstrument ? "instrument.live.undo" : "instrument.render");
         try {
             if (old == null) {
                 // Adding the named instrument track and removing an untouched placeholder are

@@ -258,13 +258,42 @@ namespace OpenUtau.Core.Format {
             var active = project.parts.OfType<UWavePart>().ToHashSet();
             var retained = session.Retained(project,history).Select(pair => pair.Wave);
             var liveIds = active.Select(w => session.WaveId(w).ToString()).ToHashSet();
-            foreach (var key in clips.Where(c => (string?)sources[(string)c.Value!["source"]!]?["kind"] == "audio" &&
-                !liveIds.Contains(c.Key)).Select(c => c.Key).ToArray()) clips.Remove(key);
+            foreach (var key in clips.Where(c => !liveIds.Contains(c.Key)).Select(c => c.Key).ToArray()) {
+                string source = (string)clips[key]!["source"]!;
+                if ((string?)sources[source]?["kind"] == "audio") clips.Remove(key);
+                else if ((string?)sources[source]?["kind"] == "midi" && sources[source]?["utvtu_instance"] != null) {
+                    clips.Remove(key);
+                    sources.Remove(source);
+                }
+            }
             var hashByPath = new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
             string? mediaDirectory = files.TryGetValue(project,out var owner)
                 ? Path.Combine(Path.GetDirectoryName(owner.Path)!,"media") : null;
             HashSet<string?>? knownHashes = null;
             foreach (var wave in active.Concat(retained)) {
+                var id = session.WaveId(wave);
+                if (wave.IsLiveInstrument) {
+                    plan.Paths.Add(wave, string.Empty);
+                    if (!active.Contains(wave)) {
+                        plan.Dormant.Add(UtvHistory.Dormant.Capture(id, string.Empty, wave));
+                        continue;
+                    }
+                    var instrument = wave.instrument!;
+                    string midi = (string?)clips[id.ToString()]?["source"] ?? Id();
+                    var previous = sources[midi]?["notes"]?.AsArray();
+                    // Project the editable MIDI to the framework too. State belongs to
+                    // the desktop snapshot, never to a fabricated audio resource.
+                    sources[midi] = JsonSerializer.SerializeToNode(new {
+                        kind = "midi", utvtu_instance = instrument.InstanceId, events = Array.Empty<object>(),
+                        notes = instrument.Notes.Select((note, index) => new {
+                            id = previous != null && index < previous.Count ? (string)previous[index]!["id"]! : Id(),
+                            tick = note.Tick, length = note.Length, pitch = note.Key,
+                            velocity = note.Velocity, channel = note.Channel - 1,
+                        }).ToArray(),
+                    });
+                    Arrange(id, wave, midi);
+                    continue;
+                }
                 if (string.IsNullOrWhiteSpace(wave.FilePath)) throw new NotSupportedException("Audio has no source reference.");
                 string path = Path.GetFullPath(wave.FilePath);
                 if (!hashByPath.TryGetValue(path, out var hash)) {
@@ -296,23 +325,23 @@ namespace OpenUtau.Core.Format {
                     sources[source] = JsonSerializer.SerializeToNode(new { kind="audio",resource });
                     sourceIds.Add(hash,source);
                 }
-                var id = session.WaveId(wave);
-                if (active.Contains(wave)) {
-                    var clip = clips[id.ToString()]?.AsObject() ?? new JsonObject();
-                    clip["source"]=source;
-                    clip["track"]=(string)order[wave.trackNo]!;
-                    clip["anchor"]="beat";
-                    clip["tick"]=wave.position;
-                    clip["skip_ticks"]=wave.skip;
-                    clip["trim_ticks"]=wave.trim;
-                    clip["fadein_ticks"]=wave.fadein;
-                    clip["fadeout_ticks"]=wave.fadeout;
-                    if (clip.Parent == null) clips[id.ToString()]=clip;
-                } else {
-                    plan.Dormant.Add(UtvHistory.Dormant.Capture(id,hash,wave));
-                }
+                if (active.Contains(wave)) Arrange(id, wave, source);
+                else plan.Dormant.Add(UtvHistory.Dormant.Capture(id,hash,wave));
             }
             return plan;
+
+            void Arrange(Guid id, UWavePart wave, string source) {
+                var clip = clips[id.ToString()]?.AsObject() ?? new JsonObject();
+                clip["source"]=source;
+                clip["track"]=(string)order[wave.trackNo]!;
+                clip["anchor"]="beat";
+                clip["tick"]=wave.position;
+                clip["skip_ticks"]=wave.skip;
+                clip["trim_ticks"]=wave.trim;
+                clip["fadein_ticks"]=wave.fadein;
+                clip["fadeout_ticks"]=wave.fadeout;
+                if (clip.Parent == null) clips[id.ToString()]=clip;
+            }
         }
 
         static JsonArray UpdateTrackOrder(UProject project,UtvHistory session,JsonObject body,JsonObject extension) {
@@ -493,6 +522,7 @@ namespace OpenUtau.Core.Format {
 
         static void ApplyMediaPaths(EditingFile file, AudioPlan audio) {
             foreach (var pair in audio.Paths) {
+                if (pair.Key.IsLiveInstrument) continue;
                 var name = pair.Key.name;
                 pair.Key.FilePath = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(file.Path)!,pair.Value));
                 pair.Key.relativePath = pair.Value;

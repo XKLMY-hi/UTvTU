@@ -165,6 +165,8 @@ namespace OpenUtau.Core.Format {
 
             if (desktopCopy && project.waveParts != null) {
                 foreach (var wave in project.waveParts) {
+                    if (wave.IsLiveInstrument && string.IsNullOrEmpty(wave.relativePath)) continue;
+                    if (wave.IsLiveInstrument) throw new InvalidDataException("Unexpected media path for a live instrument.");
                     var relative = wave.relativePath?.Replace('\\','/');
                     string hash = relative?.StartsWith("media/",StringComparison.Ordinal) == true ? relative.Substring(6) : "";
                     if (hash.Length != 64 || hash.Any(c => !Uri.IsHexDigit(c)) || media?.Contains(hash) != true)

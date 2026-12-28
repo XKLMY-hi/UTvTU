@@ -48,7 +48,7 @@ public static class InstrumentTiming {
     }
 
     public static bool NeedsUpdate(UProject project, UWavePart part) {
-        if (part.instrument is not { FrozenTiming: { } stamp } clip ||
+        if (part.instrument is not { Live: false, FrozenTiming: { } stamp } clip ||
             !stamp.StartsWith(Format, StringComparison.Ordinal) || stamp.Length != Format.Length + 16) return false;
         long origin = (long)part.position - part.skip;
         return origin is >= int.MinValue and < int.MaxValue &&

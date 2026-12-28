@@ -2141,4 +2141,5 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="prefs.next.probe.Bridge">VST 桥接组件不可用。请恢复与程序版本匹配的 vst_bridge.dll 后重新扫描。</system:String>
   <system:String x:Key="prefs.next.probe.FileAccess">无法读取文件。请检查路径和访问权限。</system:String>
   <system:String x:Key="prefs.next.probe.TooLarge">插件返回的清单超出 64 KiB 检测上限。</system:String>
+  <system:String x:Key="instrument.live.undo">编辑实时乐器</system:String>
 </ResourceDictionary>
