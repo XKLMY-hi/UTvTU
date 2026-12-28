@@ -1,5 +1,6 @@
 using System;
 using System.IO.MemoryMappedFiles;
+using System.Runtime.CompilerServices;
 using System.Threading;
 
 namespace OpenUtau.Core.Vst;
@@ -29,7 +30,12 @@ internal unsafe sealed class InstrumentStream : IDisposable {
             byte* ptr = null;
             view.SafeMemoryMappedViewHandle.AcquirePointer(ref ptr);
             address = ptr + view.PointerOffset;
+            // Touch the host's own mapping before starting the child. The child
+            // filling a shared page need not populate the host's page tables.
+            // A producer attaches to an existing session and must not clear it.
+            if (!producer) Samples.Clear();
         } catch {
+            if (address != null) view?.SafeMemoryMappedViewHandle.ReleasePointer();
             wake?.Dispose();
             view?.Dispose();
             mapping.Dispose();
@@ -114,6 +120,7 @@ internal unsafe sealed class InstrumentStream : IDisposable {
         } finally { Interlocked.Decrement(ref readers); }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     internal int Read(int generation, int frame, Span<float> output) {
         if (frame < 0 || output.Length % 2 != 0 || output.Length > Capacity * 2) throw new ArgumentOutOfRangeException();
         if (!Enter()) return 0;

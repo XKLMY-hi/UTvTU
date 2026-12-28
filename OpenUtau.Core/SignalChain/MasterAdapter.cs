@@ -1,5 +1,6 @@
 ﻿using System;
 using NAudio.Wave;
+using System.Runtime.CompilerServices;
 
 namespace OpenUtau.Core.SignalChain {
     public class MasterAdapter : ISampleProvider {
@@ -22,6 +23,7 @@ namespace OpenUtau.Core.SignalChain {
             waveFormat = WaveFormat.CreateIeeeFloatWaveFormat(source.SampleRate, source.Channels);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         public int Read(float[] buffer, int offset, int count) {
             Array.Clear(buffer, offset, count);
             if (!source.IsReady(position, count)) {

@@ -1,14 +1,16 @@
 ﻿using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 
 namespace OpenUtau.Core.SignalChain {
     public class WaveMix : ISignalSource {
-        private readonly List<ISignalSource> sources;
+        private readonly ISignalSource[] sources;
 
         public WaveMix(IEnumerable<ISignalSource> sources) {
-            this.sources = sources.ToList();
+            this.sources = sources.ToArray();
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         public bool IsReady(int position, int count) {
             foreach (var source in sources) {
                 if (!source.IsReady(position, count)) return false;
@@ -16,6 +18,7 @@ namespace OpenUtau.Core.SignalChain {
             return true;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         public int Mix(int position, float[] buffer, int index, int count) {
             int end = 0;
             foreach (var source in sources) {

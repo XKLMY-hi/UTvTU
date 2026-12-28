@@ -15,6 +15,24 @@ public class InstrumentStreamTests(ITestOutputHelper log) {
     static InstrumentClock Clock() => new(44100, 0, [new(0, 0, 120, 4, 4)]);
 
     [Fact]
+    public void OpeningAWriterPreservesAudioAlreadyPublishedInTheHostMapping() {
+        if (!OperatingSystem.IsWindows()) return;
+        var name = Key();
+        using var host = new InstrumentStream(name, false);
+        int first = InstrumentStream.Capacity - 64;
+        var data = Enumerable.Range(0, 512).Select(i => i / 512f).ToArray();
+        using (var writer = new InstrumentStream(name, true)) {
+            writer.Begin(1, first);
+            writer.Write(1, first, data);
+        }
+        using var next = new InstrumentStream(name, true);
+        var result = new float[data.Length];
+        Assert.Equal(256, host.Read(1, first, result));
+        Assert.Equal(data, result);
+        Assert.Equal(first + 256, next.Requested(1));
+    }
+
+    [Fact]
     public void QueuedAudioWrapsAndCannotCrossTransportGenerations() {
         if (!OperatingSystem.IsWindows()) return;
         string name = Key();

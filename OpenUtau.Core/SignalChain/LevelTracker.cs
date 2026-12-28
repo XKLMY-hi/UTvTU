@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 
 namespace OpenUtau.Core.SignalChain {
     public class LevelTracker : ISignalSource {
@@ -10,6 +11,7 @@ namespace OpenUtau.Core.SignalChain {
 
         public bool IsReady(int position, int count) => inner.IsReady(position, count);
 
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         public int Mix(int position, float[] buffer, int index, int count) {
             // The destination already contains every preceding channel. Measure
             // only this post-insert signal, then add it into the same output.
