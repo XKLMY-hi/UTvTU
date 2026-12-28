@@ -1,0 +1,152 @@
+#nullable enable
+using System;
+using System.Diagnostics;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using OpenUtau.Core.Ustx;
+using Xunit;
+
+namespace OpenUtau.Core.Vst;
+
+public class InstrumentStreamTests(ITestOutputHelper log) {
+    static string Key() => "utvtu-test-" + Guid.NewGuid().ToString("N");
+    static InstrumentClock Clock() => new(44100, 0, [new(0, 0, 120, 4, 4)]);
+
+    [Fact]
+    public void QueuedAudioWrapsAndCannotCrossTransportGenerations() {
+        if (!OperatingSystem.IsWindows()) return;
+        string name = Key();
+        using var consumer = new InstrumentStream(name, false);
+        using var producer = new InstrumentStream(name, true);
+        int start = InstrumentStream.Capacity - 17;
+        producer.Begin(1, start);
+        var signal = Enumerable.Range(0, 2 * 513).Select(i => (float)i).ToArray();
+        var output = new float[1024 * 2];
+        producer.Write(1, start, signal);
+        Assert.Equal(513, consumer.Read(1, start, output));
+        Assert.Equal(signal, output[..signal.Length]);
+        Assert.Equal(start + 1024, producer.Requested(1));
+        Assert.Equal(0, consumer.Read(1, start, output));
+        producer.Begin(2, 130);
+        producer.Write(2, 130, signal);
+        consumer.Retire(1);
+        Assert.Equal(0, consumer.Read(1, start + 1024, output));
+        Assert.Equal(130, producer.Requested(2));
+        Assert.Equal(513, consumer.Read(2, 130, output));
+        Assert.Equal(signal, output[..signal.Length]);
+        consumer.Retire(2);
+        Assert.Equal(int.MaxValue, producer.Requested(2));
+        consumer.Dispose();
+        Assert.Equal(0, consumer.Read(2, 130, output));
+    }
+
+    [Fact]
+    public void RepeatedConsumerReadsHaveNoManagedAllocation() {
+        if (!OperatingSystem.IsWindows()) return;
+        string name = Key();
+        using var consumer = new InstrumentStream(name, false);
+        using var producer = new InstrumentStream(name, true);
+        producer.Begin(1, 0);
+        var input = Enumerable.Range(0, 1024).Select(i => (float)i).ToArray();
+        var output = new float[1024];
+        for (int i = 0; i < 64; i++) {
+            producer.Write(1, i * 512, input);
+            consumer.Read(1, i * 512, output);
+        }
+        long start = Stopwatch.GetTimestamp();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        int frames = 0;
+        for (int i = 64; i < 64 + 4096; i++) {
+            producer.Write(1, i * 512, input);
+            frames += consumer.Read(1, i * 512, output);
+        }
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        log.WriteLine($"Resident shared transfer={Stopwatch.GetElapsedTime(start).TotalMicroseconds / 4096:F3} us/block, {allocated} B");
+        Assert.Equal(0, allocated);
+        Assert.Equal(4096 * 512, frames);
+        Assert.Equal(input, output);
+    }
+
+    sealed class DelayedPulse(int latency) : IVstInstrumentProcessor {
+        public void ResetVoices() { }
+        long pulse = -1;
+        public void Process(long start, int frames, ReadOnlySpan<InstrumentEvent> events,
+                ReadOnlySpan<InstrumentAudioBus> inputs, ReadOnlySpan<InstrumentAudioBus> outputs) {
+            foreach (var e in events) if (e.On) pulse = start + e.Offset + latency;
+            for (int i = 0; i < frames; i++) {
+                outputs[0].Channels[0][i] = start + i == pulse ? .7f : 0;
+                outputs[0].Channels[1][i] = start + i == pulse ? -.35f : 0;
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(13)]
+    [InlineData(1027)]
+    public void PrefillCompensatesForPluginLatencyOnSeek(int latency) {
+        if (!OperatingSystem.IsWindows()) return;
+        string name = Key();
+        using var consumer = new InstrumentStream(name, false);
+        using var producer = new InstrumentStream(name, true);
+        var job = new InstrumentStreamRequest(2, 1200, 5000, [new(1, 1221, 2300, 65, .5f)], Clock());
+        using var session = new InstrumentStreamWriter(producer, new DelayedPulse(latency), job, latency);
+        session.Start();
+        var output = new float[1024];
+        Assert.Equal(512, consumer.Read(2, 1200, output));
+        Assert.Equal(.7f, output[42]);
+        Assert.Equal(-.35f, output[43]);
+        Assert.Equal(2, output.Count(x => x != 0));
+    }
+
+    [Fact]
+    public async Task ResidentWorkerFollowsTheDeviceClockAndReusesItsProcessAcrossSeeks() {
+        string? path = Environment.GetEnvironmentVariable("UTVTU_TEST_SYNTH");
+        string? uid = Environment.GetEnvironmentVariable("UTVTU_TEST_SYNTH_UID");
+        if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(uid)) Assert.Skip("Configure a local VST3 instrument.");
+        var setup = new InstrumentAudition.Setup(Environment.ProcessId, path, uid, null, Clock(), InstrumentOutput.Resident);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var token = timeout.Token;
+        var timer = Stopwatch.StartNew();
+        await using var client = await InstrumentAudition.LaunchAsync(setup, token);
+        double startup = timer.Elapsed.TotalMilliseconds;
+        int pid = client.ProcessId;
+        var ring = Assert.IsType<InstrumentStream>(client.Stream);
+        var audio = new float[1024];
+        var request = new InstrumentStreamRequest(1, 0, 44100 * 3, [new(1, 0, 88200, 69, 100f / 127)], Clock());
+        timer.Restart();
+        await client.StartStreamAsync(request, token);
+        double prefill = timer.Elapsed.TotalMilliseconds;
+        var costs = new double[128];
+        int missed = 0;
+        float peak = 0;
+        timer.Restart();
+        for (int i = 0; i < costs.Length; i++) {
+            int frames = i == costs.Length - 1 ? 128 : 512;
+            // Model a paced device. Only the actual host read is measured.
+            if (i > 0) Thread.Sleep(Math.Max(0, (int)(i * 512000d / 44100 - timer.Elapsed.TotalMilliseconds)));
+            long begin = Stopwatch.GetTimestamp();
+            int ready = ring.Read(1, i * 512, audio.AsSpan(0, frames * 2));
+            costs[i] = Stopwatch.GetElapsedTime(begin).TotalMicroseconds;
+            if (ready != frames) missed++;
+            for (int j = 0; j < 2 * ready; j++) peak = Math.Max(peak, Math.Abs(audio[j]));
+        }
+        Assert.False(ring.Failed(1));
+        Assert.True(peak > 0 && float.IsFinite(peak));
+        ring.Retire(1);
+        timer.Restart();
+        await client.StartStreamAsync(request with { Generation = 2, First = 22050 }, token);
+        double seek = timer.Elapsed.TotalMilliseconds;
+        Assert.Equal(pid, client.ProcessId);
+        Assert.Equal(0, ring.Read(1, 65536, audio));
+        Assert.Equal(512, ring.Read(2, 22050, audio));
+        Assert.True(audio.Any(value => Math.Abs(value) > .00001f));
+        ring.Retire(2);
+        await client.StopAsync(token);
+        Assert.True(client.IsAlive);
+        Array.Sort(costs);
+        log.WriteLine($"Resident startup={startup:F1}ms prefill={prefill:F2}ms seek={seek:F2}ms median={costs[64]:F2}us p95={costs[121]:F2}us max={costs[^1]:F2}us " +
+            $"late={costs.Count(c => c > 512000000d / 44100)} underruns={missed}/128 peak={peak:F5}");
+    }
+}

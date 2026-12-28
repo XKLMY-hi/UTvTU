@@ -132,9 +132,22 @@ internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentP
         return false;
     }
 
-    void IVstInstrumentProcessor.ResetVoices() => instrument.ResetVoices();
+    // The standalone device and the project producer are mutually exclusive.
+    // When streaming, share key state with the editor without opening a second audio device.
+    internal bool Streaming { get; set; }
+    void IVstInstrumentProcessor.ResetVoices() => resetVoices();
 
     void IVstInstrumentProcessor.Process(long position, int frames, ReadOnlySpan<InstrumentEvent> scheduled,
+            ReadOnlySpan<InstrumentAudioBus> inputs, ReadOnlySpan<InstrumentAudioBus> buses) {
+        if (Streaming) {
+            lock (sync) {
+                cursor = position + frames;
+                Dispatch(position, frames, scheduled, inputs, buses);
+            }
+        } else Dispatch(position, frames, scheduled, inputs, buses);
+    }
+
+    void Dispatch(long position, int frames, ReadOnlySpan<InstrumentEvent> scheduled,
             ReadOnlySpan<InstrumentAudioBus> inputs, ReadOnlySpan<InstrumentAudioBus> buses) {
         int count = 0;
         // Live edges are always at offset zero. Each key has its own ID outside the score ID range.

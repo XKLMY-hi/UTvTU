@@ -11,13 +11,14 @@ using OpenUtau.Core.Ustx;
 
 namespace OpenUtau.Core.Vst;
 
-// One draft owns one disposable plug-in process. Only registry entries select executable code.
+// Drafts can transfer a running process to a project. Only registry entries select executable code.
 // The control channel carries notes and snapshots, never streaming audio or project objects.
 public sealed class InstrumentAudition : IAsyncDisposable {
     internal sealed record Setup(int Parent, string Path, string Uid, string? State, InstrumentClock Clock,
         InstrumentOutput Output = InstrumentOutput.Device);
-    enum Action { Press, Release, Play, Stop, Editor, Capture, Render }
-    sealed record Command(Action Operation, int Key = 0, int Velocity = 0, InstrumentNote[]? Score = null, int Frames = 0);
+    enum Action { Press, Release, Play, Stop, Editor, Capture, Render, Stream }
+    sealed record Command(Action Operation, int Key = 0, int Velocity = 0, InstrumentNote[]? Score = null, int Frames = 0,
+        InstrumentStreamRequest? Stream = null);
     sealed record Reply(bool Success = true, string? State = null, double Duration = 0, long Sequence = 0);
 
     readonly string name = "utvtu-midi-" + Guid.NewGuid().ToString("N");
@@ -36,6 +37,7 @@ public sealed class InstrumentAudition : IAsyncDisposable {
     internal int ProcessId => child.Id;
     public bool IsAlive => started && Volatile.Read(ref closed) == 0 && !lifetime.IsCancellationRequested;
     public InstrumentPcm? Monitor { get; private set; }
+    internal InstrumentStream? Stream { get; private set; }
     InstrumentOutput output;
 
     public static Task<InstrumentAudition> OpenAsync(UInstrumentClip clip, UProject project, int origin,
@@ -73,6 +75,7 @@ public sealed class InstrumentAudition : IAsyncDisposable {
 
     async Task ConnectAsync(Setup setup, CancellationToken token) {
         output = setup.Output;
+        if (setup.Output == InstrumentOutput.Resident) Stream = new InstrumentStream(name, producer: false);
         Monitor = OpenMonitor(name, output, writer: false);
         if (Monitor == null) setup = setup with { Output = InstrumentOutput.Device };
         child.StartInfo = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory,"OpenUtau.exe")) {
@@ -123,6 +126,11 @@ public sealed class InstrumentAudition : IAsyncDisposable {
         return (await SendAsync(new Command(Action.Render, Frames: frames), token).ConfigureAwait(false)).Sequence;
     }
 
+    internal Task StartStreamAsync(InstrumentStreamRequest request, CancellationToken token) {
+        if (Stream == null) throw new InvalidOperationException("A resident instrument is required.");
+        return SendAsync(new Command(Action.Stream, Stream: request), token);
+    }
+
     async Task<Reply> SendAsync(Command command, CancellationToken token) {
         await commands.WaitAsync(token).ConfigureAwait(false);
         try {
@@ -166,6 +174,7 @@ public sealed class InstrumentAudition : IAsyncDisposable {
                 }
             }
         } finally {
+            Stream?.Dispose();
             Monitor?.Dispose();
             child.Dispose();
             commands.Release();
@@ -203,24 +212,34 @@ public sealed class InstrumentAudition : IAsyncDisposable {
             parent.EnableRaisingEvents = true;
             if (parent.HasExited) return 2;
             using var monitor = OpenMonitor(address, setup.Output, writer: true);
+            using var stream = setup.Output == InstrumentOutput.Resident ? new InstrumentStream(address, producer: true) : null;
             using var ui = new VstThread("Instrument controller");
             var instrument = ui.Invoke(() => new NativeInstrument(setup.Path, setup.Uid,
                 InstrumentRender.Rate, InstrumentRender.Block,
                 setup.State == null ? null : Convert.FromBase64String(setup.State), false, setup.Clock));
             var source = new InstrumentPreviewSource(instrument, () => ui.Invoke(instrument.ResetVoices), monitor);
+            InstrumentStreamWriter? producer = null;
             try {
                 using var output = new WaveOutEvent { DesiredLatency = 60, NumberOfBuffers = 3 };
                 var block = setup.Output == InstrumentOutput.SharedMemory ? new float[InstrumentPcm.SamplesPerBlock] : null;
                 bool initialized = false;
                 void StartAudio() {
-                    if (block != null) return;
+                    if (block != null || producer != null) return;
                     if (!initialized) {
                         output.Init(source);
                         initialized = true;
                     }
                     if (output.PlaybackState != PlaybackState.Playing) output.Play();
                 }
+                void StopStream() {
+                    if (producer == null) return;
+                    producer.Dispose();
+                    producer = null;
+                    source.Streaming = false;
+                    instrument.SetClock(setup.Clock);
+                }
                 void StopAudio() {
+                    StopStream();
                     if (initialized) output.Stop();
                     source.Stop();
                 }
@@ -234,6 +253,7 @@ public sealed class InstrumentAudition : IAsyncDisposable {
                             source.Release(command.Key);
                             break;
                         case Action.Play:
+                            StopStream();
                             double duration = source.Play(command.Score!);
                             StartAudio();
                             return new Reply(Duration: duration);
@@ -248,7 +268,16 @@ public sealed class InstrumentAudition : IAsyncDisposable {
                             long previous = monitor.Latest;
                             source.Read(block, 0, command.Frames * 2);
                             return new Reply(Sequence: previous == monitor.Latest ? 0 : monitor.Latest);
+                        case Action.Stream:
+                            if (stream == null || command.Stream is not { } job) return new Reply(false);
+                            StopAudio();
+                            instrument.SetClock(job.Clock);
+                            source.Streaming = true;
+                            producer = new InstrumentStreamWriter(stream, source, job, ui.Invoke(() => instrument.LatencyFrames));
+                            producer.Start();
+                            break;
                         case Action.Capture:
+                            StopStream();
                             if (initialized) output.Stop();
                             var state = source.Capture(() => ui.Invoke(instrument.SaveState),
                                 () => ui.Invoke(instrument.CloseEditor));
@@ -271,6 +300,7 @@ public sealed class InstrumentAudition : IAsyncDisposable {
                     WritePacket(pipe, reply, default).GetAwaiter().GetResult();
                 }
             } finally {
+                producer?.Dispose();
                 source.Close();
                 ui.Invoke(instrument.Dispose);
             }

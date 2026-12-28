@@ -1,0 +1,143 @@
+using System;
+using System.IO.MemoryMappedFiles;
+using System.Threading;
+
+namespace OpenUtau.Core.Vst;
+
+// One producer (plug-in process) and one consumer (project output). The IPC control pipe
+// is not involved in audio delivery. Both cursors carry a generation so an old output
+// callback cannot consume or advance samples belonging to a new seek.
+internal unsafe sealed class InstrumentStream : IDisposable {
+    internal const int Capacity = 32768; // stereo frames, power of two
+    const int Header = 192;
+    const int Size = Header + Capacity * 2 * sizeof(float);
+    readonly MemoryMappedFile mapping;
+    readonly MemoryMappedViewAccessor view;
+    readonly EventWaitHandle wake;
+    byte* address;
+    int closed, readers;
+
+    internal InstrumentStream(string key, bool producer) {
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException();
+        string name = @"Local\" + key + "-timeline";
+        mapping = producer ? MemoryMappedFile.OpenExisting(name, MemoryMappedFileRights.ReadWrite) :
+            MemoryMappedFile.CreateNew(name, Size);
+        try {
+            view = mapping.CreateViewAccessor(0, Size, MemoryMappedFileAccess.ReadWrite);
+            wake = producer ? EventWaitHandle.OpenExisting(name + "-wake") :
+                new EventWaitHandle(false, EventResetMode.AutoReset, name + "-wake");
+            byte* ptr = null;
+            view.SafeMemoryMappedViewHandle.AcquirePointer(ref ptr);
+            address = ptr + view.PointerOffset;
+        } catch {
+            wake?.Dispose();
+            view?.Dispose();
+            mapping.Dispose();
+            throw;
+        }
+    }
+
+    ref long Produced => ref *(long*)address;
+    ref long Consumed => ref *(long*)(address + 64);
+    ref int Failure => ref *(int*)(address + 128);
+    Span<float> Samples => new(address + Header, Capacity * 2);
+    static long Cursor(int generation, int frame) => ((long)generation << 32) | (uint)frame;
+    static int Epoch(long cursor) => (int)(cursor >> 32);
+    static int Frame(long cursor) => (int)cursor;
+
+    // Producer operations. The worker always joins the producer before unmapping.
+    internal void Begin(int generation, int start) {
+        if (generation <= 0 || start < 0) throw new ArgumentOutOfRangeException();
+        Volatile.Write(ref Produced, Cursor(generation, start));
+        Volatile.Write(ref Consumed, Cursor(generation, start));
+        Volatile.Write(ref Failure, 0);
+    }
+
+    internal int Requested(int generation) {
+        long value = Volatile.Read(ref Consumed);
+        return Epoch(value) == generation ? Frame(value) : int.MaxValue;
+    }
+
+    internal void Write(int generation, int frame, ReadOnlySpan<float> stereo) {
+        int frames = stereo.Length / 2;
+        if (frame < 0 || stereo.Length != 2 * frames || frames <= 0 || frames > Capacity)
+            throw new ArgumentOutOfRangeException(nameof(stereo));
+        int end = checked(frame + frames);
+        if ((long)end - Requested(generation) > Capacity)
+            throw new InvalidOperationException("The live instrument queue is full.");
+        int slot = (frame & (Capacity - 1)) * 2;
+        int count = Math.Min(stereo.Length, Capacity * 2 - slot);
+        stereo[..count].CopyTo(Samples.Slice(slot));
+        stereo[count..].CopyTo(Samples);
+        Volatile.Write(ref Produced, Cursor(generation, end));
+    }
+
+    internal void Fail(int generation) => Volatile.Write(ref Failure, generation);
+    internal void Signal() => wake.Set();
+    internal void Wait() => wake.WaitOne();
+
+    // No locks, allocations, IPC requests, spin or waiting on the host audio thread.
+    // Retirement and unmapping can race with a final callback on a detached output.
+    bool Enter() {
+        Interlocked.Increment(ref readers);
+        if (Volatile.Read(ref closed) == 0) return true;
+        Interlocked.Decrement(ref readers);
+        return false;
+    }
+
+    internal bool Failed(int generation) {
+        if (!Enter()) return true;
+        try { return Volatile.Read(ref Failure) == generation; }
+        finally { Interlocked.Decrement(ref readers); }
+    }
+
+    internal int Read(int generation, int frame, Span<float> output) {
+        if (frame < 0 || output.Length % 2 != 0 || output.Length > Capacity * 2) throw new ArgumentOutOfRangeException();
+        if (!Enter()) return 0;
+        try {
+            long head = Volatile.Read(ref Consumed);
+            if (Epoch(head) != generation || frame < Frame(head)) return 0;
+            long tail = Volatile.Read(ref Produced);
+            if (Epoch(tail) != generation) return 0;
+            int frames = output.Length / 2;
+            int available = Math.Clamp(Frame(tail) - frame, 0, frames);
+            if (available != 0) {
+                int slot = (frame & (Capacity - 1)) * 2;
+                int first = Math.Min(2 * available, Capacity * 2 - slot);
+                Samples.Slice(slot, first).CopyTo(output);
+                Samples[..(available * 2 - first)].CopyTo(output[first..]);
+            }
+            int next = checked(frame + frames);
+            // Advance by the requested duration even on underflow. Late MIDI must
+            // never shift other tracks or be replayed after the playhead has moved.
+            if (Interlocked.CompareExchange(ref Consumed, Cursor(generation, next), head) != head ||
+                Epoch(Volatile.Read(ref Produced)) != generation) return 0;
+            if ((next >> 9) != (Frame(head) >> 9) || available < frames) wake.Set();
+            return available;
+        } finally { Interlocked.Decrement(ref readers); }
+    }
+
+    internal void Retire(int generation) {
+        if (!Enter()) return;
+        try {
+            while (true) {
+                long value = Volatile.Read(ref Consumed);
+                if (Epoch(value) != generation || Frame(value) == int.MaxValue) return;
+                if (Interlocked.CompareExchange(ref Consumed, Cursor(generation, int.MaxValue), value) == value) {
+                    wake.Set();
+                    return;
+                }
+            }
+        } finally { Interlocked.Decrement(ref readers); }
+    }
+
+    public void Dispose() {
+        if (Interlocked.Exchange(ref closed, 1) != 0) return;
+        SpinWait.SpinUntil(() => Volatile.Read(ref readers) == 0);
+        view.SafeMemoryMappedViewHandle.ReleasePointer();
+        address = null;
+        wake.Dispose();
+        view.Dispose();
+        mapping.Dispose();
+    }
+}

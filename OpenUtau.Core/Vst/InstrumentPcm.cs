@@ -4,7 +4,7 @@ using System.Threading;
 
 namespace OpenUtau.Core.Vst;
 
-public enum InstrumentOutput { Device, DeviceWithMeter, SharedMemory }
+public enum InstrumentOutput { Device, DeviceWithMeter, SharedMemory, Resident }
 
 public readonly record struct InstrumentPcmBlock(long Sequence, long Generation, long Frame, int Frames);
 

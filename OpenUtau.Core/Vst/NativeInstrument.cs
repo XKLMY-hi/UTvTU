@@ -26,7 +26,12 @@ namespace OpenUtau.Core.Vst {
         IntPtr handle;
         readonly NoteEvent[] buffer = new NoteEvent[4096];
         readonly float[] audio;
-        readonly InstrumentClock? clock;
+        InstrumentClock? clock;
+        internal int LatencyFrames => Math.Max(0, VstBridge.GetLatencySamples(handle));
+        internal void SetClock(InstrumentClock next) {
+            if (next.Rate != InstrumentRender.Rate || next.Changes.Length == 0) throw new InvalidDataException();
+            clock = next;
+        }
         internal int InputBuses { get; }
         internal int OutputBuses { get; }
         internal int EventBuses { get; }
