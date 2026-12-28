@@ -2155,4 +2155,12 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="instrument.panel.loophint">循环到当前草稿最后一拍。延长乐段后，重新开始合奏可更新循环范围。</system:String>
   <system:String x:Key="instrument.panel.repeating">正在循环合奏。可以直接改音符或调音色，下一轮就能听到变化。</system:String>
   <system:String x:Key="instrument.live.copy">要把实时乐器渲染到 USTX 副本旁的「{0}」文件夹吗？交付时请附带该文件夹和其他引用的音频。保留原 UTV 或 USTXP 工程以便继续编辑 MIDI、音色、效果和撤销历史。</system:String>
+  <system:String x:Key="instrument.status.loading">加载乐器 · {0}/{1}</system:String>
+  <system:String x:Key="instrument.status.loading.hint">正在加载工程乐器。停止播放后，已加载的乐器保持就绪。</system:String>
+  <system:String x:Key="instrument.status.ready">实时乐器 · {0}</system:String>
+  <system:String x:Key="instrument.status.ready.hint">已加载 {0} 个实时乐器。再次播放或跳转时可直接复用。</system:String>
+  <system:String x:Key="instrument.status.failed">乐器离线 · {2}</system:String>
+  <system:String x:Key="instrument.status.failed.hint">{4} 未能启动或已断开。检查插件后，停止并重新播放可重试加载。</system:String>
+  <system:String x:Key="instrument.status.late">乐器缺帧 · {3}</system:String>
+  <system:String x:Key="instrument.status.late.hint">{4} 未及时生成音频，本轮播放有 {3} 块音频不足。可冻结负载较高的乐器以减轻处理器压力。</system:String>
 </ResourceDictionary>

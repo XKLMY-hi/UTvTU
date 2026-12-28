@@ -155,6 +155,40 @@ public sealed class LiveInstrumentPlaybackTests(ITestOutputHelper log) {
     }
 
     [Fact]
+    public async Task LostWorkerIsReportedAndTheNextPlayRestoresOnlyThatSound() {
+        using var synth = new LocalSynth();
+        var project = OpenUtau.Core.Format.Ustx.Create();
+        var part = LocalSynth.Clip(project, 0, synth.Entry.Uid);
+        var plan = Assert.Single(LiveInstrumentPlan.Capture(project, [part]));
+        var rack = new LiveInstrumentRack();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var token = timeout.Token;
+        try {
+            var source = await rack.PrepareAsync(plan, 0, token);
+            var original = rack.Status(plan.Sound).Pid;
+            Assert.True(original > 0);
+            Assert.Equal(new LiveInstrumentStatus(1, 0, 0, 0, null), rack.Snapshot());
+            using var child = Process.GetProcessById(original);
+            Assert.Equal(Path.Combine(AppContext.BaseDirectory, "OpenUtau.exe"), child.MainModule!.FileName,
+                ignoreCase: true);
+            child.Kill(); // only the isolated child created for this test
+            await child.WaitForExitAsync(token);
+            Assert.True(SpinWait.SpinUntil(() => rack.Snapshot().Failed == 1, 5000));
+            Assert.Equal("Synth", rack.Snapshot().Problem);
+            var buffer = Enumerable.Repeat(.4f, 1024).ToArray();
+            Assert.Equal(2 * 80000 + buffer.Length, source.Mix(80000 * 2, buffer, 0, buffer.Length));
+            Assert.True(buffer.All(value => value == .4f));
+            var restored = await rack.PrepareAsync(plan, 0, token);
+            Assert.NotEqual(original, rack.Status(plan.Sound).Pid);
+            Assert.Equal(new LiveInstrumentStatus(1, 0, 0, 0, null), rack.Snapshot());
+            Array.Clear(buffer);
+            restored.Mix(0, buffer, 0, buffer.Length);
+            Assert.True(buffer.Any(value => Math.Abs(value) > .00001f));
+        } finally { await rack.ClearAsync(); }
+        Assert.Equal(default, rack.Snapshot());
+    }
+
+    [Fact]
     public void UnavailableInstrumentIsNotMisreportedAsAnEmptyWaveOrSilentlyExported() {
         using var ui = DocManagerTestSetup.EnterScopedDispatcher(installScheduler: false);
         var project = OpenUtau.Core.Format.Ustx.Create();
@@ -172,6 +206,7 @@ public sealed class LiveInstrumentPlaybackTests(ITestOutputHelper log) {
                 RenderEngine.RenderPlayback(project, lifetime, 0, -1, -1, _ => Assert.Fail("Expected failure"), rack: rack));
             Assert.Contains("Synth", error.Message);
             Assert.IsType<FileNotFoundException>(error.SubstanceException);
+            Assert.Equal(new LiveInstrumentStatus(0, 0, 1, 0, "Synth"), rack.Snapshot());
         } finally {
             RenderCancellationLease.Retire(ref handle);
             rack.ClearAsync().GetAwaiter().GetResult();

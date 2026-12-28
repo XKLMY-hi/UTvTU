@@ -160,6 +160,7 @@ namespace OpenUtau.App.Views {
                     bool visible = WindowState != WindowState.Minimized;
                     PlaybackManager.Inst.UpdatePlayPos(publish: visible);
                     if (!visible) return;
+                    UpdateInstrumentReadout();
                     var pvm = viewModel.PlaybackViewModel;
                     pvm.RaisePropertyChanged(nameof(pvm.IsPlaying));
                     pvm.RaisePropertyChanged(nameof(pvm.ShowPlayPosHighlight));

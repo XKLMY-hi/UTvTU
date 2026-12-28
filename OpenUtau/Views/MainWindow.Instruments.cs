@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using OpenUtau.Core.Ustx;
 using System.Threading;
 using Avalonia.Interactivity;
+using Avalonia.Controls;
 using Avalonia.Threading;
 using OpenUtau.Core;
 using OpenUtau.Core.Vst;
@@ -12,6 +13,27 @@ namespace OpenUtau.App.Views;
 
 public partial class MainWindow {
     int instrumentStatusPending;
+    long nextInstrumentReadout;
+    LiveInstrumentStatus lastInstrumentStatus;
+
+    void UpdateInstrumentReadout() {
+        if (shellDisposed || Environment.TickCount64 < nextInstrumentReadout) return;
+        nextInstrumentReadout = Environment.TickCount64 + 400;
+        var status = PlaybackManager.Inst.InstrumentStatus;
+        if (status == lastInstrumentStatus) return;
+        lastInstrumentStatus = status;
+        bool problem = status.Failed > 0 || status.Underruns > 0;
+        LiveInstrumentText.IsVisible = status.Count > 0 && !problem;
+        LiveInstrumentAlert.IsVisible = problem;
+        if (status.Count == 0) return;
+        var label = problem ? LiveInstrumentAlert : LiveInstrumentText;
+        string key = status.Failed > 0 ? "failed" : status.Underruns > 0 ? "late" :
+            status.Loading > 0 ? "loading" : "ready";
+        string Format(string suffix) => string.Format(ThemeManager.GetString("instrument.status." + key + suffix),
+            status.Ready, status.Count, status.Failed, status.Underruns, status.Problem);
+        label.Text = Format(string.Empty);
+        ToolTip.SetTip(label, Format(".hint"));
+    }
 
     // Commands are published before TimeAxis validation. Collapse simultaneous changes and
     // re-read the active project on the UI thread, never on the audio callback or in Render().

@@ -8,16 +8,22 @@ using Serilog;
 
 namespace OpenUtau.Core.Vst;
 
+public readonly record struct LiveInstrumentStatus(int Ready, int Loading, int Failed, int Underruns, string? Problem) {
+    public int Count => Ready + Loading + Failed;
+}
+
 // Owns a project's resident synth processes. A playback lease owns only a stream.
 // Stopping/looping the transport must never repeat plug-in discovery or creation.
 internal sealed class LiveInstrumentRack {
     sealed class Slot {
         internal readonly CancellationTokenSource Lifetime = new();
         internal readonly Task<InstrumentAudition> Instrument;
+        internal readonly string Name;
         internal LiveInstrumentSource? Source;
         internal bool Lost => Instrument.IsCompleted && (!Instrument.IsCompletedSuccessfully || !Instrument.Result.IsAlive);
 
         internal Slot(LiveInstrumentPlan plan, InstrumentAudition? adopted) {
+            Name = plan.Name;
             Instrument = adopted != null ? Task.FromResult(adopted) : Task.Run(() => Load(plan, Lifetime.Token));
         }
 
@@ -47,6 +53,28 @@ internal sealed class LiveInstrumentRack {
     readonly Dictionary<LiveSound, Slot> slots = new();
 
     internal int Count { get { lock (gate) return slots.Count; } }
+
+    // Read by the UI at low frequency. No property change events, strings or
+    // logs are produced on a device callback, including when a process dies.
+    internal LiveInstrumentStatus Snapshot() {
+        lock (gate) {
+            int ready = 0, loading = 0, failed = 0, drops = 0;
+            string? problem = null, late = null;
+            foreach (var slot in slots.Values) {
+                if (!slot.Instrument.IsCompleted) loading++;
+                else if (slot.Lost || slot.Source?.Failed == true) {
+                    failed++;
+                    problem ??= slot.Name;
+                } else {
+                    ready++;
+                    int missed = slot.Source?.Underruns ?? 0;
+                    if (missed != 0) late ??= slot.Name;
+                    drops += missed;
+                }
+            }
+            return new(ready, loading, failed, drops, problem ?? late);
+        }
+    }
 
     internal (int Pid, int Drops, bool Failed) Status(LiveSound key) {
         lock (gate) {

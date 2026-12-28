@@ -2027,4 +2027,12 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="instrument.panel.loophint">Repeat up to the last beat of the current draft. Restart to change the loop length.</system:String>
   <system:String x:Key="instrument.panel.repeating">Looping the mix. Edit notes or the plug-in to hear changes on the next pass.</system:String>
   <system:String x:Key="instrument.live.copy">Render live instruments to “{0}” beside the USTX copy? Send this folder and any other referenced audio with the copy. Keep the UTV or USTXP project for MIDI, plug-in sounds, effects and undo history.</system:String>
+  <system:String x:Key="instrument.status.loading">Starting VSTi · {0}/{1}</system:String>
+  <system:String x:Key="instrument.status.loading.hint">Loading instruments for this project. They stay ready when playback stops.</system:String>
+  <system:String x:Key="instrument.status.ready">VSTi · {0}</system:String>
+  <system:String x:Key="instrument.status.ready.hint">{0} live instruments ready. The next play or seek reuses them.</system:String>
+  <system:String x:Key="instrument.status.failed">VSTi offline · {2}</system:String>
+  <system:String x:Key="instrument.status.failed.hint">{4} is unavailable. Check the plug-in, then stop and play again to reload it.</system:String>
+  <system:String x:Key="instrument.status.late">VSTi dropouts · {3}</system:String>
+  <system:String x:Key="instrument.status.late.hint">{4} could not keep up. {3} blocks were short during playback. Freeze demanding instruments to free CPU time.</system:String>
 </ResourceDictionary>

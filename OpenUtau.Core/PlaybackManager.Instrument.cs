@@ -27,6 +27,8 @@ public partial class PlaybackManager {
         return true;
     }
 
+    public LiveInstrumentStatus InstrumentStatus => LiveInstruments.Snapshot();
+
     public Task ReleaseInstrumentsAsync() => LiveInstruments.ClearAsync();
 
     void UpdateInstruments(UCommand command) {
@@ -35,7 +37,8 @@ public partial class PlaybackManager {
             _ = ReleaseInstrumentsAsync();
         } else if (command is PartCommand { part: UWavePart { IsLiveInstrument: true } } ||
                 command is ReplacePartCommand { newPart: UWavePart { IsLiveInstrument: true } } ||
-                LiveInstruments.Count != 0 && command is TrackCommand or ProjectCommand { ChangesTiming: true }) {
+                command is TrackCommand { AffectsSynthesis: true } or ProjectCommand { ChangesTiming: true } &&
+                    LiveInstruments.Count != 0) {
             instrumentArrangementChanged = true;
         } else if (command is PreRenderNotification && instrumentArrangementChanged) {
             // Validation, a whole undo group and any track renumbering have now finished.
@@ -91,6 +94,8 @@ public partial class PlaybackManager {
             AudioOutput.Play();
             while (IsCurrent()) {
                 token.ThrowIfCancellationRequested();
+                if (draft.IsLiveInstrument && session is not { IsAlive: true })
+                    throw new InvalidOperationException("Instrument worker disconnected.");
                 // Some backends observe end-of-stream only when the position is polled.
                 if (AudioOutput.TryGetPlaybackPosition(out var state, out _) && state == PlaybackState.Stopped) break;
                 reportTick(project.timeAxis.MsPosToNonExactTickPos(start + provider.ElapsedMs));
