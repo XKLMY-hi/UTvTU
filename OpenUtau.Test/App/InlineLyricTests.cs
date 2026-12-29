@@ -90,6 +90,11 @@ public sealed partial class StudioHomeTests {
             Layout();
             Assert.True(apply.IsEnabled);
             Assert.Equal(3, piano.Draft!.Required);
+            History(new RenameTrackCommand(Doc.Project, Doc.Project.tracks[0], "Harmony"));
+            Layout();
+            Assert.True(apply.IsEnabled);
+            Assert.Contains("Harmony", piano.FindControl<TextBlock>("LyricTarget")!.Text);
+            Assert.Equal(0, Doc.GetUtvCopyCounts().Item3);
             foreach (var size in new[] { (800, 480), (910, 760), (1366, 768) }) {
                 (window.Width, window.Height) = size;
                 Layout();
@@ -118,6 +123,14 @@ public sealed partial class StudioHomeTests {
             Doc.Redo();
             Layout();
             Assert.Equal(new[] { "か", "え", "る" }, part.notes.Select(n => n.lyric));
+            model.SelectNote(ns[1]);
+            piano.EditLyrics();
+            Layout();
+            Assert.Equal("え", input.Text);
+            Assert.False(input.CanUndo);
+            input.Undo();
+            Assert.Equal("え", input.Text);
+            Click(piano.FindControl<Button>("LyricCancel")!);
         } finally {
             CloseTestShell(window);
         }

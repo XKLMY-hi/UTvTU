@@ -18,7 +18,11 @@ namespace OpenUtau.Core.Util {
             var lyrics = new List<string>();
             var builder = new StringBuilder();
             var etor = StringInfo.GetTextElementEnumerator(text);
+            // A pending CJK syllable can combine with small kana. Track that
+            // state instead of copying and re-scanning a full word per letter.
+            bool waitingForContraction = false;
             while (etor.MoveNext()) {
+                if (builder.Length == 0) waitingForContraction = false;
                 string ele = etor.GetTextElement();
                 if (whitespace.IsMatch(ele)) {
                     if (builder.Length > 0) {
@@ -35,6 +39,7 @@ namespace OpenUtau.Core.Util {
                         builder.Clear();
                     }
                     builder.Append(ele);
+                    waitingForContraction = true;
                 } else if (ele == "\"") {
                     while (etor.MoveNext()) {
                         string ele1 = etor.GetTextElement();
@@ -47,9 +52,10 @@ namespace OpenUtau.Core.Util {
                         }
                     }
                 } else {
-                    if (builder.Length > 0 && standalone.IsMatch(builder.ToString())) {
+                    if (waitingForContraction) {
                         lyrics.Add(builder.ToString());
                         builder.Clear();
+                        waitingForContraction = false;
                     }
                     builder.Append(ele);
                 }

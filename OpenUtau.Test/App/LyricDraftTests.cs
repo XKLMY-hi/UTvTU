@@ -13,6 +13,19 @@ namespace OpenUtau.Test.App;
 
 public sealed partial class StudioHomeTests {
     [AvaloniaFact]
+    public void LyricDraftLongPasteDoesNotCopyEverySubstring() {
+        var word = new string('a', 24000);
+        SplitLyrics.Split("あabきゃb");
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        var split = SplitLyrics.Split(word);
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+        log.WriteLine($"24k character paste: {bytes} B");
+        Assert.Equal(word, Assert.Single(split));
+        Assert.InRange(bytes, 0, 4_000_000);
+        Assert.Equal(new[] { "あ", "ab", "きゃ", "b" }, SplitLyrics.Split("あabきゃb"));
+    }
+
+    [AvaloniaFact]
     public void LyricDraftGroupsLanguageTokensHintsAndPreservesUnfinishedInput() {
         var tokens = new[] { "じゅ", "う", "光", "日[hi]", "one two", "we\"re", "", "rock", "가", "+~" };
         var joined = LyricDraft.Join(tokens);

@@ -17,6 +17,7 @@ using Serilog;
 
 namespace OpenUtau.App.Controls {
     public partial class PianoRoll {
+        LyricDraft.Cell[]? displayed;
         internal LyricDraft? Draft { get; private set; }
         internal bool HasLyricChanges => Draft?.IsDirty == true;
         internal bool TypingLyrics => LyricInput.IsKeyboardFocusWithin;
@@ -42,7 +43,11 @@ namespace OpenUtau.App.Controls {
             Draft = new LyricDraft(notes.Project, part, notes.Selection);
             LyricBatch.IsVisible = true;
             UpdateRibbonHeight(Bounds.Height);
-            ReadDraft();
+            // A TextBox is reused between projects. Do not let its native
+            // Ctrl+Z stack carry a previous singer's text into a new session.
+            LyricInput.IsUndoEnabled = false;
+            try { ReadDraft(); }
+            finally { LyricInput.IsUndoEnabled = true; }
             FocusLyrics(true);
         }
 
@@ -76,15 +81,18 @@ namespace OpenUtau.App.Controls {
             if (Draft is not { } draft) return;
             LyricTarget.Text = $"{FillText(draft.Scope.ToString())}  ·  {draft.TrackName} / {draft.Part.DisplayName}  ·  {draft.Phonemizer}";
             string counts = $"{draft.Provided} / {draft.Required}";
-            LyricStatus.Text = !draft.IsCurrent ? FillText("conflict") :
+            bool current = draft.IsCurrent;
+            LyricStatus.Text = !current ? FillText("conflict") :
                 draft.Incomplete ? FillText("unfinished") :
                 draft.Required == 0 ? FillText("tiesOnly") :
                 draft.Provided > draft.Required ? FillText("extra", draft.Provided - draft.Required, counts) :
                 draft.Blanks != 0 ? FillText("missing", draft.Blanks, counts) :
                 FillText("match", counts);
             ToolTip.SetTip(LyricStatus, LyricStatus.Text);
-            LyricStatus.Classes.Set("warning", !draft.Matches || !draft.IsCurrent);
-            LyricApply.IsEnabled = draft.CanApply;
+            LyricStatus.Classes.Set("warning", !draft.Matches || !current);
+            LyricApply.IsEnabled = current && draft.Matches && !DocManager.Inst.HasOpenUndoGroup;
+            if (displayed == draft.Cells) return;
+            displayed = draft.Cells;
             var preview = new StringBuilder();
             foreach (var cell in draft.Cells) {
                 if (preview.Length > 0) preview.Append("  ·  ");
@@ -133,6 +141,8 @@ namespace OpenUtau.App.Controls {
 
         internal void CloseLyrics() {
             Draft = null;
+            displayed = null;
+            LyricInput.IsUndoEnabled = false;
             LyricInput.Text = "";
             LyricPreview.Text = "";
             LyricTarget.Text = "";
@@ -147,7 +157,9 @@ namespace OpenUtau.App.Controls {
                 CloseLyrics();
             } else if (command is LoadPartNotification other && other.part != draft.Part && !draft.IsDirty) {
                 CloseLyrics();
-            } else if (command is TrackCommand or NoteCommand or PartCommand or LoadPartNotification or ValidateProjectNotification) {
+            } else if (command is CommandHistoryChangedNotification or LoadPartNotification or ValidateProjectNotification) {
+                // Re-check once the command group is closed. Checking only
+                // during an edit leaves Apply disabled after unrelated edits.
                 RefreshAssignment();
             }
         }
