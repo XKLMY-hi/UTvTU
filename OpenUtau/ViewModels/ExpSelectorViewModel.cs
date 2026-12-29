@@ -38,16 +38,16 @@ namespace OpenUtau.App.ViewModels {
 
         // The bank-specific layout is local to the editor, never saved over
         // the project's UTAU / DiffSinger shortcuts.
-        internal void SetVocalLayout(bool enabled, string[] lanes) {
+        internal void SetVocalLayout(bool enabled, UExpressionDescriptor[] lanes) {
             if (!enabled && !vocalMode) return;
             vocalMode=enabled;
             rebuilding=true;
             try {
                 var project=DocManager.Inst.Project;
-                var keys=enabled ? lanes : project.expSelectors;
+                var keys=enabled ? lanes.Select(d => d.abbr).ToArray() : project.expSelectors;
                 Descriptors.Clear();
                 if (enabled) {
-                    foreach (string key in lanes) Descriptors.Add(project.expressions[key]);
+                    foreach (var lane in lanes) Descriptors.Add(lane);
                 } else {
                     foreach (var item in project.expressions.Values) Descriptors.Add(item);
                 }

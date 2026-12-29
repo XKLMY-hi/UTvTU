@@ -14,6 +14,55 @@ namespace OpenUtau.Test.Format;
 
 [Collection("UtvDesktop")]
 public sealed class UtvDefinitionTests {
+    [Fact]
+    public void RedoResurrectsATrackOnlyCurveAfterSavingWithTheStrokeUndone() {
+        if (!OperatingSystem.IsWindows()) return;
+        using var dispatcher = DocManagerTestSetup.EnterScopedDispatcher(nullChannel: true, installScheduler: false);
+        var doc = DocManager.Inst;
+        var previous = doc.Project;
+        var folder = Directory.CreateTempSubdirectory("utv-local-lane-");
+        try {
+            var project = OpenUtau.Core.Format.Ustx.Create();
+            var part = new UVoicePart { trackNo = 0, Duration = 120 };
+            part.notes.Add(project.CreateNote(62, 0, 120));
+            project.parts.Add(part);
+            string path = UtvProject.CreateCopy(Path.Combine(folder.FullName, "source"), project);
+            Formats.LoadProject([path]);
+            project = doc.Project;
+            UVoicePart Part() => Assert.IsType<UVoicePart>(Assert.Single(doc.Project.parts));
+            var local = new UExpressionDescriptor("Local shape", "trkx", -40, 80, 13) { type = UExpressionType.Curve };
+            doc.StartUndoGroup("local lane", true);
+            doc.ExecuteCmd(new ConfigureExpressionsCommand(project, project.expressions.Values.ToArray(), project.tracks[0], [local]));
+            doc.EndUndoGroup();
+            doc.StartUndoGroup("draw shape", true);
+            doc.ExecuteCmd(new SetCurveCommand(project, Part(), "trkx", 0, -55, 0, 0));
+            doc.ExecuteCmd(new SetCurveCommand(project, Part(), "trkx", 90, 93, 0, -55));
+            doc.EndUndoGroup();
+            int[] ys = Assert.Single(Part().curves).ys.ToArray();
+            Assert.Contains(-40, ys);
+            Assert.Contains(80, ys);
+            doc.Undo();
+            doc.Undo();
+            UtvProject.SaveExisting(path, project);
+            Formats.LoadProject([path]);
+            Assert.Equal((0, 2, 0), doc.GetUtvCopyCounts());
+            Assert.Empty(doc.Project.tracks[0].TrackExpressions);
+            Assert.False(doc.Project.expressions.ContainsKey("trkx"));
+            doc.Redo();
+            doc.Redo();
+            Assert.Same(Assert.Single(doc.Project.tracks[0].TrackExpressions), Assert.Single(Part().curves).descriptor);
+            Assert.Equal(ys, Part().curves[0].ys);
+            UtvProject.SaveExisting(path, doc.Project);
+            Formats.LoadProject([path]);
+            Assert.Equal(ys, Assert.Single(Part().curves).ys);
+            doc.Undo();
+            Assert.Empty(Part().curves[0].xs);
+        } finally {
+            doc.ExecuteCmd(new LoadProjectNotification(previous));
+            folder.Delete(true);
+        }
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(1)]

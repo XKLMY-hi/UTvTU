@@ -2577,12 +2577,10 @@ namespace OpenUtau.App.Controls {
             var exps = new ExpSelector[] { expSelector1, expSelector2, expSelector3, expSelector4, expSelector5, expSelector6, expSelector7, expSelector8, expSelector9, expSelector10 };
             var project=DocManager.Inst.Project;
             var part=ViewModel.NotesViewModel.Part;
-            var bank = part != null && (uint)part.trackNo < project.tracks.Count
-                ? project.tracks[part.trackNo].Singer as OpenUtau.Core.UTVocal.UTVSinger : null;
+            var track = part != null && (uint)part.trackNo < project.tracks.Count ? project.tracks[part.trackNo] : null;
+            var bank = track?.Singer as OpenUtau.Core.UTVocal.UTVSinger;
             bool vocal = bank != null;
-            string[] lanes = bank?.Capabilities.CurveKeys
-                .Where(key => project.expressions.TryGetValue(key, out var d) && d.type == UExpressionType.Curve)
-                .Take(exps.Length).ToArray() ?? [];
+            var lanes = bank?.Capabilities.CurveLanes(project, track!).Take(exps.Length).ToArray() ?? [];
             for (int i=0;i<exps.Length;i++) {
                 exps[i].IsVisible=!vocal || i<lanes.Length;
                 if (exps[i].DataContext is ExpSelectorViewModel selector)

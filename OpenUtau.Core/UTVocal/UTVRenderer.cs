@@ -15,7 +15,7 @@ public sealed class UTVRenderer : IRenderer {
     internal UTVRenderer(UTVEngineCapabilities capabilities) => Capabilities = capabilities;
     public bool SupportsRenderPitch => Capabilities.SupportsPitchPreview;
     public bool SupportsExpression(UExpressionDescriptor d) =>
-        Capabilities.CurveKeys.Contains(d.abbr) || Capabilities.NoteKeys.Contains(d.abbr);
+        d.type == UExpressionType.Curve ? Capabilities.CurveKeys.Contains(d.abbr) : Capabilities.NoteKeys.Contains(d.abbr);
     public override string ToString() => Renderers.UTVOCAL;
     public UExpressionDescriptor[] GetSuggestedExpressions(USinger singer, URenderSettings settings) => [];
 

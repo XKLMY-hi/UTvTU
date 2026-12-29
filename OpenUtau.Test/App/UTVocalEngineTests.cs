@@ -87,12 +87,55 @@ public partial class UTVocalTests(ITestOutputHelper measurement) {
             track.Singer = singer;
             track.RendererSettings.Renderer = renderer;
             var extra = new UExpressionDescriptor("Track only", "trkx", 0, 100, 0);
+            Assert.False(renderer.SupportsExpression(extra));
+            extra.type = UExpressionType.Curve;
             track.TrackExpressions.Add(extra);
             var supported = track.GetSupportedExps(project);
             Assert.Same(extra, Assert.Single(supported, d => d.abbr == "trkx"));
             Assert.DoesNotContain(supported, d => d.abbr == "uvs");
             Assert.Equal(321, renderer.Layout(phrase).leadingMs);
             Assert.Equal(72f, Assert.Single(renderer.LoadRenderedPitch(phrase).tones));
+        } finally { directory.Delete(true); }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void VocalCurveLanesFollowTheTrackFromDrawingToSynthesis(bool overridesProject) {
+        using var dispatcher = TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel: true, installScheduler: false);
+        var directory = Directory.CreateTempSubdirectory("utv-track-curve-");
+        try {
+            var engine = new TestEngine();
+            var singer = new UTVSinger(FutureBank(directory), _ => engine);
+            var project = Ustx.Create();
+            var track = project.tracks[0];
+            if (overridesProject)
+                project.expressions.Add("trkx", new("Global shape", "trkx", -5, 5, 0) { type = UExpressionType.Curve });
+            var local = new UExpressionDescriptor("Local shape", "trkx", -40, 80, 13) { type = UExpressionType.Curve };
+            track.TrackExpressions.Add(local);
+            var baseline = OneNote(singer, existing: project);
+            var part = Assert.IsType<UVoicePart>(Assert.Single(project.parts));
+            Assert.Same(local, engine.Capabilities.CurveLanes(project, track).Last());
+            Assert.All(Assert.Single(baseline.curves).Item2, v => Assert.Equal(13f, v));
+            var stroke = new SetCurveCommand(project, part, "trkx", 90, 103, 0, 0);
+            stroke.Execute();
+            var line = Assert.Single(part.curves);
+            Assert.Same(local, line.descriptor);
+            Assert.Equal(80, line.Sample(90));
+            var snapshot = OpenUtau.Core.Pipeline.PhraseSource.FromPart(project, track, part, 0);
+            Assert.Equal(13, snapshot.CurveDefaults["trkx"]);
+            var drawn = Assert.Single(snapshot.BuildPhrases());
+            var samples = Assert.Single(drawn.curves);
+            Assert.Equal("trkx", samples.Item1);
+            Assert.Contains(80f, samples.Item2);
+            Assert.NotEqual(baseline.hash, drawn.hash);
+            Assert.False(stroke.CanMerge([stroke, new SetCurveCommand(project, part, "dyn", 90, 10, 0, 0)]));
+            var merged = stroke.Merge([stroke]);
+            merged.Unexecute();
+            part.curves.Clear();
+            merged.Execute();
+            Assert.Same(local, Assert.Single(part.curves).descriptor);
+            Assert.Equal(80, part.curves[0].Sample(90));
         } finally { directory.Delete(true); }
     }
 

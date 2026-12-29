@@ -145,10 +145,19 @@ public partial class UTVocalTests {
             window.Content=selector;
             window.Show();
             var original=project.expSelectors.ToArray();
-            vm.SetVocalLayout(true,["dyn","pitd","tenc","genc","brec"]);
+            var lanes = UTVEngines.Default.CurveLanes(project, project.tracks[0]).ToArray();
+            vm.SetVocalLayout(true, lanes);
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             Assert.Equal("tenc",vm.Abbr);
             Assert.Equal(5,vm.Descriptors.Count);
+            var local = new UExpressionDescriptor("Local shape", "trkx", -40, 80, 13) { type = UExpressionType.Curve };
+            project.tracks[0].TrackExpressions.Add(local);
+            var schema = new UTVEngineCapabilities("test", 1, 60, false,
+                ["dyn", "unavailable", "pitd", "trkx"], new string[0], []);
+            vm.SetVocalLayout(true, schema.CurveLanes(project, project.tracks[0]).ToArray());
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Assert.Same(local, vm.Descriptor);
+            Assert.Equal(3, vm.Descriptors.Count);
             vm.SetVocalLayout(false,[]);
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             Assert.Equal(original[2],vm.Abbr);

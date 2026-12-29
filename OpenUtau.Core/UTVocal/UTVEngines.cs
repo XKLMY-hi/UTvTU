@@ -70,6 +70,13 @@ public sealed class UTVEngineCapabilities {
             throw new ArgumentException("Invalid UTVocal level alias.");
     }
 
+    public IEnumerable<UExpressionDescriptor> CurveLanes(UProject project, UTrack track) {
+        foreach (var key in CurveKeys) {
+            if (track.TryGetExpDescriptor(project, key, out var d) && d.type == UExpressionType.Curve)
+                yield return d;
+        }
+    }
+
     internal UTVNoteValue[]? Capture(UNote note) {
         if (FixedNoteLayout || NoteParameters.Count == 0) return null;
         var values = new UTVNoteValue[NoteParameters.Count];

@@ -488,16 +488,15 @@ namespace OpenUtau.Core.Pipeline {
             Curves = part.curves
                 .Select(c => new CurveSource(c, (int)(c.descriptor?.defaultValue ?? 0)))
                 .ToArray();
-            // The supported project curve descriptors, in document order.
-            CurveDescriptors = project.expressions.Values
-                .Where(d => d.type == UExpressionType.Curve && Renderer.SupportsExpression(d))
-                .ToArray();
-            Resolution = project.resolution;
-            CurveDefaults = project.expressions.Values
-                .Where(d => d.type == UExpressionType.Curve)
-                .ToDictionary(d => d.abbr, d => (int)d.defaultValue);
-            ExpressionGraph = OpenUtau.Core.ExpressionGraph.ExpressionGraphProgram.ForTrack(project, track);
+            // Take one effective set for flags, drawn curves and graph defaults. A track can
+            // add its own lane or override the range/default of a project curve.
             FlagExpressions = UPhoneme.GetExpressionDescriptors(project, track).ToArray();
+            var lanes = FlagExpressions.Where(d => d.type == UExpressionType.Curve);
+            if (track.TrackExpressions.Count != 0) lanes = lanes.DistinctBy(d => d.abbr);
+            CurveDescriptors = lanes.Where(Renderer.SupportsExpression).ToArray();
+            Resolution = project.resolution;
+            CurveDefaults = lanes.ToDictionary(d => d.abbr, d => (int)d.defaultValue);
+            ExpressionGraph = OpenUtau.Core.ExpressionGraph.ExpressionGraphProgram.ForTrack(project, track);
             List<UExpressionDescriptor>? graphExpressions = null;
             if (ExpressionGraph != null) {
                 graphExpressions = FlagExpressions

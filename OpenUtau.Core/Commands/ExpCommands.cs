@@ -18,6 +18,15 @@ namespace OpenUtau.Core {
         public ExpCommand(UVoicePart part) {
             Part = part;
         }
+
+        // During undo the part may have moved tracks. Resolve against its current owner.
+        protected bool TryCurve(UProject project, string abbr, out UExpressionDescriptor descriptor) {
+            // The command is also used for batch pitch data on detached parts whose
+            // descriptors may be numerical. The selector checks the UI lane type.
+            return (uint)Part.trackNo < project.tracks.Count
+                ? project.tracks[Part.trackNo].TryGetExpDescriptor(project, abbr, out descriptor)
+                : project.expressions.TryGetValue(abbr, out descriptor);
+        }
     }
 
     // The displayed value array can be empty before phonemization, or contain inferred
@@ -371,7 +380,7 @@ namespace OpenUtau.Core {
                 return;
             }
             var curve = Part.curves.FirstOrDefault(c => c.abbr == abbr);
-            if (project.expressions.TryGetValue(abbr, out var descriptor)) {
+            if (TryCurve(project, abbr, out var descriptor)) {
                 if (curve == null) {
                     curve = new UCurve(descriptor);
                     Part.curves.Add(curve);
@@ -394,13 +403,14 @@ namespace OpenUtau.Core {
             }
         }
         public override bool CanMerge(IList<UCommand> commands) {
-            return commands.All(c => c is SetCurveCommand);
+            return commands.All(c => c is SetCurveCommand draw && draw.Part == Part &&
+                draw.project == project && draw.abbr == abbr);
         }
         public override UCommand Merge(IList<UCommand> commands) {
             var first = commands.First() as SetCurveCommand;
             var last = commands.Last() as SetCurveCommand;
             var curve = Part.curves.FirstOrDefault(c => c.abbr == abbr);
-            curve.Simplify();
+            curve?.Simplify();
             int[] newXs = curve?.xs.ToArray();
             int[] newYs = curve?.ys.ToArray();
             return new MergedSetCurveCommand(
@@ -438,7 +448,7 @@ namespace OpenUtau.Core {
         public override string ToString() => "Edit Curve";
         public override void Execute() {
             var curve = Part.curves.FirstOrDefault(c => c.abbr == abbr);
-            if (curve == null && project.expressions.TryGetValue(abbr, out var descriptor)) {
+            if (curve == null && TryCurve(project, abbr, out var descriptor)) {
                 curve = new UCurve(descriptor);
                 Part.curves.Add(curve);
             }
@@ -451,7 +461,7 @@ namespace OpenUtau.Core {
         }
         public override void Unexecute() {
             var curve = Part.curves.FirstOrDefault(c => c.abbr == abbr);
-            if (curve == null && project.expressions.TryGetValue(abbr, out var descriptor)) {
+            if (curve == null && TryCurve(project, abbr, out var descriptor)) {
                 curve = new UCurve(descriptor);
                 Part.curves.Add(curve);
             }
