@@ -5,6 +5,14 @@ using System.Runtime.CompilerServices;
 namespace OpenUtau.Core.SignalChain {
     public class Fader : ISignalSource {
         private readonly ISignalSource source;
+        private volatile ChannelAutomation? automation;
+        internal Ustx.UTrack? Owner { get; private set; }
+
+        internal void SetAutomation(Ustx.UProject project, Ustx.UTrack track, Ustx.UTrackAutomation data) {
+            Owner = track;
+            automation = data.IsEmpty ? null : new ChannelAutomation(project, data);
+        }
+
         private volatile float pan;
         private float appliedPan = float.NaN;
         private float volumeLeft, volumeRight;
@@ -56,6 +64,10 @@ namespace OpenUtau.Core.SignalChain {
             if (requestedPan != appliedPan) UpdatePan(requestedPan);
             int ret = source.Mix(position, scaleBuffer, 0, count);
             float target = scaleTarget;
+            if (automation is { } current && AudioSettings.Channels == 2) {
+                current.Mix(position, scaleBuffer.AsSpan(0, count), buffer.AsSpan(index, count), requestedPan, target, ref scale);
+                return ret;
+            }
             int i = 0;
             // Preserve both floating point multiplications in the same order as
             // the scalar ramp. The steady state has no per-sample branch or modulo.

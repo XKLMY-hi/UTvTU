@@ -35,6 +35,34 @@ namespace OpenUtau.Test.App {
         }
 
         [Fact]
+        public void AutomationChangesAndBothCursorDirectionsRecoverOnTopOfAnEmptyLane() {
+            var manager = DocManager.Inst;
+            var p = Project();
+            manager.ExecuteCmd(new LoadProjectNotification(p));
+            bool prior = manager.EnableUtvRecovery;
+            manager.EnableUtvRecovery = true;
+            try {
+                var track = p.tracks[0];
+                var line = new UTrackAutomation([new(120, -9), new(720, 6)], [new(240, 60)]);
+                manager.StartUndoGroup();
+                manager.ExecuteCmd(TrackMixCommands.Volume(track, -3));
+                manager.EndUndoGroup();
+                string log = Preferences.Default.RecoveryPath;
+                manager.StartUndoGroup();
+                manager.ExecuteCmd(new SetTrackAutomationCommand(track, line));
+                manager.EndUndoGroup();
+                Assert.True(UtvProject.OpenCopy(log).tracks[0].Automation.Same(line));
+                manager.Undo();
+                Assert.True(UtvProject.OpenCopy(log).tracks[0].Automation.IsEmpty);
+                manager.Redo();
+                Assert.True(UtvProject.OpenCopy(log).tracks[0].Automation.Same(line));
+            } finally {
+                UtvProject.CloseRecovery(p);
+                manager.EnableUtvRecovery = prior;
+            }
+        }
+
+        [Fact]
         public void NamedUtvSaveRejectsRetiredFormatsWithoutSwitchingTheSession() {
             var manager = DocManager.Inst;
             var p = OpenUtau.Core.Format.Ustx.Create();

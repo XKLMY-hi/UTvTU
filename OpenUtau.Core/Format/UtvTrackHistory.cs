@@ -84,7 +84,9 @@ namespace OpenUtau.Core.Format {
             return true;
         }
 
-        internal sealed record SavedTrack(Guid Id,int Index,string Yaml);
+        internal sealed record SavedTrack(Guid Id,int Index,string Yaml,
+            [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+            UTrackAutomation? Automation = null);
         internal SavedTrack[] InactiveTracks(UProject p,Document doc) {
             var mentioned = doc.Groups.SelectMany(group => group.Steps).Where(step => step.Track != null)
                 .Select(step => step.Track!.Id).ToHashSet();
@@ -100,7 +102,8 @@ namespace OpenUtau.Core.Format {
                 if (track.Unknown != null)
                     foreach (var entry in track.Unknown.Entries)
                         if (!node.Children.ContainsKey(entry.Key)) node.Add(entry.Key,entry.Value);
-                return new SavedTrack(pair.Value,track.TrackNo,UstxYaml.SerializeTree(node));
+                return new SavedTrack(pair.Value,track.TrackNo,UstxYaml.SerializeTree(node),
+                    track.Automation.IsEmpty ? null : track.Automation);
             }).ToArray();
         }
         void RestoreTracks(UProject p,SavedTrack[]? inactive) {
@@ -117,6 +120,7 @@ namespace OpenUtau.Core.Format {
                     }
                 }
                 track.AfterLoad(p);
+                track.Automation = saved.Automation ?? UTrackAutomation.Empty;
                 track.TrackNo = saved.Index;
                 trackIds.Add(track,saved.Id);
             }

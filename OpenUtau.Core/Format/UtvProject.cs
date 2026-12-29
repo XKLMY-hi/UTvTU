@@ -152,6 +152,7 @@ namespace OpenUtau.Core.Format {
                 meters = project.timeSignatures.Select(m => new[] { project.timeAxis.BarBeatToTickPos(m.barPosition, 0), m.beatPerBar, m.beatUnit }),
                 tracks, clips, sources, order, resources = new JsonObject(), automation = new JsonObject(),
                 mixer = new { master = root, channels, routes, devices = new JsonObject() } })!.AsObject();
+            WriteAutomation(project,body);
             var audio = ProjectAudio(project,session!,history,body);
             string yaml = DesktopYaml(project,audio.Paths,recovery);
             body[ExtensionKey] = new JsonObject { ["projection"] = Digest(body), ["yaml"] = yaml, ["wave_ids"] = WaveIds(project,session!), ["retained_waves"] = JsonSerializer.SerializeToNode(audio.Dormant), ["retained_tracks"] = JsonSerializer.SerializeToNode(session!.InactiveTracks(project,history)), ["migration"] = provenance, ["history"] = JsonSerializer.SerializeToNode(history) };
@@ -373,7 +374,7 @@ namespace OpenUtau.Core.Format {
             var routes = mixer["routes"]!.AsObject();
             var archived = extension["inactive_layout"]?.AsObject() ?? new JsonObject();
             if (archived.Parent == null) extension["inactive_layout"] = archived;
-            if (body["automation"]!.AsObject().Count != 0 || mixer["devices"]!.AsObject().Count != 0)
+            if (body["automation"]!.AsObject().Any(e => e.Value is not JsonObject row || row[LaneKey] == null) || mixer["devices"]!.AsObject().Count != 0)
                 throw new NotSupportedException("Track layout with framework automation or devices cannot be updated.");
             foreach (var id in order.Select(n => (string)n!).Except(active)) {
                 var track = tracks[id]!;
@@ -512,6 +513,7 @@ namespace OpenUtau.Core.Format {
                 channel["mute"] = track.Mute;
                 channel["solo"] = track.Solo;
             }
+            WriteAutomation(project,body);
             var audio = ProjectAudio(project,session,history,body);
             UtvHistory.ValidateProjection(history,body);
             extension["projection"] = Digest(body);
@@ -580,6 +582,7 @@ namespace OpenUtau.Core.Format {
             var history = key == LegacyExtensionKey ? null : ext["history"]?.Deserialize<UtvHistory.Document>()
                 ?? throw new InvalidDataException("Missing UTV history.");
             var p = UstxCompatibility.DeserializeDesktopCopy((string?)ext["yaml"] ?? throw new InvalidDataException("Missing desktop data."),Path.GetFullPath(file),body["resources"]!.AsObject().Select(r => (string)r.Value!["sha256"]!).ToHashSet(),history);
+            ReadAutomation(p, body, history?.Version ?? 0);
             if (history != null) UtvHistory.ValidateProjection(history, body);
             UtvHistory.Attach(p, history, body, ext["wave_ids"]?.Deserialize<Guid[]>(), ext["retained_waves"]?.Deserialize<UtvHistory.Dormant[]>(),ext["retained_tracks"]?.Deserialize<UtvHistory.SavedTrack[]>());
             if (key == ExtensionKey) {

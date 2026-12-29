@@ -107,7 +107,7 @@ namespace OpenUtau.Core.Ustx {
         // Per-track post-processing FX.  null = no FX configured (bypass).
         // Backwards compatible: older ustx files simply load with this null.
         public UMixFx MixFx { get; set; }
-        /// <summary>Per-track VST plugin slots (up to 5). Only saved in .ustxp format.</summary>
+        /// <summary>Per-track VST plugin slots saved with the UTV desktop state.</summary>
         public List<VstPluginSlot> VstSlots { get; set; } = new();
         private volatile List<UTrackEffect>? effectRack;
         /// <summary>Null preserves the legacy EQ/COMP/REV/VST signal path. Edits publish a new list.</summary>
@@ -117,6 +117,12 @@ namespace OpenUtau.Core.Ustx {
         }
         public double Volume { set; get; }
         public double Pan { set; get; }
+        private volatile UTrackAutomation automation = UTrackAutomation.Empty;
+        // Native UTV channel lanes never enter OpenUtau exchange files.
+        [YamlIgnore] public UTrackAutomation Automation {
+            get => automation;
+            internal set => automation = value;
+        }
 
         public List<UExpressionDescriptor> TrackExpressions { get; set; } = new List<UExpressionDescriptor>();
         [YamlIgnore] public UExpressionDescriptor VoiceColorExp { set; get; }

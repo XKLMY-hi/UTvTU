@@ -385,6 +385,8 @@ namespace OpenUtau.Core.Render {
                 fader.Scale = export != null ? (export.TrackVolumeAndPan ? PlaybackManager.DecibelToVolume(parameters?.Volume ?? track.Volume) : 1)
                     : PlaybackManager.DecibelToVolume(track.Muted ? -24 : track.Volume);
                 fader.Pan = export?.TrackVolumeAndPan == false ? 0 : parameters?.Pan ?? (float)track.Pan;
+                if (export?.TrackVolumeAndPan != false)
+                    fader.SetAutomation(project, track, parameters?.Automation ?? track.Automation);
                 fader.SetScaleToTarget();
                 faders.Add(fader);
 

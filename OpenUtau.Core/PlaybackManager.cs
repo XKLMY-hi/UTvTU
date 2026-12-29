@@ -960,6 +960,13 @@ namespace OpenUtau.Core {
                 StopPlayback();
                 int tick = _cmd!.playPosTick;
                 DocManager.Inst.ExecuteCmd(new SetPlayPosTickNotification(tick, false, _cmd.pause));
+            } else if (cmd is SetTrackAutomationCommand automation) {
+                if (faders != null) {
+                    foreach (var fader in faders) {
+                        if (ReferenceEquals(fader.Owner, automation.Track))
+                            fader.SetAutomation(DocManager.Inst.Project, automation.Track, automation.Track.Automation);
+                    }
+                }
             } else if (cmd is VolumeChangeNotification) {
                 var _cmd = cmd as VolumeChangeNotification;
                 if (faders != null && faders.Count > _cmd.TrackNo) {
@@ -973,6 +980,10 @@ namespace OpenUtau.Core {
             } else if (cmd is MasterVolumeChangeNotification masterVol) {
                 ApplyMasterVolume(masterVol.Volume);
             } else if (cmd is ProjectCommand { ChangesTiming: true }) {
+                if (faders != null)
+                    foreach (var fader in faders)
+                        if (fader.Owner is { } track && !track.Automation.IsEmpty)
+                            fader.SetAutomation(DocManager.Inst.Project, track, track.Automation);
                 if (PlayingMaster && Metronome) {
                     metronomeEngine.UpdateSchedule(DocManager.Inst.Project.timeAxis, DocManager.Inst.playPosTick);
                 }

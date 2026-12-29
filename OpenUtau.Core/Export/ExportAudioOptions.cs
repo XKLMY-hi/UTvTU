@@ -40,6 +40,7 @@ namespace OpenUtau.Core.Export {
     public sealed record ExportTarget(UTrack Track, int Index, string Name, string Path);
     internal sealed record ExportTrackParameters(double Volume, float Pan, UMixFx? Effects) {
         public IReadOnlyList<UTrackEffect>? Rack { get; init; }
+        public UTrackAutomation Automation { get; init; } = UTrackAutomation.Empty;
     }
 
     public sealed class ExportDeliveryPlan {
@@ -71,6 +72,7 @@ namespace OpenUtau.Core.Export {
             Audio = options with { EndTick = end, TrackIndices = Array.AsReadOnly(indices), MasterGain = perTrack ? 1 : options.MasterGain,
                 TrackParameters = new ReadOnlyDictionary<int, ExportTrackParameters>(selection.ToDictionary(t => project.tracks.IndexOf(t),
                     t => new ExportTrackParameters(t.Volume, (float)t.Pan, t.MixFx?.Clone()) {
+                        Automation = t.Automation,
                         Rack = t.EffectRack == null ? null : TrackEffectRack.Read(t).Select(e => e.Clone()).ToArray()
                     })) };
             vstIdentities = selection.ToDictionary(t => t, VstIdentity);
