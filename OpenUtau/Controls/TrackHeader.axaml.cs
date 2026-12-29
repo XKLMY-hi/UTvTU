@@ -198,8 +198,13 @@ namespace OpenUtau.App.Controls {
         }
 
         void ShowTrackMenu(object? sender, RoutedEventArgs args) {
-            HeaderContent.ContextMenu?.Open(HeaderContent);
+            HeaderContent.ContextMenu ??= (ContextMenu)Resources["TrackMenuRes"]!;
+            HeaderContent.ContextMenu.Open(HeaderContent);
             args.Handled = true;
+        }
+
+        void OnTrackContext(object? sender, ContextRequestedEventArgs args) {
+            if (!args.Handled) ShowTrackMenu(sender, args);
         }
 
         void OnPanMenu(object? sender, RoutedEventArgs args) {
@@ -284,6 +289,7 @@ namespace OpenUtau.App.Controls {
         }
 
         void OpenSourceMenu(Button source, object sender) {
+            source.Tag ??= Resources[source == RendererButton ? "RendererMenuRes" : "PhonemizerMenuRes"];
             if (source.Tag is not ContextMenu menu) return;
             menu.DataContext = ViewModel;
             if (sender is Button button) {

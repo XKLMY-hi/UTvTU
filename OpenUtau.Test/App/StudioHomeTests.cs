@@ -517,7 +517,7 @@ public sealed class StudioHomeTests : IDisposable {
             Assert.Equal("one.wav", model.SourceLabel);
             Assert.Equal(height >= 63, header.ClipSourceButton.IsEffectivelyVisible);
             Assert.False(header.RendererButton.IsEffectivelyVisible);
-            Assert.NotNull(header.HeaderContent.ContextMenu);
+            Assert.True(header.OverflowButton.IsEffectivelyVisible);
             var synth = new UWavePart { FilePath = original.FilePath, position = 1920,
                 instrument = new UInstrumentClip { PluginName = "Wavetable", PluginUid = "vst3:test" } };
             synth.Load(project);

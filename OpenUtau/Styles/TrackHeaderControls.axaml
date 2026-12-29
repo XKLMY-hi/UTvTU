@@ -1,5 +1,6 @@
 <Styles xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:c="using:OpenUtau.App.Controls">
   <!-- Templates and state layers belong to these control themes. Legacy clear/toolbar/fader
        classes are deliberately absent: their application-level setters would override themes. -->
   <Styles.Resources>
@@ -96,16 +97,16 @@
       </Style>
     </ControlTheme>
   </Styles.Resources>
-  <Style Selector="Button.missing">
+  <Style Selector="Button.trackMissing">
     <Setter Property="Foreground" Value="{DynamicResource Next.MeterWarn}"/>
   </Style>
-  <Style Selector="TextBlock#VolumeReadout:focus-visible, TextBlock#PanReadout:focus-visible">
+  <Style Selector="c|TrackHeader TextBlock#VolumeReadout:focus-visible, c|TrackHeader TextBlock#PanReadout:focus-visible">
     <Setter Property="TextDecorations" Value="Underline"/>
   </Style>
-  <Style Selector="Border#MainCard">
+  <Style Selector="c|TrackHeader Border#MainCard">
     <Setter Property="Background" Value="{DynamicResource Next.TrackHeader}"/>
   </Style>
-  <Style Selector="Border#MainCard.selected">
+  <Style Selector="c|TrackHeader Border#MainCard.selected">
     <Setter Property="Background" Value="{DynamicResource Next.TrackSelected}"/>
   </Style>
 </Styles>

@@ -70,8 +70,9 @@ namespace OpenUtau.Test.App {
                 if (height > 84) Assert.True(header.RendererButton.Bounds.Width > 0);
                 Assert.Equal(width > 214, header.SourceSymbol.IsEffectivelyVisible);
                 if (width > 214) Assert.NotNull(header.SymbolImage.Data);
-                var more = header.HeaderContent.ContextMenu!;
+                Assert.Null(header.HeaderContent.ContextMenu);
                 header.OverflowButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                var more = Assert.IsType<ContextMenu>(header.HeaderContent.ContextMenu);
                 Pump();
                 Assert.True(more.IsOpen);
                 foreach (string key in new[] { "tracks.selectsinger", "tracks.selectrenderer", "studio.track.phone",

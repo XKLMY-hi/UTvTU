@@ -2,15 +2,8 @@
   <Design.DataContext>
     <vm:TrackHeaderViewModel/>
   </Design.DataContext>
-  <UserControl.Styles>
-    <StyleInclude Source="/Styles/TrackHeaderControls.axaml"/>
-    <Style Selector="FlyoutPresenter">
-      <Setter Property="Padding" Value="5"/>
-      <Setter Property="MinHeight" Value="0"/>
-    </Style>
-  </UserControl.Styles>
   <UserControl.Resources>
-    <ContextMenu x:Key="RendererMenuRes" Classes="context" Name="RenderersMenu" Placement="BottomEdgeAlignedLeft" HorizontalOffset="-3" ItemsSource="{Binding RenderersMenuItems}">
+    <ContextMenu x:Key="RendererMenuRes" Classes="context" Placement="BottomEdgeAlignedLeft" HorizontalOffset="-3" ItemsSource="{Binding RenderersMenuItems}">
       <ContextMenu.Styles>
         <Style Selector="MenuItem">
           <Setter Property="Header" Value="{Binding Header}"/>
@@ -20,7 +13,7 @@
         </Style>
       </ContextMenu.Styles>
     </ContextMenu>
-    <ContextMenu x:Key="PhonemizerMenuRes" Classes="context" Name="PhonemizersMenu" Placement="BottomEdgeAlignedLeft" HorizontalOffset="-3" ItemsSource="{Binding PhonemizerMenuItems}">
+    <ContextMenu x:Key="PhonemizerMenuRes" Classes="context" Placement="BottomEdgeAlignedLeft" HorizontalOffset="-3" ItemsSource="{Binding PhonemizerMenuItems}">
       <ContextMenu.Styles>
         <Style Selector="MenuItem">
           <Setter Property="Header" Value="{Binding Header}"/>
@@ -30,32 +23,44 @@
         </Style>
       </ContextMenu.Styles>
     </ContextMenu>
-    <ContextMenu x:Key="SingersMenuRes" Classes="context" Name="SingersMenu" Placement="BottomEdgeAlignedLeft" HorizontalOffset="-3" ItemsSource="{Binding SingerMenuItems}">
-      <ContextMenu.Styles>
-        <Style Selector="MenuItem">
-          <Setter Property="Header" Value="{Binding Header}"/>
-          <Setter Property="Command" Value="{Binding Command}"/>
-          <Setter Property="CommandParameter" Value="{Binding CommandParameter}"/>
-          <Setter Property="ItemsSource" Value="{Binding Items}"/>
-          <Setter Property="Icon" Value="{Binding Icon}"/>
-          <Setter Property="ToolTip.Tip" Value="{Binding Location}"/>
-          <Setter Property="Height" Value="{Binding Height}"/>
-          <Setter Property="IsEnabled" Value="{Binding IsEnabled}"/>
-        </Style>
-      </ContextMenu.Styles>
+    <ContextMenu x:Key="TrackMenuRes">
+      <MenuItem Classes="context" Header="{DynamicResource studio.track.sources}" Click="OpenTrackSources" IsVisible="{Binding HasClips}"/>
+      <MenuItem Classes="context" Header="{DynamicResource tracks.selectsinger}" Click="SingerButtonClicked"/>
+      <MenuItem Classes="context" Header="{DynamicResource tracks.selectrenderer}" IsVisible="{Binding HasVocalControls}" Click="RendererButtonClicked"/>
+      <MenuItem Classes="context" Header="{DynamicResource studio.track.phone}" IsVisible="{Binding HasVocalControls}" Click="PhonemizerButtonClicked"/>
+      <MenuItem Classes="context" Header="{DynamicResource dialogs.voicecolorremapping}" IsVisible="{Binding HasVocalControls}" Command="{Binding VoiceColorRemapping}"/>
+      <Separator/>
+      <MenuItem Classes="context" Header="{DynamicResource studio.track.midiHere}" Click="AddInstrumentHere"/>
+      <MenuItem Classes="context" Header="{DynamicResource studio.track.audioHere}" Click="AddAudioHere"/>
+      <MenuItem Classes="context" Header="{DynamicResource voice.record.here}" Click="RecordOnTrack"/>
+      <MenuItem Classes="context" Header="{DynamicResource studio.track.pan}" Click="OnPanMenu"/>
+      <MenuItem Classes="context" Header="{DynamicResource automation.title}">
+        <MenuItem Header="{DynamicResource automation.volume}" Click="EditVolumeAutomation"/>
+        <MenuItem Header="{DynamicResource automation.pan}" Click="EditPanAutomation"/>
+      </MenuItem>
+      <MenuItem Classes="context" Header="{DynamicResource tracks.mixfx}" Command="{Binding OpenMixFxDialog}"/>
+      <MenuItem Classes="context" Header="{DynamicResource tracks.tracksettings}" Click="TrackSettingsButtonClicked"/>
+      <Separator/>
+      <MenuItem Classes="context" Header="{DynamicResource tracks.rename}" Command="{Binding Rename}"/>
+      <MenuItem Classes="context" Header="{DynamicResource tracks.trackcolor}" Command="{Binding SelectTrackColor}"/>
+      <MenuItem Classes="context" Header="{DynamicResource tracks.moveup}" Command="{Binding MoveUp}"/>
+      <MenuItem Classes="context" Header="{DynamicResource tracks.movedown}" Command="{Binding MoveDown}"/>
+      <MenuItem Classes="context" Header="{DynamicResource tracks.duplicate}" Command="{Binding Duplicate}"/>
+      <MenuItem Classes="context" Header="{DynamicResource tracks.duplicatesettings}" Command="{Binding DuplicateSettings}"/>
+      <MenuItem Classes="context" Header="{DynamicResource tracks.remove}" Command="{Binding Remove}"/>
     </ContextMenu>
   </UserControl.Resources>
   <Grid Margin="0,0,0,1">
     <Border Name="MainCard" Classes.selected="{Binding IsSelected}" PointerPressed="HeaderPointerPressed" ClipToBounds="True">
       <Grid>
-        <Grid Name="HeaderContent" Margin="12,4,19,4">
+        <Grid Name="HeaderContent" ContextRequested="OnTrackContext" Margin="12,4,19,4">
           <StackPanel Name="ContentRows" VerticalAlignment="Center" Spacing="7">
             <Grid Name="TitleRow" ColumnDefinitions="17,17,*,44,49,21" ColumnSpacing="3" Height="26">
               <TextBlock Name="TrackNumber" LineHeight="14" Text="{Binding TrackNo, StringFormat='{}{0:00}'}" FontSize="11" VerticalAlignment="Center"
                          FontFamily="{DynamicResource PlusFontFamilyMono}" Foreground="{DynamicResource Next.StudioMuted}"/>
               <Button Name="SourceSymbol" Grid.Column="1" Theme="{StaticResource TrackHeaderActionTheme}"
                       ToolTip.Tip="{Binding SourceDetails}" AutomationProperties.Name="{Binding SourceDetails}" Click="OpenTrackSources"
-                      Height="24" HorizontalAlignment="Stretch" Classes.missing="{Binding MissingSinger}">
+                      Height="24" HorizontalAlignment="Stretch" Classes.trackMissing="{Binding MissingSinger}">
                 <Viewbox Width="15" Height="15" Stretch="Uniform">
                   <Path Name="SymbolImage" Stretch="None" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/>
                 </Viewbox>
@@ -101,7 +106,7 @@
             <Grid Name="RoutingRow" Height="23" ColumnDefinitions="85,*,43" ColumnSpacing="8">
               <Button Name="SingerButton" IsVisible="{Binding ShowSinger}" Theme="{StaticResource TrackHeaderTextButtonTheme}" FontSize="12"
                       HorizontalAlignment="Stretch" Height="22" Content="{Binding SourceLabel}" ToolTip.Tip="{Binding SourceLabel}"
-                      Click="SingerButtonClicked" ContextRequested="SingerButtonContextRequested" Classes.missing="{Binding MissingSinger}"/>
+                      Click="SingerButtonClicked" ContextRequested="SingerButtonContextRequested" Classes.trackMissing="{Binding MissingSinger}"/>
               <Button Name="ClipSourceButton" IsVisible="{Binding !ShowSinger}" Theme="{StaticResource TrackHeaderTextButtonTheme}" FontSize="12"
                       HorizontalAlignment="Stretch" Height="22" Content="{Binding SourceLabel}" ToolTip.Tip="{Binding SourceDetails}"
                       Click="OpenTrackSources"/>
@@ -116,10 +121,10 @@
                 <Button Name="RendererButton" Theme="{StaticResource TrackHeaderTextButtonTheme}" Height="20" FontSize="11"
                         HorizontalAlignment="Stretch" Content="{Binding Renderer, TargetNullValue={StaticResource tracks.selectrenderer}}"
                         Click="RendererButtonClicked" ContextRequested="RendererButtonContextRequested"
-                        ToolTip.Tip="{DynamicResource tracks.selectrenderer}" Tag="{StaticResource RendererMenuRes}"/>
+                        ToolTip.Tip="{DynamicResource tracks.selectrenderer}"/>
                 <Button Name="PhonemizerButton" Grid.Column="1" Theme="{StaticResource TrackHeaderTextButtonTheme}" Height="20" FontSize="11"
                         HorizontalAlignment="Stretch" Content="{Binding PhonemizerTag}" ToolTip.Tip="{Binding Phonemizer}"
-                        Click="PhonemizerButtonClicked" ContextRequested="PhonemizerButtonContextRequested" Tag="{StaticResource PhonemizerMenuRes}"/>
+                        Click="PhonemizerButtonClicked" ContextRequested="PhonemizerButtonContextRequested"/>
               </Grid>
               <Button Name="AddSourcePart" Theme="{StaticResource TrackHeaderTextButtonTheme}" Height="20" IsVisible="{Binding !HasVocalControls}"
                       Content="{Binding SourceAction}" Click="AddSourceClip" HorizontalAlignment="Stretch" FontSize="11"/>
@@ -139,34 +144,6 @@
               </Button>
             </Grid>
           </StackPanel>
-          <Grid.ContextMenu>
-            <ContextMenu Name="TrackMenu">
-              <MenuItem Classes="context" Header="{DynamicResource studio.track.sources}" Click="OpenTrackSources" IsVisible="{Binding HasClips}"/>
-              <MenuItem Classes="context" Header="{DynamicResource tracks.selectsinger}" Click="SingerButtonClicked"/>
-              <MenuItem Classes="context" Header="{DynamicResource tracks.selectrenderer}" IsVisible="{Binding HasVocalControls}" Click="RendererButtonClicked"/>
-              <MenuItem Classes="context" Header="{DynamicResource studio.track.phone}" IsVisible="{Binding HasVocalControls}" Click="PhonemizerButtonClicked"/>
-              <MenuItem Classes="context" Header="{DynamicResource dialogs.voicecolorremapping}" IsVisible="{Binding HasVocalControls}" Command="{Binding VoiceColorRemapping}"/>
-              <Separator/>
-              <MenuItem Classes="context" Header="{DynamicResource studio.track.midiHere}" Click="AddInstrumentHere"/>
-              <MenuItem Classes="context" Header="{DynamicResource studio.track.audioHere}" Click="AddAudioHere"/>
-              <MenuItem Classes="context" Header="{DynamicResource voice.record.here}" Click="RecordOnTrack"/>
-              <MenuItem Classes="context" Header="{DynamicResource studio.track.pan}" Click="OnPanMenu"/>
-              <MenuItem Classes="context" Header="{DynamicResource automation.title}">
-                <MenuItem Header="{DynamicResource automation.volume}" Click="EditVolumeAutomation"/>
-                <MenuItem Header="{DynamicResource automation.pan}" Click="EditPanAutomation"/>
-              </MenuItem>
-              <MenuItem Classes="context" Header="{DynamicResource tracks.mixfx}" Command="{Binding OpenMixFxDialog}"/>
-              <MenuItem Classes="context" Header="{DynamicResource tracks.tracksettings}" Click="TrackSettingsButtonClicked"/>
-              <Separator/>
-              <MenuItem Classes="context" Header="{DynamicResource tracks.rename}" Command="{Binding Rename}"/>
-              <MenuItem Classes="context" Header="{DynamicResource tracks.trackcolor}" Command="{Binding SelectTrackColor}"/>
-              <MenuItem Classes="context" Header="{DynamicResource tracks.moveup}" Command="{Binding MoveUp}"/>
-              <MenuItem Classes="context" Header="{DynamicResource tracks.movedown}" Command="{Binding MoveDown}"/>
-              <MenuItem Classes="context" Header="{DynamicResource tracks.duplicate}" Command="{Binding Duplicate}"/>
-              <MenuItem Classes="context" Header="{DynamicResource tracks.duplicatesettings}" Command="{Binding DuplicateSettings}"/>
-              <MenuItem Classes="context" Header="{DynamicResource tracks.remove}" Command="{Binding Remove}"/>
-            </ContextMenu>
-          </Grid.ContextMenu>
         </Grid>
         <c:TrackHeaderMeter Name="PeakMeter" Width="7" Margin="0,11,5,11" HorizontalAlignment="Right"
                            IsHitTestVisible="False" Well="{DynamicResource Next.MeterWell}" Signal="{DynamicResource Next.MeterLevel}"
