@@ -2125,6 +2125,17 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="routing.room.short">空间 {0}%</system:String>
   <system:String x:Key="routing.main.short">立体声</system:String>
   <system:String x:Key="routing.add.hint">所选轨道会自动接入新总线。点击通道名可切换轨道和总线。</system:String>
+  <system:String x:Key="studio.audio.duration">时长 (%)</system:String>
+  <system:String x:Key="studio.audio.pitch">移调 (半音)</system:String>
+  <system:String x:Key="studio.audio.match">匹配选区时长</system:String>
+  <system:String x:Key="studio.audio.explain">时长和移调均相对于原录音。先在时间尺上划选，可匹配选区时长。</system:String>
+  <system:String x:Key="studio.audio.length">{0:0.000} 秒 → {1:0.000} 秒</system:String>
+  <system:String x:Key="studio.audio.processing">正在处理音频…</system:String>
+  <system:String x:Key="studio.audio.match.hint">保留起点，仅调整时长。支持原时长的 50% 至 200%。</system:String>
+  <system:String x:Key="studio.audio.changed">片段已变化，请关闭面板并重新选择。</system:String>
+  <system:String x:Key="studio.audio.stop">停止</system:String>
+  <system:String x:Key="studio.audio.preview">随伴奏试听</system:String>
+  <system:String x:Key="studio.audio.busy">请先结束录音再试听片段。</system:String>
   <system:String x:Key="instrument.panel.ready">按琴键试听。拖动绘制或移动，拖住音符右端调整时长，右键删除。</system:String>
   <system:String x:Key="instrument.panel.loading">正在加载乐器…</system:String>
   <system:String x:Key="instrument.panel.monitor">正在通过乐器试听 MIDI。</system:String>

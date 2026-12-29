@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.IO;
 using System.Reactive.Linq;
 using System.Threading.Tasks;
 using Avalonia;
@@ -41,6 +42,55 @@ public class AudioClipToolsTests(ITestOutputHelper log) {
         Assert.False(menu.CanEditAudio);
         Assert.False(menu.HasWaveAudio);
         Assert.False(menu.CanSplit);
+    }
+
+    [AvaloniaFact]
+    public async Task FitPreparesTheExactSelectionAndKeepsTheClipUnchangedUntilCommit() {
+        using var dispatcher = DocManagerTestSetup.EnterScopedDispatcher(nullChannel: true, installScheduler: false);
+        var doc = DocManager.Inst;
+        var previous = doc.Project;
+        var previousRange = new SetRangeSelectionNotification(doc.rangeStartTick, doc.rangeEndTick);
+        var project = OpenUtau.Core.Format.Ustx.Create();
+        var folder = Directory.CreateTempSubdirectory("utv-fit-");
+        var clip = new UWavePart { FilePath = Path.Combine(folder.FullName, "input.wav"), position = 960 };
+        try {
+            OpenUtau.Core.Format.Wave.WriteMono16Wav(clip.FilePath, new float[44100]);
+            doc.ExecuteCmd(new LoadProjectNotification(project));
+            project.parts.Add(clip);
+            clip.Load(project);
+            await clip.Peaks;
+            var noRange = new AudioClipDialog(clip);
+            Assert.False(noRange.Fit.IsEnabled);
+            noRange.Close();
+            doc.ExecuteCmd(new SetRangeSelectionNotification(960, 2400));
+            var dialog = new AudioClipDialog(clip);
+            Assert.True(dialog.Fit.IsEnabled);
+            dialog.Fit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(150m, dialog.Duration.Value);
+            dialog.Pitch.Value = -2.5m;
+            dialog.Apply.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await dialog.Pending;
+            Assert.Equal((0d, false), dialog.Result);
+            Assert.NotNull(dialog.Prepared);
+            Assert.Equal(66150, dialog.Prepared.audio.Warp.OutputFrames);
+            Assert.Equal(-2.5, dialog.Prepared.audio.Warp.Semitones);
+            Assert.Equal(960, dialog.Prepared.position);
+            Assert.Same(clip, Assert.Single(project.parts));
+            Assert.Null(clip.audio);
+            await dialog.Prepared.Peaks;
+            var stale = new AudioClipDialog(clip);
+            stale.Pitch.Value = 1;
+            doc.ExecuteCmd(new LoadProjectNotification(previous));
+            stale.Apply.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await stale.Pending;
+            Assert.Null(stale.Prepared);
+            Assert.Null(stale.Result);
+            stale.Close();
+        } finally {
+            if (doc.Project != previous) doc.ExecuteCmd(new LoadProjectNotification(previous));
+            doc.ExecuteCmd(previousRange);
+            folder.Delete(true);
+        }
     }
 
     [AvaloniaFact]

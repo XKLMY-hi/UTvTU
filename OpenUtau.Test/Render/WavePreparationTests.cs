@@ -110,6 +110,32 @@ public sealed class WavePreparationTests : IDisposable {
     }
 
     [Fact]
+    public async Task AudioEditAuditionReplacesExactlyOneSourceAndLeavesTheDocumentAlone() {
+        wave.instrument = null;
+        wave.Load(project);
+        var backing = new UWavePart { FilePath = WriteWave("backing.wav", .3f), trackNo = 1 };
+        project.parts.Add(backing);
+        project.tracks[0].Pan = -100;
+        project.tracks.Add(new UTrack(project) { TrackNo = 1, Pan = 100 });
+        backing.Load(project);
+        await Task.WhenAll(wave.Peaks, backing.Peaks);
+        var draft = await wave.PrepareAudioEditAsync(project, -6, false, 1.25, 4);
+        CancellationTokenSource slot = null!;
+        try {
+            using var lifetime = RenderCancellationLease.Replace(ref slot);
+            var graph = RenderEngine.RenderPlayback(project, lifetime, 0, draft.End, -1,
+                _ => Assert.Fail("Unexpected missing media"), new InstrumentMixDraft(wave, draft, DryTake: true));
+            var samples = new float[128];
+            Assert.Equal(samples.Length, graph!.Item1.Read(samples, 0, samples.Length));
+            Assert.Equal(.25 * Math.Pow(10, -.3), samples[0], 5);
+            Assert.Equal(.3f, samples[1], 5);
+            Assert.Same(wave, project.parts[0]);
+            Assert.Equal(2, project.parts.Count);
+            Assert.Null(wave.audio);
+        } finally { RenderCancellationLease.Retire(ref slot); }
+    }
+
+    [Fact]
     public async Task CancellingOneConsumerLeavesTheSourceAvailableForAnother() {
         wave.Load(project, OpenDelayed);
         await decoding.Task.WaitAsync(TimeSpan.FromSeconds(10));

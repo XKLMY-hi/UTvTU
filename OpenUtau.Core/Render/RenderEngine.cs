@@ -248,9 +248,9 @@ namespace OpenUtau.Core.Render {
                 if (draft != null) {
                     if (draft.Audio.trackNo < 0 || draft.Audio.trackNo > project.tracks.Count ||
                         (draft.Audio.instrument == null) != draft.DryTake || project.parts.Contains(draft.Audio) ||
-                        draft.DryTake && (draft.Previous != null || draft.Session != null) ||
+                        draft.DryTake && draft.Session != null ||
                         draft.Previous != null && (!project.parts.Contains(draft.Previous) ||
-                            draft.Previous.trackNo != draft.Audio.trackNo || draft.Previous.instrument == null))
+                            draft.Previous.trackNo != draft.Audio.trackNo || (draft.Previous.instrument == null) != draft.DryTake))
                         throw new InvalidOperationException("The instrument draft target has changed.");
                     candidates = candidates.Where(p => p != draft.Previous).Append(draft.Audio);
                 }

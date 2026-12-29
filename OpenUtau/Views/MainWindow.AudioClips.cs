@@ -29,8 +29,15 @@ public partial class MainWindow {
         try {
             var dialog = new AudioClipDialog(wave);
             await dialog.ShowDialog(this);
-            if (dialog.Result is not { } result || !CanEditAudio(wave) || revision != doc.Revision ||
-                result == (wave.audio?.GainDb ?? 0, wave.audio?.Reverse ?? false)) return;
+            if (dialog.Result is not { } result || !CanEditAudio(wave) || revision != doc.Revision) return;
+            if (dialog.Prepared is { } prepared) {
+                ApplyAudioCommands("studio.audio.edit", [new ReplacePartCommand(doc.Project, wave, prepared)]);
+                var tracks = viewModel.TracksViewModel;
+                tracks.DeselectParts();
+                tracks.SelectPart(prepared);
+                return;
+            }
+            if (result == (wave.audio?.GainDb ?? 0, wave.audio?.Reverse ?? false)) return;
             ApplyAudioCommands("studio.audio.edit", [
                 new SetAudioClipCommand(doc.Project, wave, result.GainDb, result.Reverse),
             ]);

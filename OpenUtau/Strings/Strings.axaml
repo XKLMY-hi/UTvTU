@@ -1997,6 +1997,17 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="routing.room.short">Size {0}%</system:String>
   <system:String x:Key="routing.main.short">Stereo</system:String>
   <system:String x:Key="routing.add.hint">The selected track connects automatically. One click on the channel name switches between tracks and buses.</system:String>
+  <system:String x:Key="studio.audio.duration">Duration (%)</system:String>
+  <system:String x:Key="studio.audio.pitch">Pitch (semitones)</system:String>
+  <system:String x:Key="studio.audio.match">Fit selection length</system:String>
+  <system:String x:Key="studio.audio.explain">Duration and pitch are relative to the original recording. Select a range on the ruler to match its length.</system:String>
+  <system:String x:Key="studio.audio.length">{0:0.000} s → {1:0.000} s</system:String>
+  <system:String x:Key="studio.audio.processing">Preparing audio…</system:String>
+  <system:String x:Key="studio.audio.match.hint">Change the length only, from 50% to 200%. The start stays in place.</system:String>
+  <system:String x:Key="studio.audio.changed">The clip changed. Close the panel and select it again.</system:String>
+  <system:String x:Key="studio.audio.stop">Stop</system:String>
+  <system:String x:Key="studio.audio.preview">Preview in mix</system:String>
+  <system:String x:Key="studio.audio.busy">Stop recording before previewing audio.</system:String>
   <system:String x:Key="instrument.panel.ready">Press the keys to audition. Drag to draw, move or resize. Right-click to erase.</system:String>
   <system:String x:Key="instrument.panel.loading">Starting the instrument…</system:String>
   <system:String x:Key="instrument.panel.monitor">Playing MIDI through the instrument.</system:String>

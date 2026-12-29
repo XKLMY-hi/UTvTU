@@ -74,6 +74,18 @@ public partial class PlaybackManager {
             new InstrumentMixDraft(previous, draft, session), repeat, recording);
     }
 
+    /// <summary>Preview a processed clip in place, keeping the other tracks and the undo cursor intact.</summary>
+    public Task AuditionAudioEditAsync(UProject project, UWavePart original, UWavePart preview, CancellationToken cancellation) {
+        cancellation.ThrowIfCancellationRequested();
+        if (IsRecording || original.instrument != null || preview.instrument != null ||
+                !project.parts.Contains(original) || project.parts.Contains(preview) ||
+                original.trackNo != preview.trackNo || preview.Duration <= 0 ||
+                !ReferenceEquals(project, DocManager.Inst.Project))
+            throw new InvalidOperationException("This audio edit is no longer available for audition.");
+        return PlayRangeAsync(project, preview.position, preview.End, _ => { }, cancellation,
+            new InstrumentMixDraft(original, preview, DryTake: true), false, null);
+    }
+
     /// <summary>Audition a recorded take with its backing before committing it.</summary>
     public Task AuditionTakeAsync(UProject project, UWavePart take, Action<double> reportTick, CancellationToken cancellation) {
         cancellation.ThrowIfCancellationRequested();
