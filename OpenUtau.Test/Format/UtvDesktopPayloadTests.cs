@@ -21,6 +21,19 @@ public class UtvDesktopPayloadTests {
         db.Run("UPDATE revision SET body=?1", body.ToJsonString());
     }
 
+    internal static void WritePreviousFormat(string path, bool firstGeneration = false) {
+        Rewrite(path, body => {
+            var ext = body[Key]!.AsObject();
+            ext.Remove("payload_version");
+            ext["yaml"] = "ustxp_version: \"1.0\"\n" + (string)ext["yaml"]! + "\nfuture_payload: { name: keep }\n";
+            if (firstGeneration) {
+                ext.Remove("history");
+                body.Remove(Key);
+                body["utvtu_desktop_v1"] = ext;
+            }
+        });
+    }
+
     static string NativeData(string path) {
         using var db = new UtvProject.Database(path, 1);
         var ext = JsonNode.Parse(db.Read("SELECT body FROM revision"))![Key]!;
@@ -49,16 +62,7 @@ public class UtvDesktopPayloadTests {
             p.parts.Add(part);
             var path = UtvProject.CreateCopy(Path.Combine(folder.FullName, "before"), p);
             NativeData(path);
-            Rewrite(path, body => {
-                var ext = body[Key]!.AsObject();
-                ext.Remove("payload_version");
-                ext["yaml"] = "ustxp_version: \"1.0\"\n" + (string)ext["yaml"]! + "\nfuture_payload: { name: keep }\n";
-                if (firstGeneration) {
-                    ext.Remove("history");
-                    body.Remove(Key);
-                    body["utvtu_desktop_v1"] = ext;
-                }
-            });
+            WritePreviousFormat(path, firstGeneration);
             var original = File.ReadAllBytes(path);
             Formats.LoadProject([path]);
             Assert.Equal(original, File.ReadAllBytes(path));
@@ -70,8 +74,19 @@ public class UtvDesktopPayloadTests {
             doc.ExecuteCmd(new ChangeNoteLyricCommand(voice, Assert.Single(voice.notes), "ma"));
             doc.EndUndoGroup();
             string target = firstGeneration ? Path.Combine(folder.FullName, "copy.utv") : path;
+            string suggestion = UtvProject.SuggestUpgradeCopy(loaded, path)!;
+            Assert.NotNull(suggestion);
+            Assert.Null(UtvProject.SuggestUpgradeCopy(loaded, suggestion));
+            File.WriteAllText(suggestion + "-journal", "pending");
+            Assert.NotEqual(suggestion, UtvProject.SuggestUpgradeCopy(loaded, path));
+            File.Delete(suggestion + "-journal");
             if (firstGeneration) UtvProject.SaveAs(target, loaded, false, false);
-            else UtvProject.SaveExisting(target, loaded);
+            else {
+                Assert.Throws<IOException>(() => UtvProject.SaveExisting(target, loaded, () => throw new IOException("interrupted")));
+                Assert.Equal(suggestion, UtvProject.SuggestUpgradeCopy(loaded, path));
+                UtvProject.SaveExisting(target, loaded);
+            }
+            Assert.Null(UtvProject.SuggestUpgradeCopy(loaded, path));
             Assert.Contains("future_payload", NativeData(target));
             if (firstGeneration) Assert.Equal(original, File.ReadAllBytes(path));
             Formats.LoadProject([target]);

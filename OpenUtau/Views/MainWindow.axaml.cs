@@ -652,7 +652,7 @@ namespace OpenUtau.App.Views {
             var file = await FilePicker.SaveProjectAs(this);
             if (!shellDisposed && ReferenceEquals(project,DocManager.Inst.Project) && !string.IsNullOrEmpty(file) &&
                     await SaveTo(project,file)) {
-                Preferences.Default.RecentOpenProjectDirectory = Path.GetDirectoryName(file)!;
+                Preferences.Default.RecentOpenProjectDirectory = Path.GetDirectoryName(project.FilePath)!;
                 Preferences.TrySave();
             }
         }
@@ -665,7 +665,18 @@ namespace OpenUtau.App.Views {
             bool Current() => !shellDisposed && ReferenceEquals(project,manager.Project) && !manager.HasOpenUndoGroup;
             if (!Current()) return false;
             bool overwrite = !string.Equals(file,project.FilePath,StringComparison.OrdinalIgnoreCase) && File.Exists(file);
-            if (overwrite && (await MessageBox.Show(this,string.Format(ThemeManager.GetString("project.replace"),file),
+            var upgrade = UtvProject.SuggestUpgradeCopy(project, file);
+            if (upgrade != null) {
+                if (ToolDialogHost.HasDialogs) return false;
+                var dialog = new UtvUpgradeDialog(file, upgrade);
+                await dialog.ShowDialog(this);
+                if (!Current() || dialog.Result == UtvUpgradeDialog.Choice.Cancel ||
+                    UtvProject.SuggestUpgradeCopy(project, file) == null) return false;
+                if (dialog.Result == UtvUpgradeDialog.Choice.SaveNew) {
+                    file = upgrade;
+                    overwrite = false;
+                }
+            } else if (overwrite && (await MessageBox.Show(this,string.Format(ThemeManager.GetString("project.replace"),file),
                     ThemeManager.GetString("menu.file.saveas"),MessageBox.MessageBoxButtons.YesNo) != MessageBox.MessageBoxResult.Yes ||
                     !Current())) return false;
             bool partial = false;

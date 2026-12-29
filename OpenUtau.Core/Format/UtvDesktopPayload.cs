@@ -15,6 +15,23 @@ namespace OpenUtau.Core.Format {
         // future upgrades to the exchange importer.
         static readonly Version PayloadModelVersion = new(0, 10);
 
+        /// <summary>Return a non-destructive sibling suggestion only when saving over the
+        /// older desktop snapshot that was opened. The actual save still uses create-only.</summary>
+        public static string? SuggestUpgradeCopy(UProject project, string target) {
+            string? source = UtvHistory.For(project)?.PreviousFormatSource;
+            if (source == null || !string.Equals(Path.GetFullPath(target), source, StringComparison.OrdinalIgnoreCase))
+                return null;
+            var folder = Path.GetDirectoryName(source)!;
+            string title = Path.GetFileNameWithoutExtension(source);
+            // Leave room for a suffix on volumes limited to 255 UTF-16 units per component.
+            if (title.Length > 232) title = title[..(char.IsHighSurrogate(title[231]) ? 231 : 232)];
+            for (int n = 1; ; ++n) {
+                var suffix = n == 1 ? "-NEXT" : "-NEXT (" + n + ")";
+                string next = Path.Combine(folder, title + suffix + Extension);
+                if (!File.Exists(next) && !Directory.Exists(next) && !HasSidecar(next)) return next;
+            }
+        }
+
         static void WritePayload(JsonObject ext, UProject project, Dictionary<UWavePart,string> embedded, bool recovery) {
             var oldPaths = project.parts.OfType<UWavePart>().ToDictionary(w => w,w => w.relativePath);
             var missingSingerColors = project.tracks.Where(track => track.Singer?.Found != true)

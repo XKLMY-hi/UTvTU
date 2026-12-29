@@ -45,6 +45,8 @@ namespace OpenUtau.Core.Format {
         // A changed tempo map also has to reach the portable projection after
         // the corresponding gesture has aged out of the undo queue.
         internal bool ImportedTiming { get; private set; }
+        // This belongs to the current file binding only. Never serialize it into a copy or recovery log.
+        internal string? PreviousFormatSource { get; set; }
         internal static UtvHistory? For(UProject p) => sessions.TryGetValue(p, out var session) ? session : null;
         internal static void Adopt(UProject project,UtvHistory recorder) => sessions.AddOrUpdate(project,recorder);
         internal static void Detach(UProject project) => sessions.Remove(project);

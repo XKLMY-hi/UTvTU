@@ -2348,6 +2348,11 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="media.error">找回音频失败。{0}</system:String>
   <system:String x:Key="media.offline">音频缺失 · {0}</system:String>
   <system:String x:Key="media.part">音频缺失</system:String>
+  <system:String x:Key="utv.upgrade.title">保存旧版 UTV 工程</system:String>
+  <system:String x:Key="utv.upgrade.warning">旧版程序无法打开新格式。升级原文件会替换「{0}」。</system:String>
+  <system:String x:Key="utv.upgrade.location">另存新版后将继续编辑同一目录下的新工程</system:String>
+  <system:String x:Key="utv.upgrade.keep">另存新版</system:String>
+  <system:String x:Key="utv.upgrade.overwrite">升级原文件</system:String>
   <system:String x:Key="instrument.panel.ready">按琴键试听。拖动绘制或移动，拖住音符右端调整时长，右键删除。</system:String>
   <system:String x:Key="instrument.panel.loading">正在加载乐器…</system:String>
   <system:String x:Key="instrument.panel.monitor">正在通过乐器试听 MIDI。</system:String>

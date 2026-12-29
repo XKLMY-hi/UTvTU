@@ -538,7 +538,10 @@ namespace OpenUtau.Core.Format {
                 pair.Key.relativePath = pair.Value;
                 pair.Key.name = name;
             }
-            UtvHistory.For(project)?.BindMedia(file.Path, audio.Paths.Keys);
+            if (UtvHistory.For(project) is { } session) {
+                session.BindMedia(file.Path, audio.Paths.Keys);
+                session.PreviousFormatSource = null;
+            }
         }
 
         public static UProject OpenCopy(string file) {
@@ -577,7 +580,10 @@ namespace OpenUtau.Core.Format {
             ReadHarmony(p, ext, history?.Version ?? 0);
             if (history != null) UtvHistory.ValidateProjection(history, body);
             UtvHistory.Attach(p, history, body, ext["wave_ids"]?.Deserialize<Guid[]>(), ext["retained_waves"]?.Deserialize<UtvHistory.Dormant[]>(),ext["retained_tracks"]?.Deserialize<UtvHistory.SavedTrack[]>());
-            UtvHistory.For(p)!.BindMedia(file);
+            var session = UtvHistory.For(p)!;
+            session.BindMedia(file);
+            if (revision.Length > 0 && (key == LegacyExtensionKey || !ext.ContainsKey("payload_version")))
+                session.PreviousFormatSource = Path.GetFullPath(file);
             if (key == ExtensionKey) {
                 p.FilePath = Path.GetFullPath(file);
                 p.Saved = true;
