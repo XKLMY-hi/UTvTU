@@ -124,12 +124,17 @@ namespace OpenUtau.Core.Ustx {
             }
         }
 
-        public override void AfterLoad(UProject project, UTrack track) {
+        public override void AfterLoad(UProject project, UTrack track) =>
+            BindVoice(project, track, project.exactVoiceLengths);
+
+        // Native clip archives have their own explicit durations. A short
+        // clip may exist only in redo, with no shortened clip in the live project.
+        internal void BindVoice(UProject project, UTrack track, bool exactLength) {
             foreach (var note in notes) {
                 note.AfterLoad(project, track, this);
             }
             // An explicit clip boundary is also part of the UTV history identity.
-            if (!project.exactVoiceLengths || Duration <= 0 || notes.Any(n => n.End > Duration))
+            if (!exactLength || Duration <= 0 || notes.Any(n => n.End > Duration))
                 Duration = Math.Max(Duration, GetMinDurTick(project));
             foreach (var curve in curves) {
                 // Curves may belong to track expressions, so resolve through the track.

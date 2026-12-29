@@ -88,9 +88,13 @@ public static class PartRegion {
             }
             result.notes.Add(note);
         }
+        CopyCurves(part, result, left, right);
+        return result;
+    }
+
+    internal static void CopyCurves(UVoicePart part, UVoicePart result, int left, int right) {
         result.curves = part.curves.Select(c => SliceCurve(c, left, right)).ToList();
         result.maskedCurves = part.maskedCurves.Select(c => SliceRuns(c, left, right)).ToList();
-        return result;
     }
 
     static UCurve SliceCurve(UCurve source, int left, int right) {

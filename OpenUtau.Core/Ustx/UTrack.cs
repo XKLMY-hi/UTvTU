@@ -147,35 +147,41 @@ namespace OpenUtau.Core.Ustx {
             TrackName = trackName;
         }
 
+        // Copy the interpretation of notes without cloning the lead's mix,
+        // effect rack or automation onto a newly arranged vocal part.
+        internal UTrack CopyVoiceSettings(int number, string name) => new UTrack(name) {
+            TrackNo = number,
+            TrackColor = TrackColor,
+            singer = singer, Singer = Singer,
+            Phonemizer = ResolvePhonemizer(Phonemizer.Id, keepMissing: true),
+            RendererSettings = RendererSettings.Clone(),
+            TrackExpressions = TrackExpressions.Select(exp => exp.Clone()).ToList(),
+            VoiceColorNames = VoiceColorNames.ToArray(),
+            VoiceColorExp = VoiceColorExp?.Clone(),
+            VoiceColor2Exp = VoiceColor2Exp?.Clone(),
+            ExpressionGraph = ExpressionGraph,
+        };
+
         /// <summary>Copy channel settings, never its running plug-ins. Native lanes
         /// and sends are immutable. Only a full track copy takes the song's lanes.</summary>
         public UTrack CopyChannel(int number, string name, bool includeAutomation = false) {
-            var result = new UTrack(name) {
-                TrackNo = number,
-                TrackColor = TrackColor,
-                Unknown = Unknown?.Copy(),
-                singer = singer, Singer = Singer,
-                Phonemizer = ResolvePhonemizer(Phonemizer.Id, keepMissing: true),
-                RendererSettings = RendererSettings.Clone(),
-                TrackExpressions = TrackExpressions.Select(exp => exp.Clone()).ToList(),
-                VoiceColorNames = VoiceColorNames.ToArray(),
-                VoiceColorExp = VoiceColorExp?.Clone(),
-                VoiceColor2Exp = VoiceColor2Exp?.Clone(),
-                ExpressionGraph = ExpressionGraph,
-                Volume = Volume, Pan = Pan, Mute = Mute, Muted = Mute,
-                Routing = Routing,
-                Automation = includeAutomation ? Automation : UTrackAutomation.Empty,
-                MixFx = MixFx?.Clone(),
-                VstSlots = VstSlots.Select(slot => new VstPluginSlot(slot.SlotIndex) {
-                    PluginUid = slot.PluginUid,
-                    Bypassed = slot.Bypassed,
-                    StateData = slot.StateData?.ToArray(),
-                    ParameterValues = slot.ParameterValues == null ? null : new(slot.ParameterValues),
-                }).ToList(),
-                EffectRack = EffectRack?.Select(item => new UTrackEffect {
-                    Kind = item.Kind, VstSlot = item.VstSlot, Settings = item.Settings?.Clone(),
-                }).ToList(),
-            };
+            var result = CopyVoiceSettings(number, name);
+            result.Unknown = Unknown?.Copy();
+            result.Volume = Volume;
+            result.Pan = Pan;
+            result.Mute = result.Muted = Mute;
+            result.Routing = Routing;
+            if (includeAutomation) result.Automation = Automation;
+            result.MixFx = MixFx?.Clone();
+            result.VstSlots = VstSlots.Select(slot => new VstPluginSlot(slot.SlotIndex) {
+                PluginUid = slot.PluginUid,
+                Bypassed = slot.Bypassed,
+                StateData = slot.StateData?.ToArray(),
+                ParameterValues = slot.ParameterValues == null ? null : new(slot.ParameterValues),
+            }).ToList();
+            result.EffectRack = EffectRack?.Select(item => new UTrackEffect {
+                Kind = item.Kind, VstSlot = item.VstSlot, Settings = item.Settings?.Clone(),
+            }).ToList();
             return result;
         }
 

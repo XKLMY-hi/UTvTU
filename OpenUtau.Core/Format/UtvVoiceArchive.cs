@@ -125,7 +125,7 @@ namespace OpenUtau.Core.Format {
             UstxYaml.CaptureUnknown(root,part);
             var saved = NoteTrees(root);
             foreach (var note in part.notes) UstxYaml.CaptureUnknown(saved[(Value.Of(note),note.duration)],note);
-            part.AfterLoad(project,track);
+            part.BindVoice(project, track, exactLength: true);
             // The desktop loader can normalise expression lists. Reject any change to archived edit data.
             var restored = VoiceTree(part);
             var restoredNotes = NoteTrees(restored);
