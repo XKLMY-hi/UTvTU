@@ -112,9 +112,28 @@ namespace OpenUtau.Audio {
                     var block = new float[128 * source.WaveFormat.Channels];
                     primer.Read(block, 0, block.Length);
                 }
-                source = new WdlResamplingSampleProvider(source, rate);
+                source = new DeviceResampler(source, rate);
             }
             return source.ToStereo();
+        }
+
+        // WDL can filter the beginning of the array even when given a nonzero
+        // output offset. The device itself always reads at zero. Only callers
+        // filling a subrange need an intermediate buffer.
+        sealed class DeviceResampler(ISampleProvider source, int rate) : ISampleProvider {
+            readonly WdlResamplingSampleProvider converter = new(source, rate);
+            float[] scratch = Array.Empty<float>();
+            public WaveFormat WaveFormat => converter.WaveFormat;
+
+            public int Read(float[] buffer, int offset, int count) {
+                if (count == 0) return 0;
+                if (offset == 0) return converter.Read(buffer, 0, count);
+                var destination = buffer.AsSpan(offset, count);
+                if (scratch.Length < count) scratch = new float[count];
+                int n = converter.Read(scratch, 0, count);
+                scratch.AsSpan(0, n).CopyTo(destination);
+                return n;
+            }
         }
 
         public void Play() {

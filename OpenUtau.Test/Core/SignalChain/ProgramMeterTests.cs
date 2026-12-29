@@ -122,6 +122,22 @@ public class ProgramMeterTests(ITestOutputHelper log) {
     }
 
     [Fact]
+    public void DeviceResamplingOnlyWritesTheRequestedRange() {
+        var straight = OpenUtau.Audio.MiniAudioOutput.ForOutputRate(new MasterAdapter(new TestSignal()), 48000);
+        var offset = OpenUtau.Audio.MiniAudioOutput.ForOutputRate(new MasterAdapter(new TestSignal()), 48000);
+        foreach (var n in new[] { 64, 2, 128, 512, 48, 96 }) {
+            var expected = new float[n];
+            var actual = new float[6 + n + 2];
+            Array.Fill(actual, -99f);
+            Assert.Equal(n, straight.Read(expected, 0, n));
+            Assert.Equal(n, offset.Read(actual, 6, n));
+            Assert.All(actual[..6], v => Assert.Equal(-99f, v));
+            Assert.Equal(expected, actual[6..^2]);
+            Assert.All(actual[^2..], v => Assert.Equal(-99f, v));
+        }
+    }
+
+    [Fact]
     public void MasterMeasurementsFollowTheGainWithoutChangingAudioOrAllocatingOnCallback() {
         var dry = new MasterAdapter(new TestSignal()) { Scale = .5 };
         var live = new MasterAdapter(new TestSignal()) { Scale = .5 };
