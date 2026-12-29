@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using OpenUtau.Core.Util;
 
 namespace OpenUtau.Core.SignalChain {
@@ -11,31 +12,62 @@ namespace OpenUtau.Core.SignalChain {
         private static int SampleRate => AudioSettings.SampleRate;
         private static int Channels => AudioSettings.Channels;
 
-        private readonly ToneGenerator toneGenerator = new ToneGenerator(PlaybackManager.GetMetronomeGain());
-        private readonly MetronomeScheduler scheduler = new MetronomeScheduler();
-        private readonly object lockObj = new object();
-        private TimeAxis? playbackTimeAxis;
-        private float lastGain = float.NaN;
+        readonly MetronomeScheduler scheduler = new();
+        readonly object lockObj = new();
+        TimeAxis? playbackTimeAxis;
 
-        private static double MetronomeBarFreq => Preferences.Default.MetronomeHighFrequency;
-        private static double MetronomeBeatFreq => Preferences.Default.MetronomeLowFrequency;
-        private static double MetronomeBarAccentFreq => Preferences.Default.MetronomeHighFrequency + AccentFrequencyOffset;
-        private static double MetronomeBeatAccentFreq => Preferences.Default.MetronomeLowFrequency + AccentFrequencyOffset;
+        // Render the two familiar sounds before playback. No generators,
+        // format objects or params arrays are created on each beat.
+        sealed class Click(bool accent) {
+            readonly SineGenerator main = new(0, 1, MetronomeAttackMs,
+                accent ? MetronomeBarReleaseMs : MetronomeBeatReleaseMs);
+            readonly SineGenerator overtone = new(0, 1, MetronomeAttackMs,
+                accent ? MetronomeBeatReleaseMs : MetronomeBeatReleaseMs / 2);
+            readonly float[] data = new float[2 * (int)Math.Ceiling(
+                Math.Max(MetronomeBeatReleaseMs, MetronomeBarReleaseMs) * SampleRate / 1000d)];
+            float lastGain = float.NaN;
+
+            internal float[] Samples() {
+                double frequency = accent ? Preferences.Default.MetronomeHighFrequency : Preferences.Default.MetronomeLowFrequency;
+                float gain = PlaybackManager.GetMetronomeGain();
+                if (frequency != main.freq || gain != lastGain) {
+                    Array.Clear(data);
+                    main.MixImpulse(frequency, gain, data);
+                    overtone.MixImpulse(frequency + AccentFrequencyOffset, gain, data);
+                    lastGain = gain;
+                }
+                return data;
+            }
+        }
+
+        readonly Click bar = new(true), beat = new(false);
+        // Include negative offsets so a rounded onset on the last frame of a
+        // buffer and any unfinished tail can both continue on the next read.
+        readonly List<(float[] Samples, int Cursor)> pending = new(8);
 
         public bool Enabled { get; private set; }
 
         public MetronomeEngine() {
-            UpdateGain();
+            bar.Samples();
+            beat.Samples();
         }
 
-        public bool IsReady(int position, int count) {
-            return toneGenerator.IsReady(position, count);
-        }
+        public bool IsReady(int position, int count) => true;
 
         public int Mix(int position, float[] buffer, int offset, int count) {
-            UpdateGain();
-            ScheduleBuffer(position, count);
-            return toneGenerator.Mix(position, buffer, offset, count);
+            lock (lockObj) {
+                if (Enabled && playbackTimeAxis != null) ScheduleBuffer(position, count, playbackTimeAxis);
+                int active = 0;
+                for (int i = 0; i < pending.Count; ++i) {
+                    var (samples, cursor) = pending[i];
+                    int end = Math.Min(count, samples.Length - cursor);
+                    for (int j = Math.Max(0, -cursor); j < end; ++j)
+                        buffer[offset + j] += samples[cursor + j];
+                    if (cursor + count < samples.Length) pending[active++] = (samples, cursor + count);
+                }
+                if (active < pending.Count) pending.RemoveRange(active, pending.Count - active);
+            }
+            return position + count;
         }
 
         public void SetEnabled(bool enabled, TimeAxis? timeAxis = null, int tick = -1) {
@@ -54,7 +86,7 @@ namespace OpenUtau.Core.SignalChain {
 
         public void Stop() {
             lock (lockObj) {
-                toneGenerator.EndAllTones();
+                pending.Clear();
                 scheduler.Clear();
                 playbackTimeAxis = null;
             }
@@ -63,7 +95,7 @@ namespace OpenUtau.Core.SignalChain {
         public void StartPlayback(TimeAxis timeAxis, int tick) {
             ArgumentNullException.ThrowIfNull(timeAxis);
             lock (lockObj) {
-                toneGenerator.EndAllTones();
+                pending.Clear();
                 playbackTimeAxis = timeAxis;
                 if (Enabled) {
                     scheduler.Reset(timeAxis, tick);
@@ -91,47 +123,22 @@ namespace OpenUtau.Core.SignalChain {
             }
         }
 
-        private void ScheduleBuffer(int position, int count) {
-            lock (lockObj) {
-                if (!Enabled || playbackTimeAxis == null || !scheduler.IsScheduled) {
-                    return;
-                }
-
-                double bufferStartMs = position * 1000.0 / (SampleRate * Channels);
-                double bufferEndMs = (position + count) * 1000.0 / (SampleRate * Channels);
-                while (scheduler.IsScheduled && scheduler.NextMs < bufferStartMs) {
-                    scheduler.Advance(playbackTimeAxis);
-                }
-                while (scheduler.IsScheduled && scheduler.NextMs < bufferEndMs) {
-                    int startSampleOffset = (int)Math.Round((scheduler.NextMs - bufferStartMs) * SampleRate / 1000.0);
-                    PlayClick(scheduler.NextBeat == 0, startSampleOffset);
-                    scheduler.Advance(playbackTimeAxis);
-                }
+        void ScheduleBuffer(int position, int count, TimeAxis axis) {
+            // Compare on the same sample grid as the transport. On a seek,
+            // a beat can be a fraction of a sample before the rounded start.
+            while (scheduler.IsScheduled) {
+                long next = (long)Math.Round(scheduler.NextMs * SampleRate / 1000d) * Channels;
+                if (next >= (long)position + count) break;
+                if (next >= position) Queue(scheduler.NextBeat == 0, (int)(next - position));
+                scheduler.Advance(axis);
             }
         }
 
+        void Queue(bool accent, int offset) => pending.Add(((accent ? bar : beat).Samples(), -offset));
+
+        // Count-in uses its own local clock before any backing audio is read.
         internal void PlayClick(bool accent, int startSampleOffset = 0) {
-            if (accent) {
-                toneGenerator.StartTones(
-                    startSampleOffset,
-                    (MetronomeBarFreq, MetronomeAttackMs, MetronomeBarReleaseMs),
-                    (MetronomeBarAccentFreq, MetronomeAttackMs, MetronomeBeatReleaseMs));
-                toneGenerator.EndTones(MetronomeBarFreq, MetronomeBarAccentFreq);
-            } else {
-                toneGenerator.StartTones(
-                    startSampleOffset,
-                    (MetronomeBeatFreq, MetronomeAttackMs, MetronomeBeatReleaseMs),
-                    (MetronomeBeatAccentFreq, MetronomeAttackMs, MetronomeBeatReleaseMs / 2));
-                toneGenerator.EndTones(MetronomeBeatFreq, MetronomeBeatAccentFreq);
-            }
-        }
-
-        private void UpdateGain() {
-            float gain = PlaybackManager.GetMetronomeGain();
-            if (gain != lastGain) {
-                lastGain = gain;
-                toneGenerator.SetGain(gain);
-            }
+            lock (lockObj) Queue(accent, Math.Max(0, startSampleOffset) * Channels);
         }
     }
 }

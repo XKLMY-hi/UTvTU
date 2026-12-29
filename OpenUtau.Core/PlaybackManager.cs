@@ -87,6 +87,17 @@ namespace OpenUtau.Core {
             return (float)sample * gain;
         }
 
+        // Rebuild a metronome impulse in its existing buffer when the user
+        // changes a frequency or the monitor level. Preserve the preview envelope.
+        internal void MixImpulse(double frequency, float level, float[] target) {
+            freq = frequency;
+            gain = level;
+            position = releasePosition = startSampleOffset = 0;
+            isActive = false;
+            isPlaying = true;
+            Read(target, 0, target.Length);
+        }
+
         public void Stop() {
             if (!isActive) return;
 
@@ -229,8 +240,11 @@ namespace OpenUtau.Core {
         public int Read(float[] buffer, int offset, int count) {
             int cursor = master.Position;
             int n = master.Read(buffer, offset, count);
+            // A render stall produces a silent block. Neither the cursor nor
+            // pending clicks should advance until the music is available.
+            if (master.IsWaiting || n == 0) return n;
             if (master.Loop is { } loop) {
-                if (master.IsWaiting || !metronome.Enabled) return n;
+                if (!metronome.Enabled) return n;
                 int remaining = n;
                 while (remaining > 0) {
                     int chunk = loop.Span(cursor, remaining);
@@ -243,7 +257,7 @@ namespace OpenUtau.Core {
                 return n;
             }
             // 有效全局位置 = 起点偏移 + 已读样本数 - 渲染等待静音（等待期间播放时间冻结）
-            int effective = startOffsetSamples + position - master.Waited;
+            int effective = startOffsetSamples + position;
             metronome.Mix(effective, buffer, offset, n);
             position += n;
             return n;
