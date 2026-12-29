@@ -59,6 +59,33 @@ namespace OpenUtau.Test.App {
             return path;
         }
 
+        [AvaloniaFact]
+        public void SoundCountUsesSavedStateAndPluginNotInstanceOrFrozenAudio() {
+            var project = Load();
+            var track = project.tracks[0];
+            void Append(string plugin, string? state, bool live) => project.parts.Add(new UWavePart {
+                instrument = new() { PluginUid = plugin, PluginName = plugin, StateBase64 = state, Live = live },
+            });
+            Append("Vital", "AQ==", false);
+            Append("Vital", "AQ==", true);
+            var single = TrackSourceInfo.Read(project, track);
+            Assert.Equal(1, single.Sounds);
+            Assert.Equal(2, single.Count);
+            Append("Vital", "Ag==", true);
+            var pair = TrackSourceInfo.Read(project, track);
+            Assert.Equal("Vital", pair.Label);
+            Assert.Equal(2, pair.Sounds);
+            Append("Piano", null, false);
+            var different = TrackSourceInfo.Read(project, track);
+            Assert.Equal(3, different.Sounds);
+            Assert.Null(different.Label);
+            Assert.Equal(TrackSourceKind.Instrument, different.Kind);
+            using var vm = new TrackHeaderViewModel(track);
+            Assert.True(vm.IsInstrumentTrack);
+            Assert.Contains("3", vm.SourceLabel);
+            Assert.Equal(4, vm.ClipCount);
+        }
+
         [AvaloniaTheory]
         [InlineData(true)]
         [InlineData(false)]

@@ -14,23 +14,9 @@ using OpenUtau.Core.Ustx;
 using Xunit;
 
 namespace OpenUtau.Test.App {
-    /// <summary>
-    /// W33：轨头的**缺陷修复**回归（渲染器入口恒可达）。只覆盖"任何设计都会需要"的部分：
-    ///
-    /// 1. `SetPosition()` 原先按轨道高逐行裁剪（歌手 ≥3×、音素器 ≥4×、**渲染器 ≥5×**，×=21），
-    ///    轨道一矮**渲染器整行消失**（用户报的"渲染器选择框被挤掉"）⇒ 现在渲染器移出裁剪序列；
-    /// 2. `⋯` 溢出菜单里原先还有一份**渲染器兜底**（同一入口两处呈现）⇒ 已删，且它的触发条件
-    ///    从 `!IsRendererVisible` 改成 `ShowOverflow`（否则渲染器恒显后它永远不出现，
-    ///    歌手/音素器在矮轨道下就再也进不去了）。
-    ///
-    /// 断言全部落在**真实 Bounds**（headless 只桩掉绘制，布局是真跑的）。
-    /// 头像尺寸/圆角、M/S/FX/⚙ 排布等**视觉改动不在此列**，等设计提案。
-    /// </summary>
+    // Real geometry across all supported track heights, including projects
+    // with a panel width smaller than the current preference minimum.
     public class TrackHeaderLayoutTests {
-        const double MinHeight = 42;      // ViewConstants.TrackHeightMin
-        const double Delta = 21;          // ViewConstants.TrackHeightDelta
-        const double StandardHeight = 105; // ViewConstants.TrackHeightDefault
-
         static void Pump() => Dispatcher.UIThread.RunJobs();
 
         internal static (WindowEx win, TrackHeaderCanvas canvas, TrackHeader header, ObservableCollection<UTrack> items) Setup(double trackHeight, double width = 240, UTrack? track = null) {
@@ -54,28 +40,56 @@ namespace OpenUtau.Test.App {
             return (win, canvas, header, items);
         }
 
-        [AvaloniaFact]
-        public void MinimumTrackHeight_RendererButtonIsVisibleAndLaidOut() {
-            var (win, canvas, header, items) = Setup(MinHeight);
+        [AvaloniaTheory]
+        [InlineData(42, 160)]
+        [InlineData(42, 264)]
+        [InlineData(63, 200)]
+        [InlineData(84, 264)]
+        [InlineData(105, 200)]
+        [InlineData(126, 264)]
+        [InlineData(147, 420)]
+        public void ChannelControlsStayOnTheFirstRowAndMenusCoverCollapsedTools(int height, int width) {
+            var (win, _, header, items) = Setup(height, width);
+            Rect Box(Control c) => new(c.TranslatePoint(default, header)!.Value, c.Bounds.Size);
             try {
-                Assert.NotNull(header.ViewModel);
-                // 矮轨道：歌手/音素器照旧被裁掉（这几条不动）
-                Assert.False(header.ViewModel!.IsSingerVisible);
-                Assert.False(header.ViewModel.IsPhonemizerVisible);
-                // 渲染器：移出裁剪 ⇒ 仍显示、且真的被布局出宽度
-                Assert.True(header.ViewModel.IsRendererVisible, "渲染器必须恒可见（阈值裁剪已移除）");
-                var renderer = header.FindControl<Button>("RendererButton");
-                Assert.NotNull(renderer);
-                Assert.True(renderer!.IsVisible, "最小轨道高下渲染器按钮必须可见");
-                Assert.True(renderer.Bounds.Width > 0,
-                    $"最小轨道高下渲染器按钮必须有实际宽度，实际 {renderer.Bounds.Width}");
-                // 歌手/音素器被裁掉时 `⋯` 必须露出来，否则它们没有入口
-                Assert.True(header.ViewModel.ShowOverflow, "歌手/音素器被裁掉 ⇒ ⋯ 必须可见");
+                Control[] controls = [header.TrackNumber, header.TrackNameButton, header.VolumeReadout,
+                    header.MuteButton, header.SoloButton, header.OverflowButton, header.PeakMeter];
+                double right = 0;
+                foreach (var control in controls) {
+                    var box = Box(control);
+                    Assert.True(control.IsEffectivelyVisible && box.Width >= 6 && box.Height >= 14, $"{control.Name} {box}");
+                    Assert.True(box.Left >= right, $"{control.Name} left {box.Left} overlaps {right}");
+                    right = box.Right;
+                }
+                Assert.Equal(height >= 63, header.SingerButton.IsEffectivelyVisible);
+                Assert.Equal(height >= 63, header.VolumeSlider.IsEffectivelyVisible);
+                Assert.Equal(height >= 63, header.FxButton.IsEffectivelyVisible);
+                Assert.Equal(height > 84, header.PanSlider.IsEffectivelyVisible);
+                Assert.Equal(height > 84, header.RendererButton.IsEffectivelyVisible);
+                Assert.Equal(height > 84, header.PhonemizerButton.IsEffectivelyVisible);
+                if (height > 84) Assert.True(header.RendererButton.Bounds.Width > 0);
+                Assert.Equal(width > 214, header.SourceSymbol.IsEffectivelyVisible);
+                if (width > 214) Assert.NotNull(header.SymbolImage.Data);
+                var more = header.HeaderContent.ContextMenu!;
+                header.OverflowButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+                Pump();
+                Assert.True(more.IsOpen);
+                foreach (string key in new[] { "tracks.selectsinger", "tracks.selectrenderer", "studio.track.phone",
+                    "tracks.tracksettings", "studio.track.pan", "tracks.mixfx", "studio.track.midiHere", "studio.track.audioHere" }) {
+                    Assert.Single(more.Items.OfType<MenuItem>().Where(m => m.IsVisible &&
+                        m.Header?.ToString() == OpenUtau.App.ThemeManager.GetString(key)));
+                }
+                if (height <= 84) {
+                    var phone = more.Items.OfType<MenuItem>().Single(m =>
+                        m.Header?.ToString() == OpenUtau.App.ThemeManager.GetString("studio.track.phone"));
+                    phone.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent));
+                    Pump();
+                    var picker = Assert.IsType<ContextMenu>(header.PhonemizerButton.Tag);
+                    Assert.True(picker.IsOpen);
+                    picker.Close();
+                }
+                more.Close();
             } finally {
-                // W33：移除轨道 ⇒ TrackHeaderCanvas.Remove ⇒ header.Dispose ⇒ VM.Dispose，
-                // 从而释放 VM 的 MessageBus 监听。不退订的话这个 VM 会一直挂在 MessageBus 上，
-                // 之后任何 Volume/Pan 广播都会回调到它（实测会把 MixerTrackStripTest 的
-                // “只发一次声像通知”踩红 —— 与 W25 那次同类）。
                 items.Clear();
                 Pump();
                 win.Close();
@@ -83,47 +97,23 @@ namespace OpenUtau.Test.App {
         }
 
         [AvaloniaFact]
-        public void StandardTrackHeight_RendererVisible_AndOverflowHidden() {
-            var (win, canvas, header, items) = Setup(StandardHeight);
+        public void ZoomAtFractionalScrollKeepsHeaderAlignedAndDoesNotReparentControls() {
+            var (win, canvas, header, items) = Setup(105, 264);
             try {
-                Assert.True(header.ViewModel!.IsSingerVisible);
-                Assert.True(header.ViewModel.IsPhonemizerVisible);
-                Assert.False(header.ViewModel.ShowOverflow, "三行齐全时不应再出现 ⋯");
-                var renderer = header.FindControl<Button>("RendererButton");
-                Assert.True(renderer!.IsVisible);
-                Assert.True(renderer.Bounds.Width > 0);
+                var rail = header.MuteButton.Parent;
+                var first = new System.Reactive.Subjects.BehaviorSubject<double>(.4);
+                var heights = new System.Reactive.Subjects.BehaviorSubject<double>(105);
+                using var scroll = canvas.Bind(TrackHeaderCanvas.TrackOffsetProperty, first);
+                using var zoom = canvas.Bind(TrackHeaderCanvas.TrackHeightProperty, heights);
+                foreach (var height in new[] { 42, 84, 126, 105 }) {
+                    heights.OnNext(height);
+                    Pump();
+                    win.UpdateLayout();
+                    Assert.Equal(-.4 * height, Canvas.GetTop(header), 5);
+                    Assert.Same(rail, header.MuteButton.Parent);
+                    Assert.Equal(height, header.Bounds.Height);
+                }
             } finally {
-                // W33：移除轨道 ⇒ TrackHeaderCanvas.Remove ⇒ header.Dispose ⇒ VM.Dispose，
-                // 从而释放 VM 的 MessageBus 监听。不退订的话这个 VM 会一直挂在 MessageBus 上，
-                // 之后任何 Volume/Pan 广播都会回调到它（实测会把 MixerTrackStripTest 的
-                // “只发一次声像通知”踩红 —— 与 W25 那次同类）。
-                items.Clear();
-                Pump();
-                win.Close();
-            }
-        }
-
-        [AvaloniaFact]
-        public void OverflowFlyout_HasNoRendererEntry() {
-            var (win, canvas, header, items) = Setup(MinHeight);
-            try {
-                var overflow = header.FindControl<Button>("OverflowButton");
-                Assert.NotNull(overflow);
-                var flyout = Assert.IsType<Flyout>(overflow!.Flyout);
-                Assert.NotNull(flyout.Content);
-                var entries = (flyout.Content as Visual)?.GetVisualDescendants().OfType<Button>().ToList()
-                    ?? (flyout.Content as Control)?.GetVisualDescendants().OfType<Button>().ToList()
-                    ?? new System.Collections.Generic.List<Button>();
-                // 只剩歌手 + 音素器两条。改前这里会是 4 条：渲染器那行是 `Grid` 包了
-                // "渲染器 + 设置"两个按钮 ⇒ 数量断言足以钉住"兜底已删"。
-                // （不比较 `Content == ViewModel.Renderer`：裸 UTrack 没有工程时 Renderer 为 null，
-                //   会与同样为 null 的其它内容撞成假阳性 —— 本用例第一版就是这么假红的。）
-                Assert.Equal(2, entries.Count);
-            } finally {
-                // W33：移除轨道 ⇒ TrackHeaderCanvas.Remove ⇒ header.Dispose ⇒ VM.Dispose，
-                // 从而释放 VM 的 MessageBus 监听。不退订的话这个 VM 会一直挂在 MessageBus 上，
-                // 之后任何 Volume/Pan 广播都会回调到它（实测会把 MixerTrackStripTest 的
-                // “只发一次声像通知”踩红 —— 与 W25 那次同类）。
                 items.Clear();
                 Pump();
                 win.Close();
@@ -131,12 +121,18 @@ namespace OpenUtau.Test.App {
         }
 
         [Fact]
-        public void Xaml_HasExactlyOneRendererEntryPoint() {
-            // 文本契约兜底：`RendererButtonClicked` 只允许出现一次（再有人加兜底就会红）
-            string xaml = File.ReadAllText(Path.Combine(FindRepoRoot(), "OpenUtau", "Controls", "TrackHeader.axaml"));
-            int count = xaml.Split("RendererButtonClicked").Length - 1;
-            Assert.Equal(1, count);
-            Assert.Contains("Name=\"RendererButton\"", xaml);
+        public void SourceSymbolsMatchTheOriginalSvgPaths() {
+            var root = FindRepoRoot();
+            string html = File.ReadAllText(Path.Combine(root, "docs", "design", "studio-workbench", "index.html"));
+            string icons = File.ReadAllText(Path.Combine(root, "OpenUtau", "Assets", "NextShell.axaml"));
+            foreach (var name in new[] { "mic-vocal", "piano", "audio-lines", "rows-3", "plus", "ellipsis", "settings-2", "triangle-alert" }) {
+                var prefix = $"<symbol id=\"ut-{name}\"";
+                var symbol = html[html.IndexOf(prefix, StringComparison.Ordinal)..].Split("</symbol>")[0];
+                var data = symbol.Split("<path d=\"")[1].Split('"')[0];
+                var box = symbol.Split("viewBox=\"")[1].Split('"')[0];
+                Assert.Contains($"ut-{name} · viewBox=\"{box}\"", icons);
+                Assert.Contains($"x:Key=\"next-icon-track-{name}\">{data}</StreamGeometry>", icons);
+            }
         }
 
         /// <summary>
@@ -155,12 +151,15 @@ namespace OpenUtau.Test.App {
         [InlineData(42, 160, false)]
         [InlineData(42, 240, false)]
         [InlineData(63, 160, false)]
+        [InlineData(64, 200, false)]
+        [InlineData(85, 200, false)]
+        [InlineData(96, 200, false)]
         [InlineData(84, 200, false)]
         public void EveryChild_StaysInsideTheCard(double trackHeight, double width, bool contentColumnOnly) {
             var (win, _, header, items) = Setup(trackHeight, width);
             try {
                 var card = header.FindControl<Border>("MainCard");
-                var content = header.FindControl<Grid>("ContentRows");
+                var content = header.FindControl<StackPanel>("ContentRows");
                 Assert.NotNull(card);
                 Assert.NotNull(content);
                 var cardSize = card!.Bounds.Size;

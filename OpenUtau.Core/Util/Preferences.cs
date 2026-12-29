@@ -473,11 +473,10 @@ errors.txt
         /// `new PanelSlot(...)` 一处 + XAML 里 `<c:PanelSplitter Target="{Binding XxxPanel.Width}"/>` 一行。
         /// </summary>
         public class PanelLayoutPreferences {
-            /// <summary>工作台左列（轨道头）。默认 248：内容实测需 ~190-200（音量滑条 150 + 内边距 12×2），
-            /// 248 留约 25% 余量，同时比设计稿 264 瘦 16px 让给编排区。</summary>
             // Zero follows the available window height until the editor is resized.
             public double EditorDockHeight;
-            public double TrackHeaderWidth = 248;
+            // Channel layout in studio-workbench. Respect the previously saved width.
+            public double TrackHeaderWidth = 264;
             public bool TrackHeaderCollapsed = false;
 
             /// <summary>工作台右列（素材库）。默认 272：34 缩略图 + 12 间距 + 12px 名称在 272 下不折行，

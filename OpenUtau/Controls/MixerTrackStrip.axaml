@@ -98,8 +98,8 @@
           </StackPanel>
         </Border>
         <Grid Grid.Row="5" Name="MsRow" ColumnDefinitions="*,*" ColumnSpacing="6">
-          <Button Grid.Column="0" Name="MuteBtn" Classes="mixerBtn" Height="27" MinHeight="27" CornerRadius="5" FontSize="{DynamicResource Md3TypeLabelTiny}" FontWeight="Bold" Click="OnMuteClick" Content="{DynamicResource mixer.mute}"/>
-          <Button Grid.Column="1" Name="SoloBtn" Classes="mixerBtn" Height="27" MinHeight="27" CornerRadius="5" FontSize="{DynamicResource Md3TypeLabelTiny}" FontWeight="Bold" Click="OnSoloClick" Content="{DynamicResource mixer.solo}"/>
+          <Button Grid.Column="0" Name="MuteBtn" Classes="mixerBtn" Height="27" MinHeight="27" CornerRadius="3" FontSize="11" FontWeight="Bold" Click="OnMuteClick" Content="{DynamicResource mixer.mute}"/>
+          <Button Grid.Column="1" Name="SoloBtn" Classes="mixerBtn" Height="27" MinHeight="27" CornerRadius="3" FontSize="11" FontWeight="Bold" Click="OnSoloClick" Content="{DynamicResource mixer.solo}"/>
         </Grid>
       </Grid>
       <Border Name="FaderWell" Padding="0,16" MinHeight="140" Grid.Row="1">

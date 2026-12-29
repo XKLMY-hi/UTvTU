@@ -119,7 +119,7 @@ namespace OpenUtau.Test.App {
         }
 
         [AvaloniaFact]
-        public void RenameAndColorAreUndoableAndDisposedAvatarDoesNotReallocate() {
+        public void RenameAndColorAreUndoableAndDisposedHeaderCannotRename() {
             var project = Load();
             var track = project.tracks[0];
             using var header = new TrackHeaderViewModel(track);
@@ -136,8 +136,8 @@ namespace OpenUtau.Test.App {
             Doc.Undo();
             Assert.Equal(previousColor, track.TrackColor);
             header.Dispose();
-            header.RefreshAvatar();
-            Assert.Null(header.Avatar);
+            header.RenameTo("Stale");
+            Assert.Equal(previousName, track.TrackName);
         }
 
         [AvaloniaFact]

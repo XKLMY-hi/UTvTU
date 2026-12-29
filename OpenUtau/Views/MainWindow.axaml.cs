@@ -509,10 +509,18 @@ namespace OpenUtau.App.Views {
         internal Task AddInstrumentOnTrackAsync(UTrack track, int? tick = null) =>
             EditInstrumentAsync(null, destination: track, start: tick);
 
-        internal Task EditTrackInstrumentAsync(UTrack track) {
-            var doc = DocManager.Inst;
-            var clip = InstrumentTrack.Template(doc.Project, track, doc.playPosTick);
-            return clip == null ? Task.CompletedTask : EditInstrumentAsync(clip);
+        internal async Task EditTrackSourceAsync(UTrack owner, UPart part) {
+            var project = DocManager.Inst.Project;
+            if (shellDisposed || renderTool?.IsRendering == true || !project.parts.Contains(part) ||
+                (uint)part.trackNo >= (uint)project.tracks.Count || project.tracks[part.trackNo] != owner) return;
+            var tracks = viewModel.TracksViewModel;
+            tracks.SelectTrack(owner);
+            tracks.DeselectParts();
+            tracks.SelectPart(part);
+            tracks.TickOffset = Math.Clamp(part.position - tracks.ViewportTicks * .12, 0, tracks.HScrollBarMax);
+            if (part is UVoicePart voice) await OpenPianoRollPartAsync(voice, voice.position);
+            else if (part is UWavePart { instrument: not null } instrument) await EditInstrumentAsync(instrument);
+            else await EditAudioClip(part);
         }
 
         internal async Task AddAudioOnTrackAsync(UTrack track, int? start = null) {

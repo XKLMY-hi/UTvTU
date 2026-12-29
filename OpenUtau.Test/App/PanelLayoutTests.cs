@@ -31,7 +31,7 @@ namespace OpenUtau.Test.App {
     /// </summary>
     [Collection("Theme")]
     public class PanelLayoutTests {
-        private const double TracksDefault = 248;
+        private const double TracksDefault = 264;
         private const double TracksMin = 200;
         private const double TracksMax = 420;
         private const double LibraryDefault = 272;

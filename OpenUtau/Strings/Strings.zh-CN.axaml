@@ -2149,6 +2149,16 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="themeeditor.MeterClip">电平削波</system:String>
   <system:String x:Key="track.level.volume">音量（dB）。横拖调节，单击输入，右键复位。</system:String>
   <system:String x:Key="track.level.pan">声像。横拖调节，单击输入，右键回中。</system:String>
+  <system:String x:Key="studio.track.mixed">混合 · {0} 段</system:String>
+  <system:String x:Key="studio.track.sounds">{0} · {1} 音色</system:String>
+  <system:String x:Key="studio.track.sourcesTip">{0} · 定位或编辑片段（{1} 段）</system:String>
+  <system:String x:Key="studio.track.sources">本轨声源</system:String>
+  <system:String x:Key="studio.track.live">实时</system:String>
+  <system:String x:Key="studio.track.frozen">冻结</system:String>
+  <system:String x:Key="studio.track.phone">选择音素器</system:String>
+  <system:String x:Key="studio.track.audioHere">在本轨添加音频…</system:String>
+  <system:String x:Key="studio.track.pan">设置声像…</system:String>
+  <system:String x:Key="studio.track.fx">FX {0}</system:String>
   <system:String x:Key="instrument.panel.ready">按琴键试听。拖动绘制或移动，拖住音符右端调整时长，右键删除。</system:String>
   <system:String x:Key="instrument.panel.loading">正在加载乐器…</system:String>
   <system:String x:Key="instrument.panel.monitor">正在通过乐器试听 MIDI。</system:String>

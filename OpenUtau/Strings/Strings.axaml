@@ -2021,6 +2021,16 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="themeeditor.MeterClip">Meter clipping</system:String>
   <system:String x:Key="track.level.volume">Volume (dB). Drag horizontally, click to type, right-click to reset.</system:String>
   <system:String x:Key="track.level.pan">Pan. Drag horizontally, click to type, right-click to centre.</system:String>
+  <system:String x:Key="studio.track.mixed">Mixed · {0} clips</system:String>
+  <system:String x:Key="studio.track.sounds">{0} · {1} sounds</system:String>
+  <system:String x:Key="studio.track.sourcesTip">{0} · Locate or edit clips ({1})</system:String>
+  <system:String x:Key="studio.track.sources">Track sources</system:String>
+  <system:String x:Key="studio.track.live">Live</system:String>
+  <system:String x:Key="studio.track.frozen">Frozen</system:String>
+  <system:String x:Key="studio.track.phone">Choose phonemizer</system:String>
+  <system:String x:Key="studio.track.audioHere">Add audio here…</system:String>
+  <system:String x:Key="studio.track.pan">Edit pan…</system:String>
+  <system:String x:Key="studio.track.fx">FX {0}</system:String>
   <system:String x:Key="instrument.panel.ready">Press the keys to audition. Drag to draw, move or resize. Right-click to erase.</system:String>
   <system:String x:Key="instrument.panel.loading">Starting the instrument…</system:String>
   <system:String x:Key="instrument.panel.monitor">Playing MIDI through the instrument.</system:String>

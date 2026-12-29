@@ -8,6 +8,8 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using Avalonia.Markup.Xaml.MarkupExtensions;
+using Avalonia.Threading;
 using OpenUtau.App.ViewModels;
 using OpenUtau.Core;
 using OpenUtau.Core.Ustx;
@@ -46,7 +48,6 @@ namespace OpenUtau.App.Controls {
 
         private double layoutHeight = double.NaN;
         private double layoutWidth = double.NaN;
-        private string? volumeReadoutFormat;
         private double trackHeight;
         private Point offset;
         private int trackNo;
@@ -64,8 +65,7 @@ namespace OpenUtau.App.Controls {
 
         public TrackHeader() {
             InitializeComponent();
-            ActionRail.Children.Remove(OverflowButton);
-            ActionRail.Children.Add(OverflowButton);
+            DataContextChanged += (_, _) => UpdateSourceIcon();
             foreach (var slider in new[] { VolumeSlider, PanSlider }) {
                 slider.AddHandler(PointerPressedEvent, (_, e) => {
                     if (e.GetCurrentPoint(slider).Properties.IsLeftButtonPressed) ViewModel?.BeginMixGesture();
@@ -89,6 +89,7 @@ namespace OpenUtau.App.Controls {
 
         protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e) {
             singerFlyout?.Hide();
+            sourceMenu?.Hide();
             EndReadout();
             ViewModel?.EndMixGesture();
             base.OnDetachedFromVisualTree(e);
@@ -107,12 +108,14 @@ namespace OpenUtau.App.Controls {
         internal void Bind(UTrack track, TrackHeaderCanvas canvas) {
             this.track = track;
             this.canvas = canvas;
+            if (ViewModel is { } model)
+                unbinds.Add(model.WhenAnyValue(m => m.SymbolResource).Subscribe(_ => UpdateSourceIcon()));
             unbinds.Add(this.Bind(TrackHeightProperty, canvas.GetObservable(TrackHeaderCanvas.TrackHeightProperty)));
             unbinds.Add(this.Bind(HeightProperty, canvas.GetObservable(TrackHeaderCanvas.TrackHeightProperty)));
             // 宽度跟随轨头列（设计稿 264）：原来写死 300，换列宽后会与编排区对不上
             unbinds.Add(this.Bind(WidthProperty,
                 canvas.GetObservable(Visual.BoundsProperty).Select(bounds => bounds.Width)));
-            unbinds.Add(this.Bind(OffsetProperty, canvas.WhenAnyValue(x => x.TrackOffset, trackOffset => new Point(0, -trackOffset * TrackHeight))));
+            unbinds.Add(this.Bind(OffsetProperty, canvas.WhenAnyValue(x => x.TrackOffset, x => x.TrackHeight, (first, height) => new Point(0, -first * height))));
             SetPosition();
         }
 
@@ -123,60 +126,60 @@ namespace OpenUtau.App.Controls {
                 if (layoutHeight == trackHeight && layoutWidth == Width) return;
                 layoutHeight = trackHeight;
                 layoutWidth = Width;
-                // Reflow the existing controls, retaining one renderer and the native fader gestures.
-                bool compact = trackHeight < ViewConstants.TrackHeightDelta * 4;
-                bool tightWidth = Width < 200;
-                ViewModel.IsSingerVisible = trackHeight >= ViewConstants.TrackHeightDelta * 3;
-                ViewModel.IsPhonemizerVisible = !compact;
-                ViewModel.IsRendererVisible = true;
-                ViewModel.IsRendererInline = compact;
-                bool shortRow = trackHeight < 105;
-                HeaderContent.Margin = new Thickness(compact ? 8 : tightWidth ? 9 : 13, shortRow ? 2 : 5,
-                    tightWidth ? 15 : 19, shortRow ? 2 : 5);
-                PeakMeter.Width = tightWidth ? 6 : 7;
-                PeakMeter.Margin = new Thickness(0, trackHeight <= 42 ? 7 : 11, tightWidth ? 4 : 5, trackHeight <= 42 ? 7 : 11);
-                ContentRows.RowDefinitions = new RowDefinitions(compact
-                    ? (ViewModel.IsSingerVisible ? "18,18,0,18" : "18,0,0,18")
-                    : shortRow ? "20,18,20,20" : "24,20,26,22");
-                TitleRow.ColumnDefinitions = new ColumnDefinitions(compact ? "16,*,74" : tightWidth ? "20,*,20" : "26,*,24");
-                AvatarCard.Width = AvatarCard.Height = shortRow || tightWidth ? 20 : 24;
-                TrackNameButton.Height = compact ? 18 : trackHeight < 105 ? 20 : 24;
-                TrackNameButton.FontSize = compact ? 11 : 13;
-                AvatarCard.IsVisible = !compact;
-                RoutingRow.IsVisible = ViewModel.IsSingerVisible;
-                ActionsRow.IsVisible = !compact;
-                SettingsButton.IsVisible = !compact;
-                if (ActionRail.Parent is Panel oldActions && oldActions != (compact ? TitleRow : ActionsRow)) {
-                    oldActions.Children.Remove(ActionRail);
-                    (compact ? TitleRow : ActionsRow).Children.Add(ActionRail);
-                }
-                Grid.SetColumn(ActionRail, compact ? 2 : 1);
-                double buttonWidth = compact ? 18 : tightWidth ? 20 : 22;
-                ActionRail.Spacing = compact ? 0 : tightWidth ? 2 : 4;
-                ActionRail.Width = compact ? 74 : buttonWidth * 4 + ActionRail.Spacing * 3;
-                foreach (var action in new Control[] { MuteButton, SoloButton, FxButton, OverflowButton, SettingsButton }) {
-                    action.Width = compact && action == FxButton ? 20 : buttonWidth;
-                    action.Height = compact ? 18 : shortRow ? 20 : 23;
-                    action.Margin = default;
-                }
-                if (RendererButton.Parent is Panel oldRenderer && oldRenderer != (compact ? LevelsRow : RoutingRow)) {
-                    oldRenderer.Children.Remove(RendererButton);
-                    (compact ? LevelsRow : RoutingRow).Children.Add(RendererButton);
-                }
-                Grid.SetColumn(RendererButton, compact ? 5 : 2);
-                LevelsRow.ColumnDefinitions = new ColumnDefinitions(compact ? "*,26,*,28,4,44" : tightWidth ? "*,38,4,22,26" : "*,48,6,40,28");
-                Grid.SetColumn(PanSlider, compact ? 2 : 3);
-                Grid.SetColumn(PanReadout, compact ? 3 : 4);
-                Grid.SetColumn(PanTextBox, compact ? 3 : 4);
-                // Short numeric format frees rail space at the minimum supported width.
-                string format = compact ? "{0:0.#}" : tightWidth ? "{0:0.0}" : "{0:0.0} dB";
-                if (volumeReadoutFormat != format) {
-                    volumeReadoutFormat = format;
-                    VolumeReadout.Bind(TextBlock.TextProperty, new Avalonia.Data.Binding(nameof(TrackHeaderViewModel.Volume)) {
-                        StringFormat = format
-                    });
-                }
+                bool compact = trackHeight < 63;
+                bool detailed = trackHeight >= 96;
+                bool narrow = Width <= 214;
+                bool small = Width < 186;
+                HeaderContent.Margin = new Thickness(narrow ? 9 : 12, 4, narrow ? 15 : 19, 4);
+                PeakMeter.Width = narrow ? 6 : 7;
+                PeakMeter.Margin = new Thickness(0, compact ? 7 : 11, narrow ? 4 : 5, compact ? 7 : 11);
+                // The same controls stay in the same parents. Dragging row height
+                // must not tear down a slider's capture, menu or keyboard focus.
+                RoutingRow.IsVisible = !compact;
+                DetailRow.IsVisible = detailed;
+                ContentRows.Spacing = trackHeight < 65 ? 5 : 7;
+                TitleRow.ColumnSpacing = narrow ? 2 : 3;
+                SourceSymbol.IsVisible = !narrow;
+                TitleRow.ColumnDefinitions[0].Width = new GridLength(narrow ? 14 : 17);
+                TitleRow.ColumnDefinitions[1].Width = new GridLength(narrow ? 0 : 17);
+                TitleRow.ColumnDefinitions[3].Width = new GridLength(narrow ? 35 : 44);
+                TitleRow.ColumnDefinitions[4].Width = new GridLength(small ? 39 : 49);
+                TitleRow.ColumnDefinitions[5].Width = new GridLength(narrow ? 19 : 21);
+                TrackNameButton.FontSize = narrow ? 12 : 13;
+                VolumeReadout.FontSize = narrow ? 11 : 12;
+                MuteButton.Width = SoloButton.Width = small ? 19 : 24;
+                RoutingRow.ColumnSpacing = narrow ? 5 : 8;
+                RoutingRow.ColumnDefinitions[0].Width = new GridLength(small ? 53 : narrow ? 69 : 85);
+                RoutingRow.ColumnDefinitions[2].Width = new GridLength(narrow ? 35 : 43);
+                SingerButton.FontSize = ClipSourceButton.FontSize = narrow ? 11 : 12;
+                DetailRow.ColumnSpacing = narrow ? 2 : 5;
+                PanReadout.FontSize = narrow ? 11 : 12;
             }
+        }
+
+        void UpdateSourceIcon() {
+            if (DataContext is not TrackHeaderViewModel model || SymbolImage == null) return;
+            SymbolImage[!Avalonia.Controls.Shapes.Path.DataProperty] = new DynamicResourceExtension(model.SymbolResource);
+            var size = model.MissingSinger ? 40 : model.SymbolResource.EndsWith("-plus", StringComparison.Ordinal) ? 15 : 16;
+            SymbolImage.Width = SymbolImage.Height = size;
+        }
+
+        void ShowTrackMenu(object? sender, RoutedEventArgs args) {
+            HeaderContent.ContextMenu?.Open(HeaderContent);
+            args.Handled = true;
+        }
+
+        void OnPanMenu(object? sender, RoutedEventArgs args) {
+            if (ViewModel is not { } model || FindWindow(this) is not Window owner) return;
+            var dialog = new Views.SliderDialog(ThemeManager.GetString("mixer.pan"), model.Pan, -100, 100, 1) {
+                onFinish = value => SetReadout(PanReadout, value),
+            };
+            dialog.ShowDialog(owner);
+        }
+
+        async void AddAudioHere(object? sender, RoutedEventArgs args) {
+            if (track != null && FindWindow(this) is Views.MainWindow main)
+                await main.AddAudioOnTrackAsync(track);
         }
 
         void HeaderPointerPressed(object? sender, PointerPressedEventArgs args) {
@@ -199,11 +202,6 @@ namespace OpenUtau.App.Controls {
                 await main.AddInstrumentOnTrackAsync(track);
         }
 
-        async void EditTrackInstrument(object? sender, RoutedEventArgs args) {
-            if (track != null && FindWindow(this) is Views.MainWindow main)
-                await main.EditTrackInstrumentAsync(track);
-        }
-
         void EditVolumeAutomation(object? sender, RoutedEventArgs args) {
             if (track != null && FindWindow(this) is Views.MainWindow main)
                 main.EditTrackAutomation(track, AutomationParameter.Volume);
@@ -223,6 +221,7 @@ namespace OpenUtau.App.Controls {
             if (track == null || FindWindow(this) is not Views.MainWindow main) return;
             if (ViewModel?.IsInstrumentTrack == true) await main.AddInstrumentOnTrackAsync(track);
             else if (ViewModel?.IsAudioTrack == true) await main.AddAudioOnTrackAsync(track);
+            else OpenTrackSources(sender, args);
         }
 
         void TrackNameButtonClicked(object sender, RoutedEventArgs args) {
@@ -236,7 +235,7 @@ namespace OpenUtau.App.Controls {
                 if (ViewModel == null) return;
                 var owner = FindWindow(this);
                 var anchor = ReferenceEquals(sender, SingerButton) ? SingerButton : OverflowButton;
-                OverflowButton.Flyout?.Hide();
+                HeaderContent.ContextMenu?.Close();
                 singerFlyout = SingerPicker.ShowAt(anchor, owner, ViewModel.Singer, false,
                     singer => ViewModel?.SelectSingerCommand.Execute(singer!).Subscribe(),
                     () => { if (owner is Views.MainWindow main) _ = main.OpenSingersWindowAsync(); },
@@ -251,9 +250,22 @@ namespace OpenUtau.App.Controls {
             args.Handled = true;
         }
 
+        void OpenSourceMenu(Button source, object sender) {
+            if (source.Tag is not ContextMenu menu) return;
+            menu.DataContext = ViewModel;
+            if (sender is Button button) {
+                menu.Open(button);
+                return;
+            }
+            HeaderContent.ContextMenu?.Close();
+            Dispatcher.UIThread.Post(() => {
+                if (this.IsAttachedToVisualTree()) menu.Open(OverflowButton);
+            });
+        }
+
         void PhonemizerButtonClicked(object sender, RoutedEventArgs args) {
             ViewModel?.RefreshPhonemizers();
-            PhonemizersMenu.Open((Control)sender);
+            OpenSourceMenu(PhonemizerButton, sender);
             args.Handled = true;
         }
 
@@ -264,7 +276,7 @@ namespace OpenUtau.App.Controls {
         void RendererButtonClicked(object sender, RoutedEventArgs args) {
             ViewModel?.RefreshRenderers();
             if (ViewModel?.RenderersMenuItems?.Count > 0) {
-                RenderersMenu.Open((Control)sender);
+                OpenSourceMenu(RendererButton, sender);
             }
             args.Handled = true;
         }
@@ -363,6 +375,7 @@ namespace OpenUtau.App.Controls {
         }
 
         public void Dispose() {
+            sourceMenu?.Hide();
             EndReadout();
             singerFlyout?.Hide();
             foreach (var thumb in captureThumbs.Values) thumb.PointerCaptureLost -= FaderCaptureLost;

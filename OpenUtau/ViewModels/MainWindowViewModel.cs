@@ -197,8 +197,8 @@ namespace OpenUtau.App.ViewModels {
         // ── W16 面板系统（可调宽 / 可折叠 / 持久化）────────────────────────────
         // 一个面板 = 一个 PanelSlot（宽 + 折叠态）+ 一条 PanelSplitter；状态统一写
         // Preferences.Default.PanelLayout（不新增平行存储），重启恢复。
-        /// <summary>工作台左列：轨道头。默认 248 / min 200 / max 420（理由见 PanelLayoutPreferences）。</summary>
-        public PanelSlot TracksPanel { get; } = new PanelSlot("track-header", 248, 200, 420);
+        /// <summary>工作台左列：轨道头。默认 264 / min 200 / max 420（理由见 PanelLayoutPreferences）。</summary>
+        public PanelSlot TracksPanel { get; } = new PanelSlot("track-header", 264, 200, 420);
         /// <summary>工作台右列：素材库（工作台与混音台都可见，见 D9）。默认 272 / min 220 / max 480。</summary>
         public PanelSlot LibraryPanel { get; } = new PanelSlot("library", 272, 220, 480);
         /// <summary>左列分隔条可见性（视图可见 + 面板未折叠）；顶栏「布局」flyout 与折叠按钮共用。</summary>
@@ -295,7 +295,7 @@ namespace OpenUtau.App.ViewModels {
 
         /// <summary>从 Preferences 装载两个面板的宽与折叠态，并订阅其变化（唯一的映射点）。</summary>
         private void InitPanelLayout() {
-            TracksPanel.DefaultWidth = 248; TracksPanel.MinWidth = 200; TracksPanel.MaxWidth = 420;
+            TracksPanel.DefaultWidth = 264; TracksPanel.MinWidth = 200; TracksPanel.MaxWidth = 420;
             LibraryPanel.DefaultWidth = 272; LibraryPanel.MinWidth = 220; LibraryPanel.MaxWidth = 480;
             LoadPanelLayout(Preferences.Default.PanelLayout, TracksPanel, LibraryPanel);
 

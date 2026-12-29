@@ -53,8 +53,8 @@ namespace OpenUtau.Test.App {
         const double PanLabelSize = 10;
         const double PanValueSize = 10;
         const double ButtonHeight = 27;
-        const double ButtonRadius = 5;
-        const double ButtonFontSize = 10;      // 72/75
+        const double ButtonRadius = 3;
+        const double ButtonFontSize = 11;      // studio-workbench / .fine .ms
         const double ButtonGap = 6;
         const double FaderWidth = 80;
         const double FaderHeight = 495;
@@ -425,7 +425,7 @@ namespace OpenUtau.Test.App {
                 try {
                     Assert.Equal(ButtonHeight, master.MuteBtn.Height);
                     Assert.Equal(new CornerRadius(ButtonRadius), master.MuteBtn.CornerRadius);
-                    Assert.Equal(10, master.MuteBtn.FontSize);
+                    Assert.Equal(ButtonFontSize, master.MuteBtn.FontSize);
                     Assert.Equal(FontWeight.Bold, master.MuteBtn.FontWeight);
                     Assert.Equal(HorizontalAlignment.Stretch, master.MuteBtn.HorizontalAlignment);
                     Assert.False(master.MuteBtn.Classes.Contains("muteOn"));

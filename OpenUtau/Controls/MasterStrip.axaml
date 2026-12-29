@@ -48,7 +48,7 @@
             </Grid>
           </Grid>
         </Border>
-        <Button Grid.Row="4" Name="MuteBtn" Classes="masterMuteBtn" HorizontalAlignment="Stretch" Height="27" MinHeight="27" CornerRadius="5" FontSize="{DynamicResource Md3TypeLabelTiny}" FontWeight="Bold" VerticalAlignment="Center" Content="{DynamicResource mixer.mute}" Click="OnMuteClick"/>
+        <Button Grid.Row="4" Name="MuteBtn" Classes="masterMuteBtn" HorizontalAlignment="Stretch" Height="27" MinHeight="27" CornerRadius="3" FontSize="11" FontWeight="Bold" VerticalAlignment="Center" Content="{DynamicResource mixer.mute}" Click="OnMuteClick"/>
       </Grid>
       <Border Name="FaderWell" Padding="0,16" MinHeight="140" Grid.Row="1">
         <controls:DawFader Name="FaderBox" Width="80" FocusBrush="{DynamicResource Next.Selection}" AutomationProperties.Name="{DynamicResource mixer.master}" ToolTip.Tip="{DynamicResource controls.fader.tip}" HorizontalAlignment="Center" VerticalAlignment="Stretch">

@@ -43,8 +43,8 @@ namespace OpenUtau.App.Controls {
         /// <summary>声像拖拽满程像素（-100 → +100）。</summary>
         public const double PanDragRange = 240;
         public const double ButtonHeight = 27;
-        public const double ButtonCornerRadius = 5;
-        public const double ButtonFontSize = 10;        // 72/75
+        public const double ButtonCornerRadius = 3;
+        public const double ButtonFontSize = 11;        // studio-workbench / .fine .ms
         public const double ButtonGap = 6;
         public const double FaderWidth = 80;
         public const double FaderHeight = 495;

@@ -71,7 +71,7 @@ public class SingerPickerTests {
     [AvaloniaFact]
     public void TrackHeaderOpensThePickerAndEveryCloseOrDetachRemovesItsSubscription() {
         var header = new TrackHeader();
-        var vm = new TrackHeaderViewModel { IsSingerVisible = true };
+        var vm = new TrackHeaderViewModel();
         header.ViewModel = vm; header.DataContext = vm;
         var window = new WindowEx { Content = header, Width = 800, Height = 600 };
         var subscriptions = (List<ICmdSubscriber>)typeof(DocManager).GetField("subscribers", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(DocManager.Inst);

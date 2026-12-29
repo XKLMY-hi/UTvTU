@@ -9,7 +9,6 @@ using System.Reactive.Disposables;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media;
-using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using OpenUtau.Api;
 using OpenUtau.App.Editing;
@@ -43,51 +42,71 @@ namespace OpenUtau.App.ViewModels {
         [Reactive] public bool Muted { get; set; }
         [Reactive] public bool Solo { get; set; }
         [Reactive] public bool IsSelected { get; set; }
-        [Reactive] public Bitmap? Avatar { get; set; }
-        [Reactive] public bool IsSingerVisible { get; set; }
-        [Reactive] public bool IsPhonemizerVisible { get; set; }
-        [Reactive] public bool IsRendererVisible { get; set; }
-        /// <summary>W33 紧凑档：渲染器内联在名字行右侧（不占独立行），由 code-behind 按轨道高设置。</summary>
-        [Reactive] public bool IsRendererInline { get; set; }
-        /// <summary>
-        /// 次行的 `⋯` 溢出按钮是否显示（W33）：歌手/音素器被按高裁掉时，仍能从那里进它们的菜单。
-        /// **渲染器不再进溢出菜单** —— 它恒可见，避免同一入口两处（用户报的"渲染器被挤掉"）。
-        /// </summary>
-        public bool ShowOverflow => !HasAudioSource && (!IsSingerVisible || !IsPhonemizerVisible);
         TrackSourceInfo source;
-        public bool HasAudioSource => source.Kind != TrackSourceKind.Voice;
-        public bool IsAudioTrack => source.Kind == TrackSourceKind.Audio;
         public bool IsInstrumentTrack => source.Kind == TrackSourceKind.Instrument;
-        public bool ShowSourceShortcut => HasAudioSource && IsRendererInline;
-        public bool ShowVoiceRenderer => !HasAudioSource && IsRendererVisible;
-        public bool ShowVoiceSinger => !HasAudioSource && IsSingerVisible;
-        public bool ShowVoicePhonemizer => !HasAudioSource && IsPhonemizerVisible;
-        public string SourceLabel => !string.IsNullOrWhiteSpace(source.Label) ? source.Label
-            : ThemeManager.GetString(IsInstrumentTrack ? "studio.track.synths" : "studio.track.audioName");
-        public string SourceDetails => string.Format(ThemeManager.GetString(IsInstrumentTrack
-            ? "studio.track.midiCount" : "studio.track.audioCount"), source.Count);
-        public string SourceAction => ThemeManager.GetString(IsInstrumentTrack ? "studio.track.newMidi" : "studio.track.newAudio");
+        public bool IsAudioTrack => source.Kind == TrackSourceKind.Audio;
+        public bool IsMixedTrack => source.Kind == TrackSourceKind.Mixed;
+        public bool HasVocalControls => source.HasVoice || source.Kind == TrackSourceKind.Empty;
+        public bool ShowSinger => source.Kind is TrackSourceKind.Voice or TrackSourceKind.Empty;
+        public bool ShowAddPart => IsInstrumentTrack || IsAudioTrack;
+        public bool HasClips => source.Count > 0;
+        public int ClipCount => source.Count;
+        public string SourceAction => ThemeManager.GetString(IsMixedTrack ? "studio.track.sources" : IsInstrumentTrack ? "studio.track.newMidi" : "studio.track.newAudio");
+        public string SourceLabel {
+            get {
+                if (IsMixedTrack) return string.Format(ThemeManager.GetString("studio.track.mixed"), source.Count);
+                if (ShowSinger) return Singer?.Name ?? ThemeManager.GetString("tracks.selectsinger");
+                if (IsAudioTrack) return source.Count == 1 ? source.Label ?? ThemeManager.GetString("studio.track.audioName")
+                    : string.Format(ThemeManager.GetString("studio.track.audioCount"), source.Count);
+                var plugin = string.IsNullOrWhiteSpace(source.Label) ? ThemeManager.GetString("studio.track.synths") : source.Label;
+                return source.Sounds > 1 ? string.Format(ThemeManager.GetString("studio.track.sounds"), plugin, source.Sounds) : plugin;
+            }
+        }
 
-        void RefreshSource() {
+        public string SourceDetails => HasClips
+            ? string.Format(ThemeManager.GetString("studio.track.sourcesTip"), SourceLabel, source.Count)
+            : ThemeManager.GetString("tracks.selectsinger");
+
+        public string SymbolResource => "next-icon-track-" + (source.Kind switch {
+            TrackSourceKind.Voice => Singer?.Found == true ? "mic-vocal" : "triangle-alert",
+            TrackSourceKind.Audio => "audio-lines",
+            TrackSourceKind.Instrument => "piano",
+            TrackSourceKind.Mixed => "rows-3",
+            _ => "plus",
+        });
+        public bool MissingSinger => source.Kind == TrackSourceKind.Voice && Singer?.Found != true;
+
+        void RefreshSource(bool singerChanged = false) {
             var next = project == null ? default : TrackSourceInfo.Read(project, track);
-            if (source == next) return;
+            if (source == next && !singerChanged) return;
             source = next;
-            this.RaisePropertyChanged(nameof(HasAudioSource));
             this.RaisePropertyChanged(nameof(IsInstrumentTrack));
             this.RaisePropertyChanged(nameof(IsAudioTrack));
+            this.RaisePropertyChanged(nameof(IsMixedTrack));
+            this.RaisePropertyChanged(nameof(HasVocalControls));
+            this.RaisePropertyChanged(nameof(ShowSinger));
+            this.RaisePropertyChanged(nameof(ShowAddPart));
+            this.RaisePropertyChanged(nameof(HasClips));
+            this.RaisePropertyChanged(nameof(ClipCount));
             this.RaisePropertyChanged(nameof(SourceLabel));
             this.RaisePropertyChanged(nameof(SourceDetails));
             this.RaisePropertyChanged(nameof(SourceAction));
-            RaiseRoutingVisibility();
+            this.RaisePropertyChanged(nameof(SymbolResource));
+            this.RaisePropertyChanged(nameof(MissingSinger));
         }
 
-        void RaiseRoutingVisibility() {
-            this.RaisePropertyChanged(nameof(ShowOverflow));
-            this.RaisePropertyChanged(nameof(ShowSourceShortcut));
-            this.RaisePropertyChanged(nameof(ShowVoiceRenderer));
-            this.RaisePropertyChanged(nameof(ShowVoiceSinger));
-            this.RaisePropertyChanged(nameof(ShowVoicePhonemizer));
+        [Reactive] public int EffectCount { get; private set; }
+        void ReadRack() {
+            if (track.EffectRack == null && track.MixFx == null && track.VstSlots.Count == 0) {
+                EffectCount = 0;
+                MixFxEnabled = false;
+                return;
+            }
+            var effects = TrackEffectRack.Read(track);
+            EffectCount = effects.Count;
+            MixFxEnabled = effects.Any(e => TrackEffectRack.IsPowered(track, e));
         }
+
         [Reactive] public bool MixFxEnabled { get; set; }
         [Reactive] public IBrush HeaderBorderBrush { get; set; } = ThemeManager.NeutralAccentBrushSemi;
 
@@ -128,7 +147,6 @@ namespace OpenUtau.App.ViewModels {
                 if (!IsCurrent || !TrackVoiceSelection.Select(project!, track, singer) || !IsCurrent) return;
                 this.RaisePropertyChanged(nameof(Singer));
                 this.RaisePropertyChanged(nameof(Renderer));
-                RefreshAvatar();
             });
             SelectPhonemizerCommand = ReactiveCommand.Create<PhonemizerFactory>(factory => {
                 if (!IsCurrent) return;
@@ -177,7 +195,7 @@ namespace OpenUtau.App.ViewModels {
             Mute = track.Mute;
             Muted = track.Muted;
             Solo = track.Solo;
-            MixFxEnabled = track.EffectRack == null ? track.MixFx?.Enabled ?? false : TrackEffectRack.Read(track).Any(e => TrackEffectRack.IsPowered(track, e));
+            ReadRack();
             this.WhenAnyValue(x => x.Volume)
                 .Skip(1)
                 .Subscribe(volume => {
@@ -230,9 +248,6 @@ namespace OpenUtau.App.ViewModels {
                 .Subscribe(solo => {
                     if (!_syncing) mixEdits.SetSolo(solo);
                 }).DisposeWith(subscriptions);
-            // W33：次行 `⋯` 的显隐由"歌手/音素器是否被按高裁掉"派生 ⇒ 两者变了要通知它
-            this.WhenAnyValue(x => x.IsSingerVisible, x => x.IsPhonemizerVisible, x => x.IsRendererVisible, x => x.IsRendererInline)
-                .Subscribe(_ => RaiseRoutingVisibility()).DisposeWith(subscriptions);
             RefreshSource();
             this.WhenAnyValue(x => x.MixFxEnabled)
                 .Subscribe(enabled => {
@@ -244,7 +259,6 @@ namespace OpenUtau.App.ViewModels {
             this.WhenAnyValue(x => x.IsSelected)
                 .Subscribe(_ => RefreshSelectionStyle()).DisposeWith(subscriptions);
 
-            RefreshAvatar();
             RefreshSelectionStyle();
         }
 
@@ -488,28 +502,8 @@ namespace OpenUtau.App.ViewModels {
             this.RaisePropertyChanged(nameof(RenderersMenuItems));
         }
 
-        public void RefreshAvatar() {
-            if (disposed) return;
-            Bitmap? next = null;
-            var singer = track?.Singer;
-            if (singer == null || singer.AvatarData == null) {
-                // An absent image needs no native bitmap allocation.
-            } else {
-                try {
-                    using var stream = new MemoryStream(singer.AvatarData);
-                    using var source = new Bitmap(stream);
-                    next = source.CreateScaledBitmap(new PixelSize(100, 100));
-                } catch (Exception e) {
-                    Log.Error(e, "Failed to decode avatar.");
-                }
-            }
-            var previous = Avatar;
-            Avatar = next;
-            previous?.Dispose();
-        }
-
         public void ManuallyRaise() {
-            RefreshSource();
+            RefreshSource(singerChanged: true);
             SyncMixState();
             _syncing = true;
             TrackName = track.TrackName;
@@ -529,12 +523,10 @@ namespace OpenUtau.App.ViewModels {
             this.RaisePropertyChanged(nameof(Mute));
             this.RaisePropertyChanged(nameof(Muted));
             this.RaisePropertyChanged(nameof(Solo));
-            MixFxEnabled = track.EffectRack == null ? track.MixFx?.Enabled ?? false : TrackEffectRack.Read(track).Any(e => TrackEffectRack.IsPowered(track, e));
             this.RaisePropertyChanged(nameof(MixFxEnabled));
             this.RaisePropertyChanged(nameof(Volume));
             this.RaisePropertyChanged(nameof(Pan));
             _syncing = false;
-            RefreshAvatar();
         }
 
         public void OnNext(UCommand cmd, bool isUndo) {
@@ -547,7 +539,7 @@ namespace OpenUtau.App.ViewModels {
                     TrackChangeSingerCommand assign => ReferenceEquals(assign.track, track),
                     _ => false,
                 };
-                if (refresh) RefreshSource();
+                if (refresh) RefreshSource(cmd is TrackChangeSingerCommand);
             }
             if (!disposed && cmd is PackagesChangedNotification && IsCurrent) {
                 RefreshPhonemizers();
@@ -568,7 +560,7 @@ namespace OpenUtau.App.ViewModels {
                 Mute = track.Mute;
                 Muted = track.Muted;
                 Solo = track.Solo;
-                MixFxEnabled = track.EffectRack == null ? track.MixFx?.Enabled ?? false : TrackEffectRack.Read(track).Any(e => TrackEffectRack.IsPowered(track, e));
+                ReadRack();
             } finally {
                 _syncing = false;
             }
@@ -682,9 +674,6 @@ namespace OpenUtau.App.ViewModels {
             volumeSub = null;
             panSub?.Dispose();
             panSub = null;
-            var avatar = Avatar;
-            Avatar = null;
-            avatar?.Dispose();
         }
     }
 }

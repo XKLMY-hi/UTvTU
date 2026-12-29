@@ -178,7 +178,7 @@ namespace OpenUtau.Test.App {
                 foreach (var button in new[] { header.MuteButton, mute }) {
                     var label = button.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "PART_Label");
                     Center(label, button);
-                    Assert.Equal(10, label.FontSize);
+                    Assert.Equal(11, label.FontSize);
                     Assert.Equal(FontWeight.Bold, label.FontWeight);
                     Assert.Equal(button.Foreground, label.Foreground);
                 }

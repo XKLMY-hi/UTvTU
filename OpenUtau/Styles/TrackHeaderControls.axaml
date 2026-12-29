@@ -7,22 +7,24 @@
       <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
       <Setter Property="HorizontalContentAlignment" Value="Left"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
-      <Setter Property="CornerRadius" Value="5"/>
+      <Setter Property="CornerRadius" Value="3"/>
     </ControlTheme>
     <ControlTheme x:Key="TrackHeaderActionTheme" TargetType="Button" BasedOn="{StaticResource DawButtonTheme}">
-      <Setter Property="Background" Value="{DynamicResource Next.TrackButton}"/>
-      <Setter Property="CornerRadius" Value="5"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.StudioMuted}"/>
+      <Setter Property="CornerRadius" Value="3"/>
     </ControlTheme>
     <ControlTheme x:Key="TrackHeaderEffectsTheme" TargetType="Button" BasedOn="{StaticResource DawTextButtonTheme}">
-      <Setter Property="Background" Value="{DynamicResource Next.TrackButton}"/>
-      <Setter Property="CornerRadius" Value="5"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.StudioMuted}"/>
+      <Setter Property="CornerRadius" Value="3"/>
       <Style Selector="^.fxOn">
-        <Setter Property="Background" Value="{DynamicResource Next.Primary}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Next.OnPrimary}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
+        <Setter Property="Background" Value="{DynamicResource Next.TrackButton}"/>
       </Style>
     </ControlTheme>
     <ControlTheme x:Key="TrackHeaderToggleTheme" TargetType="ToggleButton" BasedOn="{StaticResource DawMixToggleTheme}">
-      <Setter Property="CornerRadius" Value="5"/>
+      <Setter Property="CornerRadius" Value="3"/>
       <Setter Property="BorderThickness" Value="0"/>
       <Setter Property="Background" Value="{DynamicResource Next.TrackButton}"/>
       <Setter Property="Foreground" Value="{DynamicResource Next.Ink}"/>
@@ -94,6 +96,12 @@
       </Style>
     </ControlTheme>
   </Styles.Resources>
+  <Style Selector="Button.missing">
+    <Setter Property="Foreground" Value="{DynamicResource Next.MeterWarn}"/>
+  </Style>
+  <Style Selector="TextBlock#VolumeReadout:focus-visible, TextBlock#PanReadout:focus-visible">
+    <Setter Property="TextDecorations" Value="Underline"/>
+  </Style>
   <Style Selector="Border#MainCard">
     <Setter Property="Background" Value="{DynamicResource Next.TrackHeader}"/>
   </Style>
