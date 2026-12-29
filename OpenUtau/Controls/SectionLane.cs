@@ -4,17 +4,18 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using OpenUtau.Core.Editing;
 using OpenUtau.Core.Ustx;
 using UTvTU.Next.Theming;
 
 namespace OpenUtau.App.Controls;
 
 // Tick coordinates match the arrangement ruler, including fractional scroll.
-public sealed class SectionLane : Control {
+public abstract class ArrangementLabelLane : Control {
     public static readonly StyledProperty<double> TickWidthProperty =
-        AvaloniaProperty.Register<SectionLane, double>(nameof(TickWidth));
+        AvaloniaProperty.Register<ArrangementLabelLane, double>(nameof(TickWidth));
     public static readonly StyledProperty<double> TickOffsetProperty =
-        AvaloniaProperty.Register<SectionLane, double>(nameof(TickOffset));
+        AvaloniaProperty.Register<ArrangementLabelLane, double>(nameof(TickOffset));
     public double TickWidth {
         get => GetValue(TickWidthProperty);
         set => SetValue(TickWidthProperty, value);
@@ -23,29 +24,25 @@ public sealed class SectionLane : Control {
         get => GetValue(TickOffsetProperty);
         set => SetValue(TickOffsetProperty, value);
     }
-    USection[] items = Array.Empty<USection>();
     int left, right;
-    internal event Action<USection, bool>? Activated;
+    static ArrangementLabelLane() => AffectsRender<ArrangementLabelLane>(TickWidthProperty, TickOffsetProperty);
 
-    static SectionLane() => AffectsRender<SectionLane>(TickWidthProperty, TickOffsetProperty);
-
-    public SectionLane() {
+    protected ArrangementLabelLane() {
         ClipToBounds = true;
         ActualThemeVariantChanged += (_, _) => InvalidateVisual();
     }
 
-    internal void Update(USection[] sections, int start, int end) {
-        items = sections;
+    protected void Refresh(int start, int end) {
         left = start;
         right = end;
         InvalidateVisual();
     }
 
-    internal USection? At(double x) {
-        if (TickWidth <= 0) return null;
-        double tick = x / TickWidth + TickOffset;
-        return items.LastOrDefault(s => s.Start <= tick && tick < s.End);
-    }
+    protected abstract int Count { get; }
+    protected abstract (int Start, int End, string Name) Label(int index);
+    protected virtual int FirstVisible => 0;
+    protected virtual int PastVisible => Count;
+    protected double TickAt(double x) => x / TickWidth + TickOffset;
 
     public override void Render(DrawingContext context) {
         base.Render(context);
@@ -55,7 +52,9 @@ public sealed class SectionLane : Control {
         var normal = this.Brush(NextColor.StudioText);
         var on = this.Brush(NextColor.OnPrimary);
         context.DrawRectangle(this.Brush(NextColor.StudioCanvas), null, new Rect(Bounds.Size));
-        foreach (var item in items) {
+        int past = PastVisible;
+        for (int i = FirstVisible; i < past; ++i) {
+            var item = Label(i);
             double x = (item.Start - TickOffset) * TickWidth;
             double end = (item.End - TickOffset) * TickWidth;
             if (end <= 0 || x >= Bounds.Width) continue;
@@ -70,6 +69,29 @@ public sealed class SectionLane : Control {
         }
     }
 
+}
+
+public sealed class SectionLane : ArrangementLabelLane {
+    USection[] items = [];
+    internal event Action<USection, bool>? Activated;
+
+    internal void Update(USection[] sections, int start, int end) {
+        items = sections;
+        Refresh(start, end);
+    }
+
+    internal USection? At(double x) {
+        if (TickWidth <= 0) return null;
+        double tick = TickAt(x);
+        return items.LastOrDefault(s => s.Start <= tick && tick < s.End);
+    }
+
+    protected override int Count => items.Length;
+    protected override (int Start, int End, string Name) Label(int index) {
+        var item = items[index];
+        return (item.Start, item.End, item.Name);
+    }
+
     protected override void OnPointerPressed(PointerPressedEventArgs e) {
         base.OnPointerPressed(e);
         var p = e.GetCurrentPoint(this);
@@ -78,5 +100,44 @@ public sealed class SectionLane : Control {
             e.Handled = true;
             Activated?.Invoke(item, p.Properties.IsRightButtonPressed);
         }
+    }
+}
+
+public sealed class ChordLane : ArrangementLabelLane {
+    UChordChart chart = UChordChart.Empty;
+    bool flats;
+    string[] names = [];
+    internal event Action<int, UChord?, bool>? Activated;
+
+    internal void Update(UChordChart value, int key, int start, int end) {
+        bool useFlats = ChordSymbols.PreferFlats(key, value.Scale);
+        if (value != chart || flats != useFlats) {
+            chart = value;
+            flats = useFlats;
+            names = value.Events.Select(chord => ChordSymbols.Name(chord, flats)).ToArray();
+        }
+        Refresh(start, end);
+    }
+
+    protected override int Count => chart.Events.Count;
+    protected override int FirstVisible => chart.FirstAfter((int)TickOffset);
+    protected override int PastVisible => Math.Min(Count, chart.FirstAfter(
+        (int)Math.Min(int.MaxValue, TickAt(Bounds.Width))) + 1);
+
+    protected override (int Start, int End, string Name) Label(int index) {
+        var item = chart.Events[index];
+        return (item.Start, item.End, names[index]);
+    }
+
+    internal UChord? At(double x) => TickWidth <= 0 ? null : chart.At((int)Math.Floor(TickAt(x)));
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e) {
+        base.OnPointerPressed(e);
+        var p = e.GetCurrentPoint(this);
+        if (TickWidth <= 0 || !(p.Properties.IsLeftButtonPressed || p.Properties.IsRightButtonPressed)) return;
+        var tick = TickAt(p.Position.X);
+        if (tick < 0 || tick >= int.MaxValue) return;
+        e.Handled = true;
+        Activated?.Invoke((int)tick, At(p.Position.X), p.Properties.IsRightButtonPressed || e.ClickCount > 1);
     }
 }

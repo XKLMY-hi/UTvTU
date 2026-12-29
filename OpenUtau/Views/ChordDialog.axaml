@@ -1,0 +1,39 @@
+<controls:WorkspaceToolView xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:OpenUtau.App.Controls" x:Class="OpenUtau.App.Views.ChordDialog"
+    Title="{DynamicResource chords.dialog}" Width="596" Height="385" Classes="refinedTool">
+  <Grid RowDefinitions="*,Auto" RowSpacing="14">
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="10">
+        <Grid ColumnDefinitions="Auto,96,Auto,*,Auto" ColumnSpacing="8">
+          <TextBlock Classes="nextHint" Text="{DynamicResource chords.key}" VerticalAlignment="Center"/>
+          <ComboBox Name="Tonic" Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="{DynamicResource chords.key}"/>
+          <TextBlock Grid.Column="2" Classes="nextHint" Text="{DynamicResource chords.scale}" VerticalAlignment="Center"/>
+          <ComboBox Name="Scale" Grid.Column="3" HorizontalAlignment="Stretch" AutomationProperties.Name="{DynamicResource chords.scale}"/>
+          <TextBlock Name="Target" Grid.Column="4" Classes="nextHint" VerticalAlignment="Center" Margin="4,0,0,0"/>
+        </Grid>
+        <Border Background="{DynamicResource Next.StudioCanvas}" CornerRadius="5" Padding="10,5">
+          <TextBlock Name="Existing" TextTrimming="CharacterEllipsis" FontSize="12" Foreground="{DynamicResource Next.StudioMuted}"/>
+        </Border>
+        <TextBox Name="Entry" FontSize="15" FontFamily="{DynamicResource PlusFontFamilyMono}"
+                 KeyDown="OnEntryKey" MaxLength="2048" PlaceholderText="{DynamicResource chords.keep}"
+                 AutomationProperties.Name="{DynamicResource chords.symbols}"/>
+        <TextBlock Text="{DynamicResource chords.guide}" Classes="nextHint" TextWrapping="Wrap" Margin="0,-4,0,0"/>
+        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="5">
+          <TextBlock Text="{DynamicResource chords.triads}" Classes="nextHint" VerticalAlignment="Center"/>
+          <UniformGrid Name="Triads" Grid.Column="1" Rows="1" Columns="7"/>
+          <TextBlock Text="{DynamicResource chords.sevenths}" Grid.Row="1" Classes="nextHint" VerticalAlignment="Center"/>
+          <UniformGrid Name="Sevenths" Grid.Row="1" Grid.Column="1" Rows="1" Columns="7"/>
+        </Grid>
+        <TextBlock Name="Status" TextTrimming="CharacterEllipsis" FontSize="12" Foreground="{DynamicResource Next.StudioAction}"/>
+      </StackPanel>
+    </ScrollViewer>
+    <Grid Grid.Row="1" ColumnDefinitions="Auto,*" ColumnSpacing="8">
+      <Button Name="Erase" Classes="dialogAction text" Content="{DynamicResource chords.clear}" Click="OnClear"/>
+      <WrapPanel Grid.Column="1" HorizontalAlignment="Right" ItemSpacing="8" LineSpacing="4">
+        <Button Name="Midi" Classes="dialogAction tonal" Click="OnMidi" ToolTip.Tip="{DynamicResource chords.midiTip}"/>
+        <Button Name="CancelButton" Classes="dialogAction text" Content="{DynamicResource button.cancel}" Click="OnCancel"/>
+        <Button Name="Apply" Classes="dialogAction primary" Content="{DynamicResource button.apply}" Click="OnApply"/>
+      </WrapPanel>
+    </Grid>
+  </Grid>
+</controls:WorkspaceToolView>

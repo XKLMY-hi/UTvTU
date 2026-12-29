@@ -1,0 +1,149 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using OpenUtau.App.Controls;
+using OpenUtau.App.Views;
+using OpenUtau.Core;
+using OpenUtau.Core.Format;
+using OpenUtau.Core.Ustx;
+using Xunit;
+
+namespace OpenUtau.Test.App;
+
+public sealed partial class StudioHomeTests {
+    [AvaloniaFact]
+    public async Task ChordEditorAppliesOnlyOnRequestAndTransfersTheSelectedRangeToMidi() {
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 1366, Height = 768 };
+        void Layout() {
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+        }
+        T Tool<T>() where T : Control {
+            Layout();
+            return Assert.Single(window.GetVisualDescendants().OfType<T>());
+        }
+        async Task Until(Func<bool> done) {
+            for (int i = 0; i < 300 && !done(); ++i) {
+                await Task.Delay(8);
+                Layout();
+            }
+            Assert.True(done());
+        }
+        try {
+            window.Show();
+            Layout();
+            var project = Doc.Project;
+            var button = window.FindControl<Button>("ChordButton")!;
+            var bar = window.FindControl<ChordLane>("ChordBar")!;
+            var scroll = window.FindControl<Avalonia.Controls.Primitives.ScrollBar>("VScrollBar")!;
+            var heads = window.FindControl<TrackHeaderCanvas>("ArrangementHeaders")!;
+            var canvas = window.FindControl<PartsCanvas>("partsCanvas")!;
+            Assert.False(bar.IsVisible);
+            var rev = Doc.Revision;
+            Doc.ExecuteCmd(new SetRangeSelectionNotification(240, 2160));
+            Click(button);
+            var dialog = Tool<ChordDialog>();
+            var input = dialog.FindControl<TextBox>("Entry")!;
+            Assert.True(input.IsKeyboardFocusWithin);
+            var apply = dialog.FindControl<Button>("Apply")!;
+            var midi = dialog.FindControl<Button>("Midi")!;
+            input.Text = "C????";
+            Layout();
+            Assert.False(apply.IsEnabled);
+            Assert.False(midi.IsEnabled);
+            Click(dialog.FindControl<Button>("CancelButton")!);
+            await Until(() => !window.FindControl<WorkspaceDialogHost>("ToolDialogHost")!.IsBlocking);
+            Assert.Equal(rev, Doc.Revision);
+            var task = window.EditChordsAsync(777);
+            dialog = Tool<ChordDialog>();
+            input = dialog.FindControl<TextBox>("Entry")!;
+            apply = dialog.FindControl<Button>("Apply")!;
+            dialog.FindControl<ComboBox>("Tonic")!.SelectedIndex = 5;
+            dialog.FindControl<ComboBox>("Scale")!.SelectedIndex = 1;
+            Click(dialog.FindControl<Panel>("Sevenths")!.Children.OfType<Button>().First());
+            Assert.Equal("Fm7", input.Text);
+            input.Text = "Fm7/Ab   -  Fm7/Ab";
+            Assert.True(apply.IsEnabled);
+            Assert.True(project.Harmony.IsEmpty);
+            foreach (var size in new[] { (800, 480), (1024, 640), (1366, 768) }) {
+                (window.Width, window.Height) = size;
+                Layout();
+                var zoom = window.FindControl<StackPanel>("ArrangeZoomActions")!;
+                var right = button.TranslatePoint(new Point(button.Bounds.Width, 0), window)!.Value.X;
+                var left = zoom.TranslatePoint(default, window)!.Value.X;
+                log.WriteLine($"{size} chord right {right}, zoom left {left}, input {input.Bounds}, apply {apply.TranslatePoint(default, window)}, dialog {dialog.Bounds}");
+                Assert.True(left >= right);
+                Assert.True(input.Bounds.Width > 240);
+                Assert.True(apply.TranslatePoint(new Point(apply.Bounds.Width, apply.Bounds.Height), window) is { } edge &&
+                    edge.X <= window.Bounds.Width && edge.Y <= window.Bounds.Height);
+            }
+            Click(apply);
+            await task.WaitAsync(TimeSpan.FromSeconds(5));
+            Layout();
+            Assert.Equal(5, project.key);
+            Assert.Equal(UScaleMode.NaturalMinor, project.Harmony.Scale);
+            Assert.Equal(2, project.Harmony.Events.Count);
+            Assert.True(bar.IsEffectivelyVisible);
+            Assert.Equal(74, scroll.Margin.Top);
+            Assert.Equal(heads.TranslatePoint(default, window)!.Value.Y, canvas.TranslatePoint(default, window)!.Value.Y, 1);
+            Assert.Equal(8, bar.At((250 - bar.TickOffset) * bar.TickWidth)!.Bass);
+            Assert.Null(bar.At((900 - bar.TickOffset) * bar.TickWidth));
+            Doc.Undo();
+            Layout();
+            Assert.True(project.Harmony.IsEmpty);
+            Assert.False(bar.IsVisible);
+            Assert.Equal(50, scroll.Margin.Top);
+            Doc.Redo();
+            History(new SetSectionsCommand(project, [USection.Create("Verse", 0, 3840)]));
+            Layout();
+            Assert.Equal(98, scroll.Margin.Top);
+            Assert.Equal(heads.TranslatePoint(default, window)!.Value.Y, canvas.TranslatePoint(default, window)!.Value.Y, 1);
+            var send = window.EditChordsAsync(777);
+            dialog = Tool<ChordDialog>();
+            Assert.Equal("", dialog.FindControl<TextBox>("Entry")!.Text ?? "");
+            Assert.False(dialog.FindControl<Button>("Apply")!.IsEnabled);
+            var current = Doc.Revision;
+            Click(dialog.FindControl<Button>("Midi")!);
+            await Until(() => window.GetVisualDescendants().OfType<InstrumentDialog>().Any());
+            var instrument = Tool<InstrumentDialog>();
+            Assert.Equal(current, Doc.Revision);
+            var notes = instrument.NewClip().Notes;
+            Assert.Equal(10, notes.Count);
+            Assert.Equal(new[] { 0, 1280 }, notes.Select(n => n.Tick).Distinct());
+            Assert.All(notes, n => Assert.Equal(640, n.Length));
+            Assert.True(await instrument.ApplyDraft());
+            await send.WaitAsync(TimeSpan.FromSeconds(10));
+            Layout();
+            var clip = Assert.IsType<UWavePart>(Assert.Single(project.parts));
+            Assert.True(clip.IsLiveInstrument);
+            Assert.Equal(240, clip.position);
+            Assert.Equal(10, clip.instrument!.Notes.Count);
+            var remove = window.EditChordsAsync(250, useSelection: false);
+            dialog = Tool<ChordDialog>();
+            Click(dialog.FindControl<Button>("Erase")!);
+            Click(dialog.FindControl<Button>("Apply")!);
+            await remove.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Single(project.Harmony.Events);
+            Assert.Equal(10, clip.instrument.Notes.Count);
+            var path = Path.Combine(folder.FullName, "chart.utv");
+            Assert.True(window.ViewModel.SaveProject(path));
+            var copy = UtvProject.OpenCopy(path);
+            Assert.True(copy.Harmony.Same(project.Harmony));
+            Assert.Equal(10, copy.parts.OfType<UWavePart>().Single().instrument!.Notes.Count);
+            Doc.Undo();
+            Assert.Equal(2, project.Harmony.Events.Count);
+        } finally {
+            foreach (var dialog in window.GetVisualDescendants().OfType<WorkspaceToolView>().Where(
+                         v => v is ChordDialog or InstrumentDialog or ClipDecisionDialog).ToArray()) dialog.Close();
+            CloseTestShell(window);
+        }
+    }
+}

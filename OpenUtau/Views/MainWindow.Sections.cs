@@ -16,6 +16,7 @@ public partial class MainWindow {
     static string SectionText(string id) => ThemeManager.GetString("section." + id);
 
     void SetupSections() {
+        SetupChords();
         SectionBar.Activated += (item, menu) => {
             if (menu) ShowSectionMenu(SectionBar, item);
             else SelectSection(item);
@@ -29,7 +30,8 @@ public partial class MainWindow {
         bool visible = items.Length != 0;
         SectionHeader.IsVisible = SectionBar.IsVisible = visible;
         SectionBar.Update(items, doc.rangeStartTick, doc.rangeEndTick);
-        VScrollBar.Margin = new Thickness(0, visible ? 74 : 50, 0, 0);
+        RefreshChords(doc);
+        VScrollBar.Margin = new Thickness(0, 50 + (visible ? 24 : 0) + (ChordBar.IsVisible ? 24 : 0), 0, 0);
     }
 
     internal static (int Start, int End, bool Selected) SectionRange(UProject project, int tick, int left, int right) {
@@ -126,15 +128,20 @@ public partial class MainWindow {
 
     void SelectSection(USection section) {
         var doc = DocManager.Inst;
-        if (!doc.Project.sections.Contains(section) || PlaybackManager.Inst.IsRecording) return;
+        if (doc.Project.sections.Contains(section)) AuditionRange(section.Start, section.End);
+    }
+
+    void AuditionRange(int start, int end) {
+        var doc = DocManager.Inst;
+        if (PlaybackManager.Inst.IsRecording) return;
         var playback = viewModel.PlaybackViewModel;
         bool resume = playback.IsPlaying;
         if (resume) playback.Stop();
-        doc.ExecuteCmd(new SetRangeSelectionNotification(section.Start, section.End));
-        playback.MovePlayPos(section.Start);
+        doc.ExecuteCmd(new SetRangeSelectionNotification(start, end));
+        playback.MovePlayPos(start);
         var tracks = viewModel.TracksViewModel;
-        if (section.Start < tracks.TickOffset || section.Start >= tracks.TickOffset + tracks.ViewportTicks)
-            tracks.TickOffset = Math.Clamp(section.Start - tracks.ViewportTicks * .08, 0, tracks.HScrollBarMax);
+        if (start < tracks.TickOffset || start >= tracks.TickOffset + tracks.ViewportTicks)
+            tracks.TickOffset = Math.Clamp(start - tracks.ViewportTicks * .08, 0, tracks.HScrollBarMax);
         if (resume) playback.PlayOrPause();
     }
 

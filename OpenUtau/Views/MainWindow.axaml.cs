@@ -2189,6 +2189,7 @@ namespace OpenUtau.App.Views {
                 rangeSelectStartPoint = point.Position;
                 viewModel.RefreshTimelineContextMenu(viewModel.TracksViewModel.PointToTick(point.Position));
                 AddSectionMenuItems();
+                AddChordMenuItem(viewModel.TracksViewModel.PointToTick(point.Position));
             }
         }
 
@@ -3259,7 +3260,7 @@ namespace OpenUtau.App.Views {
                 PartCommand { part: UWavePart { instrument: not null } }) QueueInstrumentStatus();
             if (cmd is LoadProjectNotification or TrackCommand or ProjectCommand or SetTrackAutomationCommand)
                 AutomationDock.Refresh(cmd);
-            if (cmd is LoadProjectNotification or SetSectionsCommand or SetRangeSelectionNotification)
+            if (cmd is LoadProjectNotification or SetSectionsCommand or KeyCommand or SetRangeSelectionNotification)
                 RefreshSections();
             if (clipEditor is AudioClipDialog audio) {
                 if (cmd is SetRangeSelectionNotification or ProjectCommand) audio.RefreshRange();
