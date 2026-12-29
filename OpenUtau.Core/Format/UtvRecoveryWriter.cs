@@ -74,7 +74,7 @@ namespace OpenUtau.Core.Format {
             db.Run("PRAGMA synchronous=FULL");
             db.Run("BEGIN IMMEDIATE");
             if (db.Read("PRAGMA application_id") != RecoveryMagic.ToString() ||
-                    db.Read("PRAGMA user_version") != "1" ||
+                    db.Read("PRAGMA user_version") != RecoveryVersion.ToString() ||
                     db.Read("SELECT count(*) FROM recovery") != first.ToString())
                 throw new IOException("UTV recovery log changed during editing.");
             foreach (string row in rows)

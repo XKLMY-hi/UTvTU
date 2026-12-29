@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -10,6 +11,7 @@ namespace OpenUtau.Core.Format {
     public static partial class UtvProject {
         const int RecoveryMagic = 0x55545231;
         const int MaxDeltas = 64;
+        const int RecoveryVersion = 2; // Adds note images to insertion gestures. Version 1 remains readable.
         sealed class RecoveryLog {
             internal required string Path;
             internal int Count;
@@ -17,6 +19,7 @@ namespace OpenUtau.Core.Format {
             internal bool Current;
             internal bool Partial;
             internal RecoveryWriter? Writer;
+            internal HashSet<Guid> KnownNotes = new();
         }
 
         static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UProject,RecoveryLog> logs = new();
@@ -90,10 +93,13 @@ namespace OpenUtau.Core.Format {
                     cursor != log.Cursor + (action == "undo" ? -1 : 1) - retired ||
                     retired < 0 || log.Writer?.Failed == true || !File.Exists(log.Path);
                 log.Current = false;
+                UtvHistory.RecoveryEdit? edit = null;
+                if (!reset && action == "edit") {
+                    edit = manager.CopyHistory.DescribeRecovery(p, group!, gesture!, retired, log.KnownNotes);
+                    reset = edit == null;
+                }
                 if (!reset) {
-                    string payload = action == "edit"
-                        ? JsonSerializer.Serialize(new UtvHistory.RecoveryEdit(gesture!.Name,gesture.Steps,retired))
-                        : action;
+                    string payload = edit == null ? action : JsonSerializer.Serialize(edit);
                     if (manager.BackgroundUtvRecovery) {
                         string path = log.Path;
                         log.Writer ??= new RecoveryWriter((first, rows) => AppendRecovery(path, first, rows));
@@ -117,12 +123,15 @@ namespace OpenUtau.Core.Format {
                     db.Run("PRAGMA synchronous=FULL");
                     db.Run("BEGIN IMMEDIATE");
                     db.Run($"PRAGMA application_id={RecoveryMagic}");
-                    db.Run("PRAGMA user_version=1");
+                    db.Run($"PRAGMA user_version={RecoveryVersion}");
                     db.Run("CREATE TABLE IF NOT EXISTS recovery(seq INTEGER PRIMARY KEY, payload TEXT NOT NULL)");
                     db.Run("DELETE FROM recovery");
                     db.Run("INSERT INTO recovery VALUES(0,?1)",body);
                     db.Run("COMMIT");
                     log.Partial = partial;
+                    if (group != null) log.KnownNotes = manager.CopyHistory.KnownNoteIds();
+                } else if (edit?.Added != null) {
+                    foreach (var image in edit.Added) log.KnownNotes.Add(image.Id);
                 }
                 log.Count = reset ? 0 : log.Count+1;
                 log.Cursor = cursor;
@@ -144,7 +153,8 @@ namespace OpenUtau.Core.Format {
         }
 
         static UProject ReadRecovery(Database db,string file) {
-            if (db.Read("PRAGMA user_version") != "1" ||
+            var version = db.Read("PRAGMA user_version");
+            if (version != "1" && version != RecoveryVersion.ToString() ||
                     !int.TryParse(db.Read("SELECT count(*) FROM recovery"),out int count) ||
                     count < 1 || count > MaxDeltas+1)
                 throw new InvalidDataException("Invalid UTV recovery log.");
@@ -161,10 +171,65 @@ namespace OpenUtau.Core.Format {
     }
 
     internal sealed partial class UtvHistory {
-        internal sealed record RecoveryEdit(string? Name, Step[] Steps, int Retired = 0);
+        internal sealed record RecoveryEdit(string? Name, Step[] Steps, int Retired = 0, DetachedNote[]? Added = null);
+
+        // A membership change to an existing object can cross a branch or a deletion.
+        // Checkpoint in that case so earlier undo commands keep the very same note object.
+        internal HashSet<Guid> KnownNoteIds() => notes.Values.ToHashSet();
+
+        internal RecoveryEdit? DescribeRecovery(UProject p, UCommandGroup group, Gesture gesture,
+                int retired, HashSet<Guid> known) {
+            var edit = new RecoveryEdit(gesture.Name, gesture.Steps, retired);
+            if (!gesture.Steps.Any(s => s.Insert == true)) return edit;
+            var images = new List<DetachedNote>();
+            var targets = gesture.Steps.Where(s => s.Insert == true).SelectMany(s => s.Notes).ToArray();
+            // The value and duration at the end of a pencil drag may differ from the insertion.
+            // Richer edits to the new note (pitch, voice, etc.) use the normal full snapshot.
+            var pending = new Dictionary<Guid, Change>();
+            foreach (var target in targets)
+                if (known.Contains(target.Id) || !pending.TryAdd(target.Id, target)) return null;
+            if (gesture.Steps.Any(s => s.Parameters?.Any(e => e.Target.Note is Guid id && pending.ContainsKey(id)) == true))
+                return null;
+            var vibrato = new Dictionary<Guid, float>();
+            foreach (var step in gesture.Steps)
+                foreach (var change in step.Notes)
+                    if (change.BeforeVibrato is float length) vibrato.TryAdd(change.Id, length);
+            foreach (var add in group.Commands.OfType<AddNoteCommand>()) {
+                foreach (var note in add.Notes) {
+                    var id = NoteId(note);
+                    if (!pending.Remove(id, out var start) || start.BeforeTicks is not > 0) return null;
+                    var image = note.Clone();
+                    image.position = start.Before.Tick;
+                    image.duration = start.BeforeTicks.Value;
+                    image.tone = start.Before.Pitch;
+                    image.lyric = start.Before.Lyric;
+                    if (vibrato.TryGetValue(id, out var original)) image.vibrato.length = original;
+                    image.BeforeSave(p, p.tracks[add.Part.trackNo], add.Part);
+                    images.Add(new DetachedNote(PartId(add.Part), id, UstxYaml.SerializeTree(NoteTree(image))));
+                }
+            }
+            if (pending.Count != 0) return null;
+            return edit with { Added = images.ToArray() };
+        }
+
+        void ValidateIntroductions(RecoveryEdit edit) {
+            var added = edit.Added ?? [];
+            var expected = new HashSet<(Guid Part, Guid Id)>();
+            foreach (var step in edit.Steps.Where(s => s.Insert == true))
+                foreach (var note in step.Notes)
+                    if (!expected.Add((step.Part, note.Id))) throw new InvalidDataException("Duplicate inserted UTV note.");
+            if (added.Length != expected.Count ||
+                    added.Any(item => item == null || item.Id == Guid.Empty || !expected.Remove((item.Part, item.Id))))
+                throw new InvalidDataException("Invalid inserted UTV note images.");
+            if (added.Length > 0) {
+                var known = KnownNoteIds();
+                if (added.Any(item => known.Contains(item.Id))) throw new InvalidDataException("Reused UTV note identity.");
+            }
+        }
+
         internal Gesture? Delta(UCommandGroup group) =>
             completed.TryGetValue(group,out var gesture) && gesture.Steps.All(s =>
-                s.Import == null && s.Parameters?.Any(e => e.Slot != null) != true && s.Track == null && s.Membership == null && s.Voice == null && s.Insert == null && s.Takes == null)
+                s.Import == null && s.Parameters?.Any(e => e.Slot != null) != true && s.Track == null && s.Membership == null && s.Voice == null && s.Takes == null)
                 ? gesture : null;
 
         internal void Recover(UProject p,string payload) {
@@ -181,12 +246,24 @@ namespace OpenUtau.Core.Format {
                     ?? throw new InvalidDataException("Missing recovery gesture.");
                 if (edit.Retired < 0 || edit.Retired > Cursor+1)
                     throw new InvalidDataException("Invalid recovery history limit.");
+                if (edit.Steps == null || edit.Steps.Length == 0 ||
+                        edit.Steps.Any(s => s?.Notes == null || s.Notes.Any(n => n == null)))
+                    throw new InvalidDataException("Invalid UTV recovery steps.");
+                ValidateIntroductions(edit);
                 var gesture = new Gesture(edit.Name,edit.Steps);
                 // Reuse the history validator against the exact pre-edit state, including stable IDs.
                 var state = Capture(p,Array.Empty<UCommandGroup>(),0);
-                var replay = Bind(p,state with { Version=MaxHistoryVersion, Groups=new[] { gesture } },this);
+                var replay = Bind(p,state with {
+                    Version = MaxHistoryVersion, Groups = [gesture], Detached = edit.Added
+                },this);
                 var group = replay.Groups.Single();
                 if (replay.Delta(group) == null) throw new InvalidDataException("Expected a recovery snapshot.");
+                // Bind created the notes once. Later rows and the final Save As must identify the
+                // very same objects, including notes currently held only by undo or redo.
+                if (edit.Added != null) {
+                    foreach (var (note, id) in replay.notes)
+                        if (!notes.ContainsKey(note)) notes.Add(note, id);
+                }
                 completed.Add(group,gesture);
                 Groups = Groups.Take(Cursor).Append(group).Skip(edit.Retired).ToArray();
                 Cursor = Groups.Length;
