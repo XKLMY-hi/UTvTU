@@ -64,10 +64,13 @@ namespace OpenUtau.Core.Format {
                     || current != PayloadVersion))
                 throw new InvalidDataException("Unsupported UTV desktop payload version.");
             var text = (string?)ext["yaml"] ?? throw new InvalidDataException("Missing desktop data.");
-            var (project, tree) = ProjectYaml.Decode(text, filePath);
-            if (tree == null || project.ustxVersion != PayloadModelVersion)
+            // Legacy headers and colliding note identities require the original YAML nodes.
+            bool twins = history is { Version: >= 7 } && history.Parts.Any(p => p.Notes.Any(n => n.Image != null));
+            var (project, tree) = ProjectYaml.DecodeDesktop(text, filePath, requireTree: legacy || twins);
+            if (project.ustxVersion != PayloadModelVersion)
                 throw new InvalidDataException("Invalid UTV desktop model.");
-            bool archived = tree.Children.TryGetValue("ustxp_version", out var header);
+            YamlDotNet.RepresentationModel.YamlNode? header = null;
+            bool archived = tree != null && tree.Children.TryGetValue("ustxp_version", out header);
             if (archived != legacy || archived && header is not YamlDotNet.RepresentationModel.YamlScalarNode { Value: "1.0" })
                 throw new InvalidDataException("Invalid UTV desktop payload header.");
 

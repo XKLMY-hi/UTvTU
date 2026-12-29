@@ -22,11 +22,12 @@ namespace OpenUtau.Core {
             .WithTypeConverter(new ExpressionGraph.UGraphNodeYamlConverter())
             .Build();
 
-        private readonly IDeserializer deserializer = new DeserializerBuilder()
+        private readonly IDeserializer deserializer = CreateDeserializer().Build();
+
+        internal static DeserializerBuilder CreateDeserializer() => new DeserializerBuilder()
             .WithNamingConvention(UnderscoredNamingConvention.Instance)
             .IgnoreUnmatchedProperties()
-            .WithTypeConverter(new ExpressionGraph.UGraphNodeYamlConverter())
-            .Build();
+            .WithTypeConverter(new ExpressionGraph.UGraphNodeYamlConverter());
 
         private readonly object serializerLock = new object();
         private readonly object deserializerLock = new object();

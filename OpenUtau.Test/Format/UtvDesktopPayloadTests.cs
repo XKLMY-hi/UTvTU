@@ -56,6 +56,41 @@ public class UtvDesktopPayloadTests {
     }
 
     [Fact]
+    public void NativeReaderOnlyBuildsTheTreeForUnmatchedKeysOrNoteIdentityChecks() {
+        var project = Ustx.Create();
+        var voice = new UVoicePart { trackNo = 0, Duration = 1920 };
+        voice.notes.Add(project.CreateNote(60, 0, 120));
+        project.parts.Add(voice);
+        string plain;
+        try {
+            project.BeforeSave();
+            plain = ProjectYaml.Encode(project);
+        } finally { project.AfterSave(); }
+
+        var fast = ProjectYaml.DecodeDesktop(plain, "test.utv", false);
+        Assert.Null(fast.Tree);
+        Assert.Single(Assert.Single(fast.Project.voiceParts!).notes);
+        Assert.NotNull(ProjectYaml.DecodeDesktop(plain, "test.utv", true).Tree);
+        Assert.NotNull(ProjectYaml.Decode(plain, "input.ustx").Tree);
+
+        // An extension present only on a note, with no project-level marker.
+        string extended = plain.Replace("lyric: ", "\"future_note\": {test: [1, 2]}\n    lyric: ");
+        Assert.NotEqual(plain, extended);
+        var extra = ProjectYaml.DecodeDesktop(extended, "test.utv", false);
+        Assert.NotNull(extra.Tree);
+        var note = Assert.Single(Assert.Single(extra.Project.voiceParts!).notes);
+        Assert.Equal("future_note", Assert.Single(note.Unknown!.Entries).Key);
+        Assert.Contains("future_note", ProjectYaml.Encode(extra.Project));
+
+        var legacy = ProjectYaml.DecodeDesktop("'ustxp_version': '1.0'\n" + plain, "test.utv", false);
+        Assert.NotNull(legacy.Tree);
+        Assert.False(UstxYaml.HasAnyUnknown(legacy.Project));
+        Assert.Throws<MessageCustomizableException>(() =>
+            ProjectYaml.DecodeDesktop("name: duplicate\n" + plain, "test.utv", false));
+        Assert.Null(ProjectYaml.DecodeDesktop(plain, "test.utv", false).Tree);
+    }
+
+    [Fact]
     public void KnownKeysRespectAliasesOmissionAndIgnoredRuntimeFields() {
         foreach (var key in new[] { "ustx_version", "voice_parts", "wave_parts", "album", "exact_voice_lengths", "sections" })
             Assert.True(UstxYaml.IsKnownKey(typeof(UProject), key), key);
