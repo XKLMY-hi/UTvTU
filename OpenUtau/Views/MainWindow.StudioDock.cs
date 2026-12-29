@@ -18,6 +18,7 @@ public partial class MainWindow {
     bool arrangingDock;
     bool restorePianoAfterMixer;
     bool? lastExpansion;
+    double automaticDockFraction;
 
     void SetupStudioDock() {
         MainLayout.SizeChanged += (_, _) => ArrangeStudioDock();
@@ -63,6 +64,10 @@ public partial class MainWindow {
             double lanes = AutomationDock.IsVisible ? Math.Clamp(height * .32, 86, 156) : 0;
             double available = height - lanes;
             bool open = !views.ShowWorkspace;
+            // Pick a default on first open. Changing tabs must never resize
+            // the arrangement or reset the vertical position of its tracks.
+            if (!open) automaticDockFraction = 0;
+            else if (automaticDockFraction == 0) automaticDockFraction = views.ShowMixer ? .58 : .55;
             // The 44 DIP toolbar and 7 DIP splitter are outside the two panes.
             bool narrow = available < 44 + 7 + split.CenterMin + split.Min;
             bool full = open && (dockFocusRequested || narrow);
@@ -75,7 +80,7 @@ public partial class MainWindow {
             split.IsVisible = open && !full;
             if (split.IsVisible) {
                 double saved = Preferences.Default.PanelLayout.EditorDockHeight;
-                split.DefaultWidth = Math.Max(split.Min, Math.Round(available * (views.ShowMixer ? .58 : .55)));
+                split.DefaultWidth = Math.Max(split.Min, Math.Round(available * automaticDockFraction));
                 split.Target = double.IsFinite(saved) && saved >= split.Min ? Math.Min(saved, split.Max) : split.DefaultWidth;
                 split.UpdateEffective();
                 SetDockHeight(split.PanelHeight >= split.Min ? split.PanelHeight : split.Min);

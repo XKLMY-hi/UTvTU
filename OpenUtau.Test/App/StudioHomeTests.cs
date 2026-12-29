@@ -127,30 +127,38 @@ public sealed class StudioHomeTests : IDisposable {
             Assert.Contains(part.DisplayName, Get<TextBlock>("StudioDockText").Text);
             int Subscribers() => ((System.Collections.Generic.IEnumerable<ICmdSubscriber>)typeof(DocManager)
                 .GetField("subscribers", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(Doc)!).Count();
+            var viewport = Box(timeline);
             var elapsed = new double[50];
+            var dispatch = new double[elapsed.Length];
             int warmSubscribers = 0;
             var timer = new System.Diagnostics.Stopwatch();
             for (int i = 0; i < 25; ++i) {
                 timer.Restart();
                 window.OnMenuMixer(window, new RoutedEventArgs());
+                dispatch[2 * i] = timer.Elapsed.TotalMilliseconds;
                 Layout();
                 elapsed[2 * i] = timer.Elapsed.TotalMilliseconds;
                 Assert.True(view.ShowMixer);
                 Assert.True(timeline.IsEffectivelyVisible);
+                Assert.Equal(viewport, Box(timeline));
                 Assert.True(Get<ContentControl>("MixerContainer").IsEffectivelyVisible);
                 Assert.False(piano.IsEffectivelyVisible);
                 Assert.True(Box(timeline).Bottom <= Box(dock).Top);
                 timer.Restart();
                 window.OnMenuMixer(window, new RoutedEventArgs());
+                dispatch[2 * i + 1] = timer.Elapsed.TotalMilliseconds;
                 Layout();
                 elapsed[2 * i + 1] = timer.Elapsed.TotalMilliseconds;
                 if (i == 0) warmSubscribers = Subscribers();
+                Assert.Equal(viewport, Box(timeline));
                 Assert.True(view.ShowPianoRoll);
                 Assert.Same(part, notes.Part);
                 Assert.True(notes.Selection.Contains(note));
                 Assert.Same(piano, Get<ContentControl>("PianoRollContainer").Content);
             }
             Assert.Equal(warmSubscribers, Subscribers());
+            Array.Sort(dispatch);
+            log.WriteLine($"50 switch handlers: p50={dispatch[24]:F2}ms p95={dispatch[47]:F2}ms max={dispatch[^1]:F2}ms");
             Array.Sort(elapsed);
             log.WriteLine($"50 dock switches including layout, headless 1440x900: p50={elapsed[24]:F2}ms p95={elapsed[47]:F2}ms max={elapsed[^1]:F2}ms subscribers={warmSubscribers}");
             var settings = new TrackSettingsDialog(Doc.Project.tracks[0]);

@@ -1042,8 +1042,12 @@ namespace OpenUtau.App.Views {
         private void UpdateCaptionHeight() {
             // Welcome's 24 DIP top inset puts its 40 DIP search field at center Y=44.
             // The shared 36 DIP title row starts at Y=16.
-            Resources["Md3WorkspaceCaptionHeight"] = WelcomeHost.IsVisible &&
+            double height = WelcomeHost.IsVisible &&
                 !PreferencesHost.IsVisible && !ToolWorkspaceHost.IsVisible ? 88d : 52d;
+            // Replacing even an equal resource makes every DynamicResource in
+            // every retained editor re-evaluate on each dock tab switch.
+            if (!Resources.TryGetValue("Md3WorkspaceCaptionHeight", out var active) || !height.Equals(active))
+                Resources["Md3WorkspaceCaptionHeight"] = height;
         }
 
         // Embedded editors keep their controls when hidden. Loading a clip is
@@ -1051,7 +1055,7 @@ namespace OpenUtau.App.Views {
         /// <summary>切到某个工作视图（卷帘 / 混音台的宿主控件由调用方保证已就绪）。</summary>
         private void SwitchToView(AppSurface view) {
             if (PreferencesHost.IsVisible && !PreferencesHost.TryLeavePage()) return;
-            HideToolWorkspace();
+            if (ToolWorkspaceHost.IsVisible) HideToolWorkspace();
             FinishPartEdit();
             if (view != AppSurface.PianoRoll) pianoRoll?.CancelActiveInput();
             if (view != AppSurface.PianoRoll) ++pianoRollOpenGeneration;
@@ -1179,7 +1183,7 @@ namespace OpenUtau.App.Views {
         /// <summary>偏好设置（全屏视图，设计稿 6-Preferences）。</summary>
         public void ShowPreferences() {
             if (renderTool?.IsRendering == true) return;
-            HideToolWorkspace();
+            if (ToolWorkspaceHost.IsVisible) HideToolWorkspace();
             FinishPartEdit();
             pianoRoll?.CancelActiveInput();
             ++pianoRollOpenGeneration;
