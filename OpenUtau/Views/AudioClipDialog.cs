@@ -257,6 +257,34 @@ internal sealed class AudioClipDialog : WorkspaceToolView {
             rawMs * (double)Duration.Value!.Value / 100000) : "");
     }
 
+    internal Func<AudioClipDialog, bool>? Commit { get; init; }
+    internal bool Working => operation != null;
+
+    internal async Task<bool> ApplyDraft() {
+        if (!Apply.IsEnabled || Working || IsClosed) return false;
+        Pending = Prepare(false);
+        await Pending;
+        return IsClosed && Result != null;
+    }
+
+    void Complete(double gain, bool reverse, UWavePart? replacement = null) {
+        Result = (gain, reverse);
+        Prepared = replacement;
+        string? error = null;
+        try {
+            if (Commit?.Invoke(this) != false) {
+                Close();
+                return;
+            }
+            error = Text("studio.audio.changed");
+        } catch (Exception ex) {
+            error = ex.Message;
+        }
+        Result = null;
+        Prepared = null;
+        Refresh(error);
+    }
+
     async Task Prepare(bool audition) {
         if (Gain.Value is not { } db || Duration.Value is not { } length || Pitch.Value is not { } pitch ||
                 db < Gain.Minimum || db > Gain.Maximum || length is < 50 or > 200 || pitch is < -12 or > 12) return;
@@ -264,8 +292,7 @@ internal sealed class AudioClipDialog : WorkspaceToolView {
         bool timing = length != initialDuration || pitch != (decimal)(source.audio?.Warp?.Semitones ?? 0);
         if (Docked && !StillValid) { Refresh(Text("studio.audio.changed")); return; }
         if (!audition && !timing) {
-            Result = (settings.Item1, settings.Item2);
-            Close();
+            Complete(settings.Item1, settings.Item2);
             return;
         }
         if (IsClosed || !StillValid) { Refresh(Text("studio.audio.changed")); return; }
@@ -294,9 +321,8 @@ internal sealed class AudioClipDialog : WorkspaceToolView {
                 info.Text = Text("voice.record.listening");
                 await PlaybackManager.Inst.AuditionAudioEditAsync(project, source, lastDraft, request.Token);
             } else {
-                Prepared = lastDraft;
-                Result = (settings.Item1, settings.Item2);
-                Close();
+                Complete(settings.Item1, settings.Item2, lastDraft);
+                if (!IsClosed) error = info.Text;
             }
         } catch (OperationCanceledException) when (request.IsCancellationRequested) {
         } catch (Exception ex) {

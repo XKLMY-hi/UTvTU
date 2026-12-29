@@ -103,37 +103,80 @@ public partial class MainWindow {
         if (clipEditor is AudioClipDialog audio) audio.StopAudition();
     }
 
-    // Only a clean draft can be replaced directly. When the project is
-    // different, the load notification also dismisses any obsolete host.
-    bool CanOpenClip(UWavePart? target) {
+    bool resolvingDraft;
+
+    async Task<bool> CanOpenClip(UWavePart? target) {
+        if (resolvingDraft || shellDisposed) return false;
         if (clipEditor == null) return true;
         if (target != null && ReferenceEquals(ClipTarget, target)) {
             RevealClipEditor();
             return false;
         }
-        if (HasClipChanges) {
+        if (!await ResolveDraft(DraftPurpose.Replace)) return false;
+        clipEditor?.Close();
+        return true;
+    }
+
+    Task<bool> ConfirmSaveWithClip() => ResolveDraft(DraftPurpose.Save);
+    Task<bool> ConfirmRenderWithClip() => ResolveDraft(DraftPurpose.Render);
+
+    // A navigation action never drops input captured by the keyboard or a
+    // live take. Ordinary view changes don't come through this path at all.
+    internal async Task<bool> ResolveDraft(DraftPurpose purpose) {
+        if (resolvingDraft || shellDisposed) return false;
+        if (clipEditor is not { } editor || !HasClipChanges) return true;
+        if (ToolDialogHost.HasDialogs) return false;
+        if (editor is InstrumentDialog { Working: true } or AudioClipDialog { Working: true }) {
             RevealClipEditor();
-            clipEditor.RequestClose();
             return false;
         }
-        clipEditor.Close();
-        return true;
+        resolvingDraft = true;
+        var doc = DocManager.Inst;
+        var project = doc.Project;
+        var revision = doc.Revision;
+        try {
+            var instrument = editor as InstrumentDialog;
+            var audio = editor as AudioClipDialog;
+            string source = ClipTarget?.DisplayName ?? ThemeManager.GetString("studio.dock.newMidi");
+            int affected = instrument?.OtherTargets ?? 0;
+            if (affected > 0)
+                source += "   ·   " + string.Format(ThemeManager.GetString("studio.dock.also"), affected);
+            var prompt = new ClipDecisionDialog(purpose, source,
+                instrument?.DraftAction ?? ThemeManager.GetString("button.apply"),
+                instrument?.CanApplyDraft ?? (audio is { StillValid: true } && audio.Apply.IsEnabled));
+            await prompt.ShowDialog(this);
+            if (shellDisposed || !ReferenceEquals(project, doc.Project) || !ReferenceEquals(editor, clipEditor)) return false;
+            switch (prompt.Choice) {
+                case DraftChoice.Apply:
+                    if (revision != doc.Revision || doc.HasOpenUndoGroup ||
+                        (instrument != null && affected != instrument.OtherTargets)) break;
+                    bool committed = instrument != null ? await instrument.ApplyDraft() :
+                        audio != null && await audio.ApplyDraft();
+                    if (committed && !shellDisposed && project == doc.Project && clipEditor == null) return true;
+                    break;
+                case DraftChoice.Continue:
+                    if (purpose is DraftPurpose.Replace or DraftPurpose.Exit) editor.Close();
+                    return true;
+            }
+            RevealClipEditor();
+            return false;
+        } catch (Exception error) {
+            if (!shellDisposed) {
+                RevealClipEditor();
+                await MessageBox.ShowError(this, error);
+            }
+            return false;
+        } finally {
+            resolvingDraft = false;
+        }
     }
 
-    async Task<bool> ConfirmSaveWithClip() {
-        if (!HasClipChanges) return true;
-        var draft = clipEditor;
-        bool allow = await MessageBox.Show(this, ThemeManager.GetString("studio.dock.onlySaved"),
-            ThemeManager.GetString("studio.dock.draft"), MessageBox.MessageBoxButtons.YesNo) == MessageBox.MessageBoxResult.Yes;
-        if (!allow) RevealClipEditor();
-        return allow && !shellDisposed && ReferenceEquals(draft, clipEditor);
-    }
-
-    bool DeferForClip() {
-        if (!HasClipChanges) return false;
-        RevealClipEditor();
-        clipEditor?.RequestClose();
-        return true;
+    async void TryExitWithDraft() {
+        exitPending = true;
+        try {
+            if (await ResolveDraft(DraftPurpose.Exit) && !shellDisposed)
+                Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (!shellDisposed) Close(); });
+        } finally { exitPending = false; }
     }
 
     bool ClipOwnsKey(KeyEventArgs args) {

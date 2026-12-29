@@ -647,6 +647,23 @@ public partial class InstrumentDialog : WorkspaceToolView {
             return HasChanges;
         }
     }
+    internal bool Working => busy || Recording || Confirmation.IsVisible;
+    internal bool CanApplyDraft => !Working && ApplyLive.IsEnabled && draft.InvalidIndex < 0 &&
+        CurrentTarget(DocManager.Inst.Revision);
+    internal string DraftAction => Text(previous is { IsLiveInstrument: false } ? "refresh" :
+        previous == null ? "live" : "applylive");
+    internal int OtherTargets => RelatedClips((InstrumentScope)ApplyScope.SelectedIndex).Count;
+
+    internal async Task<bool> ApplyDraft() {
+        if (!CanApplyDraft || !CommitGrid() || draft.Notes.Count == 0) return false;
+        var revision = DocManager.Inst.Revision;
+        var related = RelatedClips((InstrumentScope)ApplyScope.SelectedIndex);
+        // Preserve an existing freeze when no explicit conversion was requested.
+        if (previous is { IsLiveInstrument: false }) await RenderClip(related, revision);
+        else await ApplyToTrack(related, revision);
+        return IsClosed && CommittedPart != null && project.parts.Contains(CommittedPart);
+    }
+
     bool HasChanges => draft.HasChanges || soundChanged ||
         previous?.instrument is { } old && plugin != null && old.PluginUid != plugin.Uid;
 
@@ -682,11 +699,11 @@ public partial class InstrumentDialog : WorkspaceToolView {
         if (busy || plugin == null || !CommitGrid() || draft.Notes.Count == 0) return;
         var revision = DocManager.Inst.Revision;
         var related = RelatedClips((InstrumentScope)ApplyScope.SelectedIndex);
-        if (related.Count == 0) RenderClip(related, revision);
-        else Confirm(string.Format(Text("applyconfirm"), related.Count), Text("applyall"), () => RenderClip(related, revision));
+        if (related.Count == 0) _ = RenderClip(related, revision);
+        else Confirm(string.Format(Text("applyconfirm"), related.Count), Text("applyall"), () => _ = RenderClip(related, revision));
     }
 
-    async void RenderClip(IReadOnlyList<UWavePart> related, OpenUtau.Core.Pipeline.DocRevision revision) {
+    async Task RenderClip(IReadOnlyList<UWavePart> related, OpenUtau.Core.Pipeline.DocRevision revision) {
         bool IsCurrent() {
             if (CurrentTarget(revision) && related.SequenceEqual(RelatedClips((InstrumentScope)ApplyScope.SelectedIndex))) return true;
             SetStatus(ThemeManager.GetString("instrument.changed"), true);

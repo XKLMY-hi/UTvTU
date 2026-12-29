@@ -543,7 +543,9 @@ namespace OpenUtau.App.Views {
             if (shellDisposed || ToolDialogHost.HasDialogs || renderTool?.IsRendering == true ||
                 (destination != null && !project.tracks.Contains(destination)) ||
                 (existing != null && (existing.instrument == null || !project.parts.Contains(existing)))) return null;
-            if (!CanOpenClip(existing)) return null;
+            if (!await CanOpenClip(existing) || project != DocManager.Inst.Project ||
+                (destination != null && !project.tracks.Contains(destination)) ||
+                (existing != null && !project.parts.Contains(existing))) return null;
             FinishPartEdit();
             pianoRoll?.CancelActiveInput();
             ++pianoRollOpenGeneration;
@@ -759,6 +761,7 @@ namespace OpenUtau.App.Views {
         }
 
         async void OnMenuExportMixdown(object sender, RoutedEventArgs args) {
+            if (!await ConfirmRenderWithClip()) return;
             var project = DocManager.Inst.Project;
             var file = await FilePicker.SaveFileAboutProject(
                 this, "menu.file.exportmixdown", FilePicker.WAV);
@@ -768,6 +771,7 @@ namespace OpenUtau.App.Views {
         }
 
         async void OnMenuExportWav(object sender, RoutedEventArgs args) {
+            if (!await ConfirmRenderWithClip()) return;
             var project = DocManager.Inst.Project;
             if (await WarnToSave(project)) {
                 var name = Path.GetFileNameWithoutExtension(project.FilePath);
@@ -778,6 +782,7 @@ namespace OpenUtau.App.Views {
         }
 
         async void OnMenuExportWavTo(object sender, RoutedEventArgs args) {
+            if (!await ConfirmRenderWithClip()) return;
             var project = DocManager.Inst.Project;
             var file = await FilePicker.SaveFileAboutProject(
                 this, "menu.file.exportwavto", FilePicker.WAV);
@@ -833,6 +838,7 @@ namespace OpenUtau.App.Views {
         /// </summary>
         CancellationTokenSource? cleanCopy;
         async void OnMenuExportCleanUstx(object sender, RoutedEventArgs args) {
+            if (!await ConfirmRenderWithClip()) return;
             if (cleanCopy != null) return;
             var project = DocManager.Inst.Project;
             var file = await FilePicker.SaveFileAboutProject(this, "menu.file.exportcleanustx", FilePicker.USTX);
@@ -914,6 +920,7 @@ namespace OpenUtau.App.Views {
         }
 
         async void OnMenuExportMidi(object sender, RoutedEventArgs e) {
+            if (!await ConfirmRenderWithClip()) return;
             var project = DocManager.Inst.Project;
             var file = await FilePicker.SaveFileAboutProject(
                 this, "menu.file.exportmidi", FilePicker.MIDI);
@@ -3041,8 +3048,9 @@ namespace OpenUtau.App.Views {
                 if (!exitPending) ToolDialogHost.CloseTop();
                 return;
             }
-            if (!forceClose && DeferForClip()) {
+            if (!forceClose && (HasClipChanges || resolvingDraft)) {
                 e.Cancel = true;
+                if (!resolvingDraft) TryExitWithDraft();
                 return;
             }
             if (forceClose || DocManager.Inst.ChangesSaved) {

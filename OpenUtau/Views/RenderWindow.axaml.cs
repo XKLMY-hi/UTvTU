@@ -25,6 +25,7 @@ namespace OpenUtau.App.Views {
         string? deliveredDirectory;
         public event Action? JobStateChanged;
         public bool IsRendering => rendering;
+        internal Func<Task<bool>>? ResolveDraft { get; init; }
         public bool HasJobStatus { get; private set; }
         public string? Status => ProgressLabel.Text;
         public UProject Project => project;
@@ -239,6 +240,15 @@ namespace OpenUtau.App.Views {
         }
         public async void OnStartRender(object? sender, RoutedEventArgs args) {
             if (closed || rendering || confirming) return;
+            if (ResolveDraft != null) {
+                confirming = true;
+                try {
+                    if (!await ResolveDraft() || closed || project != DocManager.Inst.Project) return;
+                } finally {
+                    confirming = false;
+                    if (!closed) RefreshOptions();
+                }
+            }
             if (!TryPlan(out var plan, out _)) { RefreshOptions(); return; }
             var existing = OutputPaths(plan!).Where(File.Exists).ToArray();
             if (existing.Length != 0) {

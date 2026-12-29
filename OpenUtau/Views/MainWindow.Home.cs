@@ -172,7 +172,7 @@ public partial class MainWindow {
     }
 
     async Task<bool> CanReplaceSession() {
-        if (shellDisposed || DeferForClip()) return false;
+        if (shellDisposed || !await ResolveDraft(DraftPurpose.Replace)) return false;
         var manager = DocManager.Inst;
         var project = manager.Project;
         if (Home is not { HasSession: false } && !manager.ChangesSaved && !await AskIfSaveAndContinue()) return false;

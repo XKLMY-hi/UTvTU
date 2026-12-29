@@ -200,6 +200,88 @@ public sealed class StudioHomeTests : IDisposable {
     }
 
     [AvaloniaFact]
+    public async Task DraftChoicesSaveExactlyTheChosenAudioAndRejectChangedTargets() {
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 1366, Height = 768 };
+        var host = window.FindControl<WorkspaceDialogHost>("ToolDialogHost")!;
+        void Layout() { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
+        ClipDecisionDialog Prompt() {
+            Layout();
+            return Assert.Single(host.GetVisualDescendants().OfType<ClipDecisionDialog>());
+        }
+        try {
+            window.Show();
+            var vm = window.ViewModel;
+            string path = Path.Combine(folder.FullName, "take.utv");
+            vm.ImportAudioFiles([AudioFile("take.wav")], destination: Doc.Project.tracks[0], tick: 0);
+            var original = Assert.IsType<UWavePart>(Assert.Single(Doc.Project.parts));
+            await original.Peaks;
+            Assert.True(vm.SaveProject(path));
+            vm.TracksViewModel.DeselectParts();
+            vm.TracksViewModel.SelectPart(original);
+            Click(window.FindControl<Button>("ViewTabPianoRoll")!);
+            Layout();
+            var editor = Assert.Single(window.GetVisualDescendants().OfType<AudioClipDialog>());
+            editor.Gain.Value = -7;
+            var save = window.Save();
+            Click(Prompt().Proceed);
+            await save.WaitAsync(TimeSpan.FromSeconds(8));
+            Layout();
+            Assert.False(editor.IsClosed);
+            Assert.True(editor.HasPendingEdits);
+            UWavePart Stored() => Assert.IsType<UWavePart>(Assert.Single(OpenUtau.Core.Format.UtvProject.OpenCopy(path).parts));
+            Assert.Null(Stored().audio);
+            var render = window.ResolveDraft(DraftPurpose.Render);
+            Click(Prompt().Back);
+            Assert.False(await render.WaitAsync(TimeSpan.FromSeconds(5)));
+            Layout();
+            Assert.False(editor.IsClosed);
+            Assert.True(editor.IsEffectivelyVisible);
+            editor.Pitch.Value = 2;
+            save = window.Save();
+            var stale = Prompt();
+            Doc.StartUndoGroup("move");
+            Doc.ExecuteCmd(new MovePartCommand(Doc.Project, original, 960, 0));
+            Doc.EndUndoGroup();
+            Click(stale.Apply);
+            await save.WaitAsync(TimeSpan.FromSeconds(5));
+            Layout();
+            Assert.False(editor.IsClosed);
+            Assert.Null(Stored().audio);
+            Assert.False(Doc.ChangesSaved);
+            Doc.Undo();
+            save = window.Save();
+            Click(Prompt().Apply);
+            await save.WaitAsync(TimeSpan.FromSeconds(15));
+            Layout();
+            Assert.True(editor.IsClosed && Doc.ChangesSaved);
+            var stored = Stored();
+            Assert.Equal(-7, stored.audio!.GainDb);
+            Assert.Equal(2, stored.audio.Warp!.Semitones);
+            Assert.NotSame(original, Assert.Single(Doc.Project.parts));
+            Doc.Undo();
+            Assert.Same(original, Assert.Single(Doc.Project.parts));
+            Assert.Null(original.audio);
+            Assert.True(vm.SaveProject(path));
+            vm.TracksViewModel.DeselectParts();
+            vm.TracksViewModel.SelectPart(original);
+            Click(window.FindControl<Button>("ViewTabPianoRoll")!);
+            Layout();
+            editor = Assert.Single(window.GetVisualDescendants().OfType<AudioClipDialog>());
+            editor.Gain.Value = 4;
+            window.Close();
+            Click(Prompt().Proceed);
+            for (int i = 0; i < 100 && window.IsVisible; i++) { await Task.Delay(5); Layout(); }
+            AssertShellDetached(window);
+            Assert.Null(Stored().audio);
+        } finally {
+            if (window.IsVisible) {
+                host.Shutdown();
+                CloseTestShell(window);
+            }
+        }
+    }
+
+    [AvaloniaFact]
     public async Task DockAudioDraftSurvivesMixerEditAndAppliesAsOneUndoableChange() {
         var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 1366, Height = 768 };
         void Layout() { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
@@ -355,14 +437,34 @@ public sealed class StudioHomeTests : IDisposable {
             window.Close();
             Layout();
             Assert.True(window.IsVisible);
-            Assert.True(editor.FindControl<Grid>("Confirmation")!.IsEffectivelyVisible);
-            Click(editor.FindControl<Button>("KeepButton")!);
-            await window.AddInstrumentOnTrackAsync(track, 1920).WaitAsync(TimeSpan.FromSeconds(5));
+            var host = window.FindControl<WorkspaceDialogHost>("ToolDialogHost")!;
+            var quit = Assert.Single(host.GetVisualDescendants().OfType<ClipDecisionDialog>());
+            Click(quit.Back);
+            // Returning focus and completing the cancelled close run on the
+            // UI dispatcher after the dialog leaves its host.
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            for (int i = 0; i < 100 && host.IsBlocking; i++) { await Task.Delay(5); Layout(); }
+            Assert.False(host.IsBlocking);
+            Assert.True(window.IsVisible);
+            var openOther = window.AddInstrumentOnTrackAsync(track, 1920);
             Layout();
-            Assert.True(editor.FindControl<Grid>("Confirmation")!.IsEffectivelyVisible);
-            Click(editor.FindControl<Button>("KeepButton")!);
+            var replace = Assert.Single(host.GetVisualDescendants().OfType<ClipDecisionDialog>());
+            Click(replace.Back);
+            await openOther.WaitAsync(TimeSpan.FromSeconds(5));
+            Layout();
             Assert.Single(editor.NewClip().Notes);
-            Click(editor.FindControl<Button>("ApplyLive")!);
+            var path = Path.Combine(folder.FullName, "live.utv");
+            Assert.True(vm.SaveProject(path));
+            var save = window.Save();
+            Layout();
+            var prompt = Assert.Single(host.GetVisualDescendants().OfType<ClipDecisionDialog>());
+            Assert.True(prompt.Apply.IsEnabled);
+            Click(prompt.Apply);
+            await save.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.True(Doc.ChangesSaved);
+            var saved = OpenUtau.Core.Format.UtvProject.OpenCopy(path);
+            var live = Assert.IsType<UWavePart>(Assert.Single(saved.parts));
+            Assert.Single(live.instrument!.Notes);
             await create.WaitAsync(TimeSpan.FromSeconds(10));
             Layout();
             var clip = Assert.IsType<UWavePart>(Assert.Single(project.parts));

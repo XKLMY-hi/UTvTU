@@ -24,26 +24,32 @@ public partial class MainWindow {
 
     async Task EditAudioClip(UPart part) {
         if (part is not UWavePart wave || !CanEditAudio(wave)) return;
-        if (!CanOpenClip(wave)) return;
-        var doc = DocManager.Inst;
+        if (!await CanOpenClip(wave) || !CanEditAudio(wave)) return;
         try {
-            var dialog = new AudioClipDialog(wave);
+            var dialog = new AudioClipDialog(wave) { Commit = CommitAudioDraft };
             await dialog.ShowDialog(this);
-            if (dialog.Result is not { } result || !CanEditAudio(wave) || !dialog.StillValid) return;
-            if (dialog.Prepared is { } prepared) {
-                ApplyAudioCommands("studio.audio.edit", [new ReplacePartCommand(doc.Project, wave, prepared)]);
-                var tracks = viewModel.TracksViewModel;
-                tracks.DeselectParts();
-                tracks.SelectPart(prepared);
-                return;
-            }
-            if (result == (wave.audio?.GainDb ?? 0, wave.audio?.Reverse ?? false)) return;
-            ApplyAudioCommands("studio.audio.edit", [
-                new SetAudioClipCommand(doc.Project, wave, result.GainDb, result.Reverse),
-            ]);
         } catch (Exception error) {
             if (!shellDisposed) await MessageBox.ShowError(this, error);
         }
+    }
+
+    // Apply before dismissing the control. A subsequent save, export or
+    // project switch must observe the undo group in its entirety.
+    bool CommitAudioDraft(AudioClipDialog dialog) {
+        var doc = DocManager.Inst;
+        var wave = dialog.SourceClip;
+        if (dialog.Result is not { } result || !CanEditAudio(wave) || !dialog.StillValid) return false;
+        if (dialog.Prepared is { } prepared) {
+            ApplyAudioCommands("studio.audio.edit", [new ReplacePartCommand(doc.Project, wave, prepared)]);
+            var tracks = viewModel.TracksViewModel;
+            tracks.DeselectParts();
+            tracks.SelectPart(prepared);
+        } else if (result != (wave.audio?.GainDb ?? 0, wave.audio?.Reverse ?? false)) {
+            ApplyAudioCommands("studio.audio.edit", [
+                new SetAudioClipCommand(doc.Project, wave, result.GainDb, result.Reverse),
+            ]);
+        }
+        return true;
     }
 
     async Task CrossfadeAudio(UPart part) {

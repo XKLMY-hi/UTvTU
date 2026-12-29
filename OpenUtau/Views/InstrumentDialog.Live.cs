@@ -18,9 +18,9 @@ public partial class InstrumentDialog {
         if (busy || plugin == null || !CommitGrid() || draft.Notes.Count == 0) return;
         var revision = DocManager.Inst.Revision;
         var related = RelatedClips((InstrumentScope)ApplyScope.SelectedIndex);
-        if (related.Count == 0) ApplyToTrack(related, revision);
+        if (related.Count == 0) _ = ApplyToTrack(related, revision);
         else Confirm(string.Format(Text("liveconfirm"), related.Count), Text("applylive"),
-            () => ApplyToTrack(related, revision));
+            () => _ = ApplyToTrack(related, revision));
     }
 
     bool CurrentTarget(DocRevision revision) =>
@@ -30,7 +30,7 @@ public partial class InstrumentDialog {
             project.tracks.ElementAtOrDefault(previous.trackNo) == destination &&
             initialWindow == (previous.position, previous.skip, previous.trim)));
 
-    async void ApplyToTrack(IReadOnlyList<UWavePart> related, DocRevision revision) {
+    async Task ApplyToTrack(IReadOnlyList<UWavePart> related, DocRevision revision) {
         if (busy || plugin == null) return;
         SetBusy(true);
         try {

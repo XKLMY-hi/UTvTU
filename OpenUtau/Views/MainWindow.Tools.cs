@@ -80,7 +80,7 @@ public partial class MainWindow : IWorkspaceToolHost {
     }
     public void ShowRenderWorkspace() {
         if (renderTool == null || renderTool.IsClosed) {
-            renderTool = new RenderWindow();
+            renderTool = new RenderWindow { ResolveDraft = ConfirmRenderWithClip };
             renderTool.CheckPluginAvailability(viewModel.PluginBrowser.IsScanning);
             renderTool.JobStateChanged += RefreshDeliveryStatus;
             renderTool.Show(this);
