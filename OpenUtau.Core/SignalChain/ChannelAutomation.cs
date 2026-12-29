@@ -12,6 +12,47 @@ internal sealed class ChannelAutomation {
     readonly record struct Target(long Frame, float Value);
     readonly Target[] volume, pan;
 
+    // Interpolate linear gains at 1/64 dB and equal-power pan at 1/8 unit.
+    // Build the shared tables when the first lane is prepared off the audio
+    // thread. Keep the -60 dB mute discontinuity out of the interpolator.
+    const int DbSteps = 64;
+    const int PanSteps = 8;
+    static readonly float[] levels = new float[72 * DbSteps + 1];
+    static readonly (float Left, float Right)[] pans = new (float, float)[200 * PanSteps + 1];
+
+    static ChannelAutomation() {
+        for (int i = 0; i < levels.Length; ++i)
+            levels[i] = (float)Math.Pow(10, (i - 60 * DbSteps) / (20d * DbSteps));
+        for (int i = 0; i < pans.Length; ++i)
+            pans[i] = MusicMath.PanToChannelVolumes(i / (float)PanSteps - 100);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    static float Trim(float db) {
+        if (db <= -60) return 0;
+        if (db >= 12) return levels[^1];
+        if (db == 0) return 1;
+        float x = db * DbSteps;
+        float lower = MathF.Floor(x);
+        int i = (int)lower + 60 * DbSteps;
+        float a = levels[i];
+        return a + (x - lower) * (levels[i + 1] - a);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    static (float, float) Balance(float pan) {
+        if (pan <= -100) return pans[0];
+        if (pan >= 100) return pans[^1];
+        if (!float.IsFinite(pan)) return pans[100 * PanSteps];
+        float x = pan * PanSteps;
+        float lower = MathF.Floor(x);
+        int i = (int)lower + 100 * PanSteps;
+        var a = pans[i];
+        var b = pans[i + 1];
+        float fraction = x - lower;
+        return (a.Left + fraction * (b.Left - a.Left), a.Right + fraction * (b.Right - a.Right));
+    }
+
     public ChannelAutomation(UProject project, UTrackAutomation data) {
         volume = Compile(project, data, AutomationParameter.Volume);
         pan = Compile(project, data, AutomationParameter.Pan);
@@ -62,17 +103,17 @@ internal sealed class ChannelAutomation {
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public void Mix(int position, ReadOnlySpan<float> input, Span<float> output, float basePan,
             float target, ref float gain) {
         int frame = position / 2;
         var db = new Reader(volume, frame);
         var balance = new Reader(pan, frame);
-        var normal = MusicMath.PanToChannelVolumes(basePan);
+        var normal = pan.Length == 0 ? MusicMath.PanToChannelVolumes(basePan) : default;
         int i = 0;
         while (i < input.Length) {
-            float v = db.Read(frame);
-            float trim = v <= -60 ? 0 : v == 0 ? 1 : MathF.Pow(10, v * .05f);
-            var (left, right) = pan.Length == 0 ? normal : MusicMath.PanToChannelVolumes(basePan + balance.Read(frame));
+            float trim = volume.Length == 0 ? 1 : Trim(db.Read(frame));
+            var (left, right) = pan.Length == 0 ? normal : Balance(basePan + balance.Read(frame));
             if (((position + i) & 1) == 0) {
                 output[i] += input[i] * Step(ref gain, target) * trim * left;
                 i++;

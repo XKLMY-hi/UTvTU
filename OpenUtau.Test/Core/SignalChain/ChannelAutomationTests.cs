@@ -62,6 +62,29 @@ public sealed class ChannelAutomationTests(ITestOutputHelper log) {
         Assert.Equal(new[] { .5f * left, .5f * right, .5f * left, .5f * right }, output);
     }
 
+    [Theory]
+    [InlineData(-70.35f)]
+    [InlineData(0f)]
+    [InlineData(80.188f)]
+    public void InterpolatedGainsAgreeWithDirectEvaluationAcrossTheFullRange(float pan) {
+        var project = OpenUtau.Core.Format.Ustx.Create();
+        var data = new UTrackAutomation([new(0, -60), new(960, 12)], [new(0, -100), new(960, 100)]);
+        var fader = new Fader(new Constant()) { Pan = pan };
+        fader.SetAutomation(project, project.tracks[0], data);
+        var output = new float[88202];
+        fader.Mix(0, output, 0, output.Length);
+        double worst = 0;
+        for (int i = 0; i <= 44100; ++i) {
+            double t = i / 44100d;
+            var (left, right) = MusicMath.PanToChannelVolumes(pan + (float)(-100 + t * 200));
+            double scale = i == 0 ? 0 : Math.Pow(10, (-60 + t * 72) / 20);
+            worst = Math.Max(worst, Math.Max(Math.Abs(scale * left - output[2 * i]),
+                Math.Abs(scale * right - output[2 * i + 1])));
+        }
+        log.WriteLine($"Pan {pan}: largest full-scale error {worst:E3}");
+        Assert.InRange(worst, 0, .000004);
+    }
+
     [Fact]
     public void EightActiveVolumeAndPanRampsStayAllocationFree() {
         var data = new UTrackAutomation([new(0, -42), new(60000, 3)], [new(0, 55), new(60000, -90)]);
