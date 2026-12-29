@@ -27,6 +27,9 @@ public static partial class UtvProject {
         var template = project.CloneAsTemplate();
         template.name = Path.GetFileNameWithoutExtension(path);
         template.key = project.key;
+        // Native routing is deliberately absent from the exchange serializer.
+        // Keep the studio setup, clearing temporary solos and song-specific lanes.
+        template.MixBuses = new MixBusBank(project.MixBuses.Buses.Select(b => b with { Solo = false }).ToArray());
         template.tempos = project.tempos.Select(t => new UTempo(t.position, t.bpm)).ToList();
         template.timeSignatures = project.timeSignatures.Select(m =>
             new UTimeSignature(m.barPosition, m.beatPerBar, m.beatUnit)).ToList();
@@ -37,6 +40,8 @@ public static partial class UtvProject {
             copy.Singer = track.Singer;
             copy.Phonemizer = track.Phonemizer;
             copy.VoiceColorExp = track.VoiceColorExp;
+            copy.Solo = false;
+            copy.Routing = track.Routing;
             copy.TrackNo = index;
             return copy;
         }).ToList();

@@ -20,6 +20,38 @@ public class UtvMixBusTests {
         return body["mixer"]!.AsObject();
     }
 
+    [Fact]
+    public void TemplatesKeepTheMixerAndLeaveMusicAndAutomationInTheSource() {
+        var directory = Directory.CreateTempSubdirectory("utv-template-mix-");
+        try {
+            var project = OpenUtau.Core.Format.Ustx.Create();
+            var voice = UMixBus.Create("Voices", MixBusKind.Group) with { GainDb = -3, Solo = true };
+            var room = UMixBus.Create("Room", MixBusKind.Reverb) with { RoomSize = .67 };
+            var bank = new MixBusBank([voice, room]);
+            project.MixBuses = bank;
+            project.parts.Add(new UVoicePart { trackNo = 0 });
+            var track = project.tracks[0];
+            track.Solo = true;
+            track.Routing = TrackRouting.Direct.Output(voice.Id).Send(room.Id, -15.75);
+            track.Automation = new([new(0, -60), new(960, 0)], []);
+            string path = Path.Combine(directory.FullName, "template.utv");
+            UtvProject.SaveTemplate(path, project);
+            var copy = UtvProject.OpenCopy(path);
+            Assert.Empty(copy.parts);
+            Assert.True(copy.MixBuses.Same(bank.Upsert(voice with { Solo = false })));
+            Assert.True(Assert.Single(copy.tracks).Routing.Same(track.Routing));
+            Assert.False(copy.tracks[0].Solo);
+            Assert.True(track.Solo);
+            Assert.True(copy.tracks[0].Automation.IsEmpty);
+            Assert.Same(bank, project.MixBuses);
+            Assert.True(project.MixBuses.Find(voice.Id)!.Solo);
+            Assert.False(track.Automation.IsEmpty);
+            Assert.Single(project.parts);
+        } finally {
+            directory.Delete(true);
+        }
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
