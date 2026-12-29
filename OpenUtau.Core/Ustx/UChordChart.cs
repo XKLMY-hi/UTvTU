@@ -12,7 +12,7 @@ public enum UScaleMode { Major = 1, NaturalMinor = 2, HarmonicMinor = 3 }
 public enum UChordQuality {
     Major = 1, Minor = 2, Diminished = 3, Augmented = 4, Suspended2 = 5, Suspended4 = 6,
     Seventh = 7, Major7 = 8, Minor7 = 9, HalfDiminished7 = 10, Diminished7 = 11,
-    Sixth = 12, Minor6 = 13, Add9 = 14, Power = 15, MinorMajor7 = 16
+    Sixth = 12, Minor6 = 13, Add9 = 14, Power = 15, MinorMajor7 = 16, AugmentedMajor7 = 17
 }
 
 // Project ticks, half open. Bass is an optional absolute pitch class, including
