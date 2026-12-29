@@ -43,6 +43,9 @@ namespace OpenUtau.Core.SignalChain {
 
         [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         public int Read(float[] buffer, int offset, int count) {
+            // A resampler can already have enough input for a tiny output read.
+            // A request for no data is not end of stream and must not seal the meter.
+            if (count == 0) return 0;
             Array.Clear(buffer, offset, count);
             if (!source.IsReady(position, count)) {
                 Waited += count;
