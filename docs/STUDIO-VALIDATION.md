@@ -4,6 +4,13 @@
 
 在 Windows x64 上使用 SDK 9.0.321 构建，应用和测试运行时为 .NET 8。除特别标明的 Release 复测外，数据来自本机 Debug 测试进程。公开代码只包含测试方法，不包含声线、模型、插件和运行时环境。
 
+## 12 月 29 日 · UTV 音符调校与音高选区
+
+- `UtvDesktopPayloadTests` 在临时目录模拟第一、二代桌面快照。打开后原件字节完全相同。显式写入后，检查新标记、精确剪辑边界、未知字段和歌词撤销。迁移旧文件时核对来源原文，拒收未来版本及相互冲突的标记。
+- `SingingNoteSettingsRoundTripAcrossMixedVibratoAndNoteMembership` 覆盖十步编辑，在撤回 0、3、6、10 步时分别保存和恢复，检查颤音预设、变长、音素、移除音符和重做分支。60 次连续深度修改收束成一条历史记录。`NoteInspectorReflectsReopenedHistoryWithoutRecordingRefreshAsANewEdit` 同时验证属性栏刷新。
+- `IndexedExpressionsSurviveResetVoiceControlsRecoveryAndMissingSinger` 在第 0、2、4、6 步重开，检查批量修改、清除、声库缺失、显式零值与不同音素编号。保留第 7 号音素上的未知声线参数。
+- `PitchReviewUsesRealGroupsAndKeepsInterpolationInsideTheConfirmedRange` 使用真实分组和可控的测试引擎，覆盖无独立音素的尾音、前后音高上下文、手绘区域、插值边界与中途取消。主窗口交互测试在 800 × 480 布局下测得列表区域 580 × 38，确认按钮右下角 (700, 369)。
+
 ## 12 月 29 日 · 和声、乐句版本与工程信息
 
 - `HarmonyFlowProtectsLyricsAndSelectsAnIndependentTakeBesideTheOriginal` 和 `VocalVersionFlowSavesComparesRestoresAndUndoesAnUnvoicedPhrase` 在主窗口内操作面板。800 × 480 时，和声预览区为 556 × 96，创建按钮右下角为 (690, 425)。乐句对照区为 600 × 74，应用按钮右下角为 (710, 435)。这些是布局测量，尚未用真实桌面评估字体和观感。
@@ -23,6 +30,20 @@
 | 等到全部提交 | 2,227.42 ms | 333.26 ms |
 
 每个手势分别保存。首次快照、需要完整快照的编辑、每轮满 64 条增量后的下一次写入均同步进行。后台写入失败后保留上个有效版本，下一次编辑会重建快照，定时备份也可以使用独立的恢复文件。锁文件、撤销截断、70 步操作、关闭和换工程另有回归用例。
+
+### 音符增删
+
+设置 `UTVTU_TEST_NOTE_RECOVERY=1` 运行 `DesktopNoteRecoveryBurstTimings`。在 F 盘同一台 Windows 机器上，以 96 个音符开始，预先插入两次，等待落盘后连续再加 16 个音符。下表为同一 Debug 用例的实际耗时，包含命令处理和工程验证，不含界面绘制。每轮均读回 114 个音符及 18 步历史。
+
+| 测量 | 旧版每次重建快照 | 新版第一次 | 新版第二次 |
+|---|---:|---:|---:|
+| 编辑线程累计 | 3,694.76 ms | 10.18 ms | 9.94 ms |
+| 单步中位数 | 218.82 ms | 0.48 ms | 0.49 ms |
+| 单步最大值 | 301.25 ms | 2.06 ms | 1.64 ms |
+| 从开始到全部写完 | 3,694.83 ms | 698.90 ms | 223.26 ms |
+| 恢复表记录数 | 1 | 18 | 18 |
+
+恢复日志版本 2 按稳定标识记录新增音符的初始数据，仍能读版本 1。重用已移除的音符对象，或在同一手势中新建音符并修改复杂参数时，使用完整快照。突然断电可能丢失仍在队列里的最后一批编辑。
 
 ## 12 月 29 日 · 填词、和弦与 UTV 撤销
 
