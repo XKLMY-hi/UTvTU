@@ -22,9 +22,7 @@ namespace OpenUtau.Core.Vst {
 
         public static async Task<Result> RunAsync(UInstrumentClip clip,TimeAxis axis,int origin,string directory,
                 CancellationToken token,int resolution = 480) {
-            var entry = VstPluginRegistry.Inst.TryGet(clip.PluginUid);
-            if (entry == null || entry.Role != VstPluginRole.Instrument || entry.Type != VstPluginType.VST3)
-                throw new InvalidOperationException("Missing VST3 instrument: " + clip.PluginName);
+            var entry = BuiltinInstruments.Resolve(clip.PluginUid, clip.PluginName);
             var request = new Request(entry.Path,entry.Uid,clip.StateBase64,clip.Schedule(axis,origin,Rate),
                 InstrumentClock.Capture(axis,origin,Rate,resolution));
             return await RunWorker(request,directory,token).ConfigureAwait(false);
@@ -75,6 +73,13 @@ namespace OpenUtau.Core.Vst {
             using var proc = new Process { StartInfo=start };
             bool keep = false;
             try {
+                if (BuiltinInstruments.Contains(request.Uid)) {
+                    var local = await Task.Run(() => Render(request, wave, timeout.Token), timeout.Token)
+                        .ConfigureAwait(false);
+                    timeout.Token.ThrowIfCancellationRequested();
+                    keep = true;
+                    return new Result(wave, local);
+                }
                 if (!proc.Start()) throw new IOException("Instrument worker failed to start.");
                 try {
                     await JsonSerializer.SerializeAsync(proc.StandardInput.BaseStream,request,cancellationToken:timeout.Token).ConfigureAwait(false);
@@ -107,55 +112,64 @@ namespace OpenUtau.Core.Vst {
         public static int WorkerMain() {
             try {
                 var job = JsonSerializer.Deserialize<Request>(Console.OpenStandardInput())!;
-                long length = checked((job.End ?? job.Notes.Max(n => n.End) + InstrumentTiming.TailSeconds*Rate) - job.First);
-                if (job.First < 0 || length <= 0 || length > 3600L*Rate) return 2;
-                var timer = Stopwatch.StartNew();
-                using var instrument = new NativeInstrument(job.Path,job.Uid,Rate,Block,
-                    job.State == null ? null : Convert.FromBase64String(job.State),true,job.Clock);
-                var player = new InstrumentPlayer(instrument,job.Notes);
-                var state = job.End.HasValue ? null : instrument.SaveState();
-                int latency = instrument.LatencyFrames;
-                if (latency > Rate * 10) return 2;
-                var channels = new[] { new float[Block],new float[Block] };
-                var outputs = new[] { new InstrumentAudioBus(channels) };
-                var stereo = new float[2*Block];
-                var costs = new double[(length+Block-1)/Block];
-                int late = 0;
-                float peak = 0;
-                long allocated = 0;
-                double startup = timer.Elapsed.TotalMilliseconds;
-                timer.Restart();
-                using (var stream = new FileStream("instrument.wav",FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None))
-                using (var writer = new WaveFileWriter(stream,WaveFormat.CreateIeeeFloatWaveFormat(Rate,2))) {
-                    for (int i = 0; i < latency; i += Block)
-                        player.Process((long)job.First + i, Math.Min(Block, latency - i), default, outputs);
-                    for (long pos=0;pos<length;pos+=Block) {
-                        int frames = (int)Math.Min(Block,length-pos);
-                        long bytes = GC.GetAllocatedBytesForCurrentThread();
-                        long begin = Stopwatch.GetTimestamp();
-                        player.Process(job.First + pos + latency,frames,default,outputs);
-                        double ms = Stopwatch.GetElapsedTime(begin).TotalMilliseconds;
-                        allocated += GC.GetAllocatedBytesForCurrentThread()-bytes;
-                        costs[pos/Block] = ms;
-                        if (ms > 1000d*frames/Rate) late++;
-                        for (int i=0;i<frames;i++) {
-                            stereo[2*i] = channels[0][i];
-                            stereo[2*i+1] = channels[1][i];
-                            peak = Math.Max(peak,Math.Max(Math.Abs(channels[0][i]),Math.Abs(channels[1][i])));
-                        }
-                        if (!float.IsFinite(peak)) return 3;
-                        writer.WriteSamples(stereo,0,frames*2);
-                    }
-                }
-                double elapsed = timer.Elapsed.TotalMilliseconds;
-                Array.Sort(costs);
-                var result = new Report(job.End.HasValue ? null : state == null ? job.State : Convert.ToBase64String(state),startup,elapsed,
-                    length/(double)Rate,costs[(int)Math.Ceiling(costs.Length*0.95)-1],costs[^1],late,allocated,
-                    Process.GetCurrentProcess().PeakWorkingSet64,peak);
+                // No managed sound ever needs a plug-in process.
+                if (BuiltinInstruments.Contains(job.Uid)) return 2;
+                var result = Render(job, "instrument.wav", CancellationToken.None);
                 using var output = new FileStream("result.json",FileMode.CreateNew);
                 JsonSerializer.Serialize(output,result);
                 return 0;
             } catch (Exception) { return 1; }
+        }
+
+        static Report Render(Request job, string path, CancellationToken token) {
+            long length = checked((job.End ?? job.Notes.Max(n => n.End) + InstrumentTiming.TailSeconds*Rate) - job.First);
+            if (job.First < 0 || length <= 0 || length > 3600L*Rate) throw new InvalidDataException("Invalid instrument length.");
+            var timer = Stopwatch.StartNew();
+            using var instrument = BuiltinInstruments.Contains(job.Uid) ? null : new NativeInstrument(job.Path,job.Uid,Rate,Block,
+                job.State == null ? null : Convert.FromBase64String(job.State),true,job.Clock);
+            IVstInstrumentProcessor processor = instrument is null ? new BuiltinSynth(job.Uid) : instrument;
+            var player = new InstrumentPlayer(processor,job.Notes);
+            var state = job.End.HasValue ? null : instrument?.SaveState();
+            int latency = instrument?.LatencyFrames ?? 0;
+            if (latency > Rate * 10) throw new InvalidDataException("Invalid instrument latency.");
+            var channels = new[] { new float[Block],new float[Block] };
+            var outputs = new[] { new InstrumentAudioBus(channels) };
+            var stereo = new float[2*Block];
+            var costs = new double[(length+Block-1)/Block];
+            int late = 0;
+            float peak = 0;
+            long allocated = 0;
+            double startup = timer.Elapsed.TotalMilliseconds;
+            timer.Restart();
+            using (var stream = new FileStream(path,FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None))
+            using (var writer = new WaveFileWriter(stream,WaveFormat.CreateIeeeFloatWaveFormat(Rate,2))) {
+                for (int i = 0; i < latency; i += Block)
+                    player.Process((long)job.First + i, Math.Min(Block, latency - i), default, outputs);
+                for (long pos=0;pos<length;pos+=Block) {
+                    token.ThrowIfCancellationRequested();
+                    int frames = (int)Math.Min(Block,length-pos);
+                    long bytes = GC.GetAllocatedBytesForCurrentThread();
+                    long begin = Stopwatch.GetTimestamp();
+                    player.Process(job.First + pos + latency,frames,default,outputs);
+                    double ms = Stopwatch.GetElapsedTime(begin).TotalMilliseconds;
+                    allocated += GC.GetAllocatedBytesForCurrentThread()-bytes;
+                    costs[pos/Block] = ms;
+                    if (ms > 1000d*frames/Rate) late++;
+                    for (int i=0;i<frames;i++) {
+                        stereo[2*i] = channels[0][i];
+                        stereo[2*i+1] = channels[1][i];
+                        peak = Math.Max(peak,Math.Max(Math.Abs(channels[0][i]),Math.Abs(channels[1][i])));
+                    }
+                    if (!float.IsFinite(peak)) throw new InvalidDataException("Non-finite instrument sample.");
+                    writer.WriteSamples(stereo,0,frames*2);
+                }
+            }
+            double elapsed = timer.Elapsed.TotalMilliseconds;
+            Array.Sort(costs);
+            using var current = Process.GetCurrentProcess();
+            return new Report(job.End.HasValue || instrument == null ? null : state == null ? job.State : Convert.ToBase64String(state),startup,elapsed,
+                length/(double)Rate,costs[(int)Math.Ceiling(costs.Length*0.95)-1],costs[^1],late,allocated,
+                current.PeakWorkingSet64,peak);
         }
     }
 }

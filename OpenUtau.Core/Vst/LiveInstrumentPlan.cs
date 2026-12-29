@@ -21,13 +21,8 @@ internal readonly record struct LiveSound(UTrack? Track, string Uid, string? Sta
     // of identical base64 when rebuilding a transport on the same project.
     public override int GetHashCode() => HashCode.Combine(Track, Uid, State?.Length, Layer);
 
-    internal VstPluginEntry Resolve(string name) {
-        var entry = VstPluginRegistry.Inst.TryGet(Uid);
-        if (entry is not { Type: VstPluginType.VST3, Role: VstPluginRole.Instrument } ||
-                !(File.Exists(entry.Path) || Directory.Exists(entry.Path)))
-            throw new FileNotFoundException("Missing VST3 instrument: " + name);
-        return entry;
-    }
+    internal VstPluginEntry Resolve(string name) =>
+        BuiltinInstruments.Resolve(Uid, name, requireFile: true);
 }
 
 // The job is captured while the arrangement is stable. All positions, including

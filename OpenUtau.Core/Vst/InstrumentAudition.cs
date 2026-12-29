@@ -6,14 +6,13 @@ using System.IO.Pipes;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using NAudio.Wave;
 using OpenUtau.Core.Ustx;
 
 namespace OpenUtau.Core.Vst;
 
 // Drafts can transfer a running process to a project. Only registry entries select executable code.
 // The control channel carries notes and snapshots, never streaming audio or project objects.
-public sealed class InstrumentAudition : IAsyncDisposable {
+public sealed partial class InstrumentAudition : IAsyncDisposable {
     internal sealed record Setup(int Parent, string Path, string Uid, string? State, InstrumentClock Clock,
         InstrumentOutput Output = InstrumentOutput.Device);
     enum Action { Press, Release, Play, Stop, Editor, Capture, Render, Stream, UpdateScore }
@@ -22,8 +21,10 @@ public sealed class InstrumentAudition : IAsyncDisposable {
     sealed record Reply(bool Success = true, string? State = null, double Duration = 0, long Sequence = 0);
 
     readonly string name = "utvtu-midi-" + Guid.NewGuid().ToString("N");
-    readonly NamedPipeServerStream pipe;
-    readonly InstrumentControlPipe control;
+    NamedPipeServerStream? pipe;
+    InstrumentControlPipe? control;
+    Endpoint? local;
+    InstrumentPcm? localMonitor;
     readonly Process child = new();
     readonly CancellationTokenSource lifetime = new();
     readonly SemaphoreSlim commands = new(1);
@@ -33,13 +34,9 @@ public sealed class InstrumentAudition : IAsyncDisposable {
     InstrumentStreamRequest? cachedSchedule;
     internal int ScoreUploads { get; private set; }
 
-    InstrumentAudition() {
-        pipe = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
-            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
-        control = new InstrumentControlPipe(pipe);
-    }
+    InstrumentAudition() { }
 
-    internal int ProcessId => child.Id;
+    internal int ProcessId => local != null ? Environment.ProcessId : child.Id;
     public bool IsAlive => started && Volatile.Read(ref closed) == 0 && !lifetime.IsCancellationRequested;
     public InstrumentPcm? Monitor { get; private set; }
     internal InstrumentStream? Stream { get; private set; }
@@ -47,9 +44,7 @@ public sealed class InstrumentAudition : IAsyncDisposable {
 
     public static Task<InstrumentAudition> OpenAsync(UInstrumentClip clip, UProject project, int origin,
             CancellationToken token, InstrumentOutput output = InstrumentOutput.Device) {
-        var entry = VstPluginRegistry.Inst.TryGet(clip.PluginUid);
-        if (entry is not { Type: VstPluginType.VST3, Role: VstPluginRole.Instrument })
-            throw new InvalidOperationException("Missing VST3 instrument: " + clip.PluginName);
+        var entry = BuiltinInstruments.Resolve(clip.PluginUid, clip.PluginName);
         var clock = InstrumentClock.Capture(project.timeAxis, origin, InstrumentRender.Rate, project.resolution);
         var setup = new Setup(Environment.ProcessId, entry.Path, entry.Uid, clip.StateBase64, clock, output);
         return Task.Run(() => LaunchAsync(setup, token), token);
@@ -83,6 +78,15 @@ public sealed class InstrumentAudition : IAsyncDisposable {
         if (setup.Output == InstrumentOutput.Resident) Stream = new InstrumentStream(name, producer: false);
         Monitor = OpenMonitor(name, output, writer: false);
         if (Monitor == null) setup = setup with { Output = InstrumentOutput.Device };
+        if (BuiltinInstruments.Contains(setup.Uid)) {
+            localMonitor = Monitor == null ? null : OpenMonitor(name, output, writer: true);
+            local = new Endpoint(setup, new BuiltinSynth(setup.Uid), localMonitor, Stream);
+            started = true;
+            return;
+        }
+        pipe = new NamedPipeServerStream(name, PipeDirection.InOut, 1, PipeTransmissionMode.Byte,
+            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+        control = new InstrumentControlPipe(pipe);
         child.StartInfo = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory,"OpenUtau.exe")) {
             UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = AppContext.BaseDirectory,
             RedirectStandardInput = true, StandardInputEncoding = new UTF8Encoding(false),
@@ -98,8 +102,8 @@ public sealed class InstrumentAudition : IAsyncDisposable {
             await child.StandardInput.WriteLineAsync(name.AsMemory(), deadline.Token).ConfigureAwait(false);
             child.StandardInput.Close();
             await pipe.WaitForConnectionAsync(deadline.Token).ConfigureAwait(false);
-            await control.WriteAsync(setup, deadline.Token).ConfigureAwait(false);
-            var result = await control.ReadReplyAsync<Reply>(deadline.Token).ConfigureAwait(false);
+            await control!.WriteAsync(setup, deadline.Token).ConfigureAwait(false);
+            var result = await control!.ReadReplyAsync<Reply>(deadline.Token).ConfigureAwait(false);
             if (!result.Success) throw new InvalidOperationException("The VST3 instrument could not be loaded.");
         } catch (OperationCanceledException) when (!token.IsCancellationRequested) {
             throw child.HasExited ? new IOException("Instrument worker exited.") :
@@ -169,6 +173,14 @@ public sealed class InstrumentAudition : IAsyncDisposable {
             // Cancel a queued seek immediately. Once a packet is in flight always
             // finish that exchange so a transport stop never tears down the synth.
             token.ThrowIfCancellationRequested();
+            if (local is { } device) {
+                // Never prime or join a producer on the UI thread. Once started,
+                // an operation owns the device until it has acknowledged the request.
+                var response = await Task.Run(() => device.Execute(command), token).ConfigureAwait(false);
+                if (!response.Success && command.Operation != Action.Editor)
+                    throw new InvalidOperationException("Instrument command failed.");
+                return response;
+            }
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(
                 command.Operation is Action.Stream or Action.UpdateScore ? CancellationToken.None : token, lifetime.Token);
             deadline.CancelAfter(TimeSpan.FromSeconds(15));
@@ -184,7 +196,7 @@ public sealed class InstrumentAudition : IAsyncDisposable {
                     Stream = command.Stream! with { Notes = Array.Empty<InstrumentNote>(), ReuseScore = true }
                 };
                 await WriteCommand(packet, deadline.Token).ConfigureAwait(false);
-                reply = await control.ReadReplyAsync<Reply>(deadline.Token).ConfigureAwait(false);
+                reply = await control!.ReadReplyAsync<Reply>(deadline.Token).ConfigureAwait(false);
                 if (command.Stream is { } sent && !reuse) {
                     ScoreUploads++;
                     cachedSchedule = reply.Success && !sent.Interactive
@@ -193,7 +205,7 @@ public sealed class InstrumentAudition : IAsyncDisposable {
             } catch (Exception ex) {
                 // Abandon a partial packet. Retrying on this connection could misapply a stale state.
                 lifetime.Cancel();
-                pipe.Dispose();
+                pipe?.Dispose();
                 if (!child.HasExited) child.Kill(entireProcessTree: true);
                 if (ex is OperationCanceledException && !token.IsCancellationRequested)
                     throw new TimeoutException("Instrument command timed out.", ex);
@@ -212,8 +224,9 @@ public sealed class InstrumentAudition : IAsyncDisposable {
         lifetime.Cancel();
         await commands.WaitAsync().ConfigureAwait(false);
         try {
-            pipe.Dispose(); // EOF normally releases the native editor, output device and synth.
-            if (started) {
+            local?.Dispose();
+            pipe?.Dispose(); // EOF normally releases the native editor, output device and synth.
+            if (started && local == null) {
                 using var grace = new CancellationTokenSource(TimeSpan.FromSeconds(2));
                 try {
                     await child.WaitForExitAsync(grace.Token).ConfigureAwait(false);
@@ -223,6 +236,7 @@ public sealed class InstrumentAudition : IAsyncDisposable {
                 }
             }
         } finally {
+            localMonitor?.Dispose();
             Stream?.Dispose();
             Monitor?.Dispose();
             child.Dispose();
@@ -233,7 +247,7 @@ public sealed class InstrumentAudition : IAsyncDisposable {
     async Task WriteCommand(Command command, CancellationToken token) {
         var notes = command.Stream?.Notes ?? command.Score;
         if (notes is not { Length: > 0 }) {
-            await control.WriteAsync(command, token).ConfigureAwait(false);
+            await control!.WriteAsync(command, token).ConfigureAwait(false);
             return;
         }
         if (notes.Length > InstrumentScorePacket.Limit) throw new InvalidDataException("Instrument score is too large.");
@@ -241,8 +255,8 @@ public sealed class InstrumentAudition : IAsyncDisposable {
             NoteCount = notes.Length, Score = null,
             Stream = command.Stream is { } job ? job with { Notes = Array.Empty<InstrumentNote>() } : null
         };
-        await control.WriteAsync(header, token).ConfigureAwait(false);
-        await InstrumentScorePacket.WriteAsync(pipe, notes, token).ConfigureAwait(false);
+        await control!.WriteAsync(header, token).ConfigureAwait(false);
+        await InstrumentScorePacket.WriteAsync(pipe!, notes, token).ConfigureAwait(false);
     }
 
     static Command ReadCommand(InstrumentControlPipe channel, Stream pipe) {
@@ -292,94 +306,8 @@ public sealed class InstrumentAudition : IAsyncDisposable {
             var (controller, instrument) = ui.Invoke(() => (Thread.CurrentThread,
                 new NativeInstrument(setup.Path, setup.Uid, InstrumentRender.Rate, InstrumentRender.Block,
                     setup.State == null ? null : Convert.FromBase64String(setup.State), false, setup.Clock)));
-            var source = new InstrumentPreviewSource(instrument, () => ui.Invoke(instrument.ResetVoices), monitor);
-            InstrumentStreamWriter? producer = null;
-            InstrumentPlayer? schedule = null;
             try {
-                using var output = new WaveOutEvent { DesiredLatency = 60, NumberOfBuffers = 3 };
-                var block = setup.Output == InstrumentOutput.SharedMemory ? new float[InstrumentPcm.SamplesPerBlock] : null;
-                bool initialized = false;
-                void StartAudio() {
-                    if (block != null || producer != null) return;
-                    if (!initialized) {
-                        output.Init(source);
-                        initialized = true;
-                    }
-                    if (output.PlaybackState != PlaybackState.Playing) output.Play();
-                }
-                void StopStream() {
-                    if (producer == null) return;
-                    producer.Dispose();
-                    producer = null;
-                    source.Streaming = false;
-                    instrument.SetClock(setup.Clock);
-                }
-                void StopAudio() {
-                    StopStream();
-                    if (initialized) output.Stop();
-                    source.Stop();
-                }
-                int ReadLatency() {
-                    // A plug-in can change latency while stopped. Ask on its own
-                    // controller every time, even when the MIDI itself is unchanged.
-                    using var priority = new PrefillPriority(controller);
-                    return ui.Invoke(() => instrument.LatencyFrames);
-                }
-                Reply Execute(Command command) {
-                    switch (command.Operation) {
-                        case Action.Press:
-                            source.Press(command.Key, command.Velocity);
-                            StartAudio();
-                            break;
-                        case Action.Release:
-                            source.Release(command.Key);
-                            break;
-                        case Action.Play:
-                            StopStream();
-                            double duration = source.Play(command.Score!);
-                            StartAudio();
-                            return new Reply(Duration: duration);
-                        case Action.Stop:
-                            StopAudio();
-                            break;
-                        case Action.Editor:
-                            return new Reply(ui.Invoke(instrument.OpenEditor));
-                        case Action.Render:
-                            if (block == null || monitor == null || command.Frames is < 1 or > InstrumentPcm.FramesPerBlock)
-                                return new Reply(false);
-                            long previous = monitor.Latest;
-                            source.Read(block, 0, command.Frames * 2);
-                            return new Reply(Sequence: previous == monitor.Latest ? 0 : monitor.Latest);
-                        case Action.Stream:
-                            if (stream == null || command.Stream is not { } job) return new Reply(false);
-                            StopAudio();
-                            instrument.SetClock(job.Clock);
-                            source.Streaming = true;
-                            if (job.ReuseScore) {
-                                if (schedule == null || job.Interactive) return new Reply(false);
-                            } else {
-                                schedule = job.Interactive ? null : new InstrumentPlayer(source, job.Notes, job.Loop);
-                            }
-                            producer = new InstrumentStreamWriter(stream, source, job, ReadLatency(),
-                                monitor, schedule);
-                            producer.Start();
-                            break;
-                        case Action.UpdateScore:
-                            if (command.Score != null) producer?.UpdateScore(command.Generation, command.Score);
-                            break;
-                        case Action.Capture:
-                            StopStream();
-                            if (initialized) output.Stop();
-                            var state = source.Capture(() => ui.Invoke(instrument.SaveState),
-                                () => ui.Invoke(instrument.CloseEditor));
-                            source.Stop();
-                            return new Reply(State: state is { Length: > 0 } ? Convert.ToBase64String(state) : null);
-                        default:
-                            return new Reply(false);
-                    }
-                    return new Reply();
-                }
-
+                using var endpoint = new Endpoint(setup, instrument, monitor, stream, ui, controller);
                 channel.Write(new Reply());
                 while (true) {
                     Command command;
@@ -390,13 +318,11 @@ public sealed class InstrumentAudition : IAsyncDisposable {
                     using var priority = command.Stream is { ReuseScore: true }
                         ? new PrefillPriority(Thread.CurrentThread) : default;
                     Reply reply;
-                    try { reply = Execute(command); }
+                    try { reply = endpoint.Execute(command); }
                     catch (Exception) { reply = new Reply(false); }
                     channel.Write(reply);
                 }
             } finally {
-                producer?.Dispose();
-                source.Close();
                 ui.Invoke(instrument.Dispose);
             }
         } catch (Exception) { return 1; }
