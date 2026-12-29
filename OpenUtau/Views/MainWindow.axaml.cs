@@ -204,7 +204,7 @@ namespace OpenUtau.App.Views {
             SetupAutomation();
             QueueInstrumentStatus();
 
-            // 视图切换（S5）：三个视图同格叠放，切换只翻可见性（不参与布局 ⇒ 无抖动）
+            SetupStudioDock();
             viewModel.ViewSwitcher.PropertyChanged += (_, args) => {
                 if (args.PropertyName == nameof(ViewSwitcherState.CurrentView)) {
                     OnCurrentViewChanged(viewModel.ViewSwitcher.CurrentView);
@@ -1035,7 +1035,7 @@ namespace OpenUtau.App.Views {
             WorkspaceUtilities.IsVisible = editing && chrome.ShowRightCluster;
             TransportSurface.IsVisible = !home && (page || chrome.ShowTransport || chrome.ShowRightCluster);
             ViewSwitcher.IsVisible = editing && chrome.ShowViewSwitcher;
-            DetachViewButton.IsVisible = editing && chrome.ShowDetachButton;
+            DetachViewButton.IsVisible = editing && !viewModel.ViewSwitcher.ShowContext && chrome.ShowDetachButton;
             RefreshDetachedEditing();
         }
 
@@ -1043,13 +1043,11 @@ namespace OpenUtau.App.Views {
             // Welcome's 24 DIP top inset puts its 40 DIP search field at center Y=44.
             // The shared 36 DIP title row starts at Y=16.
             Resources["Md3WorkspaceCaptionHeight"] = WelcomeHost.IsVisible &&
-                !PreferencesHost.IsVisible && !ToolWorkspaceHost.IsVisible ? 88d : 68d;
+                !PreferencesHost.IsVisible && !ToolWorkspaceHost.IsVisible ? 88d : 52d;
         }
 
-        // ── S5 视图切换（工作台 / 钢琴卷帘 / 混音台）────────────────────────
-        // 语义：工作台 = 工作区三列；卷帘 / 混音台 = 铺满整行的视图宿主（设计稿里两者都是整屏）。
-        // 切换 = 翻 IsVisible + 换顶栏 chrome；列宽与行高都不动 ⇒ 无布局抖动。
-
+        // Embedded editors keep their controls when hidden. Loading a clip is
+        // a separate operation from revealing the lower pane.
         /// <summary>切到某个工作视图（卷帘 / 混音台的宿主控件由调用方保证已就绪）。</summary>
         private void SwitchToView(AppSurface view) {
             if (PreferencesHost.IsVisible && !PreferencesHost.TryLeavePage()) return;
@@ -1057,7 +1055,11 @@ namespace OpenUtau.App.Views {
             FinishPartEdit();
             if (view != AppSurface.PianoRoll) pianoRoll?.CancelActiveInput();
             if (view != AppSurface.PianoRoll) ++pianoRollOpenGeneration;
-            viewModel.ViewSwitcher.SwitchTo(view);   // 改变 → OnCurrentViewChanged
+            var views = viewModel.ViewSwitcher;
+            if (view == AppSurface.Mixer && views.CurrentView != AppSurface.Mixer)
+                restorePianoAfterMixer = views.CurrentView == AppSurface.PianoRoll;
+            if (view == AppSurface.Workspace) dockFocusRequested = restorePianoAfterMixer = false;
+            views.SwitchTo(view);
         }
 
         /// <summary>视图变化后的副作用：宿主控件就位、焦点、顶栏 chrome。</summary>
@@ -1115,7 +1117,12 @@ namespace OpenUtau.App.Views {
                 !Enum.TryParse<AppSurface>(tag, ignoreCase: true, out var view)) {
                 return;
             }
-            RequestView(view);
+            if (view == AppSurface.Workspace) CloseStudioDock();
+            else if (view == AppSurface.Mixer && viewModel.ViewSwitcher.ShowMixer) ReturnFromMixer();
+            else if (view == AppSurface.PianoRoll && viewModel.ViewSwitcher.ShowPianoRoll &&
+                     viewModel.PianoRollNavigation.TargetPart == viewModel.PianoRollNavigation.CurrentPart &&
+                     viewModel.PianoRollNavigation.TargetInstrument == null) CloseStudioDock();
+            else RequestView(view);
         }
 
         /// <summary>
@@ -1128,7 +1135,11 @@ namespace OpenUtau.App.Views {
                 case AppSurface.PianoRoll:
                     var navigation = viewModel.PianoRollNavigation;
                     if (navigation.TargetInstrument is { } instrument) await EditInstrumentAsync(instrument);
-                    else if (navigation.TargetPart is { } part) await OpenPianoRollPartAsync(part, part.position);
+                    else if (navigation.TargetPart is { } part) {
+                        if (navigation.CurrentPart == part && pianoRoll != null && pianoRollWindow == null)
+                            SwitchToView(AppSurface.PianoRoll);
+                        else await OpenPianoRollPartAsync(part, part.position);
+                    }
                     break;
                 case AppSurface.Mixer:
                     if (mixerWindow != null) {
@@ -1253,7 +1264,7 @@ namespace OpenUtau.App.Views {
                 hasControl: mixerControl != null,
                 hasDetachedWindow: mixerWindow != null,
                 detachPreferred: Preferences.Default.DetachMixer,
-                mixerViewActive: viewModel.ViewSwitcher.CurrentView == AppSurface.Mixer);
+                mixerViewActive: viewModel.ViewSwitcher.ShowMixer);
             switch (action) {
                 case MixerOpenAction.CreateEmbedded:
                     EnsureMixerControl();
@@ -1271,7 +1282,7 @@ namespace OpenUtau.App.Views {
                     SwitchToView(AppSurface.Mixer);
                     break;
                 case MixerOpenAction.BackToWorkspace:
-                    SwitchToView(AppSurface.Workspace);
+                    ReturnFromMixer();
                     break;
             }
         }
@@ -1653,7 +1664,10 @@ namespace OpenUtau.App.Views {
 
         /// <summary>「重置面板布局」：宽度回默认 + 全部展开 + 落盘。</summary>
         private void OnMenuResetPanelLayout(object sender, RoutedEventArgs args) {
+            Preferences.Default.PanelLayout.EditorDockHeight = 0;
+            dockFocusRequested = false;
             viewModel.ResetPanelLayout();
+            ArrangeStudioDock();
         }
 
         void OnMenuLayoutVSplit11(object sender, RoutedEventArgs args) => LayoutSplit(null, 1.0 / 2);
@@ -3153,7 +3167,12 @@ namespace OpenUtau.App.Views {
             if (cmd is LoadProjectNotification or SetSectionsCommand or SetRangeSelectionNotification)
                 RefreshSections();
             if (cmd is SingersRefreshedNotification or SingersChangedNotification) RefreshHomeSources();
+            if (cmd is PreRenderNotification && viewModel.ViewSwitcher.ShowPianoRoll &&
+                    viewModel.PianoRollNavigation.CurrentPart == null)
+                SwitchToView(AppSurface.Workspace);
             if (cmd is LoadProjectNotification) {
+                dockFocusRequested = restorePianoAfterMixer = false;
+                viewModel.ViewSwitcher.SwitchToWorkspace();
                 cleanCopy?.Cancel();
                 if (Home != null) ExitStudioHome(resetView: true);
                 if (PreferencesHost.IsVisible) PreferencesHost.TryLeavePage();

@@ -109,7 +109,7 @@
                   </MenuItem>
                 </Menu>
               </StackPanel>
-              <TextBlock x:Name="ScreenTitle" Text="{Binding ProjectTitle}" ToolTip.Tip="{Binding Title}" FontSize="12" MaxWidth="400"
+              <TextBlock x:Name="ScreenTitle" Text="{Binding ProjectTitle}" ToolTip.Tip="{Binding Title}" FontSize="12"
                          TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource Next.StudioMuted}"/>
               <Grid x:Name="TransportGroup" chrome:WindowDecorationProperties.ElementRole="User" VerticalAlignment="Center"
                     ColumnDefinitions="Auto,178*,78*,78*,Auto" ColumnSpacing="6" MaxWidth="646">
@@ -179,30 +179,6 @@
                   </StackPanel>
                 </Button>
               </StackPanel>
-              <Border x:Name="ViewSwitcherGroup" chrome:WindowDecorationProperties.ElementRole="User" VerticalAlignment="Center">
-                <StackPanel x:Name="ViewSwitcher" Orientation="Horizontal" Spacing="6">
-                  <Button x:Name="ViewTabWorkspace" Classes="viewTab" AutomationProperties.Name="{DynamicResource view.workspace}" Tag="workspace" Classes.selected="{Binding ViewSwitcher.ShowWorkspace}" Click="OnViewTabClicked">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                      <Path Width="16" Height="16" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-workspace}" Fill="{Binding $parent[Button].Foreground}"/>
-                      <TextBlock Text="{DynamicResource view.workspace}" MaxWidth="90" TextTrimming="CharacterEllipsis" Foreground="{Binding $parent[Button].Foreground}" FontWeight="{Binding $parent[Button].FontWeight}" FontSize="12" VerticalAlignment="Center"/>
-                    </StackPanel>
-                  </Button>
-                  <Border ToolTip.Tip="{Binding PianoRollNavigation.Hint}">
-                    <Button x:Name="ViewTabPianoRoll" Classes="viewTab" AutomationProperties.Name="{DynamicResource view.pianoroll}" Tag="pianoroll" Classes.selected="{Binding ViewSwitcher.ShowPianoRoll}" IsEnabled="{Binding PianoRollNavigation.CanOpen}" ToolTip.Tip="{Binding PianoRollNavigation.Hint}" Click="OnViewTabClicked">
-                      <StackPanel Orientation="Horizontal" Spacing="8">
-                        <Path Width="16" Height="16" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-pianoroll}" Fill="{Binding $parent[Button].Foreground}"/>
-                        <TextBlock Text="{DynamicResource view.pianoroll}" MaxWidth="90" TextTrimming="CharacterEllipsis" Foreground="{Binding $parent[Button].Foreground}" FontWeight="{Binding $parent[Button].FontWeight}" FontSize="12" VerticalAlignment="Center"/>
-                      </StackPanel>
-                    </Button>
-                  </Border>
-                  <Button x:Name="ViewTabMixer" Classes="viewTab" AutomationProperties.Name="{DynamicResource view.mixer}" Tag="mixer" Classes.selected="{Binding ViewSwitcher.ShowMixer}" Click="OnViewTabClicked">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                      <Path Width="16" Height="16" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-mixer}" Fill="{Binding $parent[Button].Foreground}"/>
-                      <TextBlock Text="{DynamicResource view.mixer}" MaxWidth="90" TextTrimming="CharacterEllipsis" Foreground="{Binding $parent[Button].Foreground}" FontWeight="{Binding $parent[Button].FontWeight}" FontSize="12" VerticalAlignment="Center"/>
-                    </StackPanel>
-                  </Button>
-                </StackPanel>
-              </Border>
               <StackPanel x:Name="WorkspaceUtilities" chrome:WindowDecorationProperties.ElementRole="User" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                 <Border Height="24" VerticalAlignment="Center" PointerWheelChanged="ViewScalerPointerWheelChanged">
                   <c:ViewScaler Name="VScaler" DataContext="{Binding TracksViewModel}" Value="{Binding TrackHeight}" Min="{Binding TrackHeightMin}" Max="{Binding TrackHeightMax}"/>
@@ -232,26 +208,18 @@
                   </Button.Flyout>
                   <Path Width="16" Height="16" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-layout}" Fill="{Binding $parent[Button].Foreground}"/>
                 </Button>
-                <Button x:Name="DetachViewButton" Classes="topBtn" Click="OnDetachViewClicked" AutomationProperties.Name="{DynamicResource view.detach}" ToolTip.Tip="{DynamicResource view.detach}">
-                  <Path Width="16" Height="16" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-detach}" Fill="{Binding $parent[Button].Foreground}"/>
-                </Button>
               </StackPanel>
-              <Border Name="TransportSurface" Background="{DynamicResource Next.StudioPanel}" CornerRadius="12" ZIndex="-1" IsHitTestVisible="False"/>
+              <Border Name="TransportSurface" Background="{DynamicResource Next.StudioPanel}" CornerRadius="6" ZIndex="-1" IsHitTestVisible="False"/>
             </c:WorkspaceHeader>
           </Border>
           <!-- ══════════ 工作区（W16 面板系统）：左 轨头 · 分隔条 · 中 编排区 · 分隔条 · 右 素材库 ══════════
            两列都是 Auto：宽度由面板自己的 Width="{Binding XxxPanel.Width}" 决定（默认值见 PanelLayoutPreferences，
            拖拽/双击复位由 PanelSplitter 负责），折叠时面板 IsVisible=false ⇒ 列宽 0，不留空白也不留窄条。
            中央列 `*`（MinWidth=320）保证拖宽面板时不会把编排区挤没。 -->
-          <Grid Grid.Row="1" Name="EditorToolsLayout" Margin="16,0">
-            <Grid.RowDefinitions>
-              <RowDefinition Height="*" MinHeight="120"/>
-              <RowDefinition Height="Auto"/>
-              <RowDefinition Height="0"/>
-            </Grid.RowDefinitions>
-            <Grid Grid.Row="0" x:Name="MainLayout" ColumnDefinitions="Auto,Auto,*,Auto,Auto" RowDefinitions="Auto,*,Auto">
-                <Border Grid.ColumnSpan="3" Background="{DynamicResource Next.StudioCanvas}" CornerRadius="12,12,0,0"
-                        IsVisible="{Binding ViewSwitcher.ShowWorkspace}" Height="44" Padding="12,0">
+          <Grid Grid.Row="1" Name="EditorToolsLayout" Margin="13,0">
+            <Grid Grid.Row="0" x:Name="MainLayout" ColumnDefinitions="Auto,Auto,*,Auto,Auto" RowDefinitions="Auto,*,Auto,Auto,35">
+                <Border Grid.ColumnSpan="3" Background="{DynamicResource Next.StudioCanvas}" CornerRadius="6,6,0,0"
+                        IsVisible="{Binding ViewSwitcher.ShowTimeline}" Height="44" Padding="12,0">
                   <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal" Spacing="8">
                       <Button x:Name="ArrangeSelect" Classes="topBtn arrangeTool selected" Click="OnArrangementTool"
@@ -300,7 +268,7 @@
                   </Grid>
                 </Border>
               <!-- ── 左：轨道头（仅工作台视图；面板本体带宽度绑定 + 折叠可见性） ── -->
-              <Border Grid.Row="1" Grid.Column="0" IsVisible="{Binding ViewSwitcher.ShowWorkspace}">
+              <Border Grid.Row="1" Grid.Column="0" IsVisible="{Binding ViewSwitcher.ShowTimeline}" ClipToBounds="True">
                 <!-- 面板容器：宽与显隐都取自分隔条（夹紧后的有效宽 / 放不下自动折叠），不直接绑 VM 的意图值 -->
                 <Border x:Name="TracksPanelHost" Width="{Binding #TracksPanelSplitter.PanelWidth}" IsVisible="{Binding #TracksPanelSplitter.PanelShown}" Background="{DynamicResource Next.StudioPanel}" CornerRadius="0,0,0,12" ClipToBounds="True">
                   <Grid RowDefinitions="34,16,Auto,*">
@@ -337,17 +305,8 @@
               </Border>
               <!-- ── 左分隔条（面板在其**左侧** ⇒ Invert=false：向右拖 = 轨头变宽；双击复位 248） ── -->
               <c:PanelSplitter Grid.Row="1" Grid.Column="1" x:Name="TracksPanelSplitter" IsVisible="{Binding TracksPanelVisible}" PanelColumn="0" Invert="False" Target="{Binding TracksPanel.Width, Mode=TwoWay}" Min="{Binding TracksPanel.MinWidth}" Max="{Binding TracksPanel.MaxWidth}" DefaultWidth="{Binding TracksPanel.DefaultWidth}" CenterMin="320" DragCompleted="OnPanelSplitterDragCompleted" ToolTip.Tip="{DynamicResource panel.drag.hint}"/>
-              <!-- ── 折叠处「快捷展开」边缘标签（W34 / 设计稿 §8）：**overlay** ——
-             铺在中央列之上（Panel 无背景 ⇒ 自身不吃点击，只有标签可命中），
-             标签 14×48 圆角 8，悬停/聚焦展开到 92×48 显示面板名；
-             左列标签贴左边、向右展开；右列标签贴右边、向左展开（与面板头 chevron 镜像）。
-             不参与面板列测量 ⇒ 不吃布局、不留夹缝，`PanelSplitter` 五值一行未改。
-             ⚠ **必须声明在中央区之后**（本文件靠后处）并带 `ZIndex`：z 序 = 声明顺序，而中央区是
-             不透明的 `Background=Next.StudioBase`，声明在它前面的 overlay 会被整块盖住（真机表现：
-             标签既看不见、也命中不到 —— W44 验收 FAIL 的根因）。 ── -->
-              <!-- 实际声明位置在本文件靠后（MainLayout 末尾），见那里的同名注释 -->
               <!-- ── 中：编排区（工作台视图：标尺 34 / 横向滚动 16 / 轨道区）── -->
-              <Grid Grid.Row="1" Grid.Column="2" ColumnDefinitions="*,8" Background="{DynamicResource Next.StudioCanvas}" IsVisible="{Binding ViewSwitcher.ShowWorkspace}">
+              <Grid Grid.Row="1" Grid.Column="2" ColumnDefinitions="*,8" Background="{DynamicResource Next.StudioCanvas}" IsVisible="{Binding ViewSwitcher.ShowTimeline}">
                 <Grid Grid.Row="0" Grid.Column="0" x:Name="ArrangementArea">
                   <!-- 标尺 34 / 横向滚动 16 / 轨道区（与外壳契约 MainWindowShellTests 同形） -->
                   <Grid.RowDefinitions>
@@ -413,16 +372,15 @@
                 <!-- 轨道区纵向滚动条 -->
                 <ScrollBar Name="VScrollBar" Grid.Column="1" Classes="music" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="0,50,0,0" Orientation="Vertical" AllowAutoHide="False" DataContext="{Binding TracksViewModel}" Maximum="{Binding VScrollBarMax, Mode=OneWay}" Value="{Binding TrackOffset}" ViewportSize="{Binding ViewportTracks}" LargeChange="{Binding ViewportTracks}" SmallChange="{Binding SmallChangeY}" PointerWheelChanged="VScrollPointerWheelChanged"/>
               </Grid>
-              <!-- ── 右分隔条（面板在其**右侧** ⇒ Invert=true：向右拖 = 素材库变窄；双击复位 272） ── -->
-              <Grid Grid.Row="2" Grid.ColumnSpan="3" IsVisible="{Binding ViewSwitcher.ShowWorkspace}">
+              <Grid Grid.Row="2" Grid.ColumnSpan="3" IsVisible="{Binding ViewSwitcher.ShowTimeline}">
                 <c:AutomationPanel Name="AutomationDock" IsVisible="False" DataContext="{Binding TracksViewModel}"
                                    PointerWheelChanged="MainPagePointerWheelChanged"/>
               </Grid>
-              <c:PanelSplitter Grid.RowSpan="3" Grid.Column="3" x:Name="LibraryPanelSplitter" IsVisible="{Binding LibraryPanelVisible}" PanelColumn="4" Invert="True" Target="{Binding LibraryPanel.Width, Mode=TwoWay}" Min="{Binding LibraryPanel.MinWidth}" Max="{Binding LibraryPanel.MaxWidth}" DefaultWidth="{Binding LibraryPanel.DefaultWidth}" CenterMin="320" DragCompleted="OnPanelSplitterDragCompleted" ToolTip.Tip="{DynamicResource panel.drag.hint}"/>
+              <c:PanelSplitter Grid.RowSpan="5" Grid.Column="3" x:Name="LibraryPanelSplitter" IsVisible="{Binding LibraryPanelVisible}" PanelColumn="4" Invert="True" Target="{Binding LibraryPanel.Width, Mode=TwoWay}" Min="{Binding LibraryPanel.MinWidth}" Max="{Binding LibraryPanel.MaxWidth}" DefaultWidth="{Binding LibraryPanel.DefaultWidth}" CenterMin="320" DragCompleted="OnPanelSplitterDragCompleted" ToolTip.Tip="{DynamicResource panel.drag.hint}"/>
               <!-- ── 右：素材库 272（表头 44 / 页签 40 / 内容；工作台与混音台可见 —— 混音台里要能拖插件进链面板）── -->
-              <Border Grid.RowSpan="3" Grid.Column="4" IsVisible="{Binding ViewSwitcher.ShowLibrary}">
+              <Border Grid.RowSpan="5" Grid.Column="4" IsVisible="{Binding ViewSwitcher.ShowLibrary}">
                 <Border x:Name="LibraryPanelHost" Width="{Binding #LibraryPanelSplitter.PanelWidth}" IsVisible="{Binding #LibraryPanelSplitter.PanelShown}" Background="Transparent" BorderBrush="{DynamicResource Next.Line}" BorderThickness="0">
-                  <Border Name="LibrarySurface" Margin="6,0,0,0" CornerRadius="12" BorderThickness="0" Background="{DynamicResource Next.StudioPanel}" ClipToBounds="True">
+                  <Border Name="LibrarySurface" Margin="6,0,0,0" CornerRadius="6" BorderThickness="0" Background="{DynamicResource Next.StudioPanel}" ClipToBounds="True">
                     <Grid RowDefinitions="44,40,*">
                       <!-- 表头 -->
                       <Border Grid.Row="0" BorderThickness="0">
@@ -682,47 +640,73 @@
                   </Border>
                 </Border>
               </Border>
-              <!-- ── 视图 2/3：钢琴卷帘（铺满工作区行；进入仍是双击片段 A5，返回走顶栏胶囊「工作台」）──
-             宿主 Border 只负责「不透明底 + 可见性」。 -->
-              <Border Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="5" ZIndex="10" Background="{DynamicResource Next.StudioBase}" IsVisible="{Binding ViewSwitcher.ShowPianoRoll}">
-                <ContentControl x:Name="PianoRollContainer"/>
+              <c:PanelSplitter x:Name="StudioDockSplitter" Grid.Row="3" Grid.ColumnSpan="3"
+                               PanelRow="4" Invert="True" Min="235" Max="4096" CenterMin="142" IsVisible="False"
+                               ToolTip.Tip="{DynamicResource studio.dock.resize}"/>
+              <Border x:Name="StudioDockSurface" Grid.Row="4" Grid.ColumnSpan="3" CornerRadius="6" ClipToBounds="True"
+                      Background="{DynamicResource Next.StudioPanel}">
+                <Grid RowDefinitions="35,*">
+                  <Border x:Name="ShellDockBar" Grid.Row="0" Height="35" Padding="8,0" ClipToBounds="True"
+                          BorderBrush="{DynamicResource Next.Line}" BorderThickness="0,0,0,1">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="4">
+                      <Border x:Name="ViewSwitcherGroup" VerticalAlignment="Center">
+                        <StackPanel x:Name="ViewSwitcher" Orientation="Horizontal" Spacing="4">
+                          <Border ToolTip.Tip="{Binding PianoRollNavigation.Hint}">
+                            <Button x:Name="ViewTabPianoRoll" Classes="viewTab" AutomationProperties.Name="{DynamicResource studio.dock.editor}"
+                                    Tag="pianoroll" Classes.selected="{Binding ViewSwitcher.ShowPianoRoll}" IsEnabled="{Binding PianoRollNavigation.CanOpen}"
+                                    ToolTip.Tip="{Binding PianoRollNavigation.Hint}" Click="OnViewTabClicked">
+                              <StackPanel Orientation="Horizontal" Spacing="5">
+                                <Path Width="16" Height="16" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-pianoroll}" Fill="{Binding $parent[Button].Foreground}"/>
+                                <TextBlock Text="{DynamicResource studio.dock.editor}" MaxWidth="98" VerticalAlignment="Center"/>
+                              </StackPanel>
+                            </Button>
+                          </Border>
+                          <Button x:Name="ViewTabMixer" Classes="viewTab" AutomationProperties.Name="{DynamicResource view.mixer}"
+                                  Tag="mixer" Classes.selected="{Binding ViewSwitcher.ShowMixer}" Click="OnViewTabClicked"
+                                  ToolTip.Tip="{DynamicResource studio.dock.mixer}">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                              <Path Width="16" Height="16" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-mixer}" Fill="{Binding $parent[Button].Foreground}"/>
+                              <TextBlock Text="{DynamicResource view.mixer}" MaxWidth="86" VerticalAlignment="Center"/>
+                            </StackPanel>
+                          </Button>
+                          <Button Name="ContextToolTab" Classes="viewTab" IsVisible="False" Click="OnToggleContextTool" Classes.selected="{Binding ViewSwitcher.ShowContext}">
+                            <TextBlock Name="ContextToolTitle" MaxWidth="122" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                          </Button>
+                        </StackPanel>
+                      </Border>
+                      <Button x:Name="StudioDockCrumb" Grid.Column="1" Classes="viewTab dockCrumb" HorizontalAlignment="Stretch"
+                              HorizontalContentAlignment="Left" Click="OnDockLocate" ToolTip.Tip="{DynamicResource studio.dock.locate}">
+                        <TextBlock x:Name="StudioDockText" Text="{DynamicResource studio.dock.hint}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                      </Button>
+                      <StackPanel Name="StudioDockActions" Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                        <Button x:Name="DetachViewButton" Classes="viewTab dockIcon" Click="OnDetachViewClicked" AutomationProperties.Name="{DynamicResource view.detach}" ToolTip.Tip="{DynamicResource view.detach}">
+                          <Path Width="16" Height="16" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-detach}" Fill="{Binding $parent[Button].Foreground}"/>
+                        </Button>
+                        <Button x:Name="StudioFocusButton" Classes="viewTab dockIcon" Click="OnDockFocus" AutomationProperties.Name="{DynamicResource studio.dock.focus}" ToolTip.Tip="{DynamicResource studio.dock.focus}">
+                          <Path x:Name="StudioFocusGlyph" Width="16" Height="16" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-dock-focus}" Fill="{Binding $parent[Button].Foreground}"/>
+                        </Button>
+                        <Button x:Name="ViewTabWorkspace" Classes="viewTab dockIcon" Tag="workspace" Click="OnViewTabClicked"
+                                AutomationProperties.Name="{DynamicResource studio.dock.collapse}" ToolTip.Tip="{DynamicResource studio.dock.collapse}">
+                          <Path Width="16" Height="16" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-library-close}" Fill="{Binding $parent[Button].Foreground}"/>
+                        </Button>
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                  <Panel Grid.Row="1" ClipToBounds="True">
+                    <ContentControl x:Name="PianoRollContainer" IsVisible="{Binding ViewSwitcher.ShowPianoRoll}"/>
+                    <ContentControl x:Name="MixerContainer" IsVisible="{Binding ViewSwitcher.ShowMixer}"/>
+                    <Border Name="ContextToolPanel" IsVisible="{Binding ViewSwitcher.ShowContext}">
+                      <ContentControl Name="ContextToolHost"/>
+                    </Border>
+                  </Panel>
+                </Grid>
               </Border>
-              <!-- ── 视图 3/3：混音台（不再停靠在编排区下方；Ctrl+M / 胶囊进入）──
-             overlay 只铺前 4 列：最后 1 列留给素材库列，让「素材库 → 效果器 → 拖入链面板」可达（B3/B6）。 -->
-              <Border Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="4" ZIndex="10" Background="{DynamicResource Next.StudioBase}" IsVisible="{Binding ViewSwitcher.ShowMixer}">
-                <ContentControl x:Name="MixerContainer"/>
-              </Border>
-              <!-- ── 折叠处「快捷展开」边缘标签（W34 / 设计稿 §8）：**overlay**。
-             ⚠ **必须声明在 MainLayout 的最后**：z 序 = 声明顺序，而中央区/混音台覆盖层都是不透明的
-             （`Background=Next.StudioBase`）—— 之前把这段放在中央区**之前**，标签被整块盖住：真机上
-             既看不见、`InputHitTest` 也命不中（W44 验收 FAIL 的根因）。这里再加 `ZIndex` 双保险。
-             标签 14×48 圆角 8，悬停/聚焦展开 92×48 显名；左列标签贴左、右列贴右（与面板头 chevron 镜像）。
-             无背景 Panel ⇒ 自身不吃点击，只有标签可命中；不参与面板列测量 ⇒ 零布局占用。 ── -->
-              <Panel Grid.Row="1" Grid.Column="2" ZIndex="10" IsHitTestVisible="True">
+              <!-- Keep the reveal tabs above the canvases without taking part in column sizing. -->
+              <Panel Grid.Row="1" Grid.RowSpan="4" Grid.Column="2" ZIndex="10" IsHitTestVisible="True">
                 <c:PanelRevealTab x:Name="TracksRevealTab" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8" IsVisible="{Binding ShowTracksRevealTab}" AnchorRight="False" GlyphData="{StaticResource icon-list}" PanelLabel="{DynamicResource panel.toggle.tracks}" Hint="{DynamicResource panel.expand.tracks}" HintSuffix="{DynamicResource panel.expand.hint}" ExpandRequested="OnRevealTracksPanel"/>
                 <c:PanelRevealTab x:Name="LibraryRevealTab" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8" IsVisible="{Binding ShowLibraryRevealTab}" AnchorRight="True" GlyphData="{StaticResource icon-folder-open}" PanelLabel="{DynamicResource panel.toggle.library}" Hint="{DynamicResource panel.expand.library}" HintSuffix="{DynamicResource panel.expand.hint}" ExpandRequested="OnRevealLibraryPanel"/>
               </Panel>
             </Grid>
-            <GridSplitter Name="ContextToolSplitter" Grid.Row="1" Height="6" HorizontalAlignment="Stretch" IsVisible="False" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" Background="{DynamicResource Next.Line}"/>
-            <Border Name="ContextToolPanel" Grid.Row="2" IsVisible="False" Background="{DynamicResource Next.StudioPanel}">
-              <Grid RowDefinitions="40,*">
-                <Border BorderBrush="{DynamicResource Next.Line}" BorderThickness="0,0,0,1" Padding="16,0">
-                  <Grid ColumnDefinitions="*,Auto,Auto">
-                    <TextBlock Name="ContextToolTitle" FontSize="{DynamicResource Next.BodySize}" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                    <Button Name="CollapseContextButton" Grid.Column="1" Classes="toolAction" Theme="{StaticResource DawButtonTheme}" Height="32" Margin="0,0,8,0" Padding="12,0" Click="OnToggleContextTool">
-                      <StackPanel Orientation="Horizontal" Spacing="6">
-                        <c:DawIcon Name="ContextCollapseIcon" Data="{StaticResource icon-chevron-down}" Width="14" Height="14" Fill="{Binding $parent[Button].Foreground}"/>
-                        <TextBlock Name="ContextCollapseText" Text="{DynamicResource workspace.collapse}" VerticalAlignment="Center"/>
-                      </StackPanel>
-                    </Button>
-                    <Button Grid.Column="2" Classes="toolClose" Width="32" Height="32" MinHeight="32" Click="OnCloseContextTool" AutomationProperties.Name="{DynamicResource button.cancel}">
-                      <c:DawIcon Data="{StaticResource icon-x}" Width="14" Height="14" Fill="{Binding $parent[Button].Foreground}"/>
-                    </Button>
-                  </Grid>
-                </Border>
-                <ContentControl Name="ContextToolHost" Grid.Row="1"/>
-              </Grid>
-            </Border>
           </Grid>
           <!-- ══════════ 状态条 32：左侧引擎/进度 · 右侧版本 ══════════ -->
           <Border x:Name="ShellStatusRow" Grid.Row="2" Background="{DynamicResource Next.StudioBase}" BorderThickness="0">

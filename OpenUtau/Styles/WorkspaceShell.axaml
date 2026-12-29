@@ -65,12 +65,24 @@
     <Setter Property="Foreground" Value="{DynamicResource Next.OnPrimary}"/>
   </Style>
   <Style Selector="Button.viewTab">
-    <Setter Property="Width" Value="118"/>
-    <Setter Property="Height" Value="34"/>
-    <Setter Property="MinHeight" Value="34"/>
+    <Setter Property="MinWidth" Value="0"/>
+    <Setter Property="Height" Value="25"/>
+    <Setter Property="MinHeight" Value="25"/>
     <Setter Property="Margin" Value="0"/>
-    <Setter Property="Padding" Value="2,0"/>
-    <Setter Property="FontSize" Value="{DynamicResource Next.CaptionSize}"/>
+    <Setter Property="Padding" Value="8,0"/>
+    <Setter Property="CornerRadius" Value="4"/>
+    <Setter Property="FontSize" Value="12"/>
+  </Style>
+  <Style Selector="Button.viewTab.dockIcon">
+    <Setter Property="Width" Value="27"/>
+    <Setter Property="Padding" Value="0"/>
+  </Style>
+  <Style Selector="Button.viewTab.dockCrumb">
+    <Setter Property="Padding" Value="5,0"/>
+    <Setter Property="Foreground" Value="{DynamicResource Next.StudioMuted}"/>
+  </Style>
+  <Style Selector="Button.viewTab.dockCrumb:disabled">
+    <Setter Property="Opacity" Value="1"/>
   </Style>
   <Style Selector="Button.libTab">
     <Setter Property="HorizontalAlignment" Value="Stretch"/>

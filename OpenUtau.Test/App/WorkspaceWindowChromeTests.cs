@@ -122,17 +122,17 @@ namespace OpenUtau.Test.App {
         [InlineData(1440)]
         public void HeaderGroups_ReflowAroundCaptionAreaWithoutReparenting(double width) {
             var header = new WorkspaceHeader { CaptionInset = 128 };
-            foreach (double groupWidth in new double[] { 300, 210, 470, 200, 366, 250, 0 }) header.Children.Add(new Border { Width = groupWidth, Height = 40 });
+            foreach (double groupWidth in new double[] { 300, 210, 470, 200, 250, 0 }) header.Children.Add(new Border { Width = groupWidth, Height = 40 });
             var original = header.Children.ToArray();
             header.Measure(new Size(width, 300)); header.Arrange(new Rect(0, 0, width, header.DesiredSize.Height));
             foreach (var group in header.Children) {
                 Assert.InRange(group.Bounds.Right, 0, width);
-                if (group.Bounds.Top < 56) Assert.True(group.Bounds.Right <= width - 128);
+                if (group.Bounds.Top < 52) Assert.True(group.Bounds.Right <= width - 128);
             }
-            for (int i = 0; i < 6; i++) for (int j = i + 1; j < 6; j++) Assert.False(header.Children[i].Bounds.Intersects(header.Children[j].Bounds));
+            for (int i = 0; i < 5; i++) for (int j = i + 1; j < 5; j++) Assert.False(header.Children[i].Bounds.Intersects(header.Children[j].Bounds));
             header.CaptionInset = 0; header.Measure(new Size(1800, 300)); header.Arrange(new Rect(0, 0, 1800, header.DesiredSize.Height));
             Assert.Equal(original, header.Children);
-            Assert.Equal(176, header.Bounds.Height);
+            Assert.Equal(112, header.Bounds.Height);
         }
 
         [AvaloniaTheory]
@@ -144,7 +144,7 @@ namespace OpenUtau.Test.App {
             fixture.Window.Resources["Md3WorkspaceCaptionWidth"] = 128d;
             ((TextBlock)fixture.NamedControls["ScreenTitle"]).Text = new string('W', 60);
             Settle(fixture.Window);
-            var caption = new Rect(width - 128, 0, 128, 56);
+            var caption = new Rect(width - 128, 0, 128, 52);
             var groups = new[] { "TitleCommands", "ScreenTitle", "TransportGroup", "ViewSwitcherGroup", "TopRightCluster", "WorkspaceUtilities" }
                 .Select(n => fixture.InShell(fixture.NamedControls[n])).ToArray();
             foreach (var bounds in groups) {

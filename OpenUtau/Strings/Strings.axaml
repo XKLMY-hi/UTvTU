@@ -2008,6 +2008,15 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="studio.audio.stop">Stop</system:String>
   <system:String x:Key="studio.audio.preview">Preview in mix</system:String>
   <system:String x:Key="studio.audio.busy">Stop recording before previewing audio.</system:String>
+  <system:String x:Key="studio.dock.editor">Clip editor</system:String>
+  <system:String x:Key="studio.dock.focus">Focus on this panel</system:String>
+  <system:String x:Key="studio.dock.restore">Restore split view</system:String>
+  <system:String x:Key="studio.dock.collapse">Close this panel</system:String>
+  <system:String x:Key="studio.dock.mixer">Mixer · Ctrl+M</system:String>
+  <system:String x:Key="studio.dock.trackcount">All tracks · {0}</system:String>
+  <system:String x:Key="studio.dock.resize">Drag to resize. Double-click for automatic height.</system:String>
+  <system:String x:Key="studio.dock.hint">Double-click a clip to edit</system:String>
+  <system:String x:Key="studio.dock.locate">Locate the current clip in the arrangement</system:String>
   <system:String x:Key="instrument.panel.ready">Press the keys to audition. Drag to draw, move or resize. Right-click to erase.</system:String>
   <system:String x:Key="instrument.panel.loading">Starting the instrument…</system:String>
   <system:String x:Key="instrument.panel.monitor">Playing MIDI through the instrument.</system:String>

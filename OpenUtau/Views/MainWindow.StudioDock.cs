@@ -1,0 +1,152 @@
+using System;
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Interactivity;
+using Avalonia.Markup.Xaml.MarkupExtensions;
+using Avalonia.Threading;
+using OpenUtau.App.Controls;
+using OpenUtau.App.ViewModels;
+using OpenUtau.Core;
+using OpenUtau.Core.Util;
+
+namespace OpenUtau.App.Views;
+
+public partial class MainWindow {
+    const double DockBarHeight = 35;
+    bool dockFocusRequested;
+    bool arrangingDock;
+    bool restorePianoAfterMixer;
+    bool? lastExpansion;
+
+    void SetupStudioDock() {
+        MainLayout.SizeChanged += (_, _) => ArrangeStudioDock();
+        StudioDockSplitter.PropertyChanged += (_, change) => {
+            if (change.Property == PanelSplitter.PanelHeightProperty && StudioDockSplitter.IsVisible)
+                SetDockHeight(StudioDockSplitter.PanelHeight);
+        };
+        StudioDockSplitter.DragCompleted += (_, _) => {
+            var split = StudioDockSplitter;
+            Preferences.Default.PanelLayout.EditorDockHeight =
+                Math.Abs(split.Target - Math.Min(split.MaxAllowed(), split.DefaultWidth)) < 1 ? 0 : split.Target;
+            viewModel.PersistPanelLayout();
+        };
+        var views = viewModel.ViewSwitcher;
+        views.PropertyChanged += (_, e) => {
+            if (e.PropertyName == nameof(ViewSwitcherState.ShowContext)) {
+                ArrangeStudioDock();
+                UpdateDockTitle();
+            }
+        };
+        viewModel.PianoRollNavigation.PropertyChanged += (_, e) => {
+            if (e.PropertyName == nameof(PianoRollNavigationViewModel.CurrentPart)) UpdateDockTitle();
+        };
+        ArrangeStudioDock();
+        UpdateDockTitle();
+    }
+
+    void SetDockHeight(double value) {
+        var views = viewModel.ViewSwitcher;
+        if (!views.ShowTimeline || views.ShowWorkspace || value < DockBarHeight) return;
+        var row = MainLayout.RowDefinitions[4];
+        if (!row.Height.IsAbsolute || Math.Abs(row.Height.Value - value) >= .5)
+            row.Height = new GridLength(value);
+    }
+
+    void ArrangeStudioDock() {
+        if (arrangingDock || shellDisposed) return;
+        arrangingDock = true;
+        try {
+            var views = viewModel.ViewSwitcher;
+            var split = StudioDockSplitter;
+            double height = MainLayout.Bounds.Height;
+            double lanes = AutomationDock.IsVisible ? Math.Clamp(height * .32, 86, 156) : 0;
+            double available = height - lanes;
+            bool open = !views.ShowWorkspace;
+            // The 44 DIP toolbar and 7 DIP splitter are outside the two panes.
+            bool narrow = available < 44 + 7 + split.CenterMin + split.Min;
+            bool full = open && (dockFocusRequested || narrow);
+            views.SetExpanded(full);
+            var rows = MainLayout.RowDefinitions;
+            rows[1].Height = full ? new GridLength(0) : GridLength.Star;
+            StudioDockActions.IsVisible = open;
+            StudioFocusButton.IsVisible = !narrow;
+            DetachViewButton.IsVisible = !views.ShowContext && views.Chrome.ShowDetachButton;
+            split.IsVisible = open && !full;
+            if (split.IsVisible) {
+                double saved = Preferences.Default.PanelLayout.EditorDockHeight;
+                split.DefaultWidth = Math.Max(split.Min, Math.Round(available * (views.ShowMixer ? .58 : .55)));
+                split.Target = double.IsFinite(saved) && saved >= split.Min ? Math.Min(saved, split.Max) : split.DefaultWidth;
+                split.UpdateEffective();
+                SetDockHeight(split.PanelHeight >= split.Min ? split.PanelHeight : split.Min);
+            } else {
+                rows[4].Height = full ? GridLength.Star : new GridLength(DockBarHeight);
+            }
+            if (lastExpansion != full) {
+                lastExpansion = full;
+                string tip = full ? "studio.dock.restore" : "studio.dock.focus";
+                StudioFocusButton[!ToolTip.TipProperty] = new DynamicResourceExtension(tip);
+                StudioFocusButton[!AutomationProperties.NameProperty] = new DynamicResourceExtension(tip);
+                StudioFocusGlyph[!Avalonia.Controls.Shapes.Path.DataProperty] = new DynamicResourceExtension(
+                    full ? "next-icon-zoom-out" : "next-icon-dock-focus");
+            }
+        } finally {
+            arrangingDock = false;
+        }
+    }
+
+    void UpdateDockTitle() {
+        if (shellDisposed) return;
+        var views = viewModel.ViewSwitcher;
+        var project = DocManager.Inst.Project;
+        var part = viewModel.PianoRollNavigation.CurrentPart;
+        bool hasPart = views.ShowPianoRoll && part != null && (uint)part.trackNo < (uint)project.tracks.Count;
+        StudioDockCrumb.IsEnabled = hasPart;
+        if (hasPart) {
+            var track = project.tracks[part!.trackNo];
+            StudioDockText.Text = $"{track.TrackNo + 1:00}   {track.TrackName}   /   {part.DisplayName}";
+        } else if (views.ShowMixer) {
+            StudioDockText.Text = string.Format(ThemeManager.GetString("studio.dock.trackcount"), project.tracks.Count);
+        } else {
+            StudioDockText.Text = views.ShowContext ? "" : ThemeManager.GetString("studio.dock.hint");
+        }
+    }
+
+    void OnDockFocus(object? sender, RoutedEventArgs e) {
+        dockFocusRequested = !dockFocusRequested;
+        ArrangeStudioDock();
+    }
+
+    void OnDockLocate(object? sender, RoutedEventArgs e) {
+        var part = viewModel.PianoRollNavigation.CurrentPart;
+        if (part == null || !viewModel.ViewSwitcher.ShowPianoRoll) return;
+        dockFocusRequested = false;
+        ArrangeStudioDock();
+        if (!viewModel.ViewSwitcher.ShowTimeline) SwitchToView(AppSurface.Workspace);
+        // Re-read the viewport after restoring a split, without reloading the clip.
+        Dispatcher.UIThread.Post(() => {
+            if (shellDisposed || !DocManager.Inst.Project.parts.Contains(part)) return;
+            var tracks = viewModel.TracksViewModel;
+            tracks.TickOffset = Math.Clamp(part.position - tracks.ViewportTicks * .12, 0, tracks.HScrollBarMax);
+            tracks.TrackOffset = Math.Clamp(part.trackNo - (tracks.ViewportTracks - 1) / 2, 0, tracks.VScrollBarMax);
+            tracks.DeselectParts();
+            tracks.SelectPart(part);
+        }, DispatcherPriority.Loaded);
+    }
+
+    void CloseStudioDock() {
+        dockFocusRequested = false;
+        if (viewModel.ViewSwitcher.ShowContext) {
+            contextTool?.RequestClose();
+            return;
+        }
+        SwitchToView(AppSurface.Workspace);
+    }
+
+    void ReturnFromMixer() {
+        bool resume = restorePianoAfterMixer && pianoRoll != null && pianoRollWindow == null &&
+            viewModel.PianoRollNavigation.CurrentPart != null;
+        SwitchToView(resume ? AppSurface.PianoRoll : AppSurface.Workspace);
+        if (resume) pianoRoll?.Focus();
+    }
+}

@@ -2,10 +2,7 @@ using System;
 using ReactiveUI;
 
 namespace OpenUtau.App.ViewModels {
-    /// <summary>
-    /// 单窗口内的「面」（决策 A1 / §11-S5）：欢迎页与偏好设置仍是覆盖层（overlay），
-    /// 工作台 / 钢琴卷帘 / 混音台是同一个工作区里**互斥显示**的三个视图（顶栏胶囊切换）。
-    /// </summary>
+    /// <summary>首页和偏好为独立页面。编辑区以编曲为主，下栏可切换片段编辑和混音。</summary>
     public enum AppSurface {
         Welcome,
         Workspace,
@@ -90,45 +87,43 @@ namespace OpenUtau.App.ViewModels {
         }
     }
 
-    /// <summary>
-    /// 工作区视图切换状态（<see cref="MainWindowViewModel.ViewSwitcher"/>）：
-    /// 单一真值 <see cref="CurrentView"/>，三个 <c>Show*</c> 是它的派生可见性，
-    /// 供 XAML 直接绑定（切换只翻 <c>IsVisible</c>；工作台三列 / 卷帘与混音台整行宿主彼此互斥，
-    /// 列宽行高都不动 ⇒ 不参与布局、无抖动）。
-    /// </summary>
+    /// <summary>One editor or contextual tool at a time. A dock can be expanded
+    /// without changing the current clip, selection or transport.</summary>
     public sealed class ViewSwitcherState : ViewModelBase {
         private AppSurface currentView = ViewSwitcherPolicy.BaseView;
+        bool contextActive;
+        bool maximized;
 
-        /// <summary>当前工作区视图（只取三个工作视图；欢迎页 / 偏好设置走 overlay）。</summary>
-        public AppSurface CurrentView {
-            get => currentView;
-            private set {
-                if (currentView == value) {
-                    return;
-                }
-                currentView = value;
-                this.RaisePropertyChanged();
-                this.RaisePropertyChanged(nameof(ShowWorkspace));
-                this.RaisePropertyChanged(nameof(ShowPianoRoll));
-                this.RaisePropertyChanged(nameof(ShowMixer));
-                this.RaisePropertyChanged(nameof(ShowLibrary));
-                this.RaisePropertyChanged(nameof(Chrome));
-            }
+        public AppSurface CurrentView => currentView;
+        public bool ShowWorkspace => !contextActive && currentView == AppSurface.Workspace;
+        public bool ShowPianoRoll => !contextActive && currentView == AppSurface.PianoRoll;
+        public bool ShowMixer => !contextActive && currentView == AppSurface.Mixer;
+        public bool ShowContext => contextActive;
+        public bool ShowTimeline => !maximized;
+        public bool ShowLibrary => ShowTimeline || !ShowPianoRoll;
+
+        internal void SetExpanded(bool expanded) {
+            if (maximized == expanded) return;
+            maximized = expanded;
+            this.RaisePropertyChanged(nameof(ShowTimeline));
+            this.RaisePropertyChanged(nameof(ShowLibrary));
         }
 
-        public bool ShowWorkspace => currentView == AppSurface.Workspace;
-        public bool ShowPianoRoll => currentView == AppSurface.PianoRoll;
-        public bool ShowMixer => currentView == AppSurface.Mixer;
+        internal void ShowTool(bool active) {
+            if (contextActive == active) return;
+            contextActive = active;
+            NotifySelection();
+        }
 
-        /// <summary>
-        /// 素材库列（最右 296）的可见性：**工作台与混音台都可见**。
-        ///
-        /// 混音台视图保留素材库列，是为了让「素材库 → 效果器页签 → 拖入右侧链面板」这条
-        /// 决策 B3/B6 的主路径**真实可达**（链面板在混音台视图内）。因此混音台 overlay 只铺
-        /// 前两列（<c>ColumnSpan="2"</c>），把第 3 列让给素材库；通道条区本来就横向滚动，
-        /// 少一列宽不影响可用性。卷帘仍铺满三列（那里不需要插件浏览器）。
-        /// </summary>
-        public bool ShowLibrary => currentView is AppSurface.Workspace or AppSurface.Mixer;
+        void NotifySelection() {
+            if (ShowWorkspace) SetExpanded(false);
+            this.RaisePropertyChanged(nameof(ShowWorkspace));
+            this.RaisePropertyChanged(nameof(ShowPianoRoll));
+            this.RaisePropertyChanged(nameof(ShowMixer));
+            this.RaisePropertyChanged(nameof(ShowContext));
+            this.RaisePropertyChanged(nameof(ShowLibrary));
+            this.RaisePropertyChanged(nameof(Chrome));
+        }
 
         /// <summary>当前视图的顶栏 chrome（见 <see cref="ViewSwitcherPolicy.ChromeFor"/>）。</summary>
         public ViewChrome Chrome => ViewSwitcherPolicy.ChromeFor(currentView);
@@ -138,7 +133,12 @@ namespace OpenUtau.App.ViewModels {
             if (!ViewSwitcherPolicy.IsWorkView(view)) {
                 throw new ArgumentOutOfRangeException(nameof(view), view, "视图胶囊只覆盖工作台 / 钢琴卷帘 / 混音台");
             }
-            CurrentView = view;
+            bool changed = currentView != view;
+            if (!changed && !contextActive) return;
+            currentView = view;
+            contextActive = false;
+            if (changed) this.RaisePropertyChanged(nameof(CurrentView));
+            NotifySelection();
         }
 
         /// <summary>回工作台（卷帘的「隐藏卷帘」菜单项、分离后的落点都走这里）。</summary>

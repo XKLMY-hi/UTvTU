@@ -191,11 +191,7 @@ namespace OpenUtau.App.ViewModels {
         [Reactive] public bool IsDarkMode { get; set; }
         [Reactive] public double Progress { get; set; }
         [Reactive] public string ProgressText { get; set; }
-        /// <summary>
-        /// S5 视图化：工作区三视图（工作台 / 钢琴卷帘 / 混音台）的切换状态。
-        /// 单一真值 <see cref="ViewSwitcherState.CurrentView"/>，三个 <c>Show*</c> 只翻可见性；
-        /// 卷帘 / 混音台不再有「停靠行」的高度（旧 MixerMinHeight / PianoRollMinHeight 已退役）。
-        /// </summary>
+        /// <summary>编辑区、下栏及相关面板的可见状态。</summary>
         public ViewSwitcherState ViewSwitcher { get; } = new ViewSwitcherState();
 
         // ── W16 面板系统（可调宽 / 可折叠 / 持久化）────────────────────────────
@@ -206,15 +202,11 @@ namespace OpenUtau.App.ViewModels {
         /// <summary>工作台右列：素材库（工作台与混音台都可见，见 D9）。默认 272 / min 220 / max 480。</summary>
         public PanelSlot LibraryPanel { get; } = new PanelSlot("library", 272, 220, 480);
         /// <summary>左列分隔条可见性（视图可见 + 面板未折叠）；顶栏「布局」flyout 与折叠按钮共用。</summary>
-        public bool TracksPanelVisible => ViewSwitcher.ShowWorkspace && !TracksPanel.IsCollapsed;
+        public bool TracksPanelVisible => ViewSwitcher.ShowTimeline && !TracksPanel.IsCollapsed;
         /// <summary>右列分隔条可见性（工作台/混音台可见 + 面板未折叠）。</summary>
         public bool LibraryPanelVisible => ViewSwitcher.ShowLibrary && !LibraryPanel.IsCollapsed;
-        /// <summary>
-        /// 折叠处「快捷展开」边缘标签（W34）：**该视图下且面板确实被折叠**时显示。
-        /// 注意不能用 `!PanelShown` 单独判断：换到混音台视图时轨头分隔条整条隐藏、`PanelShown` 也是 false，
-        /// 那样标签会在不该出现的视图里冒出来。所以这里显式带上视图可见性。
-        /// </summary>
-        public bool ShowTracksRevealTab => ViewSwitcher.ShowWorkspace && TracksPanel.IsCollapsed;
+        /// <summary>仅在编曲区可见而轨头已折叠时显示恢复入口。</summary>
+        public bool ShowTracksRevealTab => ViewSwitcher.ShowTimeline && TracksPanel.IsCollapsed;
         /// <summary>素材库那侧的快捷展开标签（工作台/混音台都在）。</summary>
         public bool ShowLibraryRevealTab => ViewSwitcher.ShowLibrary && LibraryPanel.IsCollapsed;
         /// <summary>是否显示轨头列（顶栏 / 工具菜单的可勾选项，= 未折叠）。</summary>
@@ -310,7 +302,7 @@ namespace OpenUtau.App.ViewModels {
             TracksPanel.PropertyChanged += (_, args) => OnPanelChanged(args.PropertyName, persist: false);
             LibraryPanel.PropertyChanged += (_, args) => OnPanelChanged(args.PropertyName, persist: false);
             ViewSwitcher.PropertyChanged += (_, args) => {
-                if (args.PropertyName == nameof(ViewSwitcherState.CurrentView)) {
+                if (args.PropertyName is nameof(ViewSwitcherState.ShowTimeline) or nameof(ViewSwitcherState.ShowLibrary)) {
                     RaisePanelFlags();
                 }
             };

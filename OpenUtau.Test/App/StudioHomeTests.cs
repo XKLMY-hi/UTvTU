@@ -37,7 +37,10 @@ public sealed class StudioHomeTests : IDisposable {
     static readonly PropertyInfo DataPath = typeof(PathManager).GetProperty(nameof(PathManager.DataPath))!;
     static DocManager Doc => DocManager.Inst;
 
-    public StudioHomeTests() {
+    readonly ITestOutputHelper log;
+
+    public StudioHomeTests(ITestOutputHelper log) {
+        this.log = log;
         Doc.EnableUtvRecovery = false;
         DataPath.SetValue(PathManager.Inst, folder.FullName);
         Preferences.Default = new Preferences.SerializablePreferences { ReduceMotion = true };
@@ -72,6 +75,119 @@ public sealed class StudioHomeTests : IDisposable {
     }
 
     static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+    [AvaloniaFact]
+    public async Task SplitEditorAndMixerKeepOneTimelineOneClipAndOneSelection() {
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 1440, Height = 900 };
+        T Get<T>(string name) where T : Control => window.FindControl<T>(name)!;
+        void Layout() {
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+        }
+        Rect Box(Control c) => new(c.TranslatePoint(default, window)!.Value, c.Bounds.Size);
+        try {
+            window.ShowStudioHome(initial: true);
+            window.Show();
+            await window.WriteFromResourceAsync(null);
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            Layout();
+            var timeline = Get<Grid>("ArrangementArea");
+            var dock = Get<Border>("StudioDockSurface");
+            var split = Get<PanelSplitter>("StudioDockSplitter");
+            var piano = Assert.Single(window.GetVisualDescendants().OfType<PianoRoll>());
+            var notes = piano.ViewModel.NotesViewModel;
+            var part = Assert.IsType<UVoicePart>(Assert.Single(Doc.Project.parts));
+            var note = Doc.Project.CreateNote(60, 0, 480);
+            part.notes.Add(note);
+            notes.SelectNote(note);
+            var view = window.ViewModel.ViewSwitcher;
+            var revision = Doc.Revision;
+            Assert.True(piano.IsEffectivelyVisible);
+            Assert.True(timeline.IsEffectivelyVisible);
+            Assert.True(Box(timeline).Bottom <= Box(dock).Top);
+            Assert.True(split.IsEffectivelyVisible);
+            Assert.InRange(dock.Bounds.Height, 300, 520);
+            double originalHeight = dock.Bounds.Height;
+            split.ApplyDragDelta(-30);
+            Layout();
+            Assert.InRange(dock.Bounds.Height, originalHeight + 29, originalHeight + 31);
+            split.ResetToDefault();
+            Layout();
+            Assert.InRange(dock.Bounds.Height, originalHeight - 1, originalHeight + 1);
+            var focus = Get<Button>("StudioFocusButton");
+            Click(focus);
+            Layout();
+            Assert.False(timeline.IsEffectivelyVisible);
+            Assert.True(dock.Bounds.Height > originalHeight + 80);
+            Click(focus);
+            Layout();
+            Assert.True(timeline.IsEffectivelyVisible);
+            Assert.Contains(part.DisplayName, Get<TextBlock>("StudioDockText").Text);
+            int Subscribers() => ((System.Collections.Generic.IEnumerable<ICmdSubscriber>)typeof(DocManager)
+                .GetField("subscribers", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(Doc)!).Count();
+            var elapsed = new double[50];
+            int warmSubscribers = 0;
+            var timer = new System.Diagnostics.Stopwatch();
+            for (int i = 0; i < 25; ++i) {
+                timer.Restart();
+                window.OnMenuMixer(window, new RoutedEventArgs());
+                Layout();
+                elapsed[2 * i] = timer.Elapsed.TotalMilliseconds;
+                Assert.True(view.ShowMixer);
+                Assert.True(timeline.IsEffectivelyVisible);
+                Assert.True(Get<ContentControl>("MixerContainer").IsEffectivelyVisible);
+                Assert.False(piano.IsEffectivelyVisible);
+                Assert.True(Box(timeline).Bottom <= Box(dock).Top);
+                timer.Restart();
+                window.OnMenuMixer(window, new RoutedEventArgs());
+                Layout();
+                elapsed[2 * i + 1] = timer.Elapsed.TotalMilliseconds;
+                if (i == 0) warmSubscribers = Subscribers();
+                Assert.True(view.ShowPianoRoll);
+                Assert.Same(part, notes.Part);
+                Assert.True(notes.Selection.Contains(note));
+                Assert.Same(piano, Get<ContentControl>("PianoRollContainer").Content);
+            }
+            Assert.Equal(warmSubscribers, Subscribers());
+            Array.Sort(elapsed);
+            log.WriteLine($"50 dock switches including layout, headless 1440x900: p50={elapsed[24]:F2}ms p95={elapsed[47]:F2}ms max={elapsed[^1]:F2}ms subscribers={warmSubscribers}");
+            var settings = new TrackSettingsDialog(Doc.Project.tracks[0]);
+            window.PresentTool(settings);
+            Layout();
+            Assert.True(view.ShowContext);
+            Assert.True(timeline.IsEffectivelyVisible);
+            Assert.False(piano.IsEffectivelyVisible);
+            Assert.True(settings.IsEffectivelyVisible);
+            Click(Get<Button>("ContextToolTab"));
+            Layout();
+            Assert.True(piano.IsEffectivelyVisible);
+            Assert.False(settings.IsEffectivelyVisible);
+            settings.Close();
+            window.Width = 800;
+            window.Height = 480;
+            Layout();
+            Assert.True(piano.IsEffectivelyVisible);
+            Assert.False(timeline.IsEffectivelyVisible);
+            Assert.False(split.IsEffectivelyVisible);
+            Assert.True(Get<Button>("ViewTabWorkspace").IsEffectivelyVisible);
+            window.Width = 1200;
+            window.Height = 800;
+            Layout();
+            Assert.True(timeline.IsEffectivelyVisible);
+            Click(Get<Button>("ViewTabWorkspace"));
+            Layout();
+            Assert.True(view.ShowWorkspace);
+            Assert.Equal(35, dock.Bounds.Height);
+            Click(Get<Button>("ViewTabPianoRoll"));
+            Layout();
+            Assert.True(piano.IsEffectivelyVisible);
+            Assert.Same(part, notes.Part);
+            Assert.True(notes.Selection.Contains(note));
+            Assert.Equal(revision, Doc.Revision);
+        } finally { CloseTestShell(window); }
+    }
 
     [AvaloniaFact]
     public async Task DockPianoRollKeepsTheSelectionAndPluginHelpUsesTheSameWorkspace() {

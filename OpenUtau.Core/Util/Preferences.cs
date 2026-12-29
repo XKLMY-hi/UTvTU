@@ -475,6 +475,8 @@ errors.txt
         public class PanelLayoutPreferences {
             /// <summary>工作台左列（轨道头）。默认 248：内容实测需 ~190-200（音量滑条 150 + 内边距 12×2），
             /// 248 留约 25% 余量，同时比设计稿 264 瘦 16px 让给编排区。</summary>
+            // Zero follows the available window height until the editor is resized.
+            public double EditorDockHeight;
             public double TrackHeaderWidth = 248;
             public bool TrackHeaderCollapsed = false;
 

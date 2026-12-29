@@ -392,9 +392,10 @@ namespace OpenUtau.Test.App {
             Assert.Contains("OnCollapseTracksPanel", xaml);
             Assert.Contains("OnCollapseLibraryPanel", xaml);
             Assert.Contains("Classes=\"panelToggle\"", xaml);
-            // 视图宿主跟着列数走：卷帘铺 5 列、混音台让出素材库列（D9）铺 4 列
-            Assert.Contains("Grid.ColumnSpan=\"5\"", xaml);
-            Assert.Contains("Grid.Column=\"0\" Grid.ColumnSpan=\"4\"", xaml);
+            // Both editors share the lower three columns. The library spans both rows.
+            Assert.Contains("x:Name=\"StudioDockSurface\" Grid.Row=\"4\" Grid.ColumnSpan=\"3\"", xaml);
+            Assert.Contains("Grid.RowSpan=\"5\" Grid.Column=\"3\" x:Name=\"LibraryPanelSplitter\"", xaml);
+            Assert.Contains("Grid.RowSpan=\"5\" Grid.Column=\"4\" IsVisible=\"{Binding ViewSwitcher.ShowLibrary}\"", xaml);
             // 最小窗口抬到可布局的下限
             Assert.Contains("MinWidth=\"800\"", xaml);
         }

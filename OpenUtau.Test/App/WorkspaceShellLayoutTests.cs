@@ -48,10 +48,12 @@ namespace OpenUtau.Test.App {
                 foreach (var name in new[] { "ShellHeaderRow", "ShellStatusRow" }) {
                     Shell.Children.Add(Build(Named(source, name)));
                 }
-                // The workspace consumes the remaining row just as the product does.
-                var body = new Border();
-                Grid.SetRow(body, 1);
-                Shell.Children.Add(body);
+                // Include the real bottom strip in the remaining shell row. Editor
+                // geometry and input are exercised by the full-window tests.
+                var dock = Build(Named(source, "ShellDockBar"));
+                dock.VerticalAlignment = Avalonia.Layout.VerticalAlignment.Bottom;
+                Grid.SetRow(dock, 1);
+                Shell.Children.Add(dock);
                 Window = new Window { Width = width, Height = height, Content = Shell, RequestedThemeVariant = theme };
                 Window.Styles.Add(new StyleInclude(new Uri("avares://OpenUtau/")) {
                     Source = new Uri("avares://OpenUtau/Styles/WorkspaceShell.axaml"),
@@ -213,8 +215,8 @@ namespace OpenUtau.Test.App {
                 using var f = new Fixture(width, height, theme);
                 var header = f.InShell(f.NamedControls["ShellHeaderRow"]);
                 var status = f.InShell(f.NamedControls["ShellStatusRow"]);
-                Assert.Equal(176, header.Height);
-                Assert.Equal(58, f.NamedControls["TransportSurface"].Bounds.Height);
+                Assert.Equal(112, header.Height);
+                Assert.Equal(54, f.NamedControls["TransportSurface"].Bounds.Height);
                 Assert.Equal(32, status.Height, 3);
                 Assert.Equal(height, status.Bottom, 3);
                 var groups = new[] { "TitleCommands", "ScreenTitle", "TransportGroup", "ViewSwitcherGroup", "TopRightCluster", "WorkspaceUtilities" }
@@ -234,7 +236,7 @@ namespace OpenUtau.Test.App {
                     Assert.True(bounds.Top >= rowBounds.Top - 0.5 && bounds.Bottom <= rowBounds.Bottom + 0.5,
                         $"{button.Name}/{string.Join(' ', button.Classes)} overflows its row: {bounds} / {rowBounds}");
                     Assert.True(button.Focusable);
-                    int expected = button.Classes.Contains("viewTab") || button.Classes.Contains("shellPrimary") ? 34
+                    int expected = button.Classes.Contains("viewTab") ? 25 : button.Classes.Contains("shellPrimary") ? 34
                         : button.Classes.Contains("topBtn") || button.Classes.Contains("metronome") ? 32 : 36;
                     Assert.Equal(expected, bounds.Height, 3);
                     if (button.Name == "ShellRenderButton") {
@@ -258,7 +260,7 @@ namespace OpenUtau.Test.App {
             f.NamedControls["ViewSwitcherGroup"].IsVisible = false;
             f.NamedControls["WorkspaceUtilities"].IsVisible = false;
             f.Window.UpdateLayout();
-            Assert.Equal(120, header.Bounds.Height);
+            Assert.Equal(112, header.Bounds.Height);
             Assert.Equal(title, f.InShell(f.NamedControls["TitleCommands"]));
             Assert.Equal(transport, f.InShell(f.NamedControls["TransportGroup"]));
         }
@@ -273,9 +275,10 @@ namespace OpenUtau.Test.App {
                 f.Window.Width = width;
                 Dispatcher.UIThread.RunJobs();
                 f.Window.UpdateLayout();
-                Assert.Equal(176, header.Bounds.Height);
+                Assert.Equal(112, header.Bounds.Height);
                 Assert.True(f.InShell(views).Top >= f.InShell(transport).Bottom);
-                Assert.Equal(34, views.Bounds.Height);
+                Assert.Equal(25, views.Bounds.Height);
+                Assert.Equal(35, f.NamedControls["ShellDockBar"].Bounds.Height);
                 var clock = f.InShell(f.NamedControls["TimeReadout"]);
                 var tempo = f.InShell(f.NamedControls["TempoReadout"]);
                 var record = f.InShell(f.NamedControls["TransportRecord"]);
@@ -285,17 +288,17 @@ namespace OpenUtau.Test.App {
                 Assert.True(clock.Width >= 120, $"Clock clipped at {width}: {clock}");
                 Assert.False(clock.Intersects(tempo));
             }
-            var tab = (Button)f.NamedControls["ViewTabWorkspace"];
+            var tab = (Button)f.NamedControls["ViewTabPianoRoll"];
             tab.Classes.Add("selected");
             Dispatcher.UIThread.RunJobs();
-            Assert.Equal(new CornerRadius(6), tab.CornerRadius);
+            Assert.Equal(new CornerRadius(4), tab.CornerRadius);
             Assert.Equal(66, Assert.IsAssignableFrom<ISolidColorBrush>(tab.Background).Color.R);
             Assert.Equal(Assert.IsAssignableFrom<ISolidColorBrush>(tab.FindResource(tab.ActualThemeVariant, "Next.StudioText")).Color,
                 Assert.IsAssignableFrom<ISolidColorBrush>(tab.Foreground).Color);
             var text = tab.GetVisualDescendants().OfType<TextBlock>().Single();
             Assert.Equal(12, text.FontSize);
             Assert.Equal(tab.Foreground, text.Foreground);
-            Assert.Equal(new CornerRadius(12), ((Border)f.NamedControls["TransportSurface"]).CornerRadius);
+            Assert.Equal(new CornerRadius(6), ((Border)f.NamedControls["TransportSurface"]).CornerRadius);
         }
 
         [AvaloniaFact]

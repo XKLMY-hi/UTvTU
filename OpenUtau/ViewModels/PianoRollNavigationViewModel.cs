@@ -16,6 +16,7 @@ namespace OpenUtau.App.ViewModels {
         UPart? target;
         bool disposed;
 
+        public UVoicePart? CurrentPart => current != null && doc.Project.parts.Contains(current) ? current : null;
         public UVoicePart? TargetPart => target as UVoicePart;
         public UWavePart? TargetInstrument => target as UWavePart;
         public bool CanOpen => target != null;
@@ -38,6 +39,7 @@ namespace OpenUtau.App.ViewModels {
                 current != null && doc.Project.parts.Contains(current) ? current : null;
             if (target is not (UVoicePart or UWavePart { instrument: not null })) target = null;
             this.RaisePropertyChanged(nameof(TargetInstrument));
+            this.RaisePropertyChanged(nameof(CurrentPart));
             this.RaisePropertyChanged(nameof(TargetPart));
             this.RaisePropertyChanged(nameof(CanOpen));
             this.RaisePropertyChanged(nameof(Hint));

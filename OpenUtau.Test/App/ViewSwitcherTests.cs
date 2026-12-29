@@ -27,80 +27,43 @@ namespace OpenUtau.Test.App {
             File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Views", "MainWindow.axaml.cs"));
 
         [AvaloniaFact]
-        public void Navigation_UsesStudioToolbar() {
-            string xaml = Xaml();
-            Assert.Contains("<StyleInclude Source=\"/Styles/FrontendShell.axaml\"/>", xaml);
-            Assert.Contains("x:Name=\"ViewSwitcher\" Orientation=\"Horizontal\" Spacing=\"6\"", xaml);
-            foreach (string icon in new[] { "workspace", "pianoroll", "mixer" }) {
-                Assert.Contains($"{{StaticResource next-icon-{icon}}}", xaml);
-                Assert.Contains($"AutomationProperties.Name=\"{{DynamicResource view.{icon}}}\"", xaml);
+        public void EditorTabsAreInTheLowerPaneWithFocusAndDetachControls() {
+            var root = System.Xml.Linq.XDocument.Parse(Xaml()).Root!;
+            var name = System.Xml.Linq.XNamespace.Get("http://schemas.microsoft.com/winfx/2006/xaml") + "Name";
+            var dock = root.Descendants().Single(e => (string?)e.Attribute(name) == "StudioDockSurface");
+            Assert.Equal("4", (string?)dock.Attribute("Grid.Row"));
+            Assert.Equal("3", (string?)dock.Attribute("Grid.ColumnSpan"));
+            var tabs = dock.Descendants().Single(e => (string?)e.Attribute(name) == "ShellDockBar");
+            Assert.Equal("35", (string?)tabs.Attribute("Height"));
+            foreach (string control in new[] { "ViewTabWorkspace", "ViewTabPianoRoll", "ViewTabMixer", "StudioFocusButton", "DetachViewButton" }) {
+                var tab = tabs.Descendants().Single(e => (string?)e.Attribute(name) == control);
+                Assert.NotNull(tab.Attribute("AutomationProperties.Name"));
+                Assert.NotNull(tab.Attribute("Click"));
             }
+            foreach (var tag in new[] { "workspace", "pianoroll", "mixer" }) {
+                var tab = tabs.Descendants().Single(e => (string?)e.Attribute("Tag") == tag);
+                Assert.Equal("OnViewTabClicked", (string?)tab.Attribute("Click"));
+                Assert.True(ViewSwitcherPolicy.IsWorkView(Enum.Parse<AppSurface>(tag, true)));
+            }
+            Assert.Contains("{StaticResource next-icon-dock-focus}", Xaml());
+            Assert.Contains("{StaticResource next-icon-mixer}", Xaml());
+            Assert.Contains("{StaticResource next-icon-pianoroll}", Xaml());
         }
 
         [AvaloniaFact]
-        public void Toolbar_CoversThreeWorkViews() {
-            string xaml = Xaml();
-            foreach (string name in new[] { "ViewTabWorkspace", "ViewTabPianoRoll", "ViewTabMixer" }) {
-                Assert.Contains($"x:Name=\"{name}\"", xaml);
-            }
-            foreach (string key in new[] { "view.workspace", "view.pianoroll", "view.mixer" }) {
-                Assert.Contains($"{{DynamicResource {key}}}", xaml);
-            }
-            Assert.Contains("Classes.selected=\"{Binding ViewSwitcher.ShowWorkspace}\"", xaml);
-            Assert.Contains("Classes.selected=\"{Binding ViewSwitcher.ShowPianoRoll}\"", xaml);
-            Assert.Contains("Classes.selected=\"{Binding ViewSwitcher.ShowMixer}\"", xaml);
-            // Tag → AppSurface（拼错会让胶囊点了没反应，这里把映射钉住）
-            foreach (string tag in new[] { "workspace", "pianoroll", "mixer" }) {
-                Assert.Contains($"Tag=\"{tag}\"", xaml);
-                Assert.True(Enum.TryParse<AppSurface>(tag, ignoreCase: true, out var surface));
-                Assert.True(ViewSwitcherPolicy.IsWorkView(surface), $"Tag {tag} 不是工作视图");
-            }
-        }
-
-        // ── 3. 视图化结构：停靠行退役 + 视图铺满工作区行（无布局抖动）────────
-
-        [AvaloniaFact]
-        public void Views_CoverWorkspaceRow_DockedRowsRetired() {
-            string xaml = Xaml();
-            // 工作台 = 五列（W16 面板系统：左面板 / 分隔条 / 编排 / 分隔条 / 右面板）；
-            // 面板列宽来自绑定（Auto + 面板 Width），中央星号列吃掉剩余 ⇒ 两个整行视图宿主铺满这五列
-            Assert.Contains("x:Name=\"MainLayout\" ColumnDefinitions=\"Auto,Auto,*,Auto,Auto\"", xaml);
-            Assert.Contains("x:Name=\"ArrangementArea\"", xaml);
-            Assert.Contains("x:Name=\"PianoRollContainer\"", xaml);
-            Assert.Contains("x:Name=\"MixerContainer\"", xaml);
-            Assert.Contains("IsVisible=\"{Binding ViewSwitcher.ShowPianoRoll}\"", xaml);
-            Assert.Contains("IsVisible=\"{Binding ViewSwitcher.ShowMixer}\"", xaml);
-            // 视图宿主跨列：卷帘铺满五列；**混音台只铺前四列**——最后一列留给素材库列，
-            // 这样「素材库 → 效果器页签 → 拖入右侧链面板」这条 B3/B6 主路径才真实可达
-            // （决策偏离：设计稿的混音台是「满宽」，我们让出素材库列给插件浏览器；通道条区本就横向滚动）。
-            int spanAll = xaml.Split("Grid.Column=\"0\" Grid.ColumnSpan=\"5\"").Length - 1;
-            Assert.True(spanAll >= 1, $"卷帘宿主应跨五列，实际出现 {spanAll} 次");
-            int spanTwo = xaml.Split("Grid.Column=\"0\" Grid.ColumnSpan=\"4\"").Length - 1;
-            Assert.True(spanTwo >= 1, $"混音台宿主应跨前四列，实际出现 {spanTwo} 次");
-            // 素材库列改由 ShowLibrary 控制（工作台 + 混音台都可见；卷帘不显示）
-            Assert.Contains("IsVisible=\"{Binding ViewSwitcher.ShowLibrary}\"", xaml);
-            // 工作台各列随视图显隐（列宽本身不变 ⇒ 几何恒定、无抖动）：
-            // 轨头 + 编排两列走 ShowWorkspace；素材库列走 ShowLibrary（工作台与混音台都可见）
-            int workspaceBindings = xaml.Split("IsVisible=\"{Binding ViewSwitcher.ShowWorkspace}\"").Length - 1;
-            Assert.True(workspaceBindings >= 2, $"工作台列应随 ShowWorkspace 显隐，实际 {workspaceBindings} 处");
-            // 编排区几何恒定：只有 标尺 34 / 横滚 16 / 内容 * 三行
-            Assert.Contains("<RowDefinition Height=\"34\"/>", xaml);
-            Assert.Contains("<RowDefinition Height=\"16\"/>", xaml);
-            var splitter = Assert.Single(System.Xml.Linq.XDocument.Parse(xaml).Descendants()
-                .Where(e => e.Name.LocalName == "GridSplitter"));
-            Assert.Equal("ContextToolSplitter",(string)splitter.Attribute("Name"));
-            foreach (string gone in new[] {
-                "PianoRollRow", "ResizeTooltip", "OnMixerSplitterPressed",
-                "RowDefinition Height=\"3*\"", "IsVisible=\"{Binding ShowPianoRoll}\"",
-                "IsVisible=\"{Binding ShowMixer}\"", "PianoRollMinHeight", "MixerMinHeight",
-            }) {
-                Assert.DoesNotContain(gone, xaml);
-            }
-            // 停靠行的拖拽/提示代码也一并退役（.cs 侧）
-            string code = WindowCode();
-            foreach (string gone in new[] { "RowDefinitions[6]", "OnMixerSplitterMoved", "UpdateResizeTooltip" }) {
-                Assert.DoesNotContain(gone, code);
-            }
+        public void EditorMixerAndTrackToolsShareOneRowBelowTheTimeline() {
+            var root = System.Xml.Linq.XDocument.Parse(Xaml()).Root!;
+            var name = System.Xml.Linq.XNamespace.Get("http://schemas.microsoft.com/winfx/2006/xaml") + "Name";
+            var dock = root.Descendants().Single(e => (string?)e.Attribute(name) == "StudioDockSurface");
+            var splitter = root.Descendants().Single(e => (string?)e.Attribute(name) == "StudioDockSplitter");
+            Assert.Equal("4", (string?)splitter.Attribute("PanelRow"));
+            Assert.Equal("3", (string?)splitter.Attribute("Grid.Row"));
+            var panel = dock.Descendants().Single(e => e.Name.LocalName == "Panel");
+            Assert.Equal(3, panel.Elements().Count());
+            foreach (string view in new[] { "PianoRoll", "Mixer", "Context" })
+                Assert.Contains(panel.Elements(), child => (string?)child.Attribute("IsVisible") == "{Binding ViewSwitcher.Show" + view + "}");
+            Assert.Contains("IsVisible=\"{Binding ViewSwitcher.ShowTimeline}\"", Xaml());
+            Assert.Contains("IsVisible=\"{Binding ViewSwitcher.ShowLibrary}\"", Xaml());
         }
 
         // ── 4. 视图切换：可见性互斥（最小可见性断言）───────────────────────
@@ -118,7 +81,17 @@ namespace OpenUtau.Test.App {
             Assert.False(switcher.ShowWorkspace);
             Assert.True(switcher.ShowPianoRoll);
             Assert.False(switcher.ShowMixer);
+            Assert.True(switcher.ShowLibrary);
+            Assert.True(switcher.ShowTimeline);
+            switcher.SetExpanded(true);
             Assert.False(switcher.ShowLibrary);
+            Assert.False(switcher.ShowTimeline);
+            switcher.ShowTool(true);
+            Assert.False(switcher.ShowPianoRoll);
+            Assert.True(switcher.ShowContext);
+            switcher.ShowTool(false);
+            Assert.True(switcher.ShowPianoRoll);
+            switcher.SetExpanded(false);
 
             switcher.SwitchTo(AppSurface.Mixer);
             Assert.False(switcher.ShowWorkspace);
@@ -198,7 +171,7 @@ namespace OpenUtau.Test.App {
             Assert.Contains("TransportGroup.IsVisible = !home && (page || chrome.ShowTransport);", code);
             Assert.Contains("TopRightCluster.IsVisible = !home && (page || chrome.ShowRightCluster);", code);
             Assert.Contains("ViewSwitcher.IsVisible = editing && chrome.ShowViewSwitcher;", code);
-            Assert.Contains("DetachViewButton.IsVisible = editing && chrome.ShowDetachButton;", code);
+            Assert.Contains("DetachViewButton.IsVisible = editing && !viewModel.ViewSwitcher.ShowContext && chrome.ShowDetachButton;", code);
         }
 
         // ── 6. 既有语义之一：Ctrl+M 开混音台 ───────────────────────────────

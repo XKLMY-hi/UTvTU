@@ -7,7 +7,6 @@ using OpenUtau.Core.UTVocal;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using Avalonia.Markup.Xaml.MarkupExtensions;
 using OpenUtau.App.Controls;
 using OpenUtau.App.ViewModels;
 using OpenUtau.Core;
@@ -23,7 +22,6 @@ public partial class MainWindow : IWorkspaceToolHost {
     ToolWorkspaceView? toolPages;
     WorkspaceToolView? contextTool;
     IDisposable? contextTitleBinding;
-    bool contextCollapsed;
     bool requiredPackagesPromptOpen;
 
     public async System.Threading.Tasks.Task OfferRequiredPackages(IReadOnlyList<string> packageIds) {
@@ -46,7 +44,6 @@ public partial class MainWindow : IWorkspaceToolHost {
             if (!shellDisposed) await MessageBox.ShowError(this, e);
         } finally { requiredPackagesPromptOpen = false; }
     }
-    double contextExpandedHeight;
 
     void IWorkspaceToolHost.PresentTool(WorkspaceToolView tool) => PresentTool(tool);
     void InitializeToolHosting() {
@@ -125,9 +122,8 @@ public partial class MainWindow : IWorkspaceToolHost {
                 contextTitleBinding?.Dispose();
                 contextTitleBinding = ContextToolTitle.Bind(TextBlock.TextProperty, tool.GetObservable(WorkspaceToolView.TitleProperty));
                 ContextToolHost.Content = tool;
-                ContextToolPanel.IsVisible = true;
-                if (!sameTool) contextExpandedHeight = Math.Clamp(Bounds.Height * .43, 220, 480);
-                if (!sameTool || contextCollapsed) SetContextCollapsed(false);
+                ContextToolTab.IsVisible = true;
+                viewModel.ViewSwitcher.ShowTool(true);
                 tool.RemoveFromHost = RemoveContextTool;
                 tool.Focus();
                 break;
@@ -145,24 +141,18 @@ public partial class MainWindow : IWorkspaceToolHost {
         contextTool = null;
         contextTitleBinding?.Dispose();
         contextTitleBinding = null;
-        ContextToolPanel.IsVisible = ContextToolSplitter.IsVisible = false;
-        EditorToolsLayout.RowDefinitions[2].Height = new GridLength(0);
-        Focus();
+        ContextToolTab.IsVisible = false;
+        viewModel.ViewSwitcher.ShowTool(false);
+        if (viewModel.ViewSwitcher.ShowPianoRoll) pianoRoll?.Focus();
+        else Focus();
     }
-    void OnCloseContextTool(object? sender, RoutedEventArgs e) => contextTool?.Close();
-    void OnToggleContextTool(object? sender, RoutedEventArgs e) => SetContextCollapsed(!contextCollapsed);
-    void SetContextCollapsed(bool collapsed) {
+    void OnToggleContextTool(object? sender, RoutedEventArgs e) {
         if (contextTool == null) return;
-        if (collapsed && !contextCollapsed && ContextToolPanel.Bounds.Height > 40)
-            contextExpandedHeight = Math.Max(160, ContextToolPanel.Bounds.Height);
-        contextCollapsed = collapsed;
-        ContextToolHost.IsVisible = !collapsed;
-        ContextToolSplitter.IsVisible = !collapsed;
-        double height = Math.Min(contextExpandedHeight, Math.Max(160, EditorToolsLayout.Bounds.Height - 126));
-        EditorToolsLayout.RowDefinitions[2].Height = new GridLength(collapsed ? 40 : height);
-        ContextCollapseText[!TextBlock.TextProperty] = new DynamicResourceExtension(collapsed ? "workspace.expand" : "workspace.collapse");
-        ContextCollapseIcon[!DawIcon.DataProperty] = new DynamicResourceExtension(collapsed ? "icon-chevron-up" : "icon-chevron-down");
-        if (collapsed) CollapseContextButton.Focus();
+        var views = viewModel.ViewSwitcher;
+        views.ShowTool(!views.ShowContext);
+        if (views.ShowContext) contextTool.Focus();
+        else if (views.ShowPianoRoll) pianoRoll?.Focus();
+        else Focus();
     }
     internal void HideToolWorkspace() {
         ToolWorkspaceHost.IsVisible = false;

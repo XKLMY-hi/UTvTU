@@ -2136,6 +2136,15 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="studio.audio.stop">停止</system:String>
   <system:String x:Key="studio.audio.preview">随伴奏试听</system:String>
   <system:String x:Key="studio.audio.busy">请先结束录音再试听片段。</system:String>
+  <system:String x:Key="studio.dock.editor">片段编辑器</system:String>
+  <system:String x:Key="studio.dock.focus">专注编辑</system:String>
+  <system:String x:Key="studio.dock.restore">还原分栏</system:String>
+  <system:String x:Key="studio.dock.collapse">收起下栏</system:String>
+  <system:String x:Key="studio.dock.mixer">混音台 · Ctrl+M</system:String>
+  <system:String x:Key="studio.dock.trackcount">全部轨道 · {0}</system:String>
+  <system:String x:Key="studio.dock.resize">拖动调整高度，双击恢复自动高度。</system:String>
+  <system:String x:Key="studio.dock.hint">双击片段，打开编辑器</system:String>
+  <system:String x:Key="studio.dock.locate">在编曲中定位当前片段</system:String>
   <system:String x:Key="instrument.panel.ready">按琴键试听。拖动绘制或移动，拖住音符右端调整时长，右键删除。</system:String>
   <system:String x:Key="instrument.panel.loading">正在加载乐器…</system:String>
   <system:String x:Key="instrument.panel.monitor">正在通过乐器试听 MIDI。</system:String>

@@ -147,7 +147,7 @@ namespace OpenUtau.Test.App {
                 Assert.InRange(path.Data.Bounds.Top, -0.01, path.Height);
                 Assert.True(path.Data.Bounds.Right <= path.Width + .01 && path.Data.Bounds.Bottom <= path.Height + .01);
             }
-            foreach (var name in new[] { "ViewTabWorkspace", "ViewTabPianoRoll", "ViewTabMixer" }) {
+            foreach (var name in new[] { "ViewTabPianoRoll", "ViewTabMixer" }) {
                 var button = (Button)f.NamedControls[name];
                 var label = button.GetVisualDescendants().OfType<TextBlock>().Single();
                 Center(Assert.IsType<StackPanel>(button.Content), button);

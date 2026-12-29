@@ -11,6 +11,7 @@ public partial class MainWindow {
         AutomationDock.Closed += () => {
             ArrangeAutomation.Classes.Remove("selected");
             AutomationDock.LayoutUpdated -= AlignAutomation;
+            ArrangeStudioDock();
         };
     }
 
@@ -24,6 +25,8 @@ public partial class MainWindow {
         if (!DocManager.Inst.Project.tracks.Contains(target)) return;
         if (!AutomationDock.IsVisible) AutomationDock.LayoutUpdated += AlignAutomation;
         AutomationDock.Edit(target, parameter);
+        ArrangeStudioDock();
+        if (!viewModel.ViewSwitcher.ShowTimeline) SwitchToView(OpenUtau.App.ViewModels.AppSurface.Workspace);
         ArrangeAutomation.Classes.Set("selected", true);
         AlignAutomation(null, System.EventArgs.Empty);
     }
