@@ -1,0 +1,52 @@
+<controls:WorkspaceToolView xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:OpenUtau.App.Controls" xmlns:views="using:OpenUtau.App.Views"
+    x:Class="OpenUtau.App.Views.VocalPitchDialog"
+    Title="{DynamicResource utvocal.editpitch}" Width="600" Height="388" Classes="refinedTool">
+  <Grid RowDefinitions="Auto,*,Auto,Auto,Auto" RowSpacing="10">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+      <TextBlock Name="Summary" Classes="nextHeading" Text="{DynamicResource pitch.scope.checking}"
+                 TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+      <TextBlock Name="Voice" Grid.Column="1" Classes="nextHint" VerticalAlignment="Center"
+                 MaxWidth="215" TextTrimming="CharacterEllipsis"/>
+    </Grid>
+    <Border Grid.Row="1" Background="{DynamicResource Next.StudioCanvas}" CornerRadius="5" ClipToBounds="True" Padding="10,6">
+      <Grid RowDefinitions="Auto,*" RowSpacing="4">
+        <Grid ColumnDefinitions="184,*,106" ColumnSpacing="8" Margin="4,0,15,0">
+          <TextBlock Classes="nextHint" Text="{DynamicResource pitch.scope.range}"/>
+          <TextBlock Grid.Column="1" Classes="nextHint" Text="{DynamicResource pitch.scope.lyrics}"/>
+          <TextBlock Grid.Column="2" Classes="nextHint" Text="{DynamicResource pitch.scope.count}" TextAlignment="Right"/>
+        </Grid>
+        <ListBox Name="Phrases" Grid.Row="1" Background="Transparent" BorderThickness="0" Padding="0"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 AutomationProperties.Name="{DynamicResource pitch.scope.range}">
+          <ListBox.Styles>
+            <Style Selector="ListBoxItem">
+              <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+              <Setter Property="Padding" Value="4,2"/>
+              <Setter Property="MinHeight" Value="28"/>
+            </Style>
+          </ListBox.Styles>
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="views:PitchPhraseRow">
+              <Grid ColumnDefinitions="184,*,92" ColumnSpacing="8" MinHeight="24" VerticalAlignment="Center">
+                <TextBlock Text="{Binding Position}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Grid.Column="1" Text="{Binding Lyrics}" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Lyrics}"/>
+                <TextBlock Grid.Column="2" Text="{Binding Count}" TextAlignment="Right" VerticalAlignment="Center"/>
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Grid>
+    </Border>
+    <CheckBox Grid.Row="2" Name="Whole" IsVisible="False" IsChecked="False"/>
+    <TextBlock Grid.Row="3" Name="Status" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
+               Classes="nextHint" ToolTip.Tip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+    <Grid Grid.Row="4" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+      <TextBlock Name="ProgressLabel" Classes="nextHint" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+      <Button Name="Dismiss" Grid.Column="1" Classes="dialogAction text" Content="{DynamicResource button.cancel}" Click="OnDismiss"/>
+      <Button Name="Generate" Grid.Column="2" Classes="dialogAction primary" IsEnabled="False" Click="OnGenerate"
+              Content="{DynamicResource pitch.scope.write}"/>
+    </Grid>
+  </Grid>
+</controls:WorkspaceToolView>

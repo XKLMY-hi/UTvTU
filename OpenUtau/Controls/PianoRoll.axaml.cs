@@ -379,23 +379,37 @@ namespace OpenUtau.App.Controls {
             Canvas.SetLeft(PortraitImage, PortraitCanvas.Bounds.Width - PortraitImage.DesiredSize.Width - 100);
         }
 
-        void GenerateVocalPitch(UVoicePart part) {
+        async void GenerateVocalPitch(UVoicePart part) => await ReviewVocalPitchAsync(part, false);
+
+        internal async Task ReviewVocalPitchAsync(UVoicePart part, bool allowAll) {
             var notes = ViewModel.NotesViewModel;
             var project = notes.Project;
-            if (disposed || noteBatchEditCommand == null || !ReferenceEquals(notes.Part, part)
-                || !ReferenceEquals(project, DocManager.Inst.Project) || !project.parts.Contains(part)
-                || (uint)part.trackNo >= project.tracks.Count
-                || project.tracks[part.trackNo].Singer is not OpenUtau.Core.UTVocal.UTVSinger) return;
-            var edit = new OpenUtau.Core.UTVocal.FillVocalPitch(project, part, notes.Selection, points => {
-                if (disposed || !ReferenceEquals(notes.Part, part)) return;
-                InspectorContent.ShowPitchResult(part, points);
-                if (points > 0) {
-                    this.GetVisualDescendants().OfType<ExpSelector>()
-                        .FirstOrDefault(item => item.DataContext is ExpSelectorViewModel { Abbr: OpenUtau.Core.Format.Ustx.PITD })
-                        ?.SelectExp();
-                }
-            });
-            noteBatchEditCommand.Execute(edit).Subscribe();
+            bool Here() => !disposed && notes.Part == part && project == DocManager.Inst.Project
+                && project.parts.Contains(part) && (uint)part.trackNo < project.tracks.Count
+                && !PlaybackManager.Inst.IsRecording && !DocManager.Inst.HasOpenUndoGroup;
+            if (disposed || TopLevel.GetTopLevel(this) is not Window owner) return;
+            try {
+                if (MainWindow != null && !await MainWindow.PreparePitchEditAsync(this)) return;
+                if (!Here() || project.tracks[part.trackNo].Singer is not OpenUtau.Core.UTVocal.UTVSinger singer
+                        || !singer.Capabilities.SupportsPitchPreview) return;
+                var selection = notes.Selection.ToHashSet();
+                bool all = selection.Count == 0;
+                if (all && (!allowAll || part.notes.Count == 0)) return;
+                bool Current() => Here() && selection.SetEquals(notes.Selection);
+                var edit = new OpenUtau.Core.UTVocal.FillVocalPitch(project, part, all ? part.notes : selection, points => {
+                    if (disposed || notes.Part != part) return;
+                    InspectorContent.ShowPitchResult(part, points);
+                    if (points > 0) {
+                        this.GetVisualDescendants().OfType<ExpSelector>()
+                            .FirstOrDefault(item => item.DataContext is ExpSelectorViewModel { Abbr: OpenUtau.Core.Format.Ustx.PITD })
+                            ?.SelectExp();
+                    }
+                });
+                var dialog = new VocalPitchDialog(project, singer, edit, Current, all);
+                await dialog.ShowDialog(owner);
+            } catch (Exception error) {
+                if (!disposed) await MessageBox.ShowError(owner, error);
+            }
         }
 
         public void InitializePianoRollWindowAsync() {
@@ -405,6 +419,11 @@ namespace OpenUtau.App.Controls {
                     return;
                 }
                 try {
+                    if (edit is LoadRenderedPitch && ActiveVoiceTrack(NotesVm.Project, NotesVm.Part)?.Singer
+                            is OpenUtau.Core.UTVocal.UTVSinger) {
+                        await ReviewVocalPitchAsync(NotesVm.Part, true);
+                        return;
+                    }
                     if (edit.IsAsync) {
                         var mainWindow =
                             (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)

@@ -10,6 +10,15 @@ using ReactiveUI;
 namespace OpenUtau.App.Views;
 
 public partial class MainWindow {
+    internal async Task<bool> PreparePitchEditAsync(PianoRoll editor) {
+        bool Ready() => !shellDisposed && editor == pianoRoll && !ToolDialogHost.HasDialogs &&
+            renderTool?.IsRendering != true && !PlaybackManager.Inst.IsRecording;
+        if (!Ready()) return false;
+        FinishPartEdit();
+        editor.CancelActiveInput();
+        return await ResolveLyrics(DraftPurpose.Replace) && Ready();
+    }
+
     internal async Task EditVocalVersionsAsync(PianoRoll editor) {
         if (shellDisposed || editor != pianoRoll || ToolDialogHost.HasDialogs ||
                 renderTool?.IsRendering == true || PlaybackManager.Inst.IsRecording) return;
