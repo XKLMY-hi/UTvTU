@@ -66,6 +66,7 @@ namespace OpenUtau.Core.Ustx {
         [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitEmptyCollections)]
         public USection[] sections = Array.Empty<USection>();
         [YamlIgnore] public UChordChart Harmony { get; internal set; } = UChordChart.Empty;
+        [YamlIgnore] public MasterOutput Master { get; internal set; }
         [YamlIgnore] public MixBusBank MixBuses { get; internal set; } = MixBusBank.Empty;
         // Explicit legacy cut bounds. Native UTV always restores exact lengths.
         [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitDefaults)]

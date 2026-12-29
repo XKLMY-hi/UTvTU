@@ -154,6 +154,7 @@ namespace OpenUtau.Core.Format {
                 mixer = new { master = root, channels, routes, devices = new JsonObject() } })!.AsObject();
             WriteAutomation(project,body);
             WriteBuses(project, body);
+            WriteMaster(project, body, history.Version);
             var audio = ProjectAudio(project,session!,history,body);
             var extension = new JsonObject {
                 ["projection"] = Digest(body), ["wave_ids"] = WaveIds(project,session!),
@@ -499,6 +500,7 @@ namespace OpenUtau.Core.Format {
             }
             WriteAutomation(project,body);
             WriteBuses(project, body, previousBuses);
+            WriteMaster(project, body, history.Version);
             var audio = ProjectAudio(project,session,history,body);
             UtvHistory.ValidateProjection(history,body);
             extension["projection"] = Digest(body);
@@ -577,6 +579,7 @@ namespace OpenUtau.Core.Format {
             var p = ReadPayload(ext, Path.GetFullPath(file), media, history);
             ReadAutomation(p, body, history?.Version ?? 0);
             ReadBuses(p, body, history?.Version ?? 0);
+            ReadMaster(p, body, history?.Version ?? 0);
             ReadHarmony(p, ext, history?.Version ?? 0);
             if (history != null) UtvHistory.ValidateProjection(history, body);
             UtvHistory.Attach(p, history, body, ext["wave_ids"]?.Deserialize<Guid[]>(), ext["retained_waves"]?.Deserialize<UtvHistory.Dormant[]>(),ext["retained_tracks"]?.Deserialize<UtvHistory.SavedTrack[]>());

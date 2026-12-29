@@ -10,7 +10,7 @@ using OpenUtau.Core.Ustx;
 
 namespace OpenUtau.Core.Format {
     internal sealed partial class UtvHistory {
-        const int MaxHistoryVersion = 28;
+        const int MaxHistoryVersion = 29;
         internal sealed record AutomationEdit(Guid Id, UTrackAutomation Before, UTrackAutomation After);
         internal sealed record SectionEdit(USection[] Before, USection[] After);
         internal sealed record Value(int Tick, int Pitch, string Lyric) {
@@ -29,7 +29,8 @@ namespace OpenUtau.Core.Format {
             [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] InfoEdit? Info = null,
             [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TakeEdit? Takes = null,
             [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GraphEdit? Graph = null,
-            [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DefinitionEdit? Definitions = null);
+            [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] DefinitionEdit? Definitions = null,
+            [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MasterEdit? Master = null);
         internal sealed record Gesture(string? Name, Step[] Steps);
         internal sealed record Document(int Version, PartBinding[] Parts, Gesture[] Groups, int Cursor, SavedVoice[]? Inactive = null, DetachedNote[]? Detached = null,
             [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TakeArchive? Takes = null);
@@ -89,6 +90,11 @@ namespace OpenUtau.Core.Format {
                 return;
             }
             if (TryLabel(cmd)) return;
+            if (cmd is SetMasterOutputCommand master) {
+                cmd.Execute();
+                steps.Add(cmd, new Step(Guid.Empty, 0, 0, [], Master: new MasterEdit(master.Before, master.After)));
+                return;
+            }
             if (cmd is SetMixRoutingCommand routing) {
                 var busEdit = RoutingEdit.Capture(routing, this);
                 cmd.Execute();
@@ -210,6 +216,7 @@ namespace OpenUtau.Core.Format {
                 doc = doc with { Version = 26 };
             if (recorded.Any(s => s.Graph != null)) doc = doc with { Version = 27 };
             if (recorded.Any(s => s.Definitions != null)) doc = doc with { Version = 28 };
+            if (p.Master != default || recorded.Any(s => s.Master != null)) doc = doc with { Version = 29 };
             Bind(p,doc,this); // Check identity and both replay directions before publishing a new copy.
             return doc;
         }
@@ -347,6 +354,8 @@ namespace OpenUtau.Core.Format {
                 USection.Validate(sections);
                 var present = p.parts.OfType<UWavePart>().Where(ids.waveIds.ContainsKey).Select(w => ids.waveIds[w]).ToHashSet();
                 var order = p.tracks.Select(t => ids.trackIds[t]).ToList();
+                var master = p.Master;
+                master.Validate();
                 var bank = p.MixBuses;
                 var routing = ids.trackIds.ToDictionary(k => k.Value, k => k.Key.Routing);
                 foreach (var id in order) bank.Validate(routing[id]);
@@ -354,6 +363,13 @@ namespace OpenUtau.Core.Format {
                 foreach (var group in groups) {
                     if (group.Steps.Length == 0) throw new InvalidDataException("Empty history gesture.");
                     foreach (var s in forward ? group.Steps.AsEnumerable() : group.Steps.Reverse()) {
+                        if (s.Master is { } output) {
+                            if (doc.Version < 29 || s.Notes.Length != 0 ||
+                                    s != new Step(Guid.Empty, 0, 0, s.Notes, Master: output))
+                                throw new InvalidDataException("Unexpected master output operation.");
+                            master = output.Verify(master, forward);
+                            continue;
+                        }
                         if (s.Definitions is { } definitions) {
                             if (doc.Version < 28 || s.Notes.Length != 0 ||
                                     s != new Step(Guid.Empty, 0, 0, s.Notes, Definitions: definitions))
@@ -606,7 +622,8 @@ namespace OpenUtau.Core.Format {
             history.Groups = doc.Groups.Select(g => {
                 var group = new UCommandGroup(g.Name,true);
                 foreach (var step in g.Steps) {
-                    UCommand cmd = step.Definitions is { } definitions ? definitions.Restore(p, ids.trackIds) :
+                    UCommand cmd = step.Master is { } output ? new SetMasterOutputCommand(p, output.Before, output.After) :
+                        step.Definitions is { } definitions ? definitions.Restore(p, ids.trackIds) :
                         step.Graph is { } graph ? graph.Restore(p) :
                         step.Takes is { } takes ? takes.Restore(byPart, takeImages) :
                         step.Info is { } info ?

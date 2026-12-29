@@ -30,6 +30,7 @@ public static partial class UtvProject {
         template.Harmony = UChordChart.Empty.WithScale(project.Harmony.Scale);
         // Native routing is deliberately absent from the exchange serializer.
         // Keep the studio setup, clearing temporary solos and song-specific lanes.
+        template.Master = project.Master with { Muted = false };
         template.MixBuses = new MixBusBank(project.MixBuses.Buses.Select(b => b with { Solo = false }).ToArray());
         template.tempos = project.tempos.Select(t => new UTempo(t.position, t.bpm)).ToList();
         template.timeSignatures = project.timeSignatures.Select(m =>

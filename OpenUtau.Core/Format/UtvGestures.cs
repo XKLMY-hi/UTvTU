@@ -29,10 +29,17 @@ namespace OpenUtau.Core.Format {
             completed.Add(group, new Gesture(group.NameKey, result.ToArray()));
             foreach (var cmd in group.Commands) steps.Remove(cmd);
             if (result.Count == 1 && result[0].Mix != null) group.Merge();
+            if (result.Count == 1 && result[0].Master is { } output && group.Commands.Count > 1 &&
+                group.Commands[0] is SetMasterOutputCommand first) {
+                group.Commands.Clear();
+                group.Commands.Add(new SetMasterOutputCommand(first.Project, output.Before, output.After));
+            }
         }
 
         static Step? CombineDrag(UCommand cmd, Step first, Step next) {
             // Keep discontinuities visible to the history validator.
+            if (first.Master is { } initialGain && next.Master is { } finalGain && initialGain.After == finalGain.Before)
+                return first with { Master = initialGain with { After = finalGain.After } };
             if (first.Parameters is { } startValues && next.Parameters is { } endValues &&
                     startValues.Length == endValues.Length) {
                 var edits = new ParameterEdit[startValues.Length];
