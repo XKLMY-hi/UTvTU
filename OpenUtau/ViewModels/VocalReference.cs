@@ -9,13 +9,14 @@ using ReactiveUI;
 namespace OpenUtau.App.ViewModels {
     public enum VocalReferenceMode { Off, All, Track }
 
-    internal sealed record VocalReferenceChanged(NotesViewModel Owner);
-
     /// <summary>
     /// Read-only comparison in the open part's coordinates. A selected track is a
     /// session object, never an ordinal persisted into another project.
     /// </summary>
     public sealed class VocalReference : ReactiveObject {
+        // A global replaying bus would keep the last edited project alive after
+        // its piano roll closed. Only mounted canvases for this instance need updates.
+        internal event Action<VocalReference>? GuidesChanged;
         readonly NotesViewModel owner;
         readonly Dictionary<UPart, Guide> guides = new();
         UProject? project;
@@ -152,7 +153,7 @@ namespace OpenUtau.App.ViewModels {
             this.RaisePropertyChanged(nameof(Name));
             UpdateViewport();
             this.RaisePropertyChanged(nameof(Empty));
-            MessageBus.Current.SendMessage(new VocalReferenceChanged(owner));
+            GuidesChanged?.Invoke(this);
         }
 
         internal void ProjectEdited(UCommand cmd) {

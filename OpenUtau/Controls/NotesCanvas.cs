@@ -223,10 +223,7 @@ namespace OpenUtau.App.Controls {
                     })).DisposeWith(lifetime);
                 MessageBus.Current.Listen<ThemeChangedEvent>()
                     .Subscribe(_ => RunForAttachment(lifetime, RefreshGhostNotes)).DisposeWith(lifetime);
-                MessageBus.Current.Listen<VocalReferenceChanged>()
-                    .Subscribe(e => RunForAttachment(lifetime, () => {
-                        if (DataContext is PianoRollViewModel vm && e.Owner == vm.NotesViewModel) RefreshGhostNotes();
-                    })).DisposeWith(lifetime);
+                ObserveReferences((DataContext as PianoRollViewModel)?.NotesViewModel.Reference);
                 MessageBus.Current.Listen<PartRefreshEvent>()
                     .Subscribe(_ => RunForAttachment(lifetime, RefreshGhostNotes)).DisposeWith(lifetime);
                 RestoreSelection();
@@ -259,9 +256,25 @@ namespace OpenUtau.App.Controls {
 
         readonly UiThreadAffinity affinity = new();
 
+        VocalReference? observedReference;
+
+        private void ObserveReferences(VocalReference? next) {
+            if (observedReference == next) return;
+            if (observedReference != null) observedReference.GuidesChanged -= RefreshReferences;
+            observedReference = next;
+            if (next != null) next.GuidesChanged += RefreshReferences;
+        }
+
+        private void RefreshReferences(VocalReference source) {
+            if (subscriptions is { } lifetime) RunForAttachment(lifetime, () => {
+                if (source == observedReference) RefreshGhostNotes();
+            });
+        }
+
         private void StopListening() {
             var lifetime = subscriptions;
             subscriptions = null;
+            ObserveReferences(null);
             highlightTimer.Tick -= OnHighlightTick;
             hoverTimer.Tick -= OnHoverTick;
             lifetime?.Dispose();
@@ -316,6 +329,7 @@ namespace OpenUtau.App.Controls {
                     referenceInk.Clear();
                 }
             } else if (change.Property == DataContextProperty && subscriptions != null) {
+                ObserveReferences((DataContext as PianoRollViewModel)?.NotesViewModel.Reference);
                 RestoreSelection();
                 RefreshGhostNotes();
             }

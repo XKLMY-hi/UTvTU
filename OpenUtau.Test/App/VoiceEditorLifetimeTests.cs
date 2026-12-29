@@ -5,7 +5,9 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Threading;
+using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using OpenUtau.App.Controls;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using OpenUtau.App.ViewModels;
@@ -147,6 +149,39 @@ namespace OpenUtau.Test.App {
             Assert.False(vm.TryGetSelection("pitd", out _));
             Assert.False(vm.IsSelected("pitd"));
             Assert.True(vm.IsDisposed);
+        }
+
+        [AvaloniaFact]
+        public void ReferenceUpdatesFollowOnlyTheMountedPianoRoll() {
+            using var first = new PianoRollViewModel();
+            using var second = new PianoRollViewModel();
+            var canvas = new NotesCanvas { DataContext = first };
+            var window = new Window { Content = canvas, Width = 150, Height = 95 };
+            var ghosts = (List<UPart>)typeof(NotesCanvas)
+                .GetField("otherPartsInView", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(canvas)!;
+            // A refresh removes this marker. Only the currently bound reference can do so.
+            void Check(PianoRollViewModel watched, PianoRollViewModel ignored) {
+                ghosts.Add(new UVoicePart());
+                ignored.NotesViewModel.Reference.Refresh();
+                Assert.Single(ghosts);
+                watched.NotesViewModel.Reference.Refresh();
+                Assert.Empty(ghosts);
+            }
+            try {
+                window.Show();
+                Check(first, second);
+                canvas.DataContext = second;
+                Check(second, first);
+                window.Content = null;
+                ghosts.Add(new UVoicePart());
+                second.NotesViewModel.Reference.Refresh();
+                Assert.Single(ghosts);
+                window.Content = canvas;
+                Assert.Empty(ghosts);
+                Check(second, first);
+            } finally {
+                window.Close();
+            }
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
