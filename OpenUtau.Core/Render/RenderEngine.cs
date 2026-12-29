@@ -190,14 +190,14 @@ namespace OpenUtau.Core.Render {
 
         private Tuple<MasterAdapter, List<Fader>>? RenderProject(RenderCancellationLease renderLifetime,
                 Action<MessageCustomizableException>? reportMissing, InstrumentMixDraft? draft = null,
-                LiveInstrumentRack? rack = null, int? loopPlayTick = null) {
+                LiveInstrumentRack? rack = null, int? loopPlayTick = null, VocalMixDraft? voice = null) {
             double startMs = project.timeAxis.TickPosToMsPos(startTick);
             double endMs = endTick == -1 ? double.PositiveInfinity : project.timeAxis.TickPosToMsPos(endTick);
             var newCancellation = renderLifetime.Source;
             newCancellation.Token.ThrowIfCancellationRequested();
 
             var faders = new List<Fader>();
-            var requests = FilterRequests(PrepareRequests(newCancellation.Token), startMs, endMs);
+            var requests = FilterRequests(PrepareRequests(newCancellation.Token, voice), startMs, endMs);
             var firstFrame = LiveInstrumentPlan.Frame(project.timeAxis, loopPlayTick ?? startTick);
             PlaybackLoop? loop = loopPlayTick.HasValue ? new PlaybackLoop(
                 LiveInstrumentPlan.Frame(project.timeAxis, startTick), LiveInstrumentPlan.Frame(project.timeAxis, endTick), startTick) : null;
@@ -557,7 +557,7 @@ namespace OpenUtau.Core.Render {
             });
         }
 
-        private RenderPartRequest[] PrepareRequests(CancellationToken token = default) {
+        private RenderPartRequest[] PrepareRequests(CancellationToken token = default, VocalMixDraft? voice = null) {
             RenderPartRequest[] requests;
             UVoicePart[] parts;
             lock (project) parts = project.parts.OfType<UVoicePart>()
@@ -566,17 +566,20 @@ namespace OpenUtau.Core.Render {
             // project lock while the worker posts its result back to the UI thread.
             foreach (var part in parts) {
                 token.ThrowIfCancellationRequested();
+                if (part == voice?.Original) continue;
                 if (!part.WaitPhraseSource(TimeSpan.FromSeconds(15), token)) {
                     throw new TimeoutException("Timed out waiting for the latest expression graph phrase build.");
                 }
             }
             SingerManager.Inst.ReleaseSingersNotInUse(project);
             lock (project) {
-                requests = project.parts
-                    .Where(part => part is UVoicePart && (trackNo == -1 || part.trackNo == trackNo))
+                if (voice != null && (!project.parts.Contains(voice.Original) || project.parts.Contains(voice.Preview) ||
+                        voice.Original.trackNo != voice.Preview.trackNo))
+                    throw new InvalidOperationException("takes.stale");
+                requests = project.parts.OfType<UVoicePart>()
+                    .Where(part => trackNo == -1 || part.trackNo == trackNo)
                     .Where(part => !Preferences.Default.SkipRenderingMutedTracks || !project.tracks[part.trackNo].Muted)
-                    .Select(part => part as UVoicePart)
-                    .Select(part => part.GetRenderRequest())
+                    .Select(part => (part == voice?.Original ? voice.Preview : part).GetRenderRequest())
                     .Where(request => request != null)
                     .ToArray();
             }
@@ -803,12 +806,12 @@ namespace OpenUtau.Core.Render {
         internal static Tuple<MasterAdapter, List<Fader>>? RenderPlayback(UProject project,
                 RenderCancellationLease lifetime, int startTick, int endTick, int trackNo,
                 Action<MessageCustomizableException> reportMissing, InstrumentMixDraft? draft = null,
-                LiveInstrumentRack? rack = null, int? loopStart = null) {
+                LiveInstrumentRack? rack = null, int? loopStart = null, VocalMixDraft? voice = null) {
             if (loopStart < 0 || loopStart > startTick || startTick >= endTick) loopStart = null;
             // Prepare the entire selection, including clips before an initial
             // mid-loop playhead. The first device sample still starts at startTick.
             return new RenderEngine(project, loopStart ?? startTick, endTick, trackNo, phraseCache)
-                .RenderProject(lifetime, reportMissing, draft, rack, loopStart.HasValue ? startTick : null);
+                .RenderProject(lifetime, reportMissing, draft, rack, loopStart.HasValue ? startTick : null, voice);
         }
 
         /// <summary>

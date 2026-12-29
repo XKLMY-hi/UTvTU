@@ -53,8 +53,7 @@ public static partial class VocalVersions {
         return notes;
     }
 
-    static TakeImage Image(UProject project, UVoicePart part, int start, int end, UNote[] notes) {
-        var track = Track(project, part);
+    static TakeImage Image(UProject project, UVoicePart part, UTrack track, int start, int end, UNote[] notes) {
         var saved = notes.Select(original => {
             var note = original.Clone();
             note.position -= start;
@@ -69,7 +68,7 @@ public static partial class VocalVersions {
         var range = Range(part, selected);
         var notes = Inside(part, range.Start, range.End);
         if (notes.Length != range.Count) throw new InvalidOperationException("takes.crossing");
-        var image = Image(project, part, range.Start, range.End, notes);
+        var image = Image(project, part, Track(project, part), range.Start, range.End, notes);
         image.Validate();
         return new VocalTake(image, name, range.Start);
     }
@@ -97,10 +96,24 @@ public static partial class VocalVersions {
     // Build and validate the entire replacement before beginning an undo group.
     // The caller submits it as one deferred-validation gesture.
     public static RestorePlan Restore(UProject project, UVoicePart part, Guid id, string backupName) {
+        return RestoreCore(project, part, Track(project, part), Find(part, id), backupName);
+    }
+
+    internal static UVoicePart Preview(UProject project, UVoicePart part, VocalTake take, bool current) {
         var track = Track(project, part);
-        var take = Find(part, id);
+        if (!part.VocalTakes.Contains(take) || take.Start < 0 || take.End > part.Duration)
+            throw new InvalidOperationException("takes.stale");
+        var copy = (UVoicePart)part.Clone();
+        if (!current) {
+            var plan = RestoreCore(project, copy, track, take, null);
+            foreach (var change in plan.Commands) change.Execute();
+        }
+        return copy;
+    }
+
+    static RestorePlan RestoreCore(UProject project, UVoicePart part, UTrack track, VocalTake take, string? backupName) {
         var current = Inside(part, take.Start, take.End);
-        var before = Image(project, part, take.Start, take.End, current);
+        var before = Image(project, part, track, take.Start, take.End, current);
         if (take.Image.Same(before)) return new([], current.ToImmutableArray(), current.Length, null);
         var restored = new List<UNote>(take.Count);
         foreach (var saved in take.Image.Notes) {
@@ -113,7 +126,7 @@ public static partial class VocalVersions {
         }
         var commands = ImmutableArray.CreateBuilder<UCommand>();
         VocalTake? backup = null;
-        if (current.Length > 0 && !part.VocalTakes.Any(t => t.Start == take.Start && t.Image.Same(before))) {
+        if (backupName != null && current.Length > 0 && !part.VocalTakes.Any(t => t.Start == take.Start && t.Image.Same(before))) {
             before.Validate();
             backup = new VocalTake(before, backupName, take.Start);
             commands.Add(new SetVocalTakesCommand(part, part.VocalTakes, part.VocalTakes.Add(backup)));

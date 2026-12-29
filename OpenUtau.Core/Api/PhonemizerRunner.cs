@@ -18,7 +18,11 @@ namespace OpenUtau.Api {
         public Phonemizer[] phonemizers; 
         public int[] notePhonemizerIndices; 
         public TimeAxis timeAxis;
+        internal PreviewPhonemization? Preview;
     }
+
+    internal sealed record PreviewPhonemization(UProject Project, UTrack Track, CancellationToken Token,
+        TaskCompletionSource<PhonemizerResponse> Result);
 
     internal class PhonemizerResponse {
         public UVoicePart part;
@@ -47,6 +51,18 @@ namespace OpenUtau.Api {
             requests.Add(request);
         }
 
+        // Use the ordinary singer queue to serialize access to plug-ins. A
+        // preview has no live part, publication or document notification.
+        internal async Task<PhonemizerResponse> PreviewAsync(PhonemizerRequest request, UProject project,
+                UTrack track, CancellationToken token) {
+            using var pending = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token, token);
+            pending.Token.ThrowIfCancellationRequested();
+            var result = new TaskCompletionSource<PhonemizerResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
+            request.Preview = new PreviewPhonemization(project, track, pending.Token, result);
+            Push(request);
+            return await result.Task.WaitAsync(pending.Token).ConfigureAwait(false);
+        }
+
         void PhonemizerLoop() {
             var parts = new HashSet<UVoicePart>();
             var toRun = new List<PhonemizerRequest>();
@@ -59,7 +75,11 @@ namespace OpenUtau.Api {
                         parts.Add(request.part);
                     }
                     for (int i = toRun.Count - 1; i >= 0; i--) {
-                        if (parts.Remove(toRun[i].part)) {
+                        if (toRun[i].Preview is { } preview) {
+                            if (preview.Token.IsCancellationRequested) continue;
+                            try { preview.Result.TrySetResult(Phonemize(toRun[i])); }
+                            catch (Exception e) { preview.Result.TrySetException(e); }
+                        } else if (parts.Remove(toRun[i].part)) {
                             SendResponse(Phonemize(toRun[i]));
                         }
                     }
@@ -143,7 +163,8 @@ namespace OpenUtau.Api {
                 p.SetTiming(request.timeAxis);
                 if (p.SetUpException == null) {
                     try {
-                        p.SetUp(notes, DocManager.Inst.Project, DocManager.Inst.Project.tracks[request.part.trackNo]);
+                        var project = request.Preview?.Project ?? DocManager.Inst.Project;
+                        p.SetUp(notes, project, request.Preview?.Track ?? project.tracks[request.part.trackNo]);
                     } catch (Exception e) {
                         Log.Error(e, $"phonemizer failed to setup.");
                         p.SetUpException = e;

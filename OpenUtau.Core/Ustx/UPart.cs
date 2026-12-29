@@ -155,7 +155,40 @@ namespace OpenUtau.Core.Ustx {
 
         internal void ResetOverridePhonemizers() => overridePhonemizers.Clear();
 
-        public override void Validate(ValidateOptions options, UProject project, UTrack track) {
+        public override void Validate(ValidateOptions options, UProject project, UTrack track) =>
+            ValidateVoice(options, project, track, null);
+
+        sealed class PreviewPreparation {
+            internal PhonemizerRequest? Request;
+            internal Pipeline.PhraseSource? Source;
+        }
+
+        // Only for a detached copy. Complete the normal two validation passes
+        // without adding this copy to the project or the live snapshot store.
+        internal async Task PreparePreviewAsync(UProject project, UTrack track, CancellationToken token) {
+            var doc = DocManager.Inst;
+            var revision = doc.Revision;
+            var runner = doc.PhonemizerRunner ?? throw new InvalidOperationException("takes.unavailable");
+            void Check() {
+                token.ThrowIfCancellationRequested();
+                if (doc.Project != project || doc.Revision != revision || project.parts.Contains(this) ||
+                        (uint)trackNo >= project.tracks.Count || project.tracks[trackNo] != track)
+                    throw new InvalidOperationException("takes.stale");
+            }
+            Check();
+            var preparation = new PreviewPreparation();
+            ValidateVoice(new ValidateOptions { SkipTiming = true }, project, track, preparation);
+            var response = await runner.PreviewAsync(preparation.Request!, project, track, token);
+            Check();
+            SetPhonemizerResponse(response);
+            ValidateVoice(new ValidateOptions { SkipTiming = true, SkipPhonemizer = true }, project, track, preparation);
+            var source = preparation.Source ?? throw new InvalidOperationException("takes.unavailable");
+            var phrases = await Task.Run(source.BuildPhrases, token);
+            Check();
+            ApplyPhraseSourceResult(source, phrases);
+        }
+
+        void ValidateVoice(ValidateOptions options, UProject project, UTrack track, PreviewPreparation? preview) {
             UNote lastNote = null;
             foreach (UNote note in notes) {
                 note.Prev = lastNote;
@@ -237,6 +270,7 @@ namespace OpenUtau.Core.Ustx {
                     timeAxis = project.timeAxis.Clone(),
                 };
                 notesTimestamp = request.timestamp;
+                if (preview != null) { preview.Request = request; return; }
                 DocManager.Inst.PhonemizerRunner?.Push(request);
             }
             lock (this) {
@@ -368,6 +402,7 @@ namespace OpenUtau.Core.Ustx {
                 phraseGate.MarkCompleted(generation);
                 return;
             }
+            if (preview != null) { preview.Source = source; return; }
             Pipeline.DocumentSnapshotStore.Inst.SetPart(this, source);
             phraseGate.MarkPending(generation);
             var builder = Pipeline.PhraseSourceBuilder.Current;

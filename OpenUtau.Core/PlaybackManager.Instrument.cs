@@ -115,8 +115,8 @@ public partial class PlaybackManager {
 
     async Task PlayRangeAsync(UProject project, int startTick, int end,
             Action<double> reportTick, CancellationToken cancellation, InstrumentMixDraft? draft,
-            bool repeat, RecordClock? recording) {
-        bool backing = draft == null;
+            bool repeat, RecordClock? recording, VocalMixDraft? voice = null) {
+        bool backing = draft == null && recording != null;
         var revision = DocManager.Inst.Revision;
         using var hold = HoldPreRender();
         StopPreview();
@@ -130,7 +130,7 @@ public partial class PlaybackManager {
         try {
             var result = await Task.Run(() => RenderEngine.RenderPlayback(project, lifetime, startTick,
                 end, -1, error => RenderNotificationPublisher.Queue(project, token, new ErrorMessageNotification(error)),
-                draft, LiveInstruments, repeat ? startTick : null), token);
+                draft, LiveInstruments, repeat ? startTick : null, voice), token);
             token.ThrowIfCancellationRequested();
             if (result == null || !IsCurrent()) return;
             var mix = result.Item1;
