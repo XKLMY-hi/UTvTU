@@ -10,14 +10,10 @@ using OpenUtau.Classic;
 using OpenUtau.Core.Ustx;
 using OpenUtau.Core.Util;
 using Serilog;
-using YamlDotNet.RepresentationModel;
 
 namespace OpenUtau.Core.Format {
-    /// <summary>Compatibility boundary for USTX exchange, one-way legacy
-    /// migration and the historical YAML payload embedded in a UTV manifest.
-    /// Project persistence, backups and templates belong to UtvProject.</summary>
+    /// <summary>USTX exchange and one-way import of archived Plus projects.</summary>
     public static class UstxCompatibility {
-        internal static readonly Version DesktopPayloadVersion = new Version(1, 0);
         public const string LegacyExtension = ".ustx";
 
         public static bool IsUstxpFile(string? path) =>
@@ -26,79 +22,18 @@ namespace OpenUtau.Core.Format {
         internal static bool IsUstxFile(string path) =>
             path.EndsWith(LegacyExtension, StringComparison.OrdinalIgnoreCase);
 
-        /// <summary>
-        /// Load a project from either .ustxp or .ustx format.
-        ///
-        /// W27（task-37）两处止血：
-        /// - **未知键透传**：文件里我们没建模的键（上游新增字段）收进模型的 <see cref="UnknownYaml"/>，
-        ///   保存时写回（见 <see cref="UstxYaml"/>）。不改成"遇未知键就抛"。
-        /// - **版本墙放宽**：`ustx_version` 比我们新时不再直接抛，改为 warning + 自动 `.bak` + 尽力读；
-        ///   只有**解析失败**才抛（并给出可操作提示），因为"能读一部分"远好于"完全打不开"。
-        /// </summary>
-        internal static UProject Load(string filePath) {
-            return Deserialize(File.ReadAllText(filePath, Encoding.UTF8), filePath, false);
-        }
+        internal static UProject Load(string filePath) =>
+            Deserialize(File.ReadAllText(filePath, Encoding.UTF8), filePath, false);
 
-        internal static UProject ReadForMigration(string text,string path) => Deserialize(text,path,false,readOnlyMigration:true);
+        internal static UProject ReadForMigration(string text, string path) => Deserialize(text, path, true);
 
-        internal static UProject DeserializeDesktopCopy(string text,string path, System.Collections.Generic.HashSet<string> media, UtvHistory.Document? history = null) => Deserialize(text, path, true, media,history:history);
-
-        static UProject Deserialize(string text, string filePath, bool desktopCopy, System.Collections.Generic.HashSet<string>? media = null, bool readOnlyMigration = false,UtvHistory.Document? history = null) {
-            UProject project;
-            YamlMappingNode? tree = null;
-            try {
-                project = Yaml.DefaultDeserializer.Deserialize<UProject>(text)
-                    ?? throw new FileFormatException("Empty project file.");
-            } catch (Exception ex) {
-                throw new MessageCustomizableException(
-                    $"Failed to parse project file: {filePath}",
-                    $"<translate:errors.failed.openproject>:\n{filePath}",
-                    new FileFormatException("Failed to parse project file.", ex));
-            }
-
-            // 未知键：解析一次树，把没建模的键挂到对象上（失败不影响加载）
-            try {
-                tree = UstxYaml.ParseTree(text);
-                UstxYaml.CaptureAll(tree, project, message => Log.Warning($"Unknown key passthrough skipped: {message}"));
-            } catch (Exception ex) {
-                Log.Warning(ex, "Failed to capture unknown keys; the file will still load.");
-            }
-
-            if (desktopCopy && (project.ustxVersion != Ustx.kUstxVersion ||
-                project.ustxpVersion != DesktopPayloadVersion)) {
-                throw new InvalidDataException("Unsupported desktop copy payload.");
-            }
-
-            if (desktopCopy && project.waveParts != null) {
-                foreach (var wave in project.waveParts) {
-                    if (wave.IsLiveInstrument && string.IsNullOrEmpty(wave.relativePath)) continue;
-                    if (wave.IsLiveInstrument) throw new InvalidDataException("Unexpected media path for a live instrument.");
-                    var relative = wave.relativePath?.Replace('\\','/');
-                    string hash = relative?.StartsWith("media/",StringComparison.Ordinal) == true ? relative.Substring(6) : "";
-                    if (hash.Length != 64 || hash.Any(c => !Uri.IsHexDigit(c)) || media?.Contains(hash) != true)
-                        throw new InvalidDataException("Invalid embedded audio reference.");
-                    var path = Path.Combine(Path.GetDirectoryName(filePath)!,relative!);
-                    if (File.Exists(path)) {
-                        using var stream = File.OpenRead(path);
-                        if (!Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream)).Equals(hash,StringComparison.OrdinalIgnoreCase))
-                            throw new InvalidDataException("Embedded audio checksum mismatch.");
-                    }
-                }
-            }
-
-            // Register default expressions
+        static UProject Deserialize(string text, string filePath, bool readOnlyMigration) {
+            var (project, _) = ProjectYaml.Decode(text, filePath);
             Ustx.AddDefaultExpressions(project);
-
             project.FilePath = filePath;
             project.Saved = true;
-            if (desktopCopy) UtvHistory.RestoreTwinNotes(project,history,tree);
-            // The UTV archive can contain exact cuts in redo even when the
-            // current timeline has no short clips. USTXP needs an explicit flag.
-            project.exactVoiceLengths = desktopCopy || (project.ustxpVersion != null && project.exactVoiceLengths);
-            project.PreserveMissingRendererSettings = desktopCopy;
-            var waveNames = desktopCopy ? project.waveParts?.Select(w => (w,w.name)).ToArray() : null;
+            project.exactVoiceLengths &= project.ustxpVersion != null;
             project.AfterLoad();
-            if (waveNames != null) foreach (var (wave,name) in waveNames) wave.name = name;
             project.ValidateFull();
 
             // 版本墙（W27）：比我们新 ⇒ warning + 备份 + 尽力读
@@ -117,12 +52,6 @@ namespace OpenUtau.Core.Format {
             // Upgrade USTX base version to latest
             project.ustxVersion = Ustx.kUstxVersion;
 
-            // Run Plus-specific migrations if ustxpVersion is present
-            if (project.ustxpVersion != null && project.ustxpVersion < DesktopPayloadVersion) {
-                Log.Information($"Upgrading Plus project from {project.ustxpVersion} to {DesktopPayloadVersion}");
-                RunPlusMigrations(project, project.ustxpVersion);
-            }
-            project.ustxpVersion = DesktopPayloadVersion;
             return project;
         }
 
@@ -269,31 +198,7 @@ namespace OpenUtau.Core.Format {
             };
         }
 
-        /// <summary>
-        /// 保存序列化（W27 第 1 + 4 件）：
-        /// - 有未知键 ⇒ 序列化 → 树 → 把未知键补回 → 剪空集合 → 文本（慢路径，键值原样保留）；
-        /// - 无未知键 ⇒ 只做"剪空集合"（噪音清理），零额外解析。
-        /// </summary>
-        internal static string SerializeForSave(UProject project) {
-            string text = Yaml.DefaultSerializer.Serialize(project);
-            if (!UstxYaml.HasAnyUnknown(project)) {
-                return text;   // W27 裁决 b：本轮不做噪音剪枝（7 行/151 B 不值得冒数据完整性风险）
-            }
-            var tree = UstxYaml.ParseTree(text);
-            UstxYaml.MergeAll(tree, project);
-            return UstxYaml.SerializeTree(tree);
-        }
-
-        /// <summary>
-        /// 噪音清理（W27 第 4 件）：**纯文本**剪掉 `key: []` / `key: {}` / `key: null` 这类空值行。
-        /// 不重新序列化 ⇒ 与主序列化器的格式（含 FlowEmitter 的行内短数组）完全一致、零漂移
-        /// （实测：走"解析成树再序列化"会把 301 行变成 347 行）。
-        /// </summary>
-        /// <summary>
-        /// Plus-specific format migrations. Called when ustxpVersion is behind.
-        /// </summary>
-        private static void RunPlusMigrations(UProject project, Version fromVersion) {
-            // v1.0 → future: add Plus migrations here
-        }
+        // In-memory round trips of legacy fixtures. No path in the editor writes a Plus file.
+        internal static string SerializeForSave(UProject project) => ProjectYaml.Encode(project);
     }
 }

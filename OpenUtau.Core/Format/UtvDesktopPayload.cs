@@ -1,0 +1,87 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text.Json.Nodes;
+using OpenUtau.Core.Ustx;
+
+namespace OpenUtau.Core.Format {
+    public static partial class UtvProject {
+        // Independent of the public manifest schema, musical history and crash log.
+        // Older desktop snapshots used a Plus file header inside their YAML instead.
+        const int PayloadVersion = 1;
+        static readonly Version LegacyPayloadVersion = new(1, 0);
+
+        static void WritePayload(JsonObject ext, UProject project, Dictionary<UWavePart,string> embedded, bool recovery) {
+            var oldPaths = project.parts.OfType<UWavePart>().ToDictionary(w => w,w => w.relativePath);
+            var missingSingerColors = project.tracks.Where(track => track.Singer?.Found != true)
+                .ToDictionary(track => track,track => track.VoiceColorNames);
+            var oldBase = project.ustxVersion;
+            var oldPlus = project.ustxpVersion;
+            bool oldBounds = project.exactVoiceLengths;
+            try {
+                project.ustxVersion = Ustx.kUstxVersion;
+                project.ustxpVersion = null;
+                project.exactVoiceLengths = false;
+                project.BeforeSave(recovery ? TimeSpan.FromMilliseconds(100) : null);
+                foreach (var pair in missingSingerColors) {
+                    pair.Key.VoiceColorNames = pair.Value;
+                    pair.Key.singer ??= pair.Key.Singer?.Name;
+                }
+                foreach (var wave in oldPaths.Keys) wave.relativePath = embedded[wave];
+                ext["payload_version"] = PayloadVersion;
+                ext["yaml"] = ProjectYaml.Encode(project);
+            } finally {
+                project.ustxVersion = oldBase;
+                project.ustxpVersion = oldPlus;
+                project.exactVoiceLengths = oldBounds;
+                project.AfterSave();
+                foreach (var entry in oldPaths) entry.Key.relativePath = entry.Value;
+            }
+        }
+
+        static UProject ReadPayload(JsonObject ext, string filePath, HashSet<string> media, UtvHistory.Document? history) {
+            bool legacy = !ext.TryGetPropertyValue("payload_version", out var version);
+            if (!legacy && (version is not JsonValue number || !number.TryGetValue<int>(out int current)
+                    || current != PayloadVersion))
+                throw new InvalidDataException("Unsupported UTV desktop payload version.");
+            var text = (string?)ext["yaml"] ?? throw new InvalidDataException("Missing desktop data.");
+            var (project, tree) = ProjectYaml.Decode(text, filePath);
+            if (project.ustxVersion != Ustx.kUstxVersion ||
+                    (legacy ? project.ustxpVersion != LegacyPayloadVersion : project.ustxpVersion != null))
+                throw new InvalidDataException("Invalid UTV desktop payload header.");
+            project.ustxpVersion = null;
+
+            if (project.waveParts != null) {
+                foreach (var wave in project.waveParts) {
+                    if (wave.IsLiveInstrument && string.IsNullOrEmpty(wave.relativePath)) continue;
+                    if (wave.IsLiveInstrument) throw new InvalidDataException("Unexpected media path for a live instrument.");
+                    var relative = wave.relativePath?.Replace('\\','/');
+                    string hash = relative?.StartsWith("media/",StringComparison.Ordinal) == true ? relative.Substring(6) : "";
+                    if (hash.Length != 64 || hash.Any(c => !Uri.IsHexDigit(c)) || !media.Contains(hash))
+                        throw new InvalidDataException("Invalid embedded audio reference.");
+                    var path = Path.Combine(Path.GetDirectoryName(filePath)!,relative!);
+                    if (File.Exists(path)) {
+                        using var stream = File.OpenRead(path);
+                        if (!Convert.ToHexString(SHA256.HashData(stream)).Equals(hash,StringComparison.OrdinalIgnoreCase))
+                            throw new InvalidDataException("Embedded audio checksum mismatch.");
+                    }
+                }
+            }
+
+            Ustx.AddDefaultExpressions(project);
+            project.FilePath = filePath;
+            project.Saved = true;
+            UtvHistory.RestoreTwinNotes(project, history, tree);
+            // A short cut may exist only in the redo branch. Keep its exact bounds too.
+            project.exactVoiceLengths = true;
+            project.PreserveMissingRendererSettings = true;
+            var waveNames = project.waveParts?.Select(w => (w, w.name)).ToArray();
+            project.AfterLoad();
+            if (waveNames != null) foreach (var (wave, name) in waveNames) wave.name = name;
+            project.ValidateFull();
+            return project;
+        }
+    }
+}

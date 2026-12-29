@@ -141,7 +141,7 @@ namespace OpenUtau.Test.Format {
                 StateDataBase64 = Convert.ToBase64String(new byte[] { 1, 2, 3, 4 }),
             });
             project.tracks[0].MixFx = new UMixFx { Enabled = true };
-            project.ustxpVersion = UstxCompatibility.DesktopPayloadVersion;
+            project.ustxpVersion = new Version(1, 0);
 
             string clean = Path.Combine(dir, "clean.ustx");
             UstxCompatibility.ExportCleanUstx(clean, project);

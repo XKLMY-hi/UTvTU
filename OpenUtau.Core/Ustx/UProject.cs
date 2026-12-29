@@ -48,11 +48,8 @@ namespace OpenUtau.Core.Ustx {
         [YamlMember(SerializeAs = typeof(string))]
         public Version ustxVersion;
 
-        /// <summary>
-        /// OpenUTAU Plus format version. Written alongside ustxVersion in .ustxp files.
-        /// Null when loaded from legacy .ustx. Used to track Plus-specific migrations.
-        /// </summary>
-        [YamlMember(SerializeAs = typeof(string))]
+        // Input metadata for archived Plus projects and legacy UTV snapshots only.
+        [YamlMember(SerializeAs = typeof(string), DefaultValuesHandling = DefaultValuesHandling.OmitNull)]
         public Version? ustxpVersion;
         [YamlIgnore] public int resolution => 480;
 
@@ -73,8 +70,7 @@ namespace OpenUtau.Core.Ustx {
         public USection[] sections = Array.Empty<USection>();
         [YamlIgnore] public UChordChart Harmony { get; internal set; } = UChordChart.Empty;
         [YamlIgnore] public MixBusBank MixBuses { get; internal set; } = MixBusBank.Empty;
-        // Older USTXP files expect a spare beat after the final note. Only emit
-        // this opt-in when a cut deliberately ends before that legacy boundary.
+        // Explicit legacy cut bounds. Native UTV always restores exact lengths.
         [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitDefaults)]
         public bool exactVoiceLengths;
         public List<UTrack> tracks;
@@ -180,8 +176,6 @@ namespace OpenUtau.Core.Ustx {
                 .OrderBy(part => part.trackNo)
                 .ThenBy(part => part.position)
                 .ToList();
-            exactVoiceLengths = ustxpVersion != null && voiceParts.Any(
-                part => part.Duration > 0 && part.Duration < part.GetMinDurTick(this));
             waveParts = parts
                 .Where(part => part is UWavePart)
                 .OfType<UWavePart>()

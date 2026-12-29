@@ -28,7 +28,7 @@ namespace OpenUtau.Test.Format {
             var project = new UProject {
                 name = "Vocal", FilePath = Path.Combine(source, "live.utv"), Saved = saved, key = 3,
                 album = new ProjectAlbum { coverJpeg = "private-cover" },
-                tempos = new() { new UTempo(0, 112) }, ustxpVersion = UstxCompatibility.DesktopPayloadVersion,
+                tempos = new() { new UTempo(0, 112) }, ustxpVersion = new Version(1, 0),
             };
             var track = project.tracks.Single();
             track.TrackName = "Track"; track.Volume = -3; track.Pan = .25;

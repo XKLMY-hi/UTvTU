@@ -156,8 +156,14 @@ namespace OpenUtau.Core.Format {
             WriteAutomation(project,body);
             WriteBuses(project, body);
             var audio = ProjectAudio(project,session!,history,body);
-            string yaml = DesktopYaml(project,audio.Paths,recovery);
-            body[ExtensionKey] = new JsonObject { ["projection"] = Digest(body), ["yaml"] = yaml, ["wave_ids"] = WaveIds(project,session!), ["retained_waves"] = JsonSerializer.SerializeToNode(audio.Dormant), ["retained_tracks"] = JsonSerializer.SerializeToNode(session!.InactiveTracks(project,history)), ["migration"] = provenance, ["history"] = JsonSerializer.SerializeToNode(history) };
+            var extension = new JsonObject {
+                ["projection"] = Digest(body), ["wave_ids"] = WaveIds(project,session!),
+                ["retained_waves"] = JsonSerializer.SerializeToNode(audio.Dormant),
+                ["retained_tracks"] = JsonSerializer.SerializeToNode(session!.InactiveTracks(project,history)),
+                ["migration"] = provenance, ["history"] = JsonSerializer.SerializeToNode(history),
+            };
+            WritePayload(extension, project, audio.Paths, recovery);
+            body[ExtensionKey] = extension;
             WriteHarmony(project, body[ExtensionKey]!.AsObject(), history.Version);
             return (body.ToJsonString(),audio);
         }
@@ -198,32 +204,6 @@ namespace OpenUtau.Core.Format {
         static JsonNode? WaveIds(UProject project, UtvHistory session) =>
             JsonSerializer.SerializeToNode(project.parts.OfType<UWavePart>().OrderBy(w => w.trackNo)
                 .ThenBy(w => w.position).Select(w => session.WaveId(w)));
-
-        static string DesktopYaml(UProject project, Dictionary<UWavePart,string> embedded, bool recovery) {
-            var oldPaths = project.parts.OfType<UWavePart>().ToDictionary(w => w,w => w.relativePath);
-            var missingSingerColors = project.tracks.Where(track => track.Singer?.Found != true)
-                .ToDictionary(track => track,track => track.VoiceColorNames);
-            var oldBase = project.ustxVersion;
-            var oldPlus = project.ustxpVersion;
-            bool oldBounds = project.exactVoiceLengths;
-            try {
-                project.ustxVersion = Ustx.kUstxVersion;
-                project.ustxpVersion = UstxCompatibility.DesktopPayloadVersion;
-                project.BeforeSave(recovery ? TimeSpan.FromMilliseconds(100) : null);
-                foreach (var pair in missingSingerColors) {
-                    pair.Key.VoiceColorNames = pair.Value;
-                    pair.Key.singer ??= pair.Key.Singer?.Name;
-                }
-                foreach (var wave in oldPaths.Keys) wave.relativePath = embedded[wave];
-                return UstxCompatibility.SerializeForSave(project);
-            } finally {
-                project.ustxVersion = oldBase;
-                project.ustxpVersion = oldPlus;
-                project.exactVoiceLengths = oldBounds;
-                project.AfterSave();
-                foreach (var entry in oldPaths) entry.Key.relativePath = entry.Value;
-            }
-        }
 
         sealed class AudioPlan {
             internal readonly Dictionary<UWavePart,string> Paths = new();
@@ -522,7 +502,7 @@ namespace OpenUtau.Core.Format {
             var audio = ProjectAudio(project,session,history,body);
             UtvHistory.ValidateProjection(history,body);
             extension["projection"] = Digest(body);
-            extension["yaml"] = DesktopYaml(project,audio.Paths,recovery);
+            WritePayload(extension, project, audio.Paths, recovery);
             extension["retained_waves"] = JsonSerializer.SerializeToNode(audio.Dormant);
             extension["retained_tracks"] = JsonSerializer.SerializeToNode(session.InactiveTracks(project,history));
             extension["wave_ids"] = WaveIds(project,session);
@@ -589,7 +569,8 @@ namespace OpenUtau.Core.Format {
                 throw new NotSupportedException("The arrangement was changed by another editor. Its desktop snapshot is no longer current.");
             var history = key == LegacyExtensionKey ? null : ext["history"]?.Deserialize<UtvHistory.Document>()
                 ?? throw new InvalidDataException("Missing UTV history.");
-            var p = UstxCompatibility.DeserializeDesktopCopy((string?)ext["yaml"] ?? throw new InvalidDataException("Missing desktop data."),Path.GetFullPath(file),body["resources"]!.AsObject().Select(r => (string)r.Value!["sha256"]!).ToHashSet(),history);
+            var media = body["resources"]!.AsObject().Select(r => (string)r.Value!["sha256"]!).ToHashSet();
+            var p = ReadPayload(ext, Path.GetFullPath(file), media, history);
             ReadAutomation(p, body, history?.Version ?? 0);
             ReadBuses(p, body, history?.Version ?? 0);
             ReadHarmony(p, ext, history?.Version ?? 0);
