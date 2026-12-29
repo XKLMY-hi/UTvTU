@@ -190,7 +190,7 @@ namespace OpenUtau.Core.Format {
             project.PreserveMissingRendererSettings = true;
             project.PreserveUnboundExpressions = true;
             project.FilePath = path;
-            ApplyMediaPaths(next,audio);
+            ApplyMediaPaths(next,audio,project);
             project.Saved = true;
         }
 
@@ -527,10 +527,10 @@ namespace OpenUtau.Core.Format {
             beforeCommit?.Invoke();
             db.Run("COMMIT");
             file.Body = next;
-            ApplyMediaPaths(file,audio);
+            ApplyMediaPaths(file,audio,project);
         }
 
-        static void ApplyMediaPaths(EditingFile file, AudioPlan audio) {
+        static void ApplyMediaPaths(EditingFile file, AudioPlan audio, UProject project) {
             foreach (var pair in audio.Paths) {
                 if (pair.Key.IsLiveInstrument) continue;
                 var name = pair.Key.name;
@@ -538,6 +538,7 @@ namespace OpenUtau.Core.Format {
                 pair.Key.relativePath = pair.Value;
                 pair.Key.name = name;
             }
+            UtvHistory.For(project)?.BindMedia(file.Path, audio.Paths.Keys);
         }
 
         public static UProject OpenCopy(string file) {
@@ -576,6 +577,7 @@ namespace OpenUtau.Core.Format {
             ReadHarmony(p, ext, history?.Version ?? 0);
             if (history != null) UtvHistory.ValidateProjection(history, body);
             UtvHistory.Attach(p, history, body, ext["wave_ids"]?.Deserialize<Guid[]>(), ext["retained_waves"]?.Deserialize<UtvHistory.Dormant[]>(),ext["retained_tracks"]?.Deserialize<UtvHistory.SavedTrack[]>());
+            UtvHistory.For(p)!.BindMedia(file);
             if (key == ExtensionKey) {
                 p.FilePath = Path.GetFullPath(file);
                 p.Saved = true;
