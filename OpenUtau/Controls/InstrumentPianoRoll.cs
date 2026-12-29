@@ -35,6 +35,15 @@ public sealed class InstrumentPianoRoll : Control {
     int origin;
     int resolution = 480;
     int centerKey = 64;
+    int keyboardBase = 60;
+
+    internal void SetKeyboardBase(int key) {
+        if (keyboardBase == key) return;
+        ReleaseKeys();
+        keyboardBase = key;
+        if (draft.Notes.Count == 0) Fit();
+    }
+
     double beatWidth = 94;
     double scroll;
     int snap = 120;
@@ -86,7 +95,7 @@ public sealed class InstrumentPianoRoll : Control {
 
     public void Fit() {
         if (draft.Notes.Count == 0) {
-            centerKey = 64;
+            centerKey = keyboardBase + 4;
             beatWidth = 94;
             scroll = 0;
         } else {
@@ -356,7 +365,7 @@ public sealed class InstrumentPianoRoll : Control {
         base.OnKeyDown(e);
         if (gesture != Gesture.None || e.Handled) return;
         int key = Array.IndexOf(Keyboard, e.Key);
-        if (e.KeyModifiers == KeyModifiers.None && key >= 0) Sound(60 + key, true);
+        if (e.KeyModifiers == KeyModifiers.None && key >= 0) Sound(keyboardBase + key, true);
         else if (e.Key == Key.Space) PlayRequested?.Invoke();
         else {
             if (e.Key == Key.Delete) draft.Delete();
@@ -377,8 +386,8 @@ public sealed class InstrumentPianoRoll : Control {
     protected override void OnKeyUp(KeyEventArgs e) {
         base.OnKeyUp(e);
         int key = Array.IndexOf(Keyboard, e.Key);
-        if (key < 0 || !held.Contains(60 + key)) return;
-        Sound(60 + key, false);
+        if (key < 0 || !held.Contains(keyboardBase + key)) return;
+        Sound(keyboardBase + key, false);
         e.Handled = true;
     }
 }

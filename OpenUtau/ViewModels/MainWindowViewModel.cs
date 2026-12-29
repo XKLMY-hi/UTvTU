@@ -852,7 +852,10 @@ namespace OpenUtau.App.ViewModels {
         readonly IDisposable notificationSubscription;
         readonly List<VstPluginItem> allPlugins = new();
         readonly List<VstPluginItem> allInstruments = new();
-        public int InstrumentCount => allInstruments.Count;
+        readonly VstPluginItem[] builtins = StudioInstruments.Builtins.Select(entry => new VstPluginItem {
+            Uid = entry.Uid, Name = entry.Name, Vendor = entry.Vendor, Badge = "UTvTU",
+        }).ToArray();
+        public int InstrumentCount => builtins.Length + allInstruments.Count;
         public ObservableCollection<VstPluginItem> Instruments { get; } = new();
         [Reactive] public string InstrumentSearch { get; set; } = string.Empty;
         [Reactive] public bool NoInstruments { get; private set; }
@@ -897,7 +900,7 @@ namespace OpenUtau.App.ViewModels {
             this.WhenAnyValue(vm => vm.InstrumentSearch).Subscribe(_ => FilterInstruments());
             this.WhenAnyValue(vm => vm.IsScanning).Subscribe(_ => {
                 UpdateFlags();
-                NoInstruments = !IsScanning && allInstruments.Count == 0;
+                NoInstruments = !IsScanning && InstrumentCount == 0;
             });
             notificationSubscription = MessageBus.Current.Listen<VstLibraryChangedNotification>()
                 .Subscribe(_ => OnLibraryChanged());
@@ -914,7 +917,7 @@ namespace OpenUtau.App.ViewModels {
             try {
                 // Materialize before replacing the last valid snapshot. A concurrent scan may fail.
                 var items = pluginSource()
-                    .Where(info => info.IsEffect || info.PluginType == VstPluginType.VST3)
+                    .Where(info => info.IsEffect || info.PluginType == VstPluginType.VST3 && !BuiltinInstruments.Contains(info.PluginUid))
                     .OrderBy(info => info.PluginName, StringComparer.OrdinalIgnoreCase)
                     .Select(info => (info.IsEffect, Item: new VstPluginItem {
                         Uid = info.PluginUid,
@@ -940,11 +943,11 @@ namespace OpenUtau.App.ViewModels {
         void FilterInstruments() {
             string query = InstrumentSearch?.Trim() ?? string.Empty;
             Instruments.Clear();
-            foreach (var instrument in allInstruments) {
+            foreach (var instrument in builtins.Concat(allInstruments)) {
                 if (Matches(instrument, query)) Instruments.Add(instrument);
             }
-            NoInstruments = !IsScanning && allInstruments.Count == 0;
-            NoInstrumentMatch = allInstruments.Count > 0 && Instruments.Count == 0;
+            NoInstruments = !IsScanning && InstrumentCount == 0;
+            NoInstrumentMatch = InstrumentCount > 0 && Instruments.Count == 0;
         }
 
         /// <summary>类型徽标（与链面板 <c>VstPluginSlot.PluginTypeDisplay</c> 同口径）。</summary>

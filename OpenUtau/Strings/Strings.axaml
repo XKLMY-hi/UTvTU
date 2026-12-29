@@ -320,8 +320,8 @@ Do you want to continue by splitting at the nearest position after current playh
   <system:String x:Key="menu.file.openprojectlocation">Open Project Location</system:String>
   <system:String x:Key="menu.file.openrecent">Open Recent</system:String>
   <system:String x:Key="menu.file.save">Save</system:String>
-  <system:String x:Key="instrument.title">VST3 instrument clip…</system:String>
-  <system:String x:Key="instrument.choose">Choose a VST3 instrument</system:String>
+  <system:String x:Key="instrument.title">Instrument clip…</system:String>
+  <system:String x:Key="instrument.choose">Choose an instrument</system:String>
   <system:String x:Key="instrument.import">Replace notes from MIDI…</system:String>
   <system:String x:Key="instrument.help">Use project tempo, 480 ticks per quarter note. Double-click a cell to edit. Select the rendered clip and reopen this tool to revise it.</system:String>
   <system:String x:Key="instrument.tick">Start (ticks)</system:String>
@@ -1815,7 +1815,7 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="studio.instrument.paths">Plug-in settings</system:String>
   <system:String x:Key="studio.track.vocal">Vocal track</system:String>
   <system:String x:Key="studio.track.audio">Import audio…</system:String>
-  <system:String x:Key="studio.track.instrument">VST3 instrument…</system:String>
+  <system:String x:Key="studio.track.instrument">Instrument…</system:String>
   <system:String x:Key="next.phonetics.method">Pronunciation dictionary</system:String>
   <system:String x:Key="next.phonetics.input">Word or lyric</system:String>
   <system:String x:Key="next.phonetics.output">Phonemes</system:String>
@@ -1833,6 +1833,12 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="instrument.panel.redo">Redo</system:String>
   <system:String x:Key="instrument.panel.snap">Grid</system:String>
   <system:String x:Key="instrument.panel.fit">Fit notes</system:String>
+  <system:String x:Key="instrument.builtin.piano">Piano</system:String>
+  <system:String x:Key="instrument.builtin.electric">Electric piano</system:String>
+  <system:String x:Key="instrument.builtin.bass">Bass</system:String>
+  <system:String x:Key="instrument.builtin.pad">Synth pad</system:String>
+  <system:String x:Key="instrument.builtin.drums">Drums</system:String>
+  <system:String x:Key="instrument.panel.drumkeys">A · Kick    S · Snare    T · Closed hi-hat    U · Open hi-hat</system:String>
   <system:String x:Key="instrument.panel.ready">Press the keys to audition. Drag to draw, move or resize. Right-click to erase.</system:String>
   <system:String x:Key="instrument.panel.loading">Starting the instrument…</system:String>
   <system:String x:Key="instrument.panel.monitor">Playing MIDI through the instrument.</system:String>
@@ -1874,7 +1880,7 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="studio.noengine">Runtime not configured</system:String>
   <system:String x:Key="studio.configured">Runtime configured</system:String>
   <system:String x:Key="studio.voices">{0} UTVocal singers</system:String>
-  <system:String x:Key="studio.synths">{0} VST3 instruments</system:String>
+  <system:String x:Key="studio.synths">{0} instruments</system:String>
   <system:String x:Key="studio.catalog">Loading recent projects…</system:String>
   <system:String x:Key="studio.templates">Templates</system:String>
   <system:String x:Key="studio.active">Current project</system:String>
@@ -1945,7 +1951,7 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="render.stem.prefix">Each stem adds its track number and name to the file name you enter.</system:String>
   <system:String x:Key="ustxp.exportclean.source">Choose a different file name to avoid replacing the current project with a copy.</system:String>
   <system:String x:Key="ustxp.exportclean.confirm">This copy is for OpenUtau. Instruments become links to frozen audio. Send the audio files with the copy. Instrument MIDI, patches, effects and undo history are omitted. Keep your editable project in UTV or USTXP. Continue?</system:String>
-  <system:String x:Key="studio.track.synths">VST3 instruments</system:String>
+  <system:String x:Key="studio.track.synths">Instruments</system:String>
   <system:String x:Key="studio.track.audioName">Audio</system:String>
   <system:String x:Key="studio.track.midiCount">MIDI · {0}</system:String>
   <system:String x:Key="studio.track.audioCount">Audio · {0}</system:String>
@@ -1955,7 +1961,7 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="utvocal.phrase21">Sings the written lyrics. Phoneme groups set timing. Separate phrases with rests every {0} seconds or less. A standalone + group cannot be sung.</system:String>
   <system:String x:Key="studio.bankremoved">This voice is no longer available. Select another voice or reinstall the bank.</system:String>
   <system:String x:Key="studio.midi.choose">How do you want to use this MIDI file?</system:String>
-  <system:String x:Key="studio.midi.instrument">Play with a VST3 instrument</system:String>
+  <system:String x:Key="studio.midi.instrument">Play with an instrument</system:String>
   <system:String x:Key="studio.midi.instrumentHint">Combine the notes into one clip at the playhead using the project tempo. Keeps chords, velocity and channels. Controller and program changes are omitted.</system:String>
   <system:String x:Key="studio.midi.voice">Add vocal tracks</system:String>
   <system:String x:Key="studio.midi.voiceHint">Bring the vocal notes and lyrics into this arrangement.</system:String>

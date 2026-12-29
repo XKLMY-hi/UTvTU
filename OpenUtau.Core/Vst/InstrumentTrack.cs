@@ -31,7 +31,8 @@ public static class InstrumentTrack {
         // Match the sound BEFORE editing. Do not conflate different sounds just because the CID matches.
         return Clips(project, track).Where(part => part != current && part.instrument is { } clip && clip.PluginUid == uid &&
             (scope == InstrumentScope.SamePlugin ||
-             (scope == InstrumentScope.MatchingSound && source?.PluginUid == uid && !string.IsNullOrWhiteSpace(source.StateBase64) &&
-              source.StateBase64 == clip.StateBase64))).ToArray();
+             (scope == InstrumentScope.MatchingSound && source?.PluginUid == uid &&
+              (BuiltinInstruments.Contains(uid) || !string.IsNullOrWhiteSpace(source.StateBase64) &&
+               source.StateBase64 == clip.StateBase64)))).ToArray();
     }
 }

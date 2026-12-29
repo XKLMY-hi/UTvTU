@@ -83,7 +83,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
         requestedUid = originalSound?.PluginUid ?? initialPluginUid;
         SetChoices(instruments);
         ScanInstruments.Click += async (_, _) => {
-            if (WindowHost is not MainWindow main || busy || plugin != null) return;
+            if (WindowHost is not MainWindow main || busy || HasPlugin) return;
             await FollowScanAsync(main.ViewModel.PluginBrowser.RescanInBackgroundAsync(), () => VstPluginRegistry.Inst.Instruments);
         };
         Opened += async (_, _) => {
@@ -100,6 +100,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
         project.timeAxis.TickPosToBarBeat(Math.Max(0, origin), out int bar, out int beat, out _);
         OriginLabel.Text = string.Format(Text("playfrom"), bar + 1, beat + 1);
         Piano.Initialize(draft, project, origin);
+        ConfigureKeys();
         Piano.Edited += RefreshDraft;
         Piano.ViewChanged += UpdateScroll;
         Piano.PlayRequested += TogglePreview;
@@ -244,7 +245,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
     }
 
     void SetChoices(IReadOnlyList<VstPluginEntry> instruments) {
-        var choices = instruments.Where(p => p.Type == VstPluginType.VST3 && p.Role == VstPluginRole.Instrument).ToArray();
+        var choices = StudioInstruments.Choices(instruments);
         // Never replace a missing patch with the first available instrument.
         plugin = requestedUid == null ? choices.FirstOrDefault() : choices.FirstOrDefault(p => p.Uid == requestedUid);
         syncing = true;
@@ -266,9 +267,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
             } else {
                 // Keep the current instance, patch and live audition intact when discovery
                 // finishes while the musician is already editing a cached instrument.
-                var choices = results().Where(p => p.Role == VstPluginRole.Instrument &&
-                    p.Type == VstPluginType.VST3 && p.Uid != plugin.Uid).Append(plugin)
-                    .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ToArray();
+                var choices = StudioInstruments.Choices(results(), plugin);
                 syncing = true;
                 try {
                     Plugins.ItemsSource = choices;
@@ -285,9 +284,14 @@ public partial class InstrumentDialog : WorkspaceToolView {
     internal void RefreshMissingSound(IReadOnlyList<VstPluginEntry> instruments) {
         if (IsClosed || plugin != null || busy) return;
         SetChoices(instruments);
+        ConfigureKeys();
         UpdateScope();
         ShowHint();
         UpdateButtons();
+    }
+
+    void ConfigureKeys() {
+        Piano.SetKeyboardBase(plugin?.Uid is BuiltinInstruments.Drums or BuiltinInstruments.Bass ? 36 : 60);
     }
 
     void ShowHint() {
@@ -297,19 +301,22 @@ public partial class InstrumentDialog : WorkspaceToolView {
         } else if (mixCancellation != null) SetStatus(Text("playingmix"));
         else if (playback.IsRunning) SetStatus(Text("monitor"));
         else if (Notes.IsVisible) SetStatus(ThemeManager.GetString("instrument.help"));
+        else if (plugin.Uid == BuiltinInstruments.Drums) SetStatus(Text("drumkeys"));
         else if (!soundChanged && previous == null && originalSound?.PluginUid == plugin.Uid)
             SetStatus(string.Format(Text("tracksource"), originalSound.PluginName) + " · " + Text("monitorhint"));
         else SetStatus(Text("ready"));
     }
 
+    bool HasPlugin => plugin != null && !BuiltinInstruments.Contains(plugin.Uid);
+
     void UpdateButtons() {
-        ScanInstruments.IsVisible = plugin == null;
-        EditPlugin.IsVisible = plugin != null;
+        ScanInstruments.IsVisible = !HasPlugin;
+        EditPlugin.IsVisible = ResetSound.IsVisible = HasPlugin;
         bool mixing = mixCancellation != null;
         Plugins.IsEnabled = !mixing;
         LoopMix.IsEnabled = !mixing && !busy;
-        EditPlugin.IsEnabled = plugin != null;
-        ResetSound.IsEnabled = plugin != null && !mixing;
+        EditPlugin.IsEnabled = HasPlugin;
+        ResetSound.IsEnabled = HasPlugin && !mixing;
         PreviewPlay.IsEnabled = !mixing && plugin != null && draft.Notes.Count != 0;
         PreviewStop.IsEnabled = session != null || mixing;
         ApplyLive.IsEnabled = Freeze.IsEnabled = !busy && plugin != null && draft.Notes.Count != 0;
@@ -410,7 +417,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
     }
 
     async Task<bool> SaveSound(bool captureDefault = false) {
-        if (plugin == null || !nativeEdited && !captureDefault) return true;
+        if (plugin == null || !HasPlugin || !nativeEdited && !captureDefault) return true;
         string? state = session == null ? null : await session.CaptureAsync(lifetime.Token);
         if (string.IsNullOrEmpty(state)) {
             if (!nativeEdited) return true;
@@ -433,6 +440,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
                 if (!await SaveSound()) return;
                 await EndSession();
                 plugin = selected;
+                ConfigureKeys();
                 UpdateScope();
                 ShowHint();
             });
@@ -457,7 +465,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
     }
 
     async void EditSound() {
-        if (plugin == null || busy) return;
+        if (!HasPlugin || busy) return;
         SetBusy(true);
         try {
             await Serialized(async () => {

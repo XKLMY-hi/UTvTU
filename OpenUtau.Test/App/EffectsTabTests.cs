@@ -74,7 +74,7 @@ namespace OpenUtau.Test.App {
             finish.SetResult();
             await pending;
             Assert.Null(vm.PendingScan);
-            Assert.Equal(1, vm.InstrumentCount);
+            Assert.Equal(6, vm.InstrumentCount);
             Assert.Equal(2, vm.PluginCount);
             Assert.Equal(0, manual);
             await vm.RescanInBackgroundAsync();
@@ -87,12 +87,12 @@ namespace OpenUtau.Test.App {
             using var vm = Browser(source);
             var pending = vm.RefreshAtStartupAsync(token => Task.Delay(System.Threading.Timeout.Infinite, token));
             Assert.True(vm.IsScanning);
-            Assert.Equal(1, vm.InstrumentCount);
+            Assert.Equal(6, vm.InstrumentCount);
             source.Clear();
             vm.Dispose();
             await pending.WaitAsync(TimeSpan.FromSeconds(3));
             Assert.False(vm.IsScanning);
-            Assert.Equal(1, vm.InstrumentCount);
+            Assert.Equal(6, vm.InstrumentCount);
             Assert.Equal(2, vm.PluginCount);
         }
 
@@ -101,21 +101,26 @@ namespace OpenUtau.Test.App {
             var source = SamplePlugins();
             source.Add(Info("legacy", "Old Synth", "Maker", VstPluginType.VST2, isEffect: false));
             using var browser = Browser(source);
-            Assert.Equal("uid-serum", Assert.Single(browser.Instruments).Uid);
-            Assert.Equal("VST3i", browser.Instruments[0].Badge);
+            Assert.Equal(6, browser.Instruments.Count);
+            Assert.Equal(BuiltinInstruments.Piano, browser.Instruments[0].Uid);
+            Assert.Equal("uid-serum", browser.Instruments[5].Uid);
+            Assert.Equal("VST3i", browser.Instruments[5].Badge);
             browser.SearchText = "cockos";
             browser.InstrumentSearch = " xFeR ";
             Assert.Single(browser.Instruments);
             Assert.Equal("uid-reaeq", Assert.Single(browser.Plugins).Uid);
             browser.InstrumentSearch = "missing";
             Assert.True(browser.NoInstrumentMatch);
-            Assert.Equal(1, browser.InstrumentCount);
+            Assert.Equal(6, browser.InstrumentCount);
             Assert.Empty(browser.Instruments);
             Assert.False(browser.NoInstruments);
             source.RemoveAll(p => !p.IsEffect);
             browser.RefreshPlugins();
-            Assert.Equal(0, browser.InstrumentCount);
-            Assert.True(browser.NoInstruments);
+            Assert.Equal(5, browser.InstrumentCount);
+            Assert.False(browser.NoInstruments);
+            Assert.True(browser.NoInstrumentMatch);
+            browser.InstrumentSearch = "UTvTU";
+            Assert.Equal(5, browser.Instruments.Count);
             Assert.False(browser.NoInstrumentMatch);
             Assert.Single(browser.Plugins);
         }

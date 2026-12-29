@@ -225,7 +225,7 @@ public class InstrumentPanelTests {
     public async Task AnOpenKeyboardPicksUpNewSoundsWithoutReplacingDraftNotesOrACachedSelection(bool cached) {
         var current = Synth("Last");
         var fresh = Synth("First");
-        var editor = new InstrumentDialog(new UProject(), null, null, 0, cached ? [current] : []);
+        var editor = new InstrumentDialog(new UProject(), null, cached ? current.Uid : fresh.Uid, 0, cached ? [current] : []);
         var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         try {
             var scan = editor.FollowScanAsync(ready.Task, () => [fresh, Synth("Last")]);
@@ -235,7 +235,7 @@ public class InstrumentPanelTests {
             Assert.False(scan.IsCompleted);
             ready.SetResult();
             await scan;
-            Assert.Equal(2, choices.ItemCount);
+            Assert.Equal(BuiltinInstruments.Sounds.Count() + 2, choices.ItemCount);
             Assert.Same(cached ? current : fresh, choices.SelectedItem);
             Assert.Single(editor.NewClip().Notes);
             Assert.False(editor.FindControl<Button>("ScanInstruments")!.IsVisible);
@@ -243,6 +243,34 @@ public class InstrumentPanelTests {
             ready.TrySetResult();
             editor.Close();
         }
+    }
+
+    [AvaloniaFact]
+    public async Task EmptyRegistryStartsOnPianoAndRescanPreservesKitAndNotes() {
+        var editor = new InstrumentDialog(new UProject(), null, null, 0, []);
+        try {
+            var choices = editor.FindControl<ComboBox>("Plugins")!;
+            Assert.Equal(BuiltinInstruments.Piano, editor.NewClip().PluginUid);
+            Assert.Equal(5, choices.ItemCount);
+            Assert.False(editor.FindControl<Button>("EditPlugin")!.IsVisible);
+            Assert.False(editor.FindControl<Button>("ResetSound")!.IsVisible);
+            Assert.True(editor.FindControl<Button>("ScanInstruments")!.IsVisible);
+            var kit = choices.Items.Cast<VstPluginEntry>().Single(p => p.Uid == BuiltinInstruments.Drums);
+            choices.SelectedItem = kit;
+            Click(editor, "ListView");
+            Click(editor, "Add");
+            var synth = Synth("Another");
+            await editor.FollowScanAsync(Task.CompletedTask, () => [synth, synth]);
+            Assert.Same(kit, choices.SelectedItem);
+            Assert.Equal(6, choices.ItemCount);
+            Assert.Equal(BuiltinInstruments.Drums, editor.NewClip().PluginUid);
+            Assert.Single(editor.NewClip().Notes);
+            Assert.True(editor.FindControl<Button>("ApplyLive")!.IsEnabled);
+            choices.SelectedItem = synth;
+            Assert.True(editor.FindControl<Button>("EditPlugin")!.IsVisible);
+            Assert.True(editor.FindControl<Button>("ResetSound")!.IsVisible);
+            Assert.Equal(synth.Uid, editor.NewClip().PluginUid);
+        } finally { editor.Close(); }
     }
 
     [AvaloniaFact]

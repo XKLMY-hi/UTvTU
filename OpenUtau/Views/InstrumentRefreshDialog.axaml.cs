@@ -36,8 +36,9 @@ public partial class InstrumentRefreshDialog : WorkspaceToolView {
             .Select(p => p.Uid).ToHashSet();
         foreach (var part in parts) {
             if (part.instrument is not { } clip) continue;
-            bool installed = plugins.Contains(clip.PluginUid);
-            bool preset = !string.IsNullOrWhiteSpace(clip.StateBase64);
+            bool builtin = BuiltinInstruments.Contains(clip.PluginUid);
+            bool installed = builtin || plugins.Contains(clip.PluginUid);
+            bool preset = builtin || !string.IsNullOrWhiteSpace(clip.StateBase64);
             project.timeAxis.TickPosToBarBeat(part.position, out int bar, out _, out _);
             var title = new TextBlock {
                 Text = Text("row", part.trackNo + 1, bar + 1, part.name),

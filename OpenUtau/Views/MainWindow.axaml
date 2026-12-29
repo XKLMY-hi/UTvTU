@@ -550,7 +550,7 @@
                             <TextBlock Text="{DynamicResource sidebar.effects.scanning}" IsVisible="{Binding IsScanning}" FontSize="12" Foreground="{DynamicResource Next.StudioMuted}"/>
                           </Grid>
                           <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                            <StackPanel Spacing="6" IsEnabled="{Binding !IsScanning}">
+                            <StackPanel Spacing="6">
                               <Border IsVisible="{Binding NoInstruments}" Classes="libraryEmpty">
                                 <StackPanel Spacing="8">
                                   <TextBlock Text="{DynamicResource studio.instrument.none}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource Next.StudioText}"/>

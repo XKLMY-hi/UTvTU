@@ -235,8 +235,8 @@
   <system:String x:Key="menu.file.openprojectlocation">打开工程位置</system:String>
   <system:String x:Key="menu.file.openrecent">最近打开...</system:String>
   <system:String x:Key="menu.file.save">保存</system:String>
-  <system:String x:Key="instrument.title">VST3 乐器片段…</system:String>
-  <system:String x:Key="instrument.choose">请选择 VST3 乐器</system:String>
+  <system:String x:Key="instrument.title">乐器片段…</system:String>
+  <system:String x:Key="instrument.choose">选择乐器</system:String>
   <system:String x:Key="instrument.import">从 MIDI 替换音符…</system:String>
   <system:String x:Key="instrument.help">按工程速度播放，四分音符为 480 tick。双击单元格编辑。选中已渲染的片段后再次打开此工具，即可修改。</system:String>
   <system:String x:Key="instrument.tick">起点 (tick)</system:String>
@@ -1943,7 +1943,7 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="studio.instrument.paths">插件设置</system:String>
   <system:String x:Key="studio.track.vocal">歌声轨道</system:String>
   <system:String x:Key="studio.track.audio">导入音频…</system:String>
-  <system:String x:Key="studio.track.instrument">VST3 乐器…</system:String>
+  <system:String x:Key="studio.track.instrument">乐器…</system:String>
   <system:String x:Key="next.phonetics.method">发音词典</system:String>
   <system:String x:Key="next.phonetics.input">单词或歌词</system:String>
   <system:String x:Key="next.phonetics.output">音素结果</system:String>
@@ -1961,6 +1961,12 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="instrument.panel.redo">重做</system:String>
   <system:String x:Key="instrument.panel.snap">网格</system:String>
   <system:String x:Key="instrument.panel.fit">定位音符</system:String>
+  <system:String x:Key="instrument.builtin.piano">钢琴</system:String>
+  <system:String x:Key="instrument.builtin.electric">电钢琴</system:String>
+  <system:String x:Key="instrument.builtin.bass">贝斯</system:String>
+  <system:String x:Key="instrument.builtin.pad">铺底合成器</system:String>
+  <system:String x:Key="instrument.builtin.drums">鼓组</system:String>
+  <system:String x:Key="instrument.panel.drumkeys">A 底鼓　S 军鼓　T 闭镲　U 开镲</system:String>
   <system:String x:Key="instrument.panel.ready">按琴键试听。拖动绘制或移动，拖住音符右端调整时长，右键删除。</system:String>
   <system:String x:Key="instrument.panel.loading">正在加载乐器…</system:String>
   <system:String x:Key="instrument.panel.monitor">正在通过乐器试听 MIDI。</system:String>
@@ -2002,7 +2008,7 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="studio.noengine">未配置运行环境</system:String>
   <system:String x:Key="studio.configured">已配置运行环境</system:String>
   <system:String x:Key="studio.voices">{0} 位 UTVocal 歌手</system:String>
-  <system:String x:Key="studio.synths">{0} 件 VST3 乐器</system:String>
+  <system:String x:Key="studio.synths">{0} 件乐器</system:String>
   <system:String x:Key="studio.catalog">正在读取最近工程…</system:String>
   <system:String x:Key="studio.templates">工程模板</system:String>
   <system:String x:Key="studio.active">当前工程</system:String>
@@ -2073,7 +2079,7 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="render.stem.prefix">文件名作为前缀，分轨自动附加轨道编号和名称。</system:String>
   <system:String x:Key="ustxp.exportclean.source">请另选文件名，不能用交付副本覆盖当前工程。</system:String>
   <system:String x:Key="ustxp.exportclean.confirm">将导出供原版 OpenUtau 使用的副本。乐器只保留冻结音频引用，需另附音频文件。副本不包含乐器 MIDI、音色、效果和撤销历史。要继续编辑，请保留 UTV 或 USTXP 工程。继续导出吗？</system:String>
-  <system:String x:Key="studio.track.synths">VST3 乐器</system:String>
+  <system:String x:Key="studio.track.synths">乐器</system:String>
   <system:String x:Key="studio.track.audioName">音频</system:String>
   <system:String x:Key="studio.track.midiCount">MIDI · {0}</system:String>
   <system:String x:Key="studio.track.audioCount">音频 · {0}</system:String>
@@ -2083,7 +2089,7 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="utvocal.phrase21">按歌词演唱，音素组控制时序。每句最长 {0} 秒，可用休止符分句。单独成组的 + 延音暂不支持。</system:String>
   <system:String x:Key="studio.bankremoved">此歌手已不可用，请重新选择或安装声库。</system:String>
   <system:String x:Key="studio.midi.choose">如何使用这份 MIDI？</system:String>
-  <system:String x:Key="studio.midi.instrument">用 VST3 乐器演奏</system:String>
+  <system:String x:Key="studio.midi.instrument">用乐器演奏</system:String>
   <system:String x:Key="studio.midi.instrumentHint">按工程速度在播放头处合成一个乐器片段。保留和弦、力度和通道，忽略控制器和音色切换。</system:String>
   <system:String x:Key="studio.midi.voice">追加歌声轨</system:String>
   <system:String x:Key="studio.midi.voiceHint">将音符与歌词导入当前编排，保留已有轨道。</system:String>
