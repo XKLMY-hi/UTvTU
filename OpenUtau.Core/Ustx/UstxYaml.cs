@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using YamlDotNet.Core;
@@ -6,6 +7,8 @@ using YamlDotNet.Core.Events;
 using YamlDotNet.RepresentationModel;
 using YamlDotNet.Serialization;
 using YamlDotNet.Serialization.NamingConventions;
+using YamlDotNet.Serialization.TypeInspectors;
+using YamlDotNet.Serialization.TypeResolvers;
 
 namespace OpenUtau.Core.Ustx {
     /// <summary>
@@ -54,11 +57,23 @@ namespace OpenUtau.Core.Ustx {
 
     /// <summary>YAML 树 ↔ 模型 的未知键搬运工具（UTV 桌面快照与旧项目迁移共用）。</summary>
     public static class UstxYaml {
-        // 已知键集合：按类型各算一次（序列化一个默认实例，取其 mapping 的键）。
-        // 注意 OmitNull 会让"默认值为 null"的键不在集合里 ⇒ 文件里出现同名键时会被当成未知键保留，
-        // 可撤销到 null 的字段必须补入集合，否则 MergeInto 会重新写回已删除的数据。
-        private static readonly Dictionary<Type, HashSet<string>> KnownKeys = new Dictionary<Type, HashSet<string>>();
-        private static readonly object KnownKeysLock = new object();
+        // An empty instance omits nullable fields (including the entire note list
+        // and a note's pitch and vibrato). Inspect the YAML contract itself, so
+        // clearing a known property cannot resurrect the old value on the next save.
+        static readonly ConcurrentDictionary<Type, HashSet<string>> knownKeys = new();
+
+        static HashSet<string> ModelKeys(Type type) => knownKeys.GetOrAdd(type, static model => {
+            var resolver = new DynamicTypeResolver();
+            var members = new CompositeTypeInspector(
+                new ReadableFieldsTypeInspector(resolver), new ReadablePropertiesTypeInspector(resolver));
+            var inspector = new NamingConventionTypeInspector(new YamlAttributesTypeInspector(members),
+                UnderscoredNamingConvention.Instance);
+            var keys = inspector.GetProperties(model, null).Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
+            // The retired legacy header must never be copied into a native desktop payload.
+            if (model == typeof(UProject)) keys.Add("ustxp_version");
+            return keys;
+        });
+
         private static readonly IDeserializer treeDeserializer = new DeserializerBuilder().Build();
         // 与 Core.Yaml 的主序列化器**同款**（尤其 FlowEmitter：短数组走行内 [a, b]，
         // 少了它噪音清理后的行数反而会变多 —— 实测 301 → 347 行就是这么来的）。
@@ -70,30 +85,7 @@ namespace OpenUtau.Core.Ustx {
             .WithQuotingNecessaryStrings()
             .Build();
 
-        public static bool IsKnownKey(Type type, string key) {
-            lock (KnownKeysLock) {
-                if (!KnownKeys.TryGetValue(type, out var set)) {
-                    set = new HashSet<string>(StringComparer.Ordinal);
-                    try {
-                        string text = treeSerializer.Serialize(Activator.CreateInstance(type)!);
-                        var node = treeDeserializer.Deserialize<YamlMappingNode>(text);
-                        foreach (var pair in node.Children) {
-                            set.Add(pair.Key.ToString());
-                        }
-                    } catch (Exception) {
-                        // 某些类型无法用无参构造（例如抽象部件）⇒ 视作"全未知"，
-                        // 调用方会退化为不排除任何键（更保守：宁可多留，不可丢）。
-                    }
-                    // Nullable modeled fields must not be resurrected by unknown-key passthrough
-                    // after a user removes the last graph or resets a track override.
-                    if (type == typeof(UProject)) set.UnionWith(new[] { "expression_graphs", "default_expression_graphs", "sections", "exact_voice_lengths", "album", "ustxp_version" });
-                    if (type == typeof(UWavePart)) set.UnionWith(new[] { "instrument", "audio" });
-                    if (type == typeof(UTrack)) set.UnionWith(new[] { "expression_graph", "mix_fx", "effect_rack" });
-                    KnownKeys[type] = set;
-                }
-                return set.Contains(key);
-            }
-        }
+        public static bool IsKnownKey(Type type, string key) => ModelKeys(type).Contains(key);
 
         public static YamlMappingNode ParseTree(string text) => treeDeserializer.Deserialize<YamlMappingNode>(text);
 
@@ -104,9 +96,10 @@ namespace OpenUtau.Core.Ustx {
             if (model is not IUnknownYamlHolder holder) {
                 return;
             }
+            var known = ModelKeys(model.GetType());
             foreach (var pair in source.Children) {
                 string key = pair.Key.ToString();
-                if (IsKnownKey(model.GetType(), key)) {
+                if (known.Contains(key)) {
                     continue;
                 }
                 holder.Unknown ??= new UnknownYaml();

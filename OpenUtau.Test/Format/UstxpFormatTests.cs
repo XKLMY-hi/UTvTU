@@ -71,6 +71,17 @@ namespace OpenUtau.Test.Format {
 
         // ── 1. 未知键往返 ───────────────────────────────────────────────────
 
+        static string SaveModel(UProject project) {
+            // AfterLoad moved voice_parts and wave_parts into the live parts list.
+            // Prepare a fresh snapshot just as the desktop writer does.
+            try {
+                project.BeforeSave();
+                return ProjectYaml.Encode(project);
+            } finally {
+                project.AfterSave();
+            }
+        }
+
         [Fact]
         public void UnknownKeys_SurviveLoadAndSave_AtAllFourLevels() {
             string file = CopyFixture("unknown.ustx",
@@ -96,7 +107,10 @@ namespace OpenUtau.Test.Format {
             Assert.NotEmpty(loaded.tracks);
             Assert.NotEmpty(loaded.parts);
 
-            string saved = ProjectYaml.Encode(loaded);
+            var voice = Assert.Single(loaded.parts.OfType<UVoicePart>());
+            voice.notes.First().lyric = "edited";
+            string saved = SaveModel(loaded);
+            Assert.Contains("lyric: edited", saved);
             foreach (string key in new[] {
                 "future_project_key", "future_expression_graphs", "future_track_key", "future_part_key", "future_note_key" }) {
                 Assert.Contains(key, saved);
@@ -107,7 +121,7 @@ namespace OpenUtau.Test.Format {
 
             string file2 = Path.Combine(dir, "unknown2.ustx");
             File.WriteAllText(file2, saved);
-            string saved2 = ProjectYaml.Encode(UstxCompatibility.Load(file2));
+            string saved2 = SaveModel(UstxCompatibility.Load(file2));
             foreach (string key in new[] { "future_project_key", "future_track_key", "future_part_key", "future_note_key" }) {
                 Assert.Contains(key, saved2);
             }
@@ -121,7 +135,7 @@ namespace OpenUtau.Test.Format {
             var project = UstxCompatibility.Load(file);
             Assert.Equal(120, project.tempos[0].bpm);
             Assert.DoesNotContain(project.parts, p => p.position == 999999);
-            Assert.Contains("future_key", ProjectYaml.Encode(project));
+            Assert.Contains("future_key", SaveModel(project));
         }
 
         // ── 3. 纯净导出 ─────────────────────────────────────────────────────

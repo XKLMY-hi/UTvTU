@@ -14,6 +14,64 @@ namespace OpenUtau.Test.Format;
 public class UtvDesktopPayloadTests {
     const string Key = "utvtu_desktop_v2";
 
+    [Fact]
+    public void NativeVoicesDoNotKeepASecondCopyOfTheYamlTree() {
+        if (!OperatingSystem.IsWindows()) return;
+        using var dispatcher = DocManagerTestSetup.EnterScopedDispatcher(nullChannel: true, installScheduler: false);
+        var doc = DocManager.Inst;
+        var before = (doc.Project, doc.Recovered, doc.EnableUtvRecovery, doc.playPosTick);
+        var dir = Directory.CreateTempSubdirectory("utv-known-");
+        try {
+            doc.EnableUtvRecovery = false;
+            var project = Ustx.Create();
+            var voice = new UVoicePart { trackNo = 0, Duration = 1920 };
+            for (int i = 0; i < 8; ++i) voice.notes.Add(project.CreateNote(60, 120 * i, 100));
+            voice.notes.First().PhonemizerOverride = "test-phonemizer";
+            project.parts.Add(voice);
+            string path = UtvProject.CreateCopy(Path.Combine(dir.FullName, "Native"), project);
+            Formats.LoadProject([path]);
+            var copy = doc.Project;
+            Assert.False(UstxYaml.HasAnyUnknown(copy));
+            var note = copy.parts.OfType<UVoicePart>().Single().notes.First();
+            Assert.Equal("test-phonemizer", note.PhonemizerOverride);
+            Assert.NotNull(note.pitch);
+            Assert.NotNull(note.vibrato);
+            note.PhonemizerOverride = null;
+            // Force a real extension merge while removing a nullable model field.
+            note.Unknown = new UnknownYaml();
+            note.Unknown.Add("future_note", UstxYaml.ParseTree("tag: preserved"));
+            var saved = UtvProject.CreateCopy(Path.Combine(dir.FullName, "Cleared"), copy);
+            var again = UtvProject.OpenCopy(saved);
+            var restored = again.parts.OfType<UVoicePart>().Single().notes.First();
+            Assert.Null(restored.PhonemizerOverride);
+            Assert.Equal("future_note", Assert.Single(restored.Unknown!.Entries).Key);
+            Assert.Contains("preserved", NativeData(saved));
+        } finally {
+            doc.ExecuteCmd(new LoadProjectNotification(before.Project));
+            doc.ExecuteCmd(new SetPlayPosTickNotification(before.playPosTick));
+            doc.EnableUtvRecovery = before.EnableUtvRecovery;
+            doc.Recovered = before.Recovered;
+            dir.Delete(true);
+        }
+    }
+
+    [Fact]
+    public void KnownKeysRespectAliasesOmissionAndIgnoredRuntimeFields() {
+        foreach (var key in new[] { "ustx_version", "voice_parts", "wave_parts", "album", "exact_voice_lengths", "sections" })
+            Assert.True(UstxYaml.IsKnownKey(typeof(UProject), key), key);
+        foreach (var key in new[] { "singer", "phonemizer", "mix_fx", "effect_rack", "expression_graph" })
+            Assert.True(UstxYaml.IsKnownKey(typeof(UTrack), key), key);
+        foreach (var key in new[] { "pitch", "vibrato", "phonemizer", "phoneme_expressions" })
+            Assert.True(UstxYaml.IsKnownKey(typeof(UNote), key), key);
+        foreach (var key in new[] { "instrument", "audio" })
+            Assert.True(UstxYaml.IsKnownKey(typeof(UWavePart), key), key);
+        Assert.False(UstxYaml.IsKnownKey(typeof(UNote), "phonemizer_override"));
+        Assert.False(UstxYaml.IsKnownKey(typeof(UNote), "adjusted_tone"));
+        Assert.False(UstxYaml.IsKnownKey(typeof(UProject), "parts"));
+        Assert.False(UstxYaml.IsKnownKey(typeof(UTrack), "future_track"));
+        Assert.False(UstxYaml.IsKnownKey(typeof(UVoicePart), "future_parameters"));
+    }
+
     static void Rewrite(string path, Action<JsonObject> change) {
         using var db = new UtvProject.Database(path, 2);
         var body = JsonNode.Parse(db.Read("SELECT body FROM revision"))!.AsObject();
