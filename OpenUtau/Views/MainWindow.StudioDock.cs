@@ -23,6 +23,7 @@ public partial class MainWindow {
     void SetupStudioDock() {
         MainLayout.SizeChanged += (_, _) => ArrangeStudioDock();
         ClipPane.SizeChanged += (_, _) => FitClipEditor();
+        LibraryPanelSplitter.DragCompleted += (_, _) => ArrangeStudioDock();
         StudioDockSplitter.PropertyChanged += (_, change) => {
             if (change.Property == PanelSplitter.PanelHeightProperty && StudioDockSplitter.IsVisible)
                 SetDockHeight(StudioDockSplitter.PanelHeight);
@@ -73,6 +74,8 @@ public partial class MainWindow {
             // The 44 DIP toolbar and 7 DIP splitter are outside the two panes.
             bool narrow = available < 44 + 7 + split.CenterMin + split.Min;
             bool full = open && (dockFocusRequested || narrow);
+            double clipWidth = clipEditor is InstrumentDialog ? 960 : 640;
+            views.SetClipSpace(MainLayout.Bounds.Width < clipWidth + 32 + viewModel.LibraryPanel.Width);
             views.SetExpanded(full);
             var rows = MainLayout.RowDefinitions;
             rows[1].Height = full ? new GridLength(0) : GridLength.Star;

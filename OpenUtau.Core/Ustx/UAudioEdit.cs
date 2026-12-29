@@ -66,7 +66,8 @@ public sealed record UAudioEdit {
             throw new InvalidDataException("Invalid audio edit.");
     }
 
-    internal static UAudioEdit Capture(UProject project, UWavePart part) {
+    /// <summary>Take a playback-frame snapshot of the current source window, including legacy tick handles.</summary>
+    public static UAudioEdit Capture(UProject project, UWavePart part) {
         if (part.instrument != null || part.Missing) throw new InvalidOperationException("section.missing");
         if (part.audio != null) return part.audio;
         int Frames(double ms) => checked((int)(ms * AudioSettings.SampleRate / 1000));

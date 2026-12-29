@@ -42,6 +42,7 @@ public partial class MainWindow {
         ++pianoRollOpenGeneration;
         viewModel.ViewSwitcher.ShowClipEditor(true);
         FitClipEditor();
+        if (clipEditor is AudioClipDialog audio) audio.RefreshRange();
         UpdateDockTitle();
         clipEditor.Focus();
     }
@@ -56,7 +57,7 @@ public partial class MainWindow {
                 return;
             }
             clipEditor = tool;
-            if (tool is AudioClipDialog audio) audio.Docked = true;
+            if (tool is AudioClipDialog audio) audio.AttachToDock(viewModel.PlaybackViewModel.MovePlayPos);
             tool.Focusable = true;
             tool.Width = tool.Height = double.NaN;
             ClipEditorHost.Content = tool;

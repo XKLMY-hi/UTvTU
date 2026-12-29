@@ -2170,6 +2170,8 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="studio.dock.onlySaved">片段草稿尚未应用。只保存已应用的工程内容并保留草稿吗？</system:String>
   <system:String x:Key="studio.dock.discard">放弃这段草稿中尚未应用的修改吗？</system:String>
   <system:String x:Key="studio.dock.draft">片段草稿</system:String>
+  <system:String x:Key="studio.audio.overview">原音波形 · 单击定位，拖动可在工程时间尺上划选</system:String>
+  <system:String x:Key="studio.audio.noWave">暂时无法显示波形，请检查音频是否载入。</system:String>
   <system:String x:Key="instrument.panel.ready">按琴键试听。拖动绘制或移动，拖住音符右端调整时长，右键删除。</system:String>
   <system:String x:Key="instrument.panel.loading">正在加载乐器…</system:String>
   <system:String x:Key="instrument.panel.monitor">正在通过乐器试听 MIDI。</system:String>

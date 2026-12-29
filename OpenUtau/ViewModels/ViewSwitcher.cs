@@ -109,7 +109,16 @@ namespace OpenUtau.App.ViewModels {
             NotifySelection();
         }
         public bool ShowTimeline => !maximized;
-        public bool ShowLibrary => ShowTimeline || !ShowPianoRoll;
+        bool clipNeedsSpace;
+        public bool ShowLibrary => (ShowTimeline || !ShowPianoRoll) && !(ShowClip && (maximized || clipNeedsSpace));
+
+        // Preserve the user's saved library width and visibility when a small
+        // window needs the whole row for the editor.
+        internal void SetClipSpace(bool needsSpace) {
+            if (clipNeedsSpace == needsSpace) return;
+            clipNeedsSpace = needsSpace;
+            if (ShowClip) this.RaisePropertyChanged(nameof(ShowLibrary));
+        }
 
         internal void SetExpanded(bool expanded) {
             if (maximized == expanded) return;

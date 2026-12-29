@@ -3212,6 +3212,10 @@ namespace OpenUtau.App.Views {
                 AutomationDock.Refresh(cmd);
             if (cmd is LoadProjectNotification or SetSectionsCommand or SetRangeSelectionNotification)
                 RefreshSections();
+            if (clipEditor is AudioClipDialog audio) {
+                if (cmd is SetRangeSelectionNotification or ProjectCommand) audio.RefreshRange();
+                else if (cmd is SetPlayPosTickNotification && viewModel.ViewSwitcher.ShowClip) audio.RefreshPosition();
+            }
             if (cmd is SingersRefreshedNotification or SingersChangedNotification) RefreshHomeSources();
             if (cmd is PreRenderNotification && viewModel.ViewSwitcher.ShowPianoRoll &&
                     viewModel.PianoRollNavigation.CurrentPart == null)

@@ -20,6 +20,35 @@ using Xunit;
 namespace OpenUtau.Test.App;
 
 public class AudioClipToolsTests(ITestOutputHelper log) {
+    [Fact]
+    public void OverviewPreservesClippedTransientsStereoAndBackwardFades() {
+        float[] samples = [1, 1, .25f, -.4f, -.5f, .6f, .75f, -.8f, 1, 1];
+        var crop = new UAudioEdit { SourceFrames = 5, StartFrame = 1, Frames = 3 };
+        var overview = new ClipEnvelope(samples, 2, crop, default);
+        Assert.Equal(3, overview.Length);
+        Assert.Equal(new ClipEnvelope.Peak(-.5f, .75f), overview.At(0, 1, 0, 1, false));
+        Assert.Equal(new ClipEnvelope.Peak(-.8f, .6f), overview.At(0, 1, 1, 1, true));
+        Assert.Equal(new ClipEnvelope.Peak(-1.6f, 0), overview.At(0, 3, 1, 2, true));
+        var fades = new ClipEnvelope(samples, 2, crop with { InLength = 2, InOffset = 1, OutLength = 1 }, default);
+        Assert.Equal(.375f, fades.At(0, 3, 0, 1, true).Max);
+        Assert.Equal(-.5f, fades.At(1, 3, 0, 1, true).Min);
+        Assert.Equal(0, fades.At(2, 3, 0, 1, true).Max);
+        var buffer = new float[44100 * 60];
+        buffer[12345] = -1;
+        buffer[^1] = .8f;
+        var full = new UAudioEdit { SourceFrames = buffer.Length, Frames = buffer.Length };
+        long start = GC.GetAllocatedBytesForCurrentThread();
+        var longTake = new ClipEnvelope(buffer, 1, full, default);
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - start;
+        log.WriteLine($"60s overview: {bytes} bytes");
+        Assert.InRange(bytes, 0, 65536);
+        Assert.Equal(ClipEnvelope.MaxBins, longTake.Length);
+        Assert.Equal(-1, longTake.At(0, 100, 0, 1, false).Min);
+        Assert.Equal(.8f, longTake.At(0, 100, 0, 1, true).Max);
+        Assert.Throws<OperationCanceledException>(() =>
+            new ClipEnvelope(buffer, 1, full, new System.Threading.CancellationToken(true)));
+    }
+
     [AvaloniaFact]
     public void ClipEditsAreDraftsUntilConfirmedAndUnavailableOnLiveInstruments() {
         var original = new UAudioEdit { Frames = 400, SourceFrames = 900, Reverse = true, GainDb = -6 };

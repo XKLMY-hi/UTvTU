@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -75,6 +76,81 @@ public sealed class StudioHomeTests : IDisposable {
     }
 
     static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+
+    [AvaloniaTheory]
+    [InlineData(800, 480)]
+    [InlineData(1366, 768)]
+    [InlineData(1440, 900)]
+    public async Task DockAudioOverviewSelectsAcrossTempoChangesAndHonorsUndo(int width, int height) {
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = width, Height = height };
+        void Layout() { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
+        try {
+            window.Show();
+            var project = Doc.Project;
+            var vm = window.ViewModel;
+            Doc.StartUndoGroup("Tempo");
+            Doc.ExecuteCmd(new AddTempoChangeCommand(project, 480, 60));
+            Doc.EndUndoGroup();
+            vm.ImportAudioFiles([AudioFile("guitar.wav")], destination: project.tracks[0], tick: 0);
+            var clip = Assert.IsType<UWavePart>(Assert.Single(project.parts));
+            await clip.Peaks;
+            vm.TracksViewModel.DeselectParts();
+            vm.TracksViewModel.SelectPart(clip);
+            Click(window.FindControl<Button>("ViewTabPianoRoll")!);
+            Layout();
+            var editor = Assert.Single(window.GetVisualDescendants().OfType<AudioClipDialog>());
+            await editor.EnvelopeReady.WaitAsync(TimeSpan.FromSeconds(5));
+            Layout();
+            var wave = editor.Waveform!;
+            Assert.True(wave.HasEnvelope);
+            Assert.Equal(1, wave.Seconds, 6);
+            Assert.True(wave.Bounds.Width >= 250 && wave.Bounds.Height > 80);
+            var pane = window.FindControl<Border>("ClipPane")!;
+            var corner = editor.Apply.TranslatePoint(new Point(editor.Apply.Bounds.Width, editor.Apply.Bounds.Height), pane)!.Value;
+            log.WriteLine($"{width}x{height}: pane={pane.Bounds}, waveform={wave.Bounds}, apply bottom right={corner}");
+            Assert.InRange(corner.Y, 0, pane.Bounds.Height + 1);
+            Assert.InRange(corner.X, 0, pane.Bounds.Width + 1);
+            var revision = Doc.Revision;
+            Point At(double x) => wave.TranslatePoint(new Point(x * wave.Bounds.Width, wave.Bounds.Height / 2), window)!.Value;
+            window.MouseMove(At(.9));
+            window.MouseDown(At(.9), MouseButton.Left);
+            window.MouseMove(At(.1));
+            window.MouseUp(At(.1), MouseButton.Left);
+            Layout();
+            Assert.InRange(Doc.rangeStartTick, 93, 99);
+            Assert.InRange(Doc.rangeEndTick, 669, 675);
+            Assert.True(editor.Fit.IsEnabled);
+            Assert.Equal(.1, wave.Range.Start, 2);
+            Assert.Equal(.9, wave.Range.End, 2);
+            Doc.ExecuteCmd(new SetPlayPosTickNotification(600));
+            Assert.Equal(.75, wave.Playhead, 4);
+            Doc.ExecuteCmd(new SetRangeSelectionNotification(0, 480));
+            Assert.True(editor.Fit.IsEnabled);
+            Click(editor.Fit);
+            Assert.Equal(50m, editor.Duration.Value);
+            Assert.Equal(.5, wave.Seconds, 6);
+            Assert.Equal(-1, wave.Playhead);
+            Doc.ExecuteCmd(new SetRangeSelectionNotification(0, 120));
+            Assert.False(editor.Fit.IsEnabled);
+            Assert.Equal(revision, Doc.Revision);
+            Doc.StartUndoGroup("Remove");
+            Doc.ExecuteCmd(new RemovePartCommand(project, clip));
+            Doc.EndUndoGroup();
+            Click(editor.Apply);
+            await editor.Pending;
+            Assert.False(editor.IsClosed || editor.StillValid);
+            Assert.Null(editor.Result);
+            Doc.Undo();
+            Assert.True(editor.StillValid);
+            Assert.Equal(50m, editor.Duration.Value);
+            Assert.False(vm.LibraryPanel.IsCollapsed);
+            if (width == 800) Assert.False(vm.ViewSwitcher.ShowLibrary);
+            editor.Close();
+            Layout();
+            Assert.True(vm.ViewSwitcher.ShowLibrary);
+            Assert.False(vm.LibraryPanel.IsCollapsed);
+        } finally { CloseTestShell(window); }
+    }
 
     [AvaloniaFact]
     public async Task DockAudioDraftSurvivesMixerEditAndAppliesAsOneUndoableChange() {
