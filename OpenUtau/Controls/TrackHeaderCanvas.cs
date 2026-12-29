@@ -52,6 +52,19 @@ namespace OpenUtau.App.Controls {
         private ObservableCollection<UTrack>? observedItems;
         private readonly HashSet<UTrack> selectedTracks = new();
 
+        internal void RenameSelectedTrack() {
+            if (!IsEffectivelyVisible || DataContext is not TracksViewModel tracks ||
+                tracks.SelectedTracks is not [var selected] || !Items.Contains(selected)) return;
+            if (selected.TrackNo < tracks.TrackOffset || selected.TrackNo + 1 > tracks.TrackOffset + tracks.ViewportTracks) {
+                tracks.TrackOffset = Math.Clamp(selected.TrackNo, 0, tracks.VScrollBarMax);
+                UpdateLayout(); // Realize the selected row before giving the editor focus.
+            }
+            if (trackHeaders.TryGetValue(selected, out var header)) header.BeginRename();
+        }
+
+        internal void FinishRename() =>
+            trackHeaders.Values.FirstOrDefault(header => header.TrackNameEditor.IsVisible)?.FinishRename(true);
+
         long lastMeterSample;
 
         internal void UpdateMeters(long now) {

@@ -123,6 +123,7 @@ public partial class MainWindow {
     // A navigation action never drops input captured by the keyboard or a
     // live take. Ordinary view changes don't come through this path at all.
     internal async Task<bool> ResolveDraft(DraftPurpose purpose) {
+        ArrangementHeaders.FinishRename();
         if (!await ResolveLyrics(purpose)) return false;
         return await ResolveClipOnly(purpose);
     }

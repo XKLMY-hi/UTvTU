@@ -590,17 +590,6 @@ namespace OpenUtau.App.ViewModels {
             if (edits != null) ExecuteTrackCommand(edits, new MoveTrackCommand(project!, track, false));
         }
 
-        public void Rename() {
-            if (!IsCurrent) return;
-            var dialog = new TypeInDialog();
-            dialog.Title = ThemeManager.GetString("tracks.rename");
-            dialog.SetText(track.TrackName);
-            dialog.onFinish = RenameTo;
-            if (Application.Current?.ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop && desktop.MainWindow != null) {
-                dialog.ShowDialog(desktop.MainWindow);
-            }
-        }
-
         internal void RenameTo(string name) {
             if (string.IsNullOrWhiteSpace(name) || name == track.TrackName) return;
             using var edits = BeginTrackEdit("command.track.setting");

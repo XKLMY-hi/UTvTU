@@ -41,7 +41,7 @@
       <MenuItem Classes="context" Header="{DynamicResource tracks.mixfx}" Command="{Binding OpenMixFxDialog}"/>
       <MenuItem Classes="context" Header="{DynamicResource tracks.tracksettings}" Click="TrackSettingsButtonClicked"/>
       <Separator/>
-      <MenuItem Classes="context" Header="{DynamicResource tracks.rename}" Command="{Binding Rename}"/>
+      <MenuItem Classes="context" Header="{DynamicResource tracks.rename}" InputGesture="F2" Click="OnRenameTrack"/>
       <MenuItem Classes="context" Header="{DynamicResource tracks.trackcolor}" Command="{Binding SelectTrackColor}"/>
       <MenuItem Classes="context" Header="{DynamicResource tracks.moveup}" Command="{Binding MoveUp}"/>
       <MenuItem Classes="context" Header="{DynamicResource tracks.movedown}" Command="{Binding MoveDown}"/>
@@ -103,6 +103,10 @@
                 <Path Width="15" Height="15" Stretch="None" Data="{StaticResource next-icon-track-ellipsis}" Fill="{Binding $parent[Button].Foreground}"/>
               </Button>
             </Grid>
+            <TextBox Name="TrackNameEditor" IsVisible="False" Height="26" MinHeight="0" MinWidth="0" Padding="5,0"
+                     FontSize="13" FontWeight="SemiBold" VerticalContentAlignment="Center"
+                     AutomationProperties.Name="{DynamicResource tracks.rename}"
+                     KeyDown="NameEditorKeyDown" LostFocus="NameEditorLostFocus"/>
             <Grid Name="RoutingRow" Height="23" ColumnDefinitions="85,*,43" ColumnSpacing="8">
               <Button Name="SingerButton" IsVisible="{Binding ShowSinger}" Theme="{StaticResource TrackHeaderTextButtonTheme}" FontSize="12"
                       HorizontalAlignment="Stretch" Height="22" Content="{Binding SourceLabel}" ToolTip.Tip="{Binding SourceLabel}"

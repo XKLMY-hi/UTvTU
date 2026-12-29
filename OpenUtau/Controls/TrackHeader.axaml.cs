@@ -66,12 +66,13 @@ namespace OpenUtau.App.Controls {
         bool movingSlider;
 
         internal bool CanChangeTrack => !IsKeyboardFocusWithin && !IsPointerOver && !movingSlider &&
-            readout == null && !VolumeTextBox.IsVisible && !PanTextBox.IsVisible &&
+            originalName == null && readout == null && !VolumeTextBox.IsVisible && !PanTextBox.IsVisible &&
             singerFlyout == null && sourceMenu == null && HeaderContent.ContextMenu?.IsOpen != true &&
             (RendererButton.Tag as ContextMenu)?.IsOpen != true && (PhonemizerButton.Tag as ContextMenu)?.IsOpen != true &&
             MuteButton.ContextMenu?.IsOpen != true && SoloButton.ContextMenu?.IsOpen != true;
 
         internal void ChangeTrack(UTrack next) {
+            FinishRename(false);
             var replacement = new TrackHeaderViewModel(next);
             symbolSubscription?.Dispose();
             ViewModel?.Dispose();
@@ -93,6 +94,14 @@ namespace OpenUtau.App.Controls {
 
         public TrackHeader() {
             InitializeComponent();
+            TrackNameButton.AddHandler(PointerPressedEvent, (_, e) => {
+                nameModifiers = e.KeyModifiers;
+                doubleClick = e.ClickCount == 2;
+            }, RoutingStrategies.Tunnel);
+            TrackNameButton.AddHandler(KeyDownEvent, (_, _) => {
+                doubleClick = false;
+                nameModifiers = KeyModifiers.None;
+            }, RoutingStrategies.Tunnel);
             DataContextChanged += (_, _) => UpdateSourceIcon();
             foreach (var slider in new[] { VolumeSlider, PanSlider }) {
                 slider.AddHandler(PointerPressedEvent, (_, e) => {
@@ -119,6 +128,7 @@ namespace OpenUtau.App.Controls {
         void FaderCaptureLost(object? sender, PointerCaptureLostEventArgs args) => FinishSlider();
 
         protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e) {
+            FinishRename(false);
             singerFlyout?.Hide();
             sourceMenu?.Hide();
             EndReadout();
@@ -222,17 +232,15 @@ namespace OpenUtau.App.Controls {
 
         void HeaderPointerPressed(object? sender, PointerPressedEventArgs args) {
             if (!args.GetCurrentPoint(this).Properties.IsLeftButtonPressed ||
-                track == null ||
-                canvas?.DataContext is not TracksViewModel tracksViewModel) {
-                return;
-            }
-            if (args.KeyModifiers == KeyModifiers.Shift) {
-                tracksViewModel.SelectTracksUntil(track);
-            } else if (args.KeyModifiers == cmdKey) {
-                tracksViewModel.ToggleSelectTrack(track);
-            } else {
-                tracksViewModel.SelectTrack(track);
-            }
+                args.Source is Visual source && (source == TrackNameButton || TrackNameButton.IsVisualAncestorOf(source))) return;
+            SelectTrack(args.KeyModifiers);
+        }
+
+        void SelectTrack(KeyModifiers modifiers) {
+            if (track == null || canvas?.DataContext is not TracksViewModel tracks) return;
+            if (modifiers == KeyModifiers.Shift) tracks.SelectTracksUntil(track);
+            else if (modifiers == cmdKey) tracks.ToggleSelectTrack(track);
+            else tracks.SelectTrack(track);
         }
 
         async void AddInstrumentHere(object? sender, RoutedEventArgs args) {
@@ -262,9 +270,56 @@ namespace OpenUtau.App.Controls {
             else OpenTrackSources(sender, args);
         }
 
+        KeyModifiers nameModifiers;
+        bool doubleClick;
+        string? originalName;
+
         void TrackNameButtonClicked(object sender, RoutedEventArgs args) {
-            ViewModel?.Rename();
+            var modifiers = nameModifiers;
+            bool rename = doubleClick && modifiers == KeyModifiers.None;
+            nameModifiers = KeyModifiers.None;
+            doubleClick = false;
+            SelectTrack(modifiers);
+            if (rename) BeginRename();
             args.Handled = true;
+        }
+
+        void OnRenameTrack(object? sender, RoutedEventArgs args) {
+            // Restore focus after the popup has returned it to the opener.
+            var target = track;
+            Dispatcher.UIThread.Post(() => {
+                if (target == track && this.IsAttachedToVisualTree()) BeginRename();
+            }, DispatcherPriority.Input);
+            args.Handled = true;
+        }
+
+        internal void BeginRename() {
+            if (track == null || !IsEffectivelyVisible || originalName != null) return;
+            SelectTrack(KeyModifiers.None);
+            originalName = track.TrackName;
+            TrackNameEditor.Text = originalName;
+            TitleRow.IsVisible = false;
+            TrackNameEditor.IsVisible = true;
+            if (TrackNameEditor.Focus()) TrackNameEditor.SelectAll();
+            else FinishRename(false);
+        }
+
+        void NameEditorKeyDown(object? sender, KeyEventArgs args) {
+            if (args.Key is not (Key.Enter or Key.Escape)) return;
+            args.Handled = true;
+            FinishRename(args.Key == Key.Enter);
+            TrackNameButton.Focus();
+        }
+
+        void NameEditorLostFocus(object? sender, RoutedEventArgs args) => FinishRename(true);
+
+        internal void FinishRename(bool commit) {
+            if (originalName is not { } previous) return;
+            originalName = null; // Hiding a focused control can synchronously raise LostFocus.
+            string name = TrackNameEditor.Text?.Trim() ?? string.Empty;
+            TrackNameEditor.IsVisible = false;
+            TitleRow.IsVisible = true;
+            if (commit && track?.TrackName == previous) ViewModel?.RenameTo(name);
         }
 
         void SingerButtonClicked(object sender, RoutedEventArgs args) {
@@ -418,6 +473,7 @@ namespace OpenUtau.App.Controls {
         }
 
         public void Dispose() {
+            FinishRename(false);
             sourceMenu?.Hide();
             EndReadout();
             singerFlyout?.Hide();

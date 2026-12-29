@@ -109,6 +109,8 @@ namespace OpenUtau.App.Commands {
                 new KeyGesture(Key.Delete), w => w.Editing.DeleteSelectedParts()),
 
             // ── Project ─────────────────────────────────────────────────────────
+            Cmd("track.rename", "tracks.rename", CommandGroup.Project,
+                new KeyGesture(Key.F2), w => w.Window.RenameSelectedTrack()),
             Cmd("track.solopart", "command.track.solopart", CommandGroup.Project,
                 new KeyGesture(Key.S, KeyModifiers.Shift), w => w.Editing.SoloSelectedPart()),
             Cmd("track.mutepart", "command.track.mutepart", CommandGroup.Project,

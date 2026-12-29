@@ -23,6 +23,7 @@ namespace OpenUtau.App.Commands {
     public interface IWorkspaceWindowCommands {
         void SwitchTo(AppSurface surface);
         void EditSelectedClip();
+        void RenameSelectedTrack();
         void NewProject();
         void Open();
         Task Save();

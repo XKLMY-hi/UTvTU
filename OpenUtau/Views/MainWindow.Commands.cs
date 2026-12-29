@@ -6,6 +6,7 @@ using OpenUtau.App.ViewModels;
 namespace OpenUtau.App.Views {
     public partial class MainWindow : IWorkspaceWindowCommands {
         void IWorkspaceWindowCommands.SwitchTo(AppSurface surface) => RequestView(surface);
+        void IWorkspaceWindowCommands.RenameSelectedTrack() => ArrangementHeaders.RenameSelectedTrack();
         void IWorkspaceWindowCommands.EditSelectedClip() {
             if (viewModel.TracksViewModel.SelectedParts.Count == 1 && viewModel.PianoRollNavigation.CanOpen)
                 RequestView(AppSurface.PianoRoll);
