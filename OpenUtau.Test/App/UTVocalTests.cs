@@ -107,8 +107,14 @@ public partial class UTVocalTests {
     [Fact]
     public void CurvesAddToNotesAndClampAtBothEnds() {
         var renderer=new UTVRenderer();
-        foreach (var key in new[]{"dyn","pitd","tenc","genc","brec"})
-            Assert.True(renderer.SupportsExpression(new UExpressionDescriptor(key,key,-100,100,0)));
+        var project = Ustx.Create();
+        foreach (var key in new[] { Ustx.DYN, Ustx.PITD, Ustx.TENC, Ustx.GENC, Ustx.BREC }) {
+            var lane = project.expressions[key];
+            Assert.Equal(UExpressionType.Curve, lane.type);
+            Assert.True(renderer.SupportsExpression(lane), key);
+            // A note field reusing the same string is not a supported curve.
+            Assert.False(renderer.SupportsExpression(new UExpressionDescriptor(key, key, -100, 100, 0)));
+        }
         Assert.Equal(.55,Bridge.Blend(30,[0,50],.5),6);
         Assert.Equal(1,Bridge.Blend(80,[0,50],12));
         Assert.Equal(-1,Bridge.Blend(-80,[-50,0],-1));
