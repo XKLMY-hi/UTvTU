@@ -564,6 +564,7 @@ namespace OpenUtau.Core.Format {
 
         public static UProject OpenCopy(string file) {
             if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("UTV requires Windows SQLite.");
+            FlushRecoveryReader(file);
             // Both named projects and recovery logs may have a hot rollback journal.
             // Let SQLite decide whether rollback is required, without creating a missing file.
             bool interrupted = File.Exists(file+"-journal");

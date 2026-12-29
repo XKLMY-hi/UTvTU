@@ -178,6 +178,9 @@ namespace OpenUtau.Core {
         UCommandGroup? autosavedPoint = null;
         public bool Recovered { get; set; } = false; // Flag to not overwrite backup file
         public bool EnableUtvRecovery { get; set; }
+        // The desktop host opts into ordered background writes. Headless
+        // hosts retain synchronous recovery at every command boundary.
+        public bool BackgroundUtvRecovery { get; set; }
         bool modifiedOutsideHistory;
 
         public bool ChangesSaved {
@@ -230,7 +233,7 @@ namespace OpenUtau.Core {
             try {
                 // A partial drag is not a completed operation. Keep the last
                 // committed recovery point rather than publishing a half-edit.
-                if (Project == null || HasOpenUndoGroup || Format.UtvProject.HasCurrentRecovery(Project)) return;
+                if (Project == null || Format.UtvProject.HasCurrentRecovery(Project) || HasOpenUndoGroup) return;
                 if (!Format.UtvProject.TryCheckpoint(Project)) Log.Warning("Could not publish UTV crash recovery.");
             } catch (Exception e) {
                 Log.Error(e, "Save backup failed.");

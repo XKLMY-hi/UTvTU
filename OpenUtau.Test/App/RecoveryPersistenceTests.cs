@@ -11,7 +11,7 @@ using Xunit;
 
 namespace OpenUtau.Test.App {
     [Collection("WorkspaceSession")]
-    public class RecoveryPersistenceTests : IDisposable {
+    public partial class RecoveryPersistenceTests : IDisposable {
         readonly DocManagerTestSetup.ScopedDispatcher dispatcher =
             DocManagerTestSetup.EnterScopedDispatcher(nullChannel: true, installScheduler: false);
         readonly string directory = Path.Combine(Path.GetTempPath(), "utvtu-recovery-" + Guid.NewGuid().ToString("N"));
@@ -324,8 +324,10 @@ namespace OpenUtau.Test.App {
             }
         }
 
-        [Fact]
-        public void UtvLogTrimsUndoHistoryAndRetriesAfterLockedFile() {
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void UtvLogTrimsUndoHistoryAndRetriesAfterLockedFile(bool background) {
             if (!OperatingSystem.IsWindows()) return;
             var manager = DocManager.Inst;
             var source = UstxCompatibility.Load(Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp"));
@@ -333,7 +335,8 @@ namespace OpenUtau.Test.App {
             var path = UtvProject.CreateCopy(Path.Combine(directory,"limited"),source);
             Formats.LoadProject(new[] { path });
             Preferences.Default.UndoLimit = 2;
-            bool prior = manager.EnableUtvRecovery;
+            var prior = (manager.EnableUtvRecovery, manager.BackgroundUtvRecovery);
+            manager.BackgroundUtvRecovery = background;
             manager.EnableUtvRecovery = true;
             void Volume(double value) {
                 manager.StartUndoGroup();
@@ -346,6 +349,7 @@ namespace OpenUtau.Test.App {
                 Volume(-2);
                 Volume(-3);
                 manager.Undo();
+                if (background) Assert.True(UtvProject.HasCurrentRecovery(manager.Project));
                 using (var db = new UtvProject.Database(log,1)) {
                     Assert.Equal("4",db.Read("SELECT count(*) FROM recovery"));
                 }
@@ -378,12 +382,14 @@ namespace OpenUtau.Test.App {
                 var copy = UtvProject.CreateCopy(Path.Combine(directory,"saved-copy"),manager.Project);
                 Assert.Equal(-3,UtvProject.OpenCopy(copy).tracks[0].Volume);
             } finally {
-                manager.EnableUtvRecovery = prior;
+                (manager.EnableUtvRecovery, manager.BackgroundUtvRecovery) = prior;
             }
         }
 
-        [Fact]
-        public void UtvLogRecoversBranchesWithoutOverwritingTheSavedProject() {
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void UtvLogRecoversBranchesWithoutOverwritingTheSavedProject(bool background) {
             if (!OperatingSystem.IsWindows()) return;
             var manager = DocManager.Inst;
             var source = UstxCompatibility.Load(Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp"));
@@ -400,7 +406,8 @@ namespace OpenUtau.Test.App {
                 manager.EndUndoGroup();
             }
             string Lyric(UProject project) => project.parts.OfType<UVoicePart>().First().notes.First().lyric;
-            bool prior = manager.EnableUtvRecovery;
+            var prior = (manager.EnableUtvRecovery, manager.BackgroundUtvRecovery);
+            manager.BackgroundUtvRecovery = background;
             manager.EnableUtvRecovery = true;
             try {
                 Edit(new ChangeNoteLyricCommand(part,note,"base"));
@@ -437,7 +444,7 @@ namespace OpenUtau.Test.App {
                 Assert.Empty(Preferences.Default.RecoveryPath);
                 Assert.Equal("branch",Lyric(UtvProject.OpenCopy(path)));
             } finally {
-                manager.EnableUtvRecovery = prior;
+                (manager.EnableUtvRecovery, manager.BackgroundUtvRecovery) = prior;
             }
         }
 

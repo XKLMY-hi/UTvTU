@@ -67,6 +67,7 @@ internal sealed class NextStartup {
         await Run(1, () => Task.Run(() => {
             SingerManager.Inst.Initialize();
             DocManager.Inst.Initialize(thread, scheduler, asyncPhraseBuilds: true);
+            DocManager.Inst.BackgroundUtvRecovery = true;
             DocManager.Inst.PostOnUIThread = action => Dispatcher.UIThread.Post(action);
             InitAudio();
         }, token));

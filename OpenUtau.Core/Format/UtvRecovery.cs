@@ -16,6 +16,7 @@ namespace OpenUtau.Core.Format {
             internal int Cursor;
             internal bool Current;
             internal bool Partial;
+            internal RecoveryWriter? Writer;
         }
 
         static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UProject,RecoveryLog> logs = new();
@@ -24,7 +25,9 @@ namespace OpenUtau.Core.Format {
         // locked, the project drive is read-only or the source is an import.
         static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UProject,RecoveryLog> checkpoints = new();
 
-        static bool Current(RecoveryLog log) => log.Current && Preferences.Default.RecoveryPath == log.Path && File.Exists(log.Path);
+        static bool Current(RecoveryLog log) =>
+            log.Current && Preferences.Default.RecoveryPath == log.Path &&
+            log.Writer?.Flush() != false && File.Exists(log.Path);
         internal static bool HasCurrentRecovery(UProject p) =>
             (logs.TryGetValue(p,out var log) && Current(log)) ||
             (checkpoints.TryGetValue(p,out var check) && Current(check));
@@ -40,6 +43,7 @@ namespace OpenUtau.Core.Format {
         }
 
         static void Release(RecoveryLog log) {
+            log.Writer?.Flush();
             if (Preferences.Default.RecoveryPath == log.Path) {
                 Preferences.Default.RecoveryPath = string.Empty;
                 if (!Preferences.TrySave()) {
@@ -84,38 +88,42 @@ namespace OpenUtau.Core.Format {
                 int retired = action == "edit" ? log.Cursor + 1 - cursor : 0;
                 bool reset = partial != log.Partial || !log.Current || log.Count >= MaxDeltas || gesture == null ||
                     cursor != log.Cursor + (action == "undo" ? -1 : 1) - retired ||
-                    retired < 0 || !File.Exists(log.Path);
+                    retired < 0 || log.Writer?.Failed == true || !File.Exists(log.Path);
                 log.Current = false;
-                string payload;
+                if (!reset) {
+                    string payload = action == "edit"
+                        ? JsonSerializer.Serialize(new UtvHistory.RecoveryEdit(gesture!.Name,gesture.Steps,retired))
+                        : action;
+                    if (manager.BackgroundUtvRecovery) {
+                        string path = log.Path;
+                        log.Writer ??= new RecoveryWriter((first, rows) => AppendRecovery(path, first, rows));
+                        // The previous batch may have failed while serializing.
+                        reset = !log.Writer.Enqueue(log.Count + 1, payload);
+                    } else if (log.Writer?.Flush() == false) {
+                        reset = true;
+                    } else {
+                        AppendRecovery(log.Path, log.Count + 1, [payload]);
+                    }
+                }
                 if (reset) {
+                    log.Writer?.Flush();
+                    log.Writer = null;
                     var (body,audio) = file == null ? NewSnapshot(p,null,partial,recovery:true)
                         : Snapshot(file,p,partial,recovery:true);
                     Directory.CreateDirectory(directory);
                     audio.Publish(directory);
-                    log.Partial = partial;
-                    payload = body;
-                } else {
-                    payload = action == "edit"
-                        ? JsonSerializer.Serialize(new UtvHistory.RecoveryEdit(gesture!.Name,gesture.Steps,retired))
-                        : action;
-                }
-                using var db = new Database(log.Path,6);
-                db.Run("PRAGMA trusted_schema=OFF");
-                db.Run("PRAGMA synchronous=FULL");
-                db.Run("BEGIN IMMEDIATE");
-                if (reset) {
+                    using var db = new Database(log.Path,6);
+                    db.Run("PRAGMA trusted_schema=OFF");
+                    db.Run("PRAGMA synchronous=FULL");
+                    db.Run("BEGIN IMMEDIATE");
                     db.Run($"PRAGMA application_id={RecoveryMagic}");
                     db.Run("PRAGMA user_version=1");
                     db.Run("CREATE TABLE IF NOT EXISTS recovery(seq INTEGER PRIMARY KEY, payload TEXT NOT NULL)");
                     db.Run("DELETE FROM recovery");
-                    db.Run("INSERT INTO recovery VALUES(0,?1)",payload);
-                } else {
-                    if (db.Read("PRAGMA application_id") != RecoveryMagic.ToString() ||
-                            db.Read("SELECT count(*) FROM recovery") != (log.Count+1).ToString())
-                        throw new IOException("UTV recovery log changed during editing.");
-                    db.Run("INSERT INTO recovery VALUES(?1,?2)",(log.Count+1).ToString(),payload);
+                    db.Run("INSERT INTO recovery VALUES(0,?1)",body);
+                    db.Run("COMMIT");
+                    log.Partial = partial;
                 }
-                db.Run("COMMIT");
                 log.Count = reset ? 0 : log.Count+1;
                 log.Cursor = cursor;
                 if (Preferences.Default.RecoveryPath != log.Path) {
