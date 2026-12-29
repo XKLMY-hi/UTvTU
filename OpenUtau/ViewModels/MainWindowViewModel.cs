@@ -32,6 +32,10 @@ namespace OpenUtau.App.ViewModels {
         public bool HasMidiNotes => Part is UWavePart { instrument.Notes.Count: > 0 };
         public ReactiveCommand<UPart, Unit>? CopyMelodyCommand { get; set; }
         public bool CanReplaceAudio => Part is UWavePart { instrument: null };
+        public bool CanEditAudio => CanReplaceAudio && HasWaveAudio;
+        public bool CanSplit => IsVoicePart || CanEditAudio;
+        public ReactiveCommand<UPart, Unit>? EditAudioCommand { get; set; }
+        public ReactiveCommand<UPart, Unit>? CrossfadeAudioCommand { get; set; }
         public ReactiveCommand<UPart, Unit>? EditInstrumentCommand { get; set; }
         public ReactiveCommand<UPart, Unit>? PartDeleteCommand { get; set; }
         public ReactiveCommand<UPart, Unit>? PartRenameCommand { get; set; }

@@ -325,7 +325,7 @@ namespace OpenUtau.App.Controls {
                     }
                     // Waveform
                     try {
-                        DrawWaveform(wavePart, GetBitmap(ViewWidth), colors.Detail.Color);
+                        DrawWaveform(wavePart, ViewWidth, colors.Detail.Color);
                         if (bitmap != null) {
                             // Peaks are rasterized in viewport coordinates; translate only the image.
                             var srcRect = new Rect(0, 0, bitmap.PixelSize.Width, TrackHeight);
@@ -506,7 +506,8 @@ namespace OpenUtau.App.Controls {
             return bitmap;
         }
 
-        private void DrawWaveform(UWavePart wavePart, WriteableBitmap bitmap, Color color) {
+        internal void DrawWaveform(UWavePart wavePart, double width, Color color) {
+            var bitmap = GetBitmap(width);
             if (wavePart.Peaks == null ||
                 !wavePart.Peaks.IsCompletedSuccessfully ||
                 wavePart.Peaks.Result == null) {

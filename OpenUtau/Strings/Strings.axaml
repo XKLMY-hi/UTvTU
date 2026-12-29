@@ -1896,6 +1896,12 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="studio.transcribe.outside">The time selection does not overlap this clip. Select part of the clip or clear the range.</system:String>
   <system:String x:Key="studio.transcribe.empty">No notes detected. Try a clearer solo vocal or a longer selection.</system:String>
   <system:String x:Key="studio.audio.copy">Write edited clips and live instruments to “{0}” next to the USTX file? Include that folder and any other referenced recordings when sharing. Keep your UTV or USTXP for further edits.</system:String>
+  <system:String x:Key="studio.audio.edit">Edit audio clip</system:String>
+  <system:String x:Key="studio.audio.crossfade">Crossfade overlap</system:String>
+  <system:String x:Key="studio.audio.overlap">Overlap two clips on the same track, then select the pair to crossfade. Neither clip should fully contain the other.</system:String>
+  <system:String x:Key="studio.audio.gain">Clip gain (dB)</system:String>
+  <system:String x:Key="studio.audio.reverse">Reverse playback</system:String>
+  <system:String x:Key="studio.audio.hint">Changes apply before track effects. The recording stays intact.</system:String>
   <system:String x:Key="instrument.panel.ready">Press the keys to audition. Drag to draw, move or resize. Right-click to erase.</system:String>
   <system:String x:Key="instrument.panel.loading">Starting the instrument…</system:String>
   <system:String x:Key="instrument.panel.monitor">Playing MIDI through the instrument.</system:String>

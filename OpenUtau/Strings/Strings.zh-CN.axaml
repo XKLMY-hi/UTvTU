@@ -2024,6 +2024,12 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="studio.transcribe.outside">时间选区与这段音频没有交集。请重选范围或清除选区。</system:String>
   <system:String x:Key="studio.transcribe.empty">没有识别到音符。请尝试更清晰的独唱或更长的选区。</system:String>
   <system:String x:Key="studio.audio.copy">将已编辑的音频和实时乐器写入 USTX 副本旁的「{0}」文件夹吗？交付时请附带该文件夹和其他引用的录音。保留原 UTV 或 USTXP 工程以便继续编辑。</system:String>
+  <system:String x:Key="studio.audio.edit">编辑音频片段</system:String>
+  <system:String x:Key="studio.audio.crossfade">交叉淡化重叠部分</system:String>
+  <system:String x:Key="studio.audio.overlap">请将同轨两段音频的首尾叠放，再选中这两段进行交叉淡化。</system:String>
+  <system:String x:Key="studio.audio.gain">片段增益 (dB)</system:String>
+  <system:String x:Key="studio.audio.reverse">反向播放</system:String>
+  <system:String x:Key="studio.audio.hint">调整在轨道效果器之前生效，原始录音保持不变。</system:String>
   <system:String x:Key="instrument.panel.ready">按琴键试听。拖动绘制或移动，拖住音符右端调整时长，右键删除。</system:String>
   <system:String x:Key="instrument.panel.loading">正在加载乐器…</system:String>
   <system:String x:Key="instrument.panel.monitor">正在通过乐器试听 MIDI。</system:String>

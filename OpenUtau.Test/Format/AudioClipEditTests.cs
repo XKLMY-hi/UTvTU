@@ -78,6 +78,38 @@ public class AudioClipEditTests {
     }
 
     [Fact]
+    public void SplitAndCrossfadeAffectOnlyAPartialOverlapOnTheSameTrack() {
+        var folder = Directory.CreateTempSubdirectory("edit-pair-");
+        try {
+            var project = OpenUtau.Core.Format.Ustx.Create();
+            var clip = Track(folder, project);
+            var expected = Read(project);
+            var split = AudioClipActions.Split(project, clip, 2400);
+            foreach (var command in split) command.Execute();
+            Assert.True(expected.AsSpan().SequenceEqual(Read(project)));
+            var left = (UWavePart)project.parts[0];
+            var right = (UWavePart)project.parts[1];
+            Assert.Empty(AudioClipActions.Crossfade(project, right, []));
+            right.position -= 120;
+            var pair = AudioClipActions.Crossfade(project, right, []);
+            Assert.Equal(2, pair.Length);
+            foreach (var command in pair) command.Execute();
+            Assert.Equal(120, left.fadeout);
+            Assert.Equal(120, right.fadein);
+            Assert.Equal(820, left.fadein);
+            Assert.Equal(480, right.fadeout);
+            project.parts.Add(PartRegion.Copy(project, right, right.position, right.End, right.position));
+            Assert.Empty(AudioClipActions.Crossfade(project, right, []));
+            Assert.Equal(2, AudioClipActions.Crossfade(project, right, [left, right]).Length);
+            foreach (var command in pair.Reverse()) command.Unexecute();
+            Assert.Equal(0, left.fadeout);
+            Assert.Equal(0, right.fadein);
+        } finally {
+            folder.Delete(true);
+        }
+    }
+
+    [Fact]
     public void ReverseUsesWholeStereoFramesAndSupportsOddBufferOffsets() {
         float[] samples = [11, -1, 22, -2, 33, -3, 44, -4, 55, -5];
         var source = new AudioClipSource(samples, 2, 3, 1, 1, 0, 0, -6.020599913279624, true);

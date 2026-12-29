@@ -89,6 +89,8 @@ namespace OpenUtau.App.Views {
         private readonly ReactiveCommand<UPart, Unit> PartTranscribeCommand;
         private readonly ReactiveCommand<UPart, Unit> PartMergeCommand;
         private readonly ReactiveCommand<UPart, Unit> PartSplitCommand;
+        private readonly ReactiveCommand<UPart, Unit> EditAudioCommand;
+        private readonly ReactiveCommand<UPart, Unit> CrossfadeAudioCommand;
 
         // 阶段 E4：侧栏素材库（Avalonia 12 进程内自定义拖拽格式）
         static readonly DataFormat<USinger> SingerDragFormat = DataFormat.CreateInProcessFormat<USinger>("OpenUtau.Singer");
@@ -183,7 +185,9 @@ namespace OpenUtau.App.Views {
             PartAddAudioCommand = ReactiveCommand.Create<UPart>(part => ReplaceAudio(part,insertAfter:true));
             PartTranscribeCommand = ReactiveCommand.Create<UPart>(part => Transcribe(part));
             PartMergeCommand = ReactiveCommand.Create<UPart>(part => MergePart(part));
-            PartSplitCommand = ReactiveCommand.Create<UPart>(async part =>  await SplitPart(part));
+            PartSplitCommand = ReactiveCommand.CreateFromTask<UPart>(part => SplitPart(part));
+            EditAudioCommand = ReactiveCommand.CreateFromTask<UPart>(EditAudioClip);
+            CrossfadeAudioCommand = ReactiveCommand.CreateFromTask<UPart>(CrossfadeAudio);
 
             AddHandler(DragDrop.DropEvent, OnDrop);
 
@@ -2166,9 +2170,9 @@ namespace OpenUtau.App.Views {
                     Cursor = ViewConstants.cursorCross;
                 } else if (ArrangeSplit.Classes.Contains("selected")) {
                     args.Handled = true;
-                    if (hitControl is PartControl { part: UVoicePart voice }) {
+                    if (hitControl is PartControl hit) {
                         viewModel.TracksViewModel.PointToLineTick(point.Position, out int tick, out _);
-                        await SplitPart(voice, tick);
+                        await SplitPart(hit.part, tick);
                     }
                     return;
                 } else if (hitControl == control && ArrangeSelect.Classes.Contains("selected")) {
@@ -2243,6 +2247,8 @@ namespace OpenUtau.App.Views {
                             PartRenameCommand = PartRenameCommand,
                             PartTranscribeCommand = PartTranscribeCommand,
                             PartMergeCommand = PartMergeCommand,
+                            EditAudioCommand = EditAudioCommand,
+                            CrossfadeAudioCommand = CrossfadeAudioCommand,
                             PartSplitCommand = PartSplitCommand
                         };
                         if (partControl.part is UVoicePart voicePart) {
@@ -2822,6 +2828,10 @@ namespace OpenUtau.App.Views {
         async Task SplitPart(UPart part, int? splitAt = null) {
             int tick = splitAt ?? DocManager.Inst.playPosTick;
             if (part.position >= tick || part.End <= tick) return;
+            if (part is UWavePart wave) {
+                await SplitAudio(wave, tick);
+                return;
+            }
             if (part is not UVoicePart vp) return;
             var notesInTheWay = vp.notes.Where(n => (n.position < tick - vp.position) && (n.End > tick - vp.position));
             if (notesInTheWay.Any()) {
