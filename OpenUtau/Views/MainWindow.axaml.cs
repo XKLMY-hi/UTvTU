@@ -196,6 +196,7 @@ namespace OpenUtau.App.Views {
             WindowState = (WindowState)Preferences.Default.MainWindowSize.State;
 
             DocManager.Inst.AddSubscriber(this);
+            SetupSections();
             QueueInstrumentStatus();
 
             // 视图切换（S5）：三个视图同格叠放，切换只翻可见性（不参与布局 ⇒ 无抖动）
@@ -2079,6 +2080,7 @@ namespace OpenUtau.App.Views {
                 isSelectingRange = true;
                 rangeSelectStartPoint = point.Position;
                 viewModel.RefreshTimelineContextMenu(viewModel.TracksViewModel.PointToTick(point.Position));
+                AddSectionMenuItems();
             }
         }
 
@@ -3135,6 +3137,8 @@ namespace OpenUtau.App.Views {
             if (cmd is ProjectCommand { ChangesTiming: true } or LoadProjectNotification or
                 AddTrackCommand or RemoveTrackCommand or ReplacePartCommand or
                 PartCommand { part: UWavePart { instrument: not null } }) QueueInstrumentStatus();
+            if (cmd is LoadProjectNotification or SetSectionsCommand or SetRangeSelectionNotification)
+                RefreshSections();
             if (cmd is SingersRefreshedNotification or SingersChangedNotification) RefreshHomeSources();
             if (cmd is LoadProjectNotification) {
                 cleanCopy?.Cancel();

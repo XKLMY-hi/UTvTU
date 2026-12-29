@@ -296,13 +296,16 @@
               <Border Grid.Row="1" Grid.Column="0" IsVisible="{Binding ViewSwitcher.ShowWorkspace}">
                 <!-- 面板容器：宽与显隐都取自分隔条（夹紧后的有效宽 / 放不下自动折叠），不直接绑 VM 的意图值 -->
                 <Border x:Name="TracksPanelHost" Width="{Binding #TracksPanelSplitter.PanelWidth}" IsVisible="{Binding #TracksPanelSplitter.PanelShown}" Background="{DynamicResource Next.StudioPanel}" CornerRadius="0,0,0,12" ClipToBounds="True">
-                  <Grid RowDefinitions="34,16,*">
-                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" Margin="12,0">
+                  <Grid RowDefinitions="34,16,Auto,*">
+                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto" Margin="12,0">
                       <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                         <TextBlock Text="{DynamicResource tracks.panel.title}" FontSize="{DynamicResource Next.LabelSize}" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Next.StudioMuted}"/>
                         <TextBlock Text="{Binding TracksViewModel.Tracks.Count}" FontSize="10" FontFamily="{DynamicResource PlusFontFamilyMono}" Foreground="{DynamicResource Next.StudioAction}" VerticalAlignment="Center"/>
                       </StackPanel>
-                      <Button Name="AddTrackButton" Grid.Column="1" Classes="panelToggle" Width="24" Height="24" MinHeight="24" AutomationProperties.Name="{DynamicResource command.track.add}" ToolTip.Tip="{DynamicResource command.track.add}">
+                      <Button Name="SectionsButton" Grid.Column="1" Classes="panelToggle" Height="24" MinHeight="24"
+                              Padding="7,0" Content="{DynamicResource section.title}" ToolTip.Tip="{DynamicResource section.hint}"
+                              Click="OpenSections"/>
+                      <Button Name="AddTrackButton" Grid.Column="2" Classes="panelToggle" Width="24" Height="24" MinHeight="24" AutomationProperties.Name="{DynamicResource command.track.add}" ToolTip.Tip="{DynamicResource command.track.add}">
                         <Button.Flyout>
                           <MenuFlyout Placement="BottomEdgeAlignedLeft">
                             <MenuItem Header="{DynamicResource studio.track.vocal}" Click="OnWriteVocalTrack"/>
@@ -314,11 +317,14 @@
                         </Button.Flyout>
                         <c:DawIcon Data="{StaticResource icon-plus}" Width="12" Height="12" Fill="{Binding $parent[Button].Foreground}"/>
                       </Button>
-                      <Button Grid.Column="2" Classes="panelToggle" Click="OnCollapseTracksPanel" AutomationProperties.Name="{DynamicResource panel.collapse.tracks}" ToolTip.Tip="{DynamicResource panel.collapse.tracks}">
+                      <Button Grid.Column="3" Classes="panelToggle" Click="OnCollapseTracksPanel" AutomationProperties.Name="{DynamicResource panel.collapse.tracks}" ToolTip.Tip="{DynamicResource panel.collapse.tracks}">
                         <c:DawIcon Data="{StaticResource icon-chevron-left}" Width="12" Height="12" Fill="{Binding $parent[Button].Foreground}"/>
                       </Button>
                     </Grid>
-                    <c:TrackHeaderCanvas Grid.Row="2" ClipToBounds="True" Background="Transparent" DataContext="{Binding TracksViewModel}" TrackHeight="{Binding TrackHeight}" TrackOffset="{Binding TrackOffset}" Items="{Binding Tracks}" PointerWheelChanged="MainPagePointerWheelChanged"/>
+                    <Border Grid.Row="2" Name="SectionHeader" Height="24" IsVisible="False">
+                      <TextBlock Text="{DynamicResource section.title}" Classes="nextHint" Margin="12,0" VerticalAlignment="Center"/>
+                    </Border>
+                    <c:TrackHeaderCanvas Grid.Row="3" ClipToBounds="True" Background="Transparent" DataContext="{Binding TracksViewModel}" TrackHeight="{Binding TrackHeight}" TrackOffset="{Binding TrackOffset}" Items="{Binding Tracks}" PointerWheelChanged="MainPagePointerWheelChanged"/>
                   </Grid>
                 </Border>
               </Border>
@@ -340,6 +346,7 @@
                   <Grid.RowDefinitions>
                     <RowDefinition Height="34"/>
                     <RowDefinition Height="16"/>
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                   </Grid.RowDefinitions>
                   <ScrollBar Name="HScrollBar" Classes="music" Grid.Row="1" Grid.Column="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="0,2,0,2" Orientation="Horizontal" AllowAutoHide="False" DataContext="{Binding TracksViewModel}" Maximum="{Binding HScrollBarMax, Mode=OneWay}" Value="{Binding TickOffset}" ViewportSize="{Binding ViewportTicks}" LargeChange="{Binding ViewportTicks}" SmallChange="{Binding SmallChangeX}" PointerWheelChanged="HScrollPointerWheelChanged"/>
@@ -358,9 +365,12 @@
                       </ContextMenu>
                     </Canvas.ContextMenu>
                   </Canvas>
-                  <c:TrackBackground IsArrangement="True" Grid.Row="2" Grid.Column="0" Margin="0" IsHitTestVisible="False" Foreground="{DynamicResource Next.GridAlt}" Background="{DynamicResource Next.StudioCanvas}" DataContext="{Binding TracksViewModel}" Bounds="{Binding Bounds, Mode=OneWayToSource}" TrackHeight="{Binding TrackHeight}" TrackOffset="{Binding TrackOffset}"/>
-                  <c:TickBackground IsArrangement="True" Grid.Row="0" Grid.RowSpan="3" Grid.Column="0" Margin="0" IsHitTestVisible="False" Foreground="{DynamicResource Next.GridMajor}" Background="{DynamicResource Next.GridMinor}" Resolution="{Binding PlaybackViewModel.Resolution}" TickWidth="{Binding TracksViewModel.TickWidth}" TickOffset="{Binding TracksViewModel.TickOffset}" SnapDiv="{Binding TracksViewModel.SnapDiv}" SnapTicks="{Binding TracksViewModel.SnapTicks}" ShowBar="True"/>
-                  <c:PartsCanvas x:Name="partsCanvas" Grid.Row="2" Grid.Column="0" ClipToBounds="True" Background="Transparent" DataContext="{Binding TracksViewModel}" TickWidth="{Binding TickWidth}" TrackHeight="{Binding TrackHeight}" TickOffset="{Binding TickOffset}" TrackOffset="{Binding TrackOffset}" PianoRollOpenPart="{Binding PianoRollOpenPart}" PianoRollViewTickOffset="{Binding PianoRollViewTickOffset}" PianoRollViewViewportTicks="{Binding PianoRollViewViewportTicks}" Items="{Binding Parts}" PointerPressed="PartsCanvasPointerPressed" PointerMoved="PartsCanvasPointerMoved" PointerReleased="PartsCanvasPointerReleased" PointerCaptureLost="PartsCanvasCaptureLost" DoubleTapped="PartsCanvasDoubleTapped" PointerWheelChanged="MainPagePointerWheelChanged">
+                  <c:SectionLane Name="SectionBar" Grid.Row="2" ZIndex="2" Height="24" IsVisible="False"
+                                 TickWidth="{Binding TracksViewModel.TickWidth}" TickOffset="{Binding TracksViewModel.TickOffset}"
+                                 ToolTip.Tip="{DynamicResource section.actions}" AutomationProperties.Name="{DynamicResource section.title}"/>
+                  <c:TrackBackground IsArrangement="True" Grid.Row="3" Grid.Column="0" Margin="0" IsHitTestVisible="False" Foreground="{DynamicResource Next.GridAlt}" Background="{DynamicResource Next.StudioCanvas}" DataContext="{Binding TracksViewModel}" Bounds="{Binding Bounds, Mode=OneWayToSource}" TrackHeight="{Binding TrackHeight}" TrackOffset="{Binding TrackOffset}"/>
+                  <c:TickBackground IsArrangement="True" Grid.Row="0" Grid.RowSpan="4" Grid.Column="0" Margin="0" IsHitTestVisible="False" Foreground="{DynamicResource Next.GridMajor}" Background="{DynamicResource Next.GridMinor}" Resolution="{Binding PlaybackViewModel.Resolution}" TickWidth="{Binding TracksViewModel.TickWidth}" TickOffset="{Binding TracksViewModel.TickOffset}" SnapDiv="{Binding TracksViewModel.SnapDiv}" SnapTicks="{Binding TracksViewModel.SnapTicks}" ShowBar="True"/>
+                  <c:PartsCanvas x:Name="partsCanvas" Grid.Row="3" Grid.Column="0" ClipToBounds="True" Background="Transparent" DataContext="{Binding TracksViewModel}" TickWidth="{Binding TickWidth}" TrackHeight="{Binding TrackHeight}" TickOffset="{Binding TickOffset}" TrackOffset="{Binding TrackOffset}" PianoRollOpenPart="{Binding PianoRollOpenPart}" PianoRollViewTickOffset="{Binding PianoRollViewTickOffset}" PianoRollViewViewportTicks="{Binding PianoRollViewViewportTicks}" Items="{Binding Parts}" PointerPressed="PartsCanvasPointerPressed" PointerMoved="PartsCanvasPointerMoved" PointerReleased="PartsCanvasPointerReleased" PointerCaptureLost="PartsCanvasCaptureLost" DoubleTapped="PartsCanvasDoubleTapped" PointerWheelChanged="MainPagePointerWheelChanged">
                     <Rectangle Name="PlayPosHighlight" Width="{Binding PlayPosHighlightWidth, Mode=OneWay}" Height="{Binding $parent.Bounds.Height, Mode=OneWay}" Canvas.Left="{Binding PlayPosHighlightX, Mode=OneWay}" Canvas.Top="0" Fill="{DynamicResource Next.StudioAction}" Opacity="0.10" IsVisible="{Binding $parent[Window].DataContext.PlaybackViewModel.ShowPlayPosHighlight}" IsHitTestVisible="False"/>
                     <Rectangle Name="PlayPosLine" Canvas.Left="{Binding PlayPosX}" Canvas.Top="0" Width="1" Height="{Binding $parent.Bounds.Height, Mode=OneWay}" ZIndex="99" IsHitTestVisible="False" IsVisible="{Binding $parent[Window].DataContext.PlaybackViewModel.IsPlaying}" Fill="{DynamicResource Next.StudioAction}"/>
                     <Rectangle Name="SelectionBox" StrokeThickness="1" Stroke="{DynamicResource Next.StudioAction}" RadiusX="3" RadiusY="3" ZIndex="1000" IsHitTestVisible="False" IsVisible="False">
@@ -385,7 +395,7 @@
                       </ContextMenu>
                     </c:PartsCanvas.ContextMenu>
                   </c:PartsCanvas>
-                  <Border Grid.Row="0" Grid.RowSpan="3" Grid.Column="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent" ClipToBounds="True" IsHitTestVisible="False">
+                  <Border Grid.Row="0" Grid.RowSpan="4" Grid.Column="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent" ClipToBounds="True" IsHitTestVisible="False">
                     <Border HorizontalAlignment="Center" VerticalAlignment="Center" Padding="10,5" IsVisible="{Binding TracksViewModel.PlayPosWaitingRendering}" Background="{DynamicResource BackgroundBrushSemi}">
                       <TextBlock Text="{DynamicResource progress.waitingrendering}" FontSize="{DynamicResource Next.HeadingSize}"/>
                     </Border>

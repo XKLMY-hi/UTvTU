@@ -66,7 +66,8 @@ namespace OpenUtau.App.ViewModels {
         bool disposed;
         public UProject Project => DocManager.Inst.Project;
         [Reactive] public Rect Bounds { get; set; }
-        public int TickCount => Math.Max(Project.timeAxis.BarBeatToTickPos(32, 0), Project.EndTick + 23040);
+        public int TickCount => (int)Math.Min(int.MaxValue, Math.Max((long)Project.timeAxis.BarBeatToTickPos(32, 0),
+            (long)Math.Max(Project.EndTick, Project.sections.Select(s => s.End).DefaultIfEmpty().Max()) + 23040));
         public int TrackCount => Math.Max(20, Project.tracks.Count + 1);
         [Reactive] public double TickWidth { get; set; }
         public double TrackHeightMin => ViewConstants.TrackHeightMin;
@@ -506,6 +507,7 @@ namespace OpenUtau.App.ViewModels {
 
         public void OnNext(UCommand cmd, bool isUndo) {
             if (disposed) return;
+            if (cmd is SetSectionsCommand) Notify();
             if (cmd is NoteCommand noteCommand) {
                 if (noteCommand is ResizeNoteCommand || noteCommand is AddNoteCommand || noteCommand is MoveNoteCommand) {
                     MessageBus.Current.SendMessage(new PartRefreshEvent(noteCommand.Part));
