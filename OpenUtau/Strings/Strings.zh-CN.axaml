@@ -2209,6 +2209,7 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="vocal.fill.extra">{1}  ·  多出 {0} 词</system:String>
   <system:String x:Key="vocal.fill.missing">{1}  ·  缺 {0} 词</system:String>
   <system:String x:Key="vocal.fill.match">{0}  ·  已匹配</system:String>
+  <system:String x:Key="section.chordsOccupied">目标位置已有和弦，请选择空白区间或追加到曲尾。</system:String>
   <system:String x:Key="instrument.panel.ready">按琴键试听。拖动绘制或移动，拖住音符右端调整时长，右键删除。</system:String>
   <system:String x:Key="instrument.panel.loading">正在加载乐器…</system:String>
   <system:String x:Key="instrument.panel.monitor">正在通过乐器试听 MIDI。</system:String>

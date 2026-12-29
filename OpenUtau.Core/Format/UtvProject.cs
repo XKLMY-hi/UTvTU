@@ -157,6 +157,7 @@ namespace OpenUtau.Core.Format {
             var audio = ProjectAudio(project,session!,history,body);
             string yaml = DesktopYaml(project,audio.Paths,recovery);
             body[ExtensionKey] = new JsonObject { ["projection"] = Digest(body), ["yaml"] = yaml, ["wave_ids"] = WaveIds(project,session!), ["retained_waves"] = JsonSerializer.SerializeToNode(audio.Dormant), ["retained_tracks"] = JsonSerializer.SerializeToNode(session!.InactiveTracks(project,history)), ["migration"] = provenance, ["history"] = JsonSerializer.SerializeToNode(history) };
+            WriteHarmony(project, body[ExtensionKey]!.AsObject(), history.Version);
             return (body.ToJsonString(),audio);
         }
 
@@ -526,6 +527,7 @@ namespace OpenUtau.Core.Format {
             extension["wave_ids"] = WaveIds(project,session);
             extension["history"] = JsonSerializer.SerializeToNode(history);
             body[ExtensionKey] = extension;
+            WriteHarmony(project, body[ExtensionKey]!.AsObject(), history.Version);
             return (body.ToJsonString(),audio);
         }
 
@@ -587,6 +589,7 @@ namespace OpenUtau.Core.Format {
             var p = UstxCompatibility.DeserializeDesktopCopy((string?)ext["yaml"] ?? throw new InvalidDataException("Missing desktop data."),Path.GetFullPath(file),body["resources"]!.AsObject().Select(r => (string)r.Value!["sha256"]!).ToHashSet(),history);
             ReadAutomation(p, body, history?.Version ?? 0);
             ReadBuses(p, body, history?.Version ?? 0);
+            ReadHarmony(p, ext, history?.Version ?? 0);
             if (history != null) UtvHistory.ValidateProjection(history, body);
             UtvHistory.Attach(p, history, body, ext["wave_ids"]?.Deserialize<Guid[]>(), ext["retained_waves"]?.Deserialize<UtvHistory.Dormant[]>(),ext["retained_tracks"]?.Deserialize<UtvHistory.SavedTrack[]>());
             if (key == ExtensionKey) {

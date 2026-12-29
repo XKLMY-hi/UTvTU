@@ -2081,6 +2081,7 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="vocal.fill.extra">{1}  ·  {0} extra</system:String>
   <system:String x:Key="vocal.fill.missing">{1}  ·  {0} missing</system:String>
   <system:String x:Key="vocal.fill.match">{0}  ·  Ready</system:String>
+  <system:String x:Key="section.chordsOccupied">Chords already occupy the destination. Choose a free range or append at the end.</system:String>
   <system:String x:Key="instrument.panel.ready">Press the keys to audition. Drag to draw, move or resize. Right-click to erase.</system:String>
   <system:String x:Key="instrument.panel.loading">Starting the instrument…</system:String>
   <system:String x:Key="instrument.panel.monitor">Playing MIDI through the instrument.</system:String>

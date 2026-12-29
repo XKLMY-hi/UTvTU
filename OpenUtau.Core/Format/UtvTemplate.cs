@@ -27,6 +27,7 @@ public static partial class UtvProject {
         var template = project.CloneAsTemplate();
         template.name = Path.GetFileNameWithoutExtension(path);
         template.key = project.key;
+        template.Harmony = UChordChart.Empty.WithScale(project.Harmony.Scale);
         // Native routing is deliberately absent from the exchange serializer.
         // Keep the studio setup, clearing temporary solos and song-specific lanes.
         template.MixBuses = new MixBusBank(project.MixBuses.Buses.Select(b => b with { Solo = false }).ToArray());

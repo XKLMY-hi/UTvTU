@@ -147,11 +147,10 @@ namespace OpenUtau.App.ViewModels {
 
             Keys = new List<MenuItemViewModel>();
             SetKeyCommand = ReactiveCommand.Create<int>(key => {
-                if (disposed) return;
+                if (disposed || key == userKey) return;
                 DocManager.Inst.StartUndoGroup("command.project.key");
                 DocManager.Inst.ExecuteCmd(new KeyCommand(Project, key));
                 DocManager.Inst.EndUndoGroup();
-                UpdateKey();
             });
 
             viewportTicks = this.WhenAnyValue(x => x.Bounds, x => x.TickWidth)
@@ -1282,6 +1281,7 @@ namespace OpenUtau.App.ViewModels {
 
         void OnNextCore(UCommand cmd, bool isUndo) {
             Reference.ProjectEdited(cmd);
+            if (cmd is KeyCommand) UpdateKey();
             if (cmd is UNotification notif) {
                 if (cmd is LoadPartNotification loadPart) {
                     LoadPart(loadPart.part, loadPart.project);

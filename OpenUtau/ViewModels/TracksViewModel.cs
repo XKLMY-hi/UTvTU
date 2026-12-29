@@ -67,7 +67,7 @@ namespace OpenUtau.App.ViewModels {
         public UProject Project => DocManager.Inst.Project;
         [Reactive] public Rect Bounds { get; set; }
         public int TickCount => (int)Math.Min(int.MaxValue, Math.Max((long)Project.timeAxis.BarBeatToTickPos(32, 0),
-            (long)Math.Max(Math.Max(Project.EndTick, Project.sections.Select(s => s.End).DefaultIfEmpty().Max()),
+            (long)Math.Max(Math.Max(Math.Max(Project.EndTick, Project.Harmony.EndTick), Project.sections.Select(s => s.End).DefaultIfEmpty().Max()),
                 Project.tracks.Select(t => Math.Max(t.Automation.Volume.LastOrDefault().Tick,
                     t.Automation.Pan.LastOrDefault().Tick)).DefaultIfEmpty().Max()) + 23040));
         public int TrackCount => Math.Max(20, Project.tracks.Count + 1);
@@ -510,7 +510,7 @@ namespace OpenUtau.App.ViewModels {
 
         public void OnNext(UCommand cmd, bool isUndo) {
             if (disposed) return;
-            if (cmd is SetSectionsCommand or SetTrackAutomationCommand) Notify();
+            if (cmd is SetSectionsCommand or SetTrackAutomationCommand or SetHarmonyCommand) Notify();
             if (cmd is NoteCommand noteCommand) {
                 if (noteCommand is ResizeNoteCommand || noteCommand is AddNoteCommand || noteCommand is MoveNoteCommand) {
                     MessageBus.Current.SendMessage(new PartRefreshEvent(noteCommand.Part));

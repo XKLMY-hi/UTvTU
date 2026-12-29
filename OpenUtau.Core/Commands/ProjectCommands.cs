@@ -152,9 +152,12 @@ namespace OpenUtau.Core {
     public class KeyCommand : ProjectCommand{
         public readonly int oldKey;
         public readonly int newKey;
-        public KeyCommand(UProject project, int key) : base(project) {
-            oldKey = project.key;
-            newKey = key;
+        public override bool AffectsSynthesis => false;
+        public KeyCommand(UProject project, int key) : this(project, project.key, key) { }
+        internal KeyCommand(UProject project, int before, int after) : base(project) {
+            if ((uint)after >= 12) throw new ArgumentOutOfRangeException(nameof(after));
+            oldKey = before;
+            newKey = after;
         }
         public override string ToString() => $"Change key from {oldKey} to {newKey}";
         public override void Execute() => project.key = newKey;

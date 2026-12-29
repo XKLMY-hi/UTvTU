@@ -9,7 +9,7 @@ using OpenUtau.Core.Ustx;
 
 namespace OpenUtau.Core.Format {
     internal sealed partial class UtvHistory {
-        const int MaxHistoryVersion = 21;
+        const int MaxHistoryVersion = 22;
         internal sealed record AutomationEdit(Guid Id, UTrackAutomation Before, UTrackAutomation After);
         internal sealed record SectionEdit(USection[] Before, USection[] After);
         internal sealed record Value(int Tick, int Pitch, string Lyric) {
@@ -23,7 +23,8 @@ namespace OpenUtau.Core.Format {
             [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SectionEdit? Sections = null,
             [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AutomationEdit? Automation = null,
             [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RoutingEdit? Routing = null,
-            [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LabelEdit? Label = null);
+            [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LabelEdit? Label = null,
+            [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] HarmonyEdit? Harmony = null);
         internal sealed record Gesture(string? Name, Step[] Steps);
         internal sealed record Document(int Version, PartBinding[] Parts, Gesture[] Groups, int Cursor, SavedVoice[]? Inactive = null, DetachedNote[]? Detached = null);
 
@@ -50,6 +51,13 @@ namespace OpenUtau.Core.Format {
         internal Guid NoteId(UNote note) => Identity(notes, note);
 
         internal void Execute(UCommand cmd) {
+            if (cmd is KeyCommand key) {
+                var previousChart = key.project.Harmony;
+                cmd.Execute();
+                steps.Add(cmd, new Step(Guid.Empty, 0, 0, Array.Empty<Change>(),
+                    Harmony: new HarmonyEdit(key.oldKey, key.newKey, previousChart, key.project.Harmony)));
+                return;
+            }
             if (TryLabel(cmd)) return;
             if (cmd is SetMixRoutingCommand routing) {
                 var busEdit = RoutingEdit.Capture(routing, this);
@@ -163,6 +171,7 @@ namespace OpenUtau.Core.Format {
                     recorded.Any(s => s.Wave?.Before.Audio?.Warp != null || s.Wave?.After.Audio?.Warp != null))
                 doc = doc with { Version = 20 };
             if (recorded.Any(s => s.Label != null)) doc = doc with { Version = 21 };
+            if (!p.Harmony.IsEmpty || recorded.Any(s => s.Harmony != null)) doc = doc with { Version = 22 };
             Bind(p,doc,this); // Check identity and both replay directions before publishing a new copy.
             return doc;
         }
@@ -287,6 +296,8 @@ namespace OpenUtau.Core.Format {
                 var automation = ids.trackIds.ToDictionary(k => k.Value,k => k.Key.Automation);
                 var sources = new Dictionary<Guid, TrackSourceState>();
                 LabelState? labels = null;
+                int projectKey = p.key;
+                var chart = p.Harmony;
                 var sections = p.sections;
                 USection.Validate(sections);
                 var present = p.parts.OfType<UWavePart>().Where(ids.waveIds.ContainsKey).Select(w => ids.waveIds[w]).ToHashSet();
@@ -298,6 +309,13 @@ namespace OpenUtau.Core.Format {
                 foreach (var group in groups) {
                     if (group.Steps.Length == 0) throw new InvalidDataException("Empty history gesture.");
                     foreach (var s in forward ? group.Steps.AsEnumerable() : group.Steps.Reverse()) {
+                        if (s.Harmony is { } harmony) {
+                            if (doc.Version < 22 || s.Notes.Length != 0 ||
+                                    s != new Step(Guid.Empty, 0, 0, s.Notes, Harmony: harmony))
+                                throw new InvalidDataException("Unexpected chord operation.");
+                            harmony.Verify(ref projectKey, ref chart, forward);
+                            continue;
+                        }
                         if (s.Label is { } label) {
                             if (doc.Version < 21 || s.Notes.Length != 0 ||
                                     s != new Step(Guid.Empty, 0, 0, s.Notes, Label: label))
@@ -493,7 +511,9 @@ namespace OpenUtau.Core.Format {
             history.Groups = doc.Groups.Select(g => {
                 var group = new UCommandGroup(g.Name,true);
                 foreach (var step in g.Steps) {
-                    UCommand cmd = step.Label is { } label ? label.Restore(p, ids, byPart) :
+                    UCommand cmd = step.Harmony is { } harmony ?
+                        new SetHarmonyCommand(p, harmony.BeforeKey, harmony.AfterKey, harmony.Before, harmony.After) :
+                        step.Label is { } label ? label.Restore(p, ids, byPart) :
                         step.Routing is { } route ? route.Restore(p, ids.trackIds) :
                         step.Automation is { } trim ?
                         new SetTrackAutomationCommand(ids.trackIds.Single(t => t.Value == trim.Id).Key, trim.Before, trim.After) :
