@@ -23,6 +23,8 @@ namespace OpenUtau.Core.SignalChain {
             waveFormat = WaveFormat.CreateIeeeFloatWaveFormat(source.SampleRate, source.Channels);
         }
 
+        internal bool ReadyForPlayback(int count) => source.IsReady(position, count);
+
         [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         public int Read(float[] buffer, int offset, int count) {
             Array.Clear(buffer, offset, count);

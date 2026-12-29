@@ -58,8 +58,18 @@ public partial class PlaybackManager {
     /// The edit transport owns this request. It does not move the project cursor or loop.</summary>
     public async Task AuditionInstrumentAsync(UProject project, UWavePart? previous, UWavePart draft,
             Action<double> reportTick, CancellationToken cancellation, InstrumentAudition? session = null,
-            bool repeat = false) {
+            bool repeat = false, RecordClock? recording = null) {
         cancellation.ThrowIfCancellationRequested();
+        if (recording != null) {
+            if (repeat || recording.Axis != project.timeAxis || recording.Start != draft.position)
+                throw new ArgumentException(nameof(recording));
+            // Stream lazily. This upper bound keeps stereo sample positions representable
+            // and does not insert a dummy note or pad a saved clip to the recording length.
+            var axis = project.timeAxis;
+            double limit = Math.Min(axis.TickPosToMsPos(draft.position) + 3600000,
+                (int.MaxValue / recording.Channels - recording.LeadFrames - recording.Rate) * 1000d / recording.Rate);
+            draft = draft.ForRecording(axis.MsPosToTickPos(limit));
+        }
         if (IsRecording || draft.Duration <= 0 || !ReferenceEquals(project, DocManager.Inst.Project))
             throw new InvalidOperationException("The project is not available for audition.");
         var revision = DocManager.Inst.Revision;
@@ -89,7 +99,8 @@ public partial class PlaybackManager {
             toneGenerator.EndAllTones();
             masterMix = mix;
             faders = result.Item2;
-            InitOutput(provider);
+            var input = recording == null ? null : new RecordOutput(provider, mix, recording);
+            InitOutput((ISampleProvider?)input ?? provider);
             token.ThrowIfCancellationRequested();
             AudioOutput.Play();
             while (IsCurrent()) {
@@ -97,9 +108,13 @@ public partial class PlaybackManager {
                 if (draft.IsLiveInstrument && session is not { IsAlive: true })
                     throw new InvalidOperationException("Instrument worker disconnected.");
                 // Some backends observe end-of-stream only when the position is polled.
-                if (AudioOutput.TryGetPlaybackPosition(out var state, out _) && state == PlaybackState.Stopped) break;
-                reportTick(project.timeAxis.MsPosToNonExactTickPos(start + provider.ElapsedMs));
-                await Task.Delay(33, token);
+                if (AudioOutput.TryGetPlaybackPosition(out var state, out var position)) {
+                    if (state == PlaybackState.Stopped) break;
+                    if (state == PlaybackState.Playing) input?.Poll(position);
+                }
+                double elapsed = recording == null ? provider.ElapsedMs : Math.Max(0, recording.Now ?? 0);
+                reportTick(project.timeAxis.MsPosToNonExactTickPos(start + elapsed));
+                await Task.Delay(recording == null ? 33 : 15, token);
             }
         } finally {
             if (OwnsOutput()) {

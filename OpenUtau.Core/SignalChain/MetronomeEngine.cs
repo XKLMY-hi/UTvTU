@@ -110,7 +110,7 @@ namespace OpenUtau.Core.SignalChain {
             }
         }
 
-        private void PlayClick(bool accent, int startSampleOffset = 0) {
+        internal void PlayClick(bool accent, int startSampleOffset = 0) {
             if (accent) {
                 toneGenerator.StartTones(
                     startSampleOffset,
