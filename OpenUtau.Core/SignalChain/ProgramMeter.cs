@@ -38,6 +38,9 @@ internal sealed class ProgramMeter {
 
     internal ProgramLevels Reading => new(Read(ref momentary), Read(ref shortTerm), Read(ref integrated), Read(ref truePeak));
 
+    // Optimize the per-frame filters from the first block. In tier 0 the
+    // interpolators otherwise run several times slower until promotion.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     internal void Add(float[] data, int offset, int count, int position) {
         if (count <= 0 || finished) return;
         int end = offset + count;
