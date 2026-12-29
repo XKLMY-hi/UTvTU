@@ -9,7 +9,8 @@ using OpenUtau.Core.Ustx;
 
 namespace OpenUtau.Core.Format {
     internal sealed partial class UtvHistory {
-        const int MaxHistoryVersion = 15;
+        const int MaxHistoryVersion = 16;
+        internal sealed record SectionEdit(USection[] Before, USection[] After);
         internal sealed record Value(int Tick, int Pitch, string Lyric) {
             public static Value Of(UNote note) => new(note.position, note.tone, note.lyric);
         }
@@ -17,7 +18,8 @@ namespace OpenUtau.Core.Format {
         internal sealed record PartBinding(Guid Id, int Track, int Tick, string Name, int Length, NoteBinding[] Notes);
         internal sealed record Change(Guid Id, Value Before, Value After, int? BeforeTicks = null, int? AfterTicks = null, float? BeforeVibrato = null, float? AfterVibrato = null);
         internal sealed record Step(Guid Part, int BeforeLength, int AfterLength, Change[] Notes, WaveEdit? Wave = null, MixEdit[]? Mix = null, TrackMixProperty? Property = null, Membership? Membership = null, TrackEdit? Track = null, bool? Insert = null, VoiceMembership? Voice = null, ParameterEdit[]? Parameters = null, ImportEdit? Import = null, VoiceMove? Move = null,
-            [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TrackSourceEdit? Source = null);
+            [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TrackSourceEdit? Source = null,
+            [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SectionEdit? Sections = null);
         internal sealed record Gesture(string? Name, Step[] Steps);
         internal sealed record Document(int Version, PartBinding[] Parts, Gesture[] Groups, int Cursor, SavedVoice[]? Inactive = null, DetachedNote[]? Detached = null);
 
@@ -44,6 +46,12 @@ namespace OpenUtau.Core.Format {
         internal Guid NoteId(UNote note) => Identity(notes, note);
 
         internal void Execute(UCommand cmd) {
+            if (cmd is SetSectionsCommand sections) {
+                cmd.Execute();
+                steps.Add(cmd, new Step(Guid.Empty, 0, 0, Array.Empty<Change>(),
+                    Sections: new SectionEdit(sections.Before, sections.After)));
+                return;
+            }
             if (cmd is ImportSettingsCommand import) {
                 ImportedTiming |= import.Edit.After != null;
                 cmd.Execute();
@@ -122,6 +130,7 @@ namespace OpenUtau.Core.Format {
             var doc = new Document(version,bindings,gestures,cursor,ArchiveVoices(p,gestures,cursor),ArchiveNotes(recorded));
             if (p.parts.OfType<UWavePart>().Any(w => w.IsLiveInstrument) ||
                 Retained(p,doc).Any(pair => pair.Wave.IsLiveInstrument)) doc = doc with { Version = 15 };
+            if (recorded.Any(s => s.Sections != null)) doc = doc with { Version = 16 };
             Bind(p,doc,this); // Check identity and both replay directions before publishing a new copy.
             return doc;
         }
@@ -231,12 +240,27 @@ namespace OpenUtau.Core.Format {
                 var waveState = ids.waveIds.ToDictionary(k => k.Value,k => WaveValue.Of(k.Key));
                 var mixState = ids.trackIds.ToDictionary(k => k.Value,k => MixValue.Of(k.Key));
                 var sources = new Dictionary<Guid, TrackSourceState>();
+                var sections = p.sections;
+                USection.Validate(sections);
                 var present = p.parts.OfType<UWavePart>().Where(ids.waveIds.ContainsKey).Select(w => ids.waveIds[w]).ToHashSet();
                 var order = p.tracks.Select(t => ids.trackIds[t]).ToList();
                 var activeVoices = doc.Parts.ToDictionary(v => v.Id,v => order[v.Track]);
                 foreach (var group in groups) {
                     if (group.Steps.Length == 0) throw new InvalidDataException("Empty history gesture.");
                     foreach (var s in forward ? group.Steps.AsEnumerable() : group.Steps.Reverse()) {
+                        if (s.Sections is { } rangeEdit) {
+                            if (doc.Version < 16 || s.Part != Guid.Empty || s.BeforeLength != 0 || s.AfterLength != 0 ||
+                                    s.Notes.Length != 0 || s.Wave != null || s.Mix != null || s.Property != null ||
+                                    s.Membership != null || s.Track != null || s.Insert != null || s.Voice != null ||
+                                    s.Parameters != null || s.Import != null || s.Move != null || s.Source != null)
+                                throw new InvalidDataException("Invalid UTV section rangeEdit.");
+                            USection.Validate(rangeEdit.Before);
+                            USection.Validate(rangeEdit.After);
+                            if (!sections.SequenceEqual(forward ? rangeEdit.Before : rangeEdit.After))
+                                throw new InvalidDataException("Section history does not match the project.");
+                            sections = forward ? rangeEdit.After : rangeEdit.Before;
+                            continue;
+                        }
                         if (s.Source is { } source) {
                             if (doc.Version < 14 || !order.Contains(source.Id) || s.Part != Guid.Empty ||
                                     s.BeforeLength != 0 || s.AfterLength != 0 || s.Notes.Length != 0 || s.Wave != null ||
@@ -395,7 +419,8 @@ namespace OpenUtau.Core.Format {
             history.Groups = doc.Groups.Select(g => {
                 var group = new UCommandGroup(g.Name,true);
                 foreach (var step in g.Steps) {
-                    UCommand cmd = step.Import is { } import ? new ImportSettingsCommand(p,import) :
+                    UCommand cmd = step.Sections is { } sections ? new SetSectionsCommand(p, sections.Before, sections.After) :
+                        step.Import is { } import ? new ImportSettingsCommand(p,import) :
                         step.Source is { } source ? source.Restore(p, ids.trackIds.Single(t => t.Value == source.Id).Key) :
                         RestoreParameters(p,step,byPart,byNote,ids.trackIds) ?? history.RestoreVoiceMembership(p,step) ??
                         history.RestoreArrangement(p,step) ??

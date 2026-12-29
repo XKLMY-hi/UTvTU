@@ -69,6 +69,8 @@ namespace OpenUtau.Core.Ustx {
         public int key = 0;//Music key of the project, 0 = C, 1 = C#, 2 = D, ..., 11 = B
         public List<UTimeSignature> timeSignatures;
         public List<UTempo> tempos;
+        [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitEmptyCollections)]
+        public USection[] sections = Array.Empty<USection>();
         public List<UTrack> tracks;
         [YamlIgnore] public List<UPart> parts;
         [YamlIgnore] public bool SoloTrackExist { get => tracks.Any(t => t.Solo); }
@@ -205,6 +207,7 @@ namespace OpenUtau.Core.Ustx {
         }
 
         public void AfterLoad() {
+            USection.Validate(sections);
             foreach (var track in tracks) {
                 track.AfterLoad(this);
             }
