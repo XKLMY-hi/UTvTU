@@ -21,6 +21,7 @@ namespace OpenUtau.Test.App {
             public void SoloSelectedPart() => Calls.Add("solo");
             public void MuteSelectedPart() => Calls.Add("mute");
             public void SwitchTo(AppSurface surface) => Calls.Add(surface.ToString());
+            public void EditSelectedClip() => Calls.Add("clip");
             public void MovePlayPosToStart() => Calls.Add("home");
             public void MovePlayPosToEnd() => Calls.Add("end");
             public void NewProject() => Calls.Add("new");
@@ -57,6 +58,7 @@ namespace OpenUtau.Test.App {
         [InlineData("tools.mixerattach", "detach")]
         [InlineData("tools.fullscreen", "fullscreen")]
         [InlineData("tools.shortcutoverview", "shortcuts")]
+        [InlineData("view.editclip", "clip")]
         [InlineData("view.workspace", "Workspace")]
         [InlineData("view.pianoroll", "PianoRoll")]
         [InlineData("view.mixer", "Mixer")]
@@ -71,7 +73,7 @@ namespace OpenUtau.Test.App {
             var context = new WorkspaceCommandContext(editing, window);
             Assert.True(context.TryExecute(CommandRegistry.Find(id)!));
             var documentCommand = id.StartsWith("edit.") || id.StartsWith("track.") ||
-                id.StartsWith("view.") || id is "playback.gohome" or "playback.goend";
+                id is "playback.gohome" or "playback.goend";
             Assert.Equal(new[] { operation }, documentCommand ? editing.Calls : window.Calls);
             Assert.Empty(documentCommand ? window.Calls : editing.Calls);
         }

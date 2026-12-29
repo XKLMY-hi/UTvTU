@@ -1428,7 +1428,7 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="command.track.mutepart">Mute toggle for the selected part's track</system:String>
   <system:String x:Key="command.view.mixerattach">Detach or re-attach the mixer</system:String>
   <system:String x:Key="command.view.gotoworkspace">Switch to Workspace</system:String>
-  <system:String x:Key="command.view.gotopiano">Switch to Piano Roll</system:String>
+  <system:String x:Key="command.view.gotopiano">Open clip editor</system:String>
   <system:String x:Key="command.view.gotomixer">Switch to Mixer</system:String>
   <system:String x:Key="command.playback.playpause">Play / pause</system:String>
   <system:String x:Key="command.playback.gohome">Go to the beginning</system:String>
@@ -2044,6 +2044,7 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="studio.dock.draft">Clip draft</system:String>
   <system:String x:Key="studio.audio.overview">Source peaks · Click to seek, drag to select time on the project ruler</system:String>
   <system:String x:Key="studio.audio.noWave">Waveform unavailable. The source file may still be loading.</system:String>
+  <system:String x:Key="command.view.editclip">Edit the selected clip</system:String>
   <system:String x:Key="instrument.panel.ready">Press the keys to audition. Drag to draw, move or resize. Right-click to erase.</system:String>
   <system:String x:Key="instrument.panel.loading">Starting the instrument…</system:String>
   <system:String x:Key="instrument.panel.monitor">Playing MIDI through the instrument.</system:String>

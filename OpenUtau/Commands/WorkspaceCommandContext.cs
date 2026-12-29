@@ -2,7 +2,7 @@ using System.Threading.Tasks;
 using OpenUtau.App.ViewModels;
 
 namespace OpenUtau.App.Commands {
-    /// <summary>Document and navigation operations; no window or routed events are required.</summary>
+    /// <summary>Document operations; no window or routed events are required.</summary>
     public interface IWorkspaceEditingCommands {
         bool CanUndo { get; }
         bool CanRedo { get; }
@@ -15,13 +15,14 @@ namespace OpenUtau.App.Commands {
         void DeleteSelectedParts();
         void SoloSelectedPart();
         void MuteSelectedPart();
-        void SwitchTo(AppSurface surface);
         void MovePlayPosToStart();
         void MovePlayPosToEnd();
     }
 
     /// <summary>Operations requiring a file picker, window host or current playback focus.</summary>
     public interface IWorkspaceWindowCommands {
+        void SwitchTo(AppSurface surface);
+        void EditSelectedClip();
         void NewProject();
         void Open();
         Task Save();

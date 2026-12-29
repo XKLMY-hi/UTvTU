@@ -126,19 +126,19 @@ namespace OpenUtau.App.Commands {
             Cmd("tools.shortcutoverview", "command.shortcutoverview", CommandGroup.Tools, null,
                 w => w.Window.ShowShortcutOverview(), note: "只读总览（本表生成，含冲突标记）"),
 
-            // ── 视图切换（W48）：与顶栏胶囊**同源**（同一条 ViewSwitcher.SwitchTo）
-            //    ✅ 已接线（W47 落地后复核）：MainWindow.HandleGlobalShortcut → TryExecuteShortcut 已是纯注册表分发
-            //    （按 PreFocus + Scope==Window + 手势匹配直接 commandContext.TryExecute(def)），手写 switch 与
-            //    MapGlobalShortcut 白名单都不在生产路径 ⇒ 加进注册表即生效。
+            // Navigation needs the window host to resolve the selected clip,
+            // create the proper editor and restore focus, just like the dock tabs.
+            Cmd("view.editclip", "command.view.editclip", CommandGroup.View,
+                new KeyGesture(Key.Enter), w => w.Window.EditSelectedClip()),
             Cmd("view.workspace", "command.view.gotoworkspace", CommandGroup.View,
                 new KeyGesture(Key.D1, PrimaryModifier),
-                w => w.Editing.SwitchTo(AppSurface.Workspace), preFocus: true),
+                w => w.Window.SwitchTo(AppSurface.Workspace), preFocus: true),
             Cmd("view.pianoroll", "command.view.gotopiano", CommandGroup.View,
                 new KeyGesture(Key.D2, PrimaryModifier),
-                w => w.Editing.SwitchTo(AppSurface.PianoRoll), preFocus: true),
+                w => w.Window.SwitchTo(AppSurface.PianoRoll), preFocus: true),
             Cmd("view.mixer", "command.view.gotomixer", CommandGroup.View,
                 new KeyGesture(Key.D3, PrimaryModifier),
-                w => w.Editing.SwitchTo(AppSurface.Mixer), preFocus: true),
+                w => w.Window.SwitchTo(AppSurface.Mixer), preFocus: true),
 
             // ── View / 播放 ─────────────────────────────────────────────────────
             Cmd("playback.playpause", "command.playback.playpause", CommandGroup.View,

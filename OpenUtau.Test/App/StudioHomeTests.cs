@@ -77,6 +77,53 @@ public sealed class StudioHomeTests : IDisposable {
 
     static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
+    [AvaloniaFact]
+    public async Task DockShortcutsCreateActualToolsAndKeepDraftInputLocal() {
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 1300, Height = 800 };
+        void Layout() { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
+        void Fire(Control source, Key key, KeyModifiers modifiers = KeyModifiers.Control) {
+            source.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key, KeyModifiers = modifiers });
+            Layout();
+        }
+        try {
+            window.Show();
+            var vm = window.ViewModel;
+            var views = vm.ViewSwitcher;
+            Layout();
+            Fire(window, Key.D2);
+            Assert.True(views.ShowWorkspace);
+            Fire(window, Key.D3);
+            Assert.True(views.ShowMixer);
+            Assert.NotNull(window.FindControl<ContentControl>("MixerContainer")!.Content);
+            Fire(window, Key.D1);
+            Assert.True(views.ShowWorkspace);
+            vm.ImportAudioFiles([AudioFile("keys.wav")], destination: Doc.Project.tracks[0], tick: 0);
+            var audio = Assert.IsType<UWavePart>(Assert.Single(Doc.Project.parts));
+            await audio.Peaks;
+            vm.TracksViewModel.DeselectParts();
+            vm.TracksViewModel.SelectPart(audio);
+            window.Focus();
+            Fire(window, Key.Enter, KeyModifiers.None);
+            var editor = Assert.Single(window.GetVisualDescendants().OfType<AudioClipDialog>());
+            Assert.True(views.ShowClip && editor.IsEffectivelyVisible);
+            editor.Gain.Value = -5m;
+            editor.Focus();
+            Fire(editor, Key.Z);
+            Fire(editor, Key.Delete, KeyModifiers.None);
+            Assert.Same(audio, Assert.Single(Doc.Project.parts));
+            Fire(editor, Key.D3);
+            Assert.True(views.ShowMixer);
+            Fire(window, Key.D2);
+            Assert.True(editor.IsEffectivelyVisible && views.ShowClip);
+            Assert.Equal(-5m, editor.Gain.Value);
+            Fire(editor, Key.D1);
+            Assert.True(views.ShowWorkspace);
+            Assert.False(editor.IsClosed);
+            Assert.Empty(window.GetVisualDescendants().OfType<InstrumentDialog>());
+            editor.Close();
+        } finally { CloseTestShell(window); }
+    }
+
     [AvaloniaTheory]
     [InlineData(800, 480)]
     [InlineData(1366, 768)]

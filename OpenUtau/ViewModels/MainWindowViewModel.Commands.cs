@@ -11,7 +11,6 @@ namespace OpenUtau.App.ViewModels {
         void IWorkspaceEditingCommands.CopyParts() => TracksViewModel.CopyParts();
         void IWorkspaceEditingCommands.PasteParts() => TracksViewModel.PasteParts();
         void IWorkspaceEditingCommands.DeleteSelectedParts() => TracksViewModel.DeleteSelectedParts();
-        void IWorkspaceEditingCommands.SwitchTo(AppSurface surface) => ViewSwitcher.SwitchTo(surface);
         void IWorkspaceEditingCommands.MovePlayPosToStart() => PlaybackViewModel.MovePlayPos(0);
 
         void IWorkspaceEditingCommands.MovePlayPosToEnd() {

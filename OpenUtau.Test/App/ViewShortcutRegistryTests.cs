@@ -8,14 +8,8 @@ using OpenUtau.App.Commands;
 using Xunit;
 
 namespace OpenUtau.Test.App {
-    /// <summary>
-    /// W48 视图切换快捷键 · 第一步契约（**零行为变化**那一半）：
-    /// 三条命令进注册表 + 显示名键 EN/zh 成对 + 手势无冲突。
-    ///
-    /// ⚠ 接线现状：`MainWindow.MapGlobalShortcut` 是**硬编码白名单**投影（`_ => GlobalShortcut.None`），
-    /// 所以这三条目前只会被 `Match` 命中、不会真的切换视图 —— 那是第二步（等 fx-ctl 的 W47 落地后
-    /// 再补枚举 + 映射 + 分发），本文件**不**断言"按下去就切换"。
-    /// </summary>
+    /// <summary>Shortcut registration and localization. StudioHomeTests also
+    /// exercises editor creation and input routing with the actual shell.</summary>
     public class ViewShortcutRegistryTests {
         static readonly (string Id, Key Key, string NameKey)[] Expected = {
             ("view.workspace", Key.D1, "command.view.gotoworkspace"),

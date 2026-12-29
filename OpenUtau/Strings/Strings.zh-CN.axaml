@@ -1556,7 +1556,7 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="command.track.mutepart">静音选中片段所在轨道（切换）</system:String>
   <system:String x:Key="command.view.mixerattach">分离或贴合混音台</system:String>
   <system:String x:Key="command.view.gotoworkspace">切换到工作台</system:String>
-  <system:String x:Key="command.view.gotopiano">切换到钢琴卷帘</system:String>
+  <system:String x:Key="command.view.gotopiano">打开片段编辑器</system:String>
   <system:String x:Key="command.view.gotomixer">切换到混音台</system:String>
   <system:String x:Key="command.playback.playpause">播放 / 暂停</system:String>
   <system:String x:Key="command.playback.gohome">回到开头</system:String>
@@ -2172,6 +2172,7 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="studio.dock.draft">片段草稿</system:String>
   <system:String x:Key="studio.audio.overview">原音波形 · 单击定位，拖动可在工程时间尺上划选</system:String>
   <system:String x:Key="studio.audio.noWave">暂时无法显示波形，请检查音频是否载入。</system:String>
+  <system:String x:Key="command.view.editclip">编辑选中片段</system:String>
   <system:String x:Key="instrument.panel.ready">按琴键试听。拖动绘制或移动，拖住音符右端调整时长，右键删除。</system:String>
   <system:String x:Key="instrument.panel.loading">正在加载乐器…</system:String>
   <system:String x:Key="instrument.panel.monitor">正在通过乐器试听 MIDI。</system:String>

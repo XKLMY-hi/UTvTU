@@ -1161,6 +1161,8 @@ namespace OpenUtau.App.Views {
                         if (navigation.CurrentPart == part && pianoRoll != null && pianoRollWindow == null)
                             SwitchToView(AppSurface.PianoRoll);
                         else await OpenPianoRollPartAsync(part, part.position);
+                    } else if (clipEditor != null) {
+                        RevealClipEditor();
                     }
                     break;
                 case AppSurface.Mixer:
@@ -1797,6 +1799,9 @@ namespace OpenUtau.App.Views {
             if (key != Key.Space && key != Key.Enter) {
                 return false;
             }
+            if (key == Key.Enter && (FindSelfOrAncestor<ListBox>(focused) != null ||
+                FindSelfOrAncestor<TreeView>(focused) != null || FindSelfOrAncestor<DataGrid>(focused) != null))
+                return true;
             return FindSelfOrAncestor<Button>(focused) != null      // 含 ToggleButton/CheckBox/RadioButton
                 || FindSelfOrAncestor<MenuItem>(focused) != null
                 || FindSelfOrAncestor<ComboBox>(focused) != null;
@@ -1956,7 +1961,7 @@ namespace OpenUtau.App.Views {
         }
 
         void OnPointerPressed(object? sender, PointerPressedEventArgs args) {
-            if (Home != null || ToolDialogHost.IsBlocking || ToolWorkspaceHost.IsVisible || ContextToolPanel.IsPointerOver || PreferencesHost.IsVisible) return;
+            if (Home != null || ToolDialogHost.IsBlocking || ToolWorkspaceHost.IsVisible || ContextToolPanel.IsPointerOver || ClipEditorHost.IsPointerOver || PreferencesHost.IsVisible) return;
             // 卷帘正在显示时点它内部不该抢走焦点；其余视图点空白一律把焦点收回窗口
             bool pianoRollShown = viewModel.ViewSwitcher.ShowPianoRoll && PianoRollContainer.IsPointerOver;
             if (!pianoRollShown && !args.Handled && args.ClickCount == 1) {
