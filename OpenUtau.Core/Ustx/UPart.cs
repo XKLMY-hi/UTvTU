@@ -128,7 +128,10 @@ namespace OpenUtau.Core.Ustx {
             foreach (var note in notes) {
                 note.AfterLoad(project, track, this);
             }
-            Duration = Math.Max(Duration, GetMinDurTick(project));
+            // UTV and USTXP store an explicit boundary. Adding an extra beat when a
+            // note ends exactly there changes the clip identity on history replay.
+            if (project.ustxpVersion == null || Duration <= 0 || notes.Any(n => n.End > Duration))
+                Duration = Math.Max(Duration, GetMinDurTick(project));
             foreach (var curve in curves) {
                 // Curves may belong to track expressions, so resolve through the track.
                 // Keep the existing descriptor when not found, so that undoing an expression
@@ -499,8 +502,8 @@ namespace OpenUtau.Core.Ustx {
             return part;
         }
 
-        internal UWavePart CopyForTiming(UProject project) {
-            var part = CopyMetadata(duplicate: false);
+        internal UWavePart CopyForTiming(UProject project, bool duplicate = false) {
+            var part = CopyMetadata(duplicate);
             lock (loadLockObj) {
                 // A clock change does not modify the audio file. Keep one decoded buffer in
                 // memory for the undo pair. Never share an in-flight load with another owner.
