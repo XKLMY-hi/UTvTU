@@ -17,6 +17,14 @@ namespace OpenUtau.Test.App;
 
 public sealed partial class StudioHomeTests {
     [AvaloniaFact]
+    public void VocalVersionsPreviewDoesNotBindToTheLiveDocument() {
+        var preview = new VocalVersionsDialog();
+        Assert.False(preview.IsEnabled);
+        Assert.Empty(preview.FindControl<ComboBox>("Versions")!.Items);
+        Assert.False(preview.FindControl<Button>("UseVersion")!.IsEnabled);
+    }
+
+    [AvaloniaFact]
     public async Task VocalVersionFlowSavesComparesRestoresAndUndoesAnUnvoicedPhrase() {
         var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 1366, Height = 768 };
         void Layout() {

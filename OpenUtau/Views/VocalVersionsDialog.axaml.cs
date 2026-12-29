@@ -28,6 +28,12 @@ public partial class VocalVersionsDialog : WorkspaceToolView {
     static string T(string key, params object[] values) =>
         string.Format(ThemeManager.GetString("takes." + key), values);
 
+    // A XAML preview has no active selection or command sink. Keep it independent
+    // of the current document, even when the designer runs inside the application.
+    public VocalVersionsDialog() : this(new UProject(), new UVoicePart(), [], static () => false, static (_, _) => { }) {
+        IsEnabled = false;
+    }
+
     internal VocalVersionsDialog(UProject project, UVoicePart part, UNote[] selected, Func<bool> valid,
             Action<string, IReadOnlyList<UCommand>> edit) {
         InitializeComponent();
