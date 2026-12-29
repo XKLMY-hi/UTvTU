@@ -93,6 +93,31 @@ public class ProgramMeterTests(ITestOutputHelper log) {
         }
     }
 
+    [Theory]
+    [InlineData(44100)]
+    [InlineData(48000)]
+    public void DeviceOutputPreservesStereoAndMeasuresTheSourceAtItsOwnRate(int rate) {
+        var master = new MasterAdapter(new TestSignal());
+        master.BeginMetering();
+        var output = OpenUtau.Audio.MiniAudioOutput.ForOutputRate(master, rate);
+        Assert.Equal(rate, output.WaveFormat.SampleRate);
+        Assert.Equal(2, output.WaveFormat.Channels);
+        var samples = new float[256];
+        for (int i = 0; i < 16; ++i) output.Read(samples, 0, samples.Length);
+        long start = GC.GetAllocatedBytesForCurrentThread();
+        int total = 0;
+        for (int i = 0; i < 1024; ++i) total += output.Read(samples, 0, samples.Length);
+        long bytes = GC.GetAllocatedBytesForCurrentThread() - start;
+        log.WriteLine($"Device rate={rate} bytes={bytes} source={master.Position / 2}");
+        Assert.Equal(0, bytes);
+        Assert.Equal(samples.Length * 1024, total);
+        double expected = 1040d * 128 * master.WaveFormat.SampleRate / rate;
+        Assert.InRange(master.Position / 2 - expected, -2, 8);
+        Assert.NotNull(master.Levels.Integrated);
+        Assert.Contains(samples, sample => sample > .25f);
+        for (int i = 0; i < samples.Length; i += 2) Assert.Equal(-samples[i], samples[i + 1], 5);
+    }
+
     [Fact]
     public void MasterMeasurementsFollowTheGainWithoutChangingAudioOrAllocatingOnCallback() {
         var dry = new MasterAdapter(new TestSignal()) { Scale = .5 };

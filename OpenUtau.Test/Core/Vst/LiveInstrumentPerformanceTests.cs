@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using OpenUtau.Audio;
 using OpenUtau.Core.Render;
 using OpenUtau.Core.SignalChain;
 using OpenUtau.Core.Ustx;
@@ -18,7 +19,10 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
     // Simulated device with an independent clock. We never open or change the user's
     // audio device. A host scheduling stall is logged separately from the callback;
     // the unbounded catch-up stress test is in InstrumentStreamTests.
-    sealed class ClockedOutput(MasterAdapter mix, int frames, int count) {
+    sealed class ClockedOutput(MasterAdapter mix, int frames, int count, int rate,
+                               MetronomeEngine metronome, double startMs) {
+        readonly NAudio.Wave.ISampleProvider provider = MiniAudioOutput.ForOutputRate(
+            new OpenUtau.Core.PlaybackOverlay(mix, metronome, startMs), rate);
         readonly float[] samples = new float[frames * 2];
         internal readonly double[] Microseconds = new double[count];
         internal long Allocated;
@@ -39,7 +43,7 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
             try {
                 var elapsed = Stopwatch.StartNew();
                 int initial = GC.CollectionCount(0);
-                double period = frames * 1000d / 44100;
+                double period = frames * 1000d / rate;
                 double adjust = 0;
                 for (int i = 0; i < count; ++i) {
                     double due = i * period + adjust;
@@ -52,7 +56,7 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
                     if (skew > Math.Max(40, period * 3)) { adjust += skew; Resyncs++; }
                     long bytes = GC.GetAllocatedBytesForCurrentThread();
                     long begin = Stopwatch.GetTimestamp();
-                    int read = mix.Read(samples, 0, samples.Length);
+                    int read = provider.Read(samples, 0, samples.Length);
                     var us = Stopwatch.GetElapsedTime(begin).TotalMicroseconds;
                     // Keep cold callback costs in the distribution. Only the
                     // allocation counter excludes the first four JIT warmup calls.
@@ -196,6 +200,8 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
         int fader = Setting("FADER", -12, -23, 0);
         float gain = OpenUtau.Core.PlaybackManager.DecibelToVolume(fader);
         int frames = Setting("FRAMES", 512, 64, 2048);
+        int outputRate = Setting("RATE", 44100, 44100, 96000);
+        bool click = Setting("METRONOME", 0, 0, 1) != 0;
         int blocks = Setting("BLOCKS", 128, 64, 2000);
         var project = OpenUtau.Core.Format.Ustx.Create();
         for (int i = 0; i < voices; i++) {
@@ -239,7 +245,8 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
                 using var lease = RenderCancellationLease.Replace(ref active, timeout.Token);
                 var result = RenderEngine.RenderPlayback(project, lease, tick, -1, -1,
                     error => throw error, rack: rack);
-                return (result!.Item1, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+                result!.Item1.BeginMetering();
+                return (result.Item1, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
             }
             var cold = Prepare(0);
             var workers = keys.Select(key => Process.GetProcessById(rack.Status(key).Pid)).ToArray();
@@ -250,7 +257,11 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
                 var preview = new float[1024];
                 cold.Master.Read(preview, 0, preview.Length);
                 var warm = Prepare(120);
-                var device = new ClockedOutput(warm.Master, frames, blocks);
+                var metronome = new MetronomeEngine();
+                metronome.SetEnabled(click);
+                metronome.StartPlayback(project.timeAxis, 120);
+                var device = new ClockedOutput(warm.Master, frames, blocks, outputRate, metronome,
+                    project.timeAxis.TickPosToMsPos(120));
                 double cpu = processes.Sum(p => p.TotalProcessorTime.TotalSeconds);
                 var wall = Stopwatch.StartNew();
                 device.Run();
@@ -258,6 +269,8 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
                 foreach (var w in workers) w.Refresh();
                 double cores = (processes.Sum(p => p.TotalProcessorTime.TotalSeconds) - cpu) / wall.Elapsed.TotalSeconds;
                 long memory = processes.Sum(p => p.PrivateMemorySize64);
+                warm.Master.EndMetering();
+                var levels = warm.Master.Levels;
                 var costs = device.Microseconds;
                 var status = keys.Select(key => rack.Status(key)).ToArray();
                 int drops = status.Sum(s => s.Drops);
@@ -265,7 +278,9 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
                     $"p50={costs[blocks / 2]:F1}us p95={costs[(int)Math.Ceiling(blocks * .95) - 1]:F1}us max={costs[^1]:F1}us " +
                     $"alloc={device.Allocated}B late={device.Late} drops={drops} short={device.Short} peak={device.Peak:F5} " +
                     $"skew={device.SkewMs:F1}ms resyncs={device.Resyncs} processCores={cores:F2} private={memory / 1048576}MiB " +
-                    $"slowestIndex={device.SlowestIndex} gen0={device.Collections} notesPerTrack={notesPerTrack} fader={fader} gain={gain:F6} routed={routed}");
+                    $"slowestIndex={device.SlowestIndex} gen0={device.Collections} notesPerTrack={notesPerTrack} fader={fader} gain={gain:F6} routed={routed} " +
+                    $"rate={outputRate} click={click} integrated={levels.Integrated:F2}LUFS tp={levels.TruePeak:F2}dBTP");
+                Assert.NotNull(levels.TruePeak);
                 Assert.Equal(0, device.Short);
                 Assert.True(device.Peak > .0001f && float.IsFinite(device.Peak));
                 Assert.Equal(workers.Select(p => p.Id), status.Select(s => s.Pid));

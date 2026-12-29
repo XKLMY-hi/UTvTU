@@ -96,10 +96,15 @@ namespace OpenUtau.Audio {
             PlaybackState = PlaybackState.Stopped;
             eof = false;
             currentTimeMs = 0;
-            if (sampleRate != sampleProvider.WaveFormat.SampleRate) {
-                sampleProvider = new WdlResamplingSampleProvider(sampleProvider, sampleRate);
+            this.sampleProvider = ForOutputRate(sampleProvider, sampleRate);
+        }
+
+        // Keep the device-independent path usable without opening a hardware endpoint.
+        internal static ISampleProvider ForOutputRate(ISampleProvider source, int rate) {
+            if (rate != source.WaveFormat.SampleRate) {
+                source = new WdlResamplingSampleProvider(source, rate);
             }
-            this.sampleProvider = sampleProvider.ToStereo();
+            return source.ToStereo();
         }
 
         public void Play() {

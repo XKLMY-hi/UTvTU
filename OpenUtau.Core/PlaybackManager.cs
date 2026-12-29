@@ -271,7 +271,7 @@ namespace OpenUtau.Core {
         // 短语渲染缓存由合成层（RenderEngine）自己持有——播放层只通过静态门面触发
         // 整体失效（RenderEngine.InvalidatePhraseCache），不再持有合成内部状态。
         List<Fader> faders;
-        MasterAdapter masterMix;
+        MasterAdapter? masterMix;
         MasterAdapter editingMix;
         
         double startMs;
