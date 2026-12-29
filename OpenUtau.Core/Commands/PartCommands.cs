@@ -181,10 +181,13 @@ namespace OpenUtau.Core {
     }
 
     public class RenamePartCommand : PartCommand {
-        readonly string newName, oldName;
-        public RenamePartCommand(UProject project, UPart part, string name) : base(project, part) {
-            newName = name;
-            oldName = part.name;
+        internal readonly string newName, oldName;
+        public override bool AffectsSynthesis => false;
+        public RenamePartCommand(UProject project, UPart part, string name)
+            : this(project, part, part.name, name) { }
+        internal RenamePartCommand(UProject project, UPart part, string before, string after) : base(project, part) {
+            oldName = before;
+            newName = after;
         }
         public override string ToString() => "Rename part";
         public override void Execute() => part.name = newName;

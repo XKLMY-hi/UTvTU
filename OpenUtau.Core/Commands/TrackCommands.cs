@@ -93,12 +93,15 @@ namespace OpenUtau.Core {
     }
 
     public class RenameTrackCommand : TrackCommand {
-        readonly string newName, oldName;
-        public RenameTrackCommand(UProject project, UTrack track, string name) {
+        internal readonly string newName, oldName;
+        public override bool AffectsSynthesis => false;
+        public RenameTrackCommand(UProject project, UTrack track, string name)
+            : this(project, track, track.TrackName, name) { }
+        internal RenameTrackCommand(UProject project, UTrack track, string before, string after) {
             this.project = project;
             this.track = track;
-            newName = name;
-            oldName = track.TrackName;
+            oldName = before;
+            newName = after;
         }
         public override string ToString() => "Rename track";
         public override void Execute() => track.TrackName = newName;
@@ -106,12 +109,15 @@ namespace OpenUtau.Core {
     }
 
     public class ChangeTrackColorCommand : TrackCommand {
-        readonly string newName, oldName;
-        public ChangeTrackColorCommand(UProject project, UTrack track, string colorName) {
+        internal readonly string newName, oldName;
+        public override bool AffectsSynthesis => false;
+        public ChangeTrackColorCommand(UProject project, UTrack track, string colorName)
+            : this(project, track, track.TrackColor, colorName) { }
+        internal ChangeTrackColorCommand(UProject project, UTrack track, string before, string after) {
             this.project = project;
             this.track = track;
-            newName = colorName;
-            oldName = track.TrackColor;
+            oldName = before;
+            newName = after;
         }
         public override string ToString() => "Change track color";
         public override void Execute() => track.TrackColor = newName;
