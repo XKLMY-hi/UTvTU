@@ -1070,7 +1070,7 @@ function preview(s){
   <label class="flex">场景 ${sel('scene',Object.entries(views),s.name,'切换示例场景，恢复该场景初始状态')}</label>
   ${sel('layout',[['channel','通道优先'],['source','声源优先']],s.mode,'比较轨头布局')}
   ${b('reset',icon('rotate-ccw',13)+'重置','quiet','重置当前示例')}
-  ${grow}${span('试试双击片段、拖动音量，或按 Ctrl + M','tips quiet')}
+  ${grow}<a href="visual/index.html" style="color:inherit">对比新版视觉 ↗</a>
   ${line}${b('theme',icon('palette',14)+(s.light?'暗色':'浅色'),'raised','切换外观')}
   ${ib('help','circle-check','可试操作与评审范围','',15)}</div>`;
 }
@@ -1841,7 +1841,15 @@ function paintBoards(){
   });
 }
 const query=new URLSearchParams(location.search);
-if(query.has('boards'))paintBoards();
+if(query.has('visual')){
+  // 视觉评审共用同一份工程、交互和矢量图标。单独打开本页仍是首版功能稿。
+  const style=document.createElement('link'),extension=document.createElement('script');
+  style.rel='stylesheet';style.href='visual/directions.css';
+  extension.src='visual/directions.js';
+  document.head.append(style);
+  document.body.append(extension);
+}
+else if(query.has('boards'))paintBoards();
 else{
   hookEvents();cutTo(Object.hasOwn(views,query.get('scene'))?query.get('scene'):'arrange');
   if(query.has('light'))act('theme');

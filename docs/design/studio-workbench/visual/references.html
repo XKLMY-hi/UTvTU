@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>UTvTU NEXT · 七个专业音频界面实例</title>
+<style>
+@font-face{font-family:Harmony;src:url("../../../../OpenUtau/Assets/Fonts/HarmonyOS_Sans_SC_Regular.ttf");font-weight:400}
+@font-face{font-family:Harmony;src:url("../../../../OpenUtau/Assets/Fonts/HarmonyOS_Sans_SC_Bold.ttf");font-weight:600 900}
+*{box-sizing:border-box}
+:root{--bg:#f2f1ec;--ink:#172029;--ink2:#47535d;--muted:#53616b;--line:#c9cbc8;--brand:#005e53;--accent:#85e4cc;font:15px/1.6 Harmony,"Microsoft YaHei UI",sans-serif;color:var(--ink);background:var(--bg)}
+body,button,h1,h2,h3,p{margin:0}body{max-width:1720px;margin:auto;padding:0 clamp(18px,3.2vw,60px) 32px}
+a,button{font:inherit;color:inherit;text-decoration:none;cursor:pointer}button{background:none;border:none;padding:0;text-align:left}
+a:hover{text-decoration:underline;text-underline-offset:4px}button:focus-visible,a:focus-visible{outline:2px solid #148173;outline-offset:3px}
+header,nav,.artbar,.choice,.links,.footer,.mast{display:flex;align-items:center;gap:20px}
+header{padding:21px 0;border-bottom:1px solid var(--ink);font-size:14px}
+header a:first-child{display:flex;align-items:center;gap:9px;font:bold 20px/1 Harmony,sans-serif;letter-spacing:-.85px}
+header a:last-child{margin-left:auto}header span{color:var(--muted)}
+.mast{padding:29px 0 25px;justify-content:space-between;align-items:baseline}
+h1{font-size:clamp(25px,2.4vw,38px);line-height:1.3;letter-spacing:-.6px}h2{font-size:clamp(22px,1.9vw,31px);line-height:1.4;letter-spacing:-.4px}
+.mast p{color:var(--muted);font-size:14px}
+nav{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:0;border-block:1px solid var(--line);margin-bottom:24px}
+nav button{padding:12px 11px 16px;display:flex;flex-direction:column;border-right:1px solid var(--line);gap:3px;line-height:1.35}
+nav button:first-child{border-left:1px solid var(--line)}
+nav button span{color:var(--muted);font:13px/1.5 Consolas,monospace}
+nav button b{font-size:clamp(12px,1.1vw,17px);font-weight:700;white-space:nowrap}
+nav button:hover{background:#e3e5df}
+nav button[aria-current=true]{background:#172326;color:white;box-shadow:inset 0 3px var(--accent)}
+nav button[aria-current=true] span{color:var(--accent)}
+main{display:grid;grid-template-columns:minmax(0,2.25fr) minmax(315px,1fr);gap:clamp(21px,2.6vw,46px);align-items:start}
+figure{margin:0;min-width:0;background:#12161a;overflow:hidden;border-radius:6px}
+.artbar{height:54px;background:#24292d;color:#fff;padding:0 17px;justify-content:space-between;gap:12px}
+.artbar b{font-size:14px}
+.artbar .choice{gap:4px;background:#15181a;padding:3px;border-radius:5px}
+.artbar button{font-size:13px;height:27px;border-radius:3px;padding:0 10px;color:#c3cbce}
+.artbar button[aria-pressed=true]{color:#152124;background:var(--accent);font-weight:bold}
+.stage{position:relative;display:grid;place-items:center;min-height:320px;height:clamp(300px,min(43vw,52vh),690px);overflow:hidden}
+.stage iframe,.stage img{width:100%;height:100%;border:0;position:absolute;inset:0;object-fit:contain}
+.stage p{position:absolute;inset:0;display:grid;place-items:center;max-width:80%;margin:auto;color:#e2eeeb}
+[hidden]{display:none!important}
+figcaption{color:#c0ccce;font-size:12px;padding:12px 17px;line-height:1.5;border-top:1px solid #2d3438}
+.side{display:flex;flex-direction:column;gap:15px;padding-top:5px}
+.kicker{font:600 13px/1.3 Consolas,Harmony,sans-serif;letter-spacing:.4px;color:var(--brand)}
+.side h3{margin:0 0 5px;color:var(--muted);font-size:13px;letter-spacing:.25px}
+.side p{font-size:clamp(14px,1.04vw,17px);line-height:1.75}
+.links{gap:12px;flex-wrap:wrap;font-size:14px}
+.links a{font-weight:600;color:var(--brand);text-decoration:underline;text-underline-offset:4px}
+.side .cta{background:#182327;color:#fff;padding:10px 16px;font-size:14px;align-self:flex-start;border-radius:4px}
+.aside-link{font-size:14px;color:var(--brand)}
+hr{width:100%;border:0;border-top:1px solid var(--line);margin:0}
+.footer{border-top:1px solid var(--line);margin-top:27px;padding-top:17px;justify-content:space-between;font-size:13px;color:var(--muted)}
+.footer a{font-weight:600;color:var(--ink)}
+.footer button{padding:5px 9px;background:#e4e5e1;border-radius:3px;color:var(--ink)}
+.footer .choice{gap:8px}
+@media(max-width:1060px){.mast{display:block}.mast p{margin-top:8px}nav{overflow-x:auto;grid-template-columns:repeat(7,max-content)}nav button{padding-inline:16px}main{grid-template-columns:1fr}.side{display:grid;grid-template-columns:1fr 1fr;gap:14px 27px}.side hr{display:none}.side h2,.kicker{grid-column:1/-1}.side .cta{justify-self:start}.footer{flex-wrap:wrap}.stage{height:51vw;min-height:255px}}
+@media(max-width:680px){header{gap:13px;flex-wrap:wrap}.artbar{padding:0 8px;gap:6px}.artbar b{font-size:12px}.artbar button{font-size:11px;padding:0 5px}.side{display:flex}.mast{padding-block:22px}.mast p{font-size:13px}.stage{height:61vw;min-height:218px}.footer{gap:10px}}
+</style>
+</head>
+<body>
+<header>
+  <a href="index.html"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 64 64" preserveAspectRatio="none"><path d="M8 13 H24 M16 13 V29 M40 13 H56 M48 13 V29 M27 25 L32 35 L37 25 M9 41 V44 Q9 51 16 51 Q23 51 23 44 V41 M55 41 V44 Q55 51 48 51 Q41 51 41 44 V41" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>UTvTU</a>
+  <span>工作区设计研究</span><a href="index.html">进入交互稿 ↗</a>
+</header>
+<div class="mast"><h1>七个专业音频界面实例</h1><p>逐项对照歌声编辑、编曲与混音。参考图按需联网，UTvTU 稿件可以离线查看。</p></div>
+<nav aria-label="按产品切换参考实例"></nav>
+<main>
+  <figure>
+    <div class="artbar"><b id="what"></b><div class="choice"><button id="local">UTvTU 稿件</button><button id="official">官方原图 ↗</button></div></div>
+    <div class="stage">
+      <iframe title="UTvTU 设计局部，静态展示" tabindex="-1"></iframe>
+      <img id="photo" hidden alt="" referrerpolicy="no-referrer">
+      <p id="notice" hidden></p>
+    </div>
+    <figcaption></figcaption>
+  </figure>
+  <article class="side" aria-live="polite"></article>
+</main>
+<div class="footer">
+  <span>观察来自厂商公开资料。页面中的轨色、图形和参数示例由 UTvTU 设计稿提供。</span>
+  <a href="comparison.png">三版同屏对照 ↗</a>
+  <div class="choice"><button id="prev">← 上一项</button><button id="next">下一项 →</button></div>
+</div>
+<script src="sources.js"></script>
+<script>
+const find=q=>document.querySelector(q),nav=find('nav'),local=find('iframe'),button=find('#official'),notice=find('#notice');
+let i=0;
+const link=(text,url)=>`<a href="${url.replaceAll('&','&amp;')}" target="_blank" rel="noopener noreferrer">${text} ↗</a>`;
+nav.innerHTML=studies.map((s,k)=>`<button data-id="${k}"><span>0${k+1}</span><b>${s.brand}</b></button>`).join('');
+function display(remote){
+  const s=studies[i],photo=find('#photo');
+  find('#local').setAttribute('aria-pressed',!remote);
+  button.setAttribute('aria-pressed',remote);
+  find('#what').textContent=remote?s.brand:'UTvTU　/　'+({A:'声迹',B:'控台',C:'谱纸'})[s.dir];
+  find('figcaption').textContent=remote?'图片来自 '+s.brand+' 官方网站，仅供界面研究。':s.detail;
+  notice.hidden=true;local.hidden=remote;photo.hidden=!remote;
+  if(!remote)return;
+  notice.textContent='正在打开厂商原图…';notice.hidden=false;
+  // 只在读者选择「官方原图」时联网。图片与说明均有直达官方网站的入口。
+  const image=new Image();image.id='photo';image.alt=s.brand+' 官方界面示例';image.referrerPolicy='no-referrer';image.hidden=true;
+  image.onload=()=>{if(image.isConnected&&local.hidden){image.hidden=false;notice.hidden=true}};
+  image.onerror=()=>{if(image.isConnected&&local.hidden){notice.hidden=false;notice.textContent='此处未能载入原图。可从「官方资料」打开页面，或切回 UTvTU 稿件。'}};
+  photo.replaceWith(image);
+  image.src=s.image;
+}
+function show(k){
+  i=(k+studies.length)%studies.length;
+  const s=studies[i];
+  [...nav.children].forEach((b,j)=>b.setAttribute('aria-current',i===j));
+  nav.scrollLeft=Math.max(0,nav.children[i].offsetLeft-nav.offsetLeft-18);
+  local.src='../index.html?visual='+s.dir+'&sample='+s.sample;
+  find('.side').innerHTML=`<div class="kicker">0${i+1}　/　${s.tag}</div>
+    <h2>${s.title}</h2>
+    <div><h3>${s.brand}</h3><p>${s.observation}</p></div>
+    <div class="links">${link('官方资料',s.source)}${link('原图',s.image)}${s.extra?link(...s.extra):''}</div>
+    <hr><div><h3>UTvTU 的取舍</h3><p>${s.choice}</p></div>
+    <a class="cta" href="index.html?visual=${s.dir}&amp;scene=${s.scene}">在工作区试一试　→</a>`;
+  display(false);
+}
+nav.addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b)show(Number(b.dataset.id))});
+find('#prev').onclick=()=>show(i-1);find('#next').onclick=()=>show(i+1);
+find('#local').onclick=()=>display(false);button.onclick=()=>display(true);
+window.addEventListener('keydown',e=>{if(!e.ctrlKey&&!e.altKey&&!e.metaKey&&['ArrowLeft','ArrowRight'].includes(e.key)){
+  e.preventDefault();show(i+(e.key==='ArrowLeft'?-1:1));nav.children[i].focus({preventScroll:true});
+}});
+show(0);
+</script>
+</body>
+</html>

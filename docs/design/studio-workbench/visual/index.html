@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UTvTU NEXT · 工作区视觉对照</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#12171a}iframe{display:block;width:100%;height:100dvh;border:0}
+</style>
+</head>
+<body>
+<iframe title="UTvTU 视觉交互稿，数字键 1 到 3 切换风格，0 对照原稿"></iframe>
+<script>
+  const options=new URLSearchParams(location.search);
+  const path=new URL('../index.html',location.href);
+  path.searchParams.set('scene',options.get('scene')||'voice');
+  path.searchParams.set('visual',options.get('visual')||'A');
+  if(options.has('light'))path.searchParams.set('light','1');
+  const frame=document.querySelector('iframe');
+  frame.addEventListener('load',()=>frame.focus());
+  frame.src=path.href;
+</script>
+</body>
+</html>
