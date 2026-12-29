@@ -2134,6 +2134,10 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="harmony.Unison">Unison</system:String>
   <system:String x:Key="harmony.lead">Original</system:String>
   <system:String x:Key="harmony.preview">Harmony preview</system:String>
+  <system:String x:Key="menu.project.details">Project details…</system:String>
+  <system:String x:Key="project.details">Project details</system:String>
+  <system:String x:Key="project.details.hint">The title appears on the album. Renaming it leaves the file name unchanged.</system:String>
+  <system:String x:Key="project.details.invalid">Cannot preview the saved image. Choose another cover or keep the original.</system:String>
   <system:String x:Key="instrument.panel.ready">Press the keys to audition. Drag to draw, move or resize. Right-click to erase.</system:String>
   <system:String x:Key="instrument.panel.loading">Starting the instrument…</system:String>
   <system:String x:Key="instrument.panel.monitor">Playing MIDI through the instrument.</system:String>

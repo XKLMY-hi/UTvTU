@@ -2262,6 +2262,10 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="harmony.Unison">同度叠唱</system:String>
   <system:String x:Key="harmony.lead">主唱</system:String>
   <system:String x:Key="harmony.preview">和声预览</system:String>
+  <system:String x:Key="menu.project.details">工程信息…</system:String>
+  <system:String x:Key="project.details">工程信息</system:String>
+  <system:String x:Key="project.details.hint">名称用于专辑和编辑器，修改后保留原文件名。</system:String>
+  <system:String x:Key="project.details.invalid">封面无法预览。可以换一张，或保留原图。</system:String>
   <system:String x:Key="instrument.panel.ready">按琴键试听。拖动绘制或移动，拖住音符右端调整时长，右键删除。</system:String>
   <system:String x:Key="instrument.panel.loading">正在加载乐器…</system:String>
   <system:String x:Key="instrument.panel.monitor">正在通过乐器试听 MIDI。</system:String>

@@ -136,9 +136,10 @@ namespace OpenUtau.App.ViewModels {
             ? $"{AppVersion}"
             : $"{(DocManager.Inst.ChangesSaved ? "" : "*")}{AppVersion} [{DocManager.Inst.Project.FilePath}]";
         public string ProjectTitle => FormatProjectTitle(DocManager.Inst.Project.FilePath,
-            DocManager.Inst.Project.name, DocManager.Inst.ChangesSaved);
-        internal static string FormatProjectTitle(string? filePath, string? projectName, bool saved) {
-            string name = !string.IsNullOrEmpty(filePath) ? RecentFileInfo.DisplayName(filePath)
+            DocManager.Inst.Project.name, DocManager.Inst.ChangesSaved, DocManager.Inst.Project.album != null);
+        internal static string FormatProjectTitle(string? filePath, string? projectName, bool saved, bool hasAlbum = false) {
+            string name = hasAlbum && !string.IsNullOrWhiteSpace(projectName) ? projectName
+                : !string.IsNullOrEmpty(filePath) ? RecentFileInfo.DisplayName(filePath)
                 : !string.IsNullOrWhiteSpace(projectName) && projectName != "New Project" ? projectName
                 : ThemeManager.GetString("window.untitled");
             return (saved ? "" : "* ") + name;

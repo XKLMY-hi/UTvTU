@@ -25,6 +25,8 @@
         <StackPanel Grid.Column="1" Name="Details" Spacing="12">
           <TextBlock Text="{DynamicResource create.name}" FontWeight="SemiBold"/>
           <TextBox Name="ProjectName" Height="43" MaxLength="128" CornerRadius="8"/>
+          <TextBlock Name="TitleHint" IsVisible="False" Text="{DynamicResource project.details.hint}"
+                     FontSize="12" TextWrapping="Wrap" Opacity="0.76"/>
           <TextBlock Text="{DynamicResource create.author}" FontWeight="SemiBold"/>
           <TextBox Name="Author" Height="43" MaxLength="256" CornerRadius="8"/>
           <CheckBox Name="ByRole" Content="{DynamicResource create.roles}"/>
@@ -58,7 +60,7 @@
       </Grid>
     </ScrollViewer>
     <StackPanel Grid.Row="1" Classes="dialogActions" Spacing="10">
-      <Button Classes="dialogAction" Width="94" Height="40" CornerRadius="9" Content="{DynamicResource button.cancel}" Click="OnCancel"/>
+      <Button Name="Cancel" Classes="dialogAction" Width="94" Height="40" CornerRadius="9" Content="{DynamicResource button.cancel}" Click="OnCancel"/>
       <Button Name="Confirm" Classes="primary dialogAction" Width="94" Height="40" CornerRadius="9" Content="{DynamicResource create.confirm}" Click="OnConfirm"/>
     </StackPanel>
   </Grid>

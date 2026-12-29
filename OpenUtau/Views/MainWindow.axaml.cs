@@ -422,6 +422,34 @@ namespace OpenUtau.App.Views {
             DocManager.Inst.EndUndoGroup();
         }
 
+        async void OnMenuProjectDetails(object? sender, RoutedEventArgs args) => await EditProjectDetailsAsync();
+
+        internal async Task EditProjectDetailsAsync() {
+            var doc = DocManager.Inst;
+            if (shellDisposed || Home != null || ToolDialogHost.HasDialogs ||
+                    renderTool?.IsRendering == true || PlaybackManager.Inst.IsRecording) return;
+            try {
+                FinishPartEdit();
+                if (doc.HasOpenUndoGroup) return;
+                var project = doc.Project;
+                var dialog = new CreateProjectDialog(project);
+                await dialog.ShowDialog(this);
+                if (dialog.Result is not { } info || shellDisposed || project != doc.Project ||
+                        doc.HasOpenUndoGroup || PlaybackManager.Inst.IsRecording) return;
+                var change = new SetProjectInfoCommand(project, info.Name, info.Album);
+                if (!change.HasChanges) return;
+                doc.StartUndoGroup("project.details");
+                try {
+                    doc.ExecuteCmd(change);
+                } finally {
+                    doc.EndUndoGroup();
+                }
+            } catch (Exception e) {
+                Log.Error(e, "Failed to edit project details");
+                if (!shellDisposed) await MessageBox.ShowError(this, e);
+            }
+        }
+
         void OnMenuNew(object sender, RoutedEventArgs args) => NewProject();
         internal async void NewProject() => await CreateProjectAsync();
 

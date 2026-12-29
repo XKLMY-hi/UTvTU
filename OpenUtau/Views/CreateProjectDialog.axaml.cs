@@ -20,7 +20,8 @@ namespace OpenUtau.App.Views;
 public partial class CreateProjectDialog : WorkspaceToolView {
     internal (string Name, ProjectAlbum Album)? Result { get; private set; }
     int template;
-    byte[]? jpeg;
+    string artwork = "";
+    bool previewUnavailable;
     Bitmap? preview;
     int request;
 
@@ -51,6 +52,41 @@ public partial class CreateProjectDialog : WorkspaceToolView {
         SelectTemplate(0);
     }
 
+    internal CreateProjectDialog(UProject project) : this() {
+        Title = ThemeManager.GetString("project.details");
+        TitleHint.IsVisible = true;
+        Confirm.Content = ThemeManager.GetString("button.apply");
+        ProjectName.Text = project.name;
+        if (project.album is not { } album) return;
+        Author.Text = album.author;
+        Composer.Text = album.composer;
+        Lyricist.Text = album.lyricist;
+        Arranger.Text = album.arranger;
+        Tuning.Text = album.tuning;
+        Mixing.Text = album.mixing;
+        Vocals.Text = album.vocals;
+        ByRole.IsChecked = new[] { Composer, Lyricist, Arranger, Tuning, Mixing, Vocals }
+            .Any(box => !string.IsNullOrEmpty(box.Text));
+        SelectTemplate(album.template);
+        if (string.IsNullOrEmpty(album.coverJpeg)) return;
+        artwork = album.coverJpeg;
+        try {
+            if (artwork.Length > 524288) throw new InvalidDataException();
+            var bytes = Convert.FromBase64String(artwork);
+            using var input = new MemoryStream(bytes);
+            using var codec = SKCodec.Create(input) ?? throw new InvalidDataException();
+            if (codec.Info.Width is <= 0 or > 1024 || codec.Info.Height is <= 0 or > 1024)
+                throw new InvalidDataException();
+            using var image = new MemoryStream(bytes);
+            preview = new Bitmap(image);
+        } catch (Exception ex) when (ex is IOException or InvalidDataException or ArgumentException or
+                FormatException or InvalidOperationException or NotSupportedException) {
+            // Preserve the original bytes even if the local decoder cannot preview them.
+            previewUnavailable = true;
+        }
+        ShowUpload(true);
+    }
+
     void UpdateTitle() {
         string title = ProjectName.Text?.Trim() ?? "";
         Confirm.IsEnabled = Details.IsEnabled && title.Length > 0;
@@ -72,7 +108,8 @@ public partial class CreateProjectDialog : WorkspaceToolView {
         ++request;
         Details.IsEnabled = true;
         Confirm.IsEnabled = !string.IsNullOrWhiteSpace(ProjectName.Text);
-        ErrorHint.IsVisible = false;
+        ErrorHint.IsVisible = upload && previewUnavailable;
+        ErrorHint.Text = ThemeManager.GetString(previewUnavailable ? "project.details.invalid" : "create.invalid");
         Templates.IsVisible = !upload;
         Pick.IsVisible = upload;
         Photo.Source = upload ? preview : null;
@@ -83,7 +120,6 @@ public partial class CreateProjectDialog : WorkspaceToolView {
     void OnBuiltIn(object? sender, RoutedEventArgs e) => ShowUpload(false);
 
     async void OnUpload(object? sender, RoutedEventArgs e) {
-        ShowUpload(true);
         int version = request;
         try {
             var files = await WindowHost.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions {
@@ -105,8 +141,7 @@ public partial class CreateProjectDialog : WorkspaceToolView {
     }
 
     async Task LoadCover(string path) {
-        ShowUpload(true);
-        int version = request;
+        int version = ++request;
         Details.IsEnabled = Confirm.IsEnabled = false;
         try {
             byte[] bytes = await Task.Run(() => MakeCover(path));
@@ -116,10 +151,15 @@ public partial class CreateProjectDialog : WorkspaceToolView {
             Photo.Source = next;
             preview?.Dispose();
             preview = next;
-            jpeg = bytes;
+            previewUnavailable = false;
+            artwork = Convert.ToBase64String(bytes);
+            ShowUpload(true);
         } catch (Exception ex) {
             Serilog.Log.Warning(ex, "Cannot load project cover");
-            if (version == request) ErrorHint.IsVisible = true;
+            if (version == request) {
+                ErrorHint.Text = ThemeManager.GetString("create.invalid");
+                ErrorHint.IsVisible = true;
+            }
         } finally {
             if (version == request) {
                 Details.IsEnabled = true;
@@ -155,7 +195,7 @@ public partial class CreateProjectDialog : WorkspaceToolView {
         string Credit(TextBox box) => ByRole.IsChecked == true ? box.Text?.Trim() ?? "" : "";
         Result = (ProjectName.Text.Trim(), new ProjectAlbum {
             author = Author.Text?.Trim() ?? "", template = template,
-            coverJpeg = Photo.Source != null && jpeg != null ? Convert.ToBase64String(jpeg) : "",
+            coverJpeg = Pick.IsVisible ? artwork : "",
             composer = Credit(Composer), lyricist = Credit(Lyricist), arranger = Credit(Arranger),
             tuning = Credit(Tuning), mixing = Credit(Mixing), vocals = Credit(Vocals)
         });
