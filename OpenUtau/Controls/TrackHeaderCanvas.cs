@@ -190,8 +190,9 @@ namespace OpenUtau.App.Controls {
             if (Items.Count <= EagerLimit) return (0, int.MaxValue);
             double extent = height > 0 && double.IsFinite(height) ? height : Bounds.Height;
             int rows = extent > 0 && trackHeight > 0 ? (int)Math.Ceiling(extent / trackHeight) + 1 : 8;
-            int top = Math.Max(0, (int)Math.Floor(trackOffset));
-            return (Math.Max(0, top - BufferRows), top + rows + BufferRows);
+            int count = rows + BufferRows * 2;
+            int first = Math.Clamp((int)Math.Floor(trackOffset) - BufferRows, 0, Math.Max(0, Items.Count - count));
+            return (first, first + count);
         }
 
         private void SynchronizeItems() => SynchronizeItems(VisibleRange(Bounds.Height));
@@ -202,14 +203,22 @@ namespace OpenUtau.App.Controls {
             // never by collection position. Keep focused inputs alive until
             // focus actually leaves the row.
             var current = new HashSet<UTrack>(Items);
-            foreach (var track in trackHeaders.Keys.ToArray()) {
-                if (!current.Contains(track) ||
-                    ((track.TrackNo < firstRealized || track.TrackNo >= afterRealized) &&
-                     !trackHeaders[track].IsKeyboardFocusWithin)) Remove(track);
+            var spare = new Queue<UTrack>();
+            foreach (var (track, header) in trackHeaders.ToArray()) {
+                if (!current.Contains(track)) Remove(track);
+                else if ((track.TrackNo < firstRealized || track.TrackNo >= afterRealized) && header.CanChangeTrack)
+                    spare.Enqueue(track);
             }
             foreach (var track in Items) {
-                if (track.TrackNo >= firstRealized && track.TrackNo < afterRealized && !trackHeaders.ContainsKey(track)) Add(track);
+                if (track.TrackNo < firstRealized || track.TrackNo >= afterRealized || trackHeaders.ContainsKey(track)) continue;
+                if (spare.TryDequeue(out var old)) {
+                    var row = trackHeaders[old];
+                    trackHeaders.Remove(old);
+                    trackHeaders.Add(track, row);
+                    row.ChangeTrack(track);
+                } else Add(track);
             }
+            while (spare.TryDequeue(out var unused)) Remove(unused);
             selectedTracks.IntersectWith(current);
             ApplySelection();
             if (trackAdder != null) trackAdder.TrackNo = Items.Count;

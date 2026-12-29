@@ -62,17 +62,48 @@ namespace OpenUtau.App.Controls {
         private TrackHeaderCanvas? canvas;
         readonly Dictionary<Slider, Thumb> captureThumbs = new();
         Flyout? singerFlyout;
+        IDisposable? symbolSubscription;
+        bool movingSlider;
+
+        internal bool CanChangeTrack => !IsKeyboardFocusWithin && !IsPointerOver && !movingSlider &&
+            readout == null && !VolumeTextBox.IsVisible && !PanTextBox.IsVisible &&
+            singerFlyout == null && sourceMenu == null && HeaderContent.ContextMenu?.IsOpen != true &&
+            (RendererButton.Tag as ContextMenu)?.IsOpen != true && (PhonemizerButton.Tag as ContextMenu)?.IsOpen != true &&
+            MuteButton.ContextMenu?.IsOpen != true && SoloButton.ContextMenu?.IsOpen != true;
+
+        internal void ChangeTrack(UTrack next) {
+            var replacement = new TrackHeaderViewModel(next);
+            symbolSubscription?.Dispose();
+            ViewModel?.Dispose();
+            track = next;
+            ViewModel = replacement;
+            if (RendererButton.Tag is ContextMenu renderers) renderers.DataContext = null;
+            if (PhonemizerButton.Tag is ContextMenu phones) phones.DataContext = null;
+            DataContext = replacement;
+            symbolSubscription = replacement.WhenAnyValue(m => m.SymbolResource).Subscribe(_ => UpdateSourceIcon());
+            PeakMeter.Update(-60, -60, 96);
+            SetPosition();
+        }
+
+        void FinishSlider() {
+            movingSlider = false;
+            ViewModel?.EndMixGesture();
+        }
+
 
         public TrackHeader() {
             InitializeComponent();
             DataContextChanged += (_, _) => UpdateSourceIcon();
             foreach (var slider in new[] { VolumeSlider, PanSlider }) {
                 slider.AddHandler(PointerPressedEvent, (_, e) => {
-                    if (e.GetCurrentPoint(slider).Properties.IsLeftButtonPressed) ViewModel?.BeginMixGesture();
+                    if (e.GetCurrentPoint(slider).Properties.IsLeftButtonPressed) {
+                        movingSlider = true;
+                        ViewModel?.BeginMixGesture();
+                    }
                 }, RoutingStrategies.Tunnel);
-                slider.AddHandler(PointerReleasedEvent, (_, _) => ViewModel?.EndMixGesture(),
+                slider.AddHandler(PointerReleasedEvent, (_, _) => FinishSlider(),
                     RoutingStrategies.Bubble, handledEventsToo: true);
-                slider.AddHandler(PointerCaptureLostEvent, (_, _) => ViewModel?.EndMixGesture(),
+                slider.AddHandler(PointerCaptureLostEvent, (_, _) => FinishSlider(),
                     RoutingStrategies.Direct, handledEventsToo: true);
                 slider.TemplateApplied += (_, _) => {
                     if (captureThumbs.Remove(slider, out var old)) old.PointerCaptureLost -= FaderCaptureLost;
@@ -85,13 +116,13 @@ namespace OpenUtau.App.Controls {
             }
         }
 
-        void FaderCaptureLost(object? sender, PointerCaptureLostEventArgs args) => ViewModel?.EndMixGesture();
+        void FaderCaptureLost(object? sender, PointerCaptureLostEventArgs args) => FinishSlider();
 
         protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e) {
             singerFlyout?.Hide();
             sourceMenu?.Hide();
             EndReadout();
-            ViewModel?.EndMixGesture();
+            FinishSlider();
             base.OnDetachedFromVisualTree(e);
         }
 
@@ -109,7 +140,7 @@ namespace OpenUtau.App.Controls {
             this.track = track;
             this.canvas = canvas;
             if (ViewModel is { } model)
-                unbinds.Add(model.WhenAnyValue(m => m.SymbolResource).Subscribe(_ => UpdateSourceIcon()));
+                symbolSubscription = model.WhenAnyValue(m => m.SymbolResource).Subscribe(_ => UpdateSourceIcon());
             unbinds.Add(this.Bind(TrackHeightProperty, canvas.GetObservable(TrackHeaderCanvas.TrackHeightProperty)));
             unbinds.Add(this.Bind(HeightProperty, canvas.GetObservable(TrackHeaderCanvas.TrackHeightProperty)));
             // 宽度跟随轨头列（设计稿 264）：原来写死 300，换列宽后会与编排区对不上
@@ -123,9 +154,11 @@ namespace OpenUtau.App.Controls {
             Canvas.SetLeft(this, 0);
             Canvas.SetTop(this, Offset.Y + (track?.TrackNo ?? 0) * trackHeight);
             if (ViewModel != null) {
-                if (layoutHeight == trackHeight && layoutWidth == Width) return;
-                layoutHeight = trackHeight;
-                layoutWidth = Width;
+                double widthTier = Width < 186 ? 1 : Width <= 214 ? 2 : 3;
+                double heightTier = trackHeight < 63 ? 1 : trackHeight < 65 ? 2 : trackHeight < 96 ? 3 : 4;
+                if (layoutHeight == heightTier && layoutWidth == widthTier) return;
+                layoutHeight = heightTier;
+                layoutWidth = widthTier;
                 bool compact = trackHeight < 63;
                 bool detailed = trackHeight >= 96;
                 bool narrow = Width <= 214;
@@ -172,7 +205,7 @@ namespace OpenUtau.App.Controls {
         void OnPanMenu(object? sender, RoutedEventArgs args) {
             if (ViewModel is not { } model || FindWindow(this) is not Window owner) return;
             var dialog = new Views.SliderDialog(ThemeManager.GetString("mixer.pan"), model.Pan, -100, 100, 1) {
-                onFinish = value => SetReadout(PanReadout, value),
+                onFinish = value => { if (ReferenceEquals(model, ViewModel)) SetReadout(PanReadout, value); },
             };
             dialog.ShowDialog(owner);
         }
@@ -380,6 +413,7 @@ namespace OpenUtau.App.Controls {
             singerFlyout?.Hide();
             foreach (var thumb in captureThumbs.Values) thumb.PointerCaptureLost -= FaderCaptureLost;
             captureThumbs.Clear();
+            symbolSubscription?.Dispose();
             unbinds.ForEach(u => u.Dispose());
             ViewModel?.Dispose();   // W33：连带释放 VM 的 MessageBus 订阅（此前只解绑属性）
             unbinds.Clear();
