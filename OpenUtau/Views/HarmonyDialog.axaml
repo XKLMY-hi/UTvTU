@@ -1,0 +1,41 @@
+<controls:WorkspaceToolView xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:OpenUtau.App.Controls" x:Class="OpenUtau.App.Views.HarmonyDialog"
+    Title="{DynamicResource harmony.create}" Width="580" Height="440" Classes="refinedTool">
+  <Grid RowDefinitions="*,Auto" RowSpacing="12">
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="10">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+          <TextBlock Name="Lead" Classes="nextHeading" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+          <TextBlock Name="KeyLabel" Grid.Column="1" Classes="nextHint" VerticalAlignment="Center"/>
+        </Grid>
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+          <TextBlock Text="{DynamicResource harmony.rule}" Classes="nextHint" VerticalAlignment="Center"/>
+          <ComboBox Name="Interval" Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="{DynamicResource harmony.rule}"/>
+          <CheckBox Name="SelectedOnly" Grid.Column="2" VerticalAlignment="Center" Content="{DynamicResource harmony.scope}"/>
+          <CheckBox Name="Chords" Grid.Column="3" VerticalAlignment="Center" Content="{DynamicResource harmony.follow}"
+                    ToolTip.Tip="{DynamicResource harmony.chordhint}"/>
+        </Grid>
+        <Border Background="{DynamicResource Next.StudioCanvas}" CornerRadius="5" ClipToBounds="True" Padding="12,8">
+          <Grid RowDefinitions="Auto,96" RowSpacing="6">
+            <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="10">
+              <TextBlock Classes="nextHint" Text="{DynamicResource harmony.lead}"/>
+              <TextBlock Grid.Column="1" Text="{DynamicResource harmony.title}" Foreground="{DynamicResource Next.StudioAction}" FontSize="12"/>
+              <TextBlock Grid.Column="2" Name="Summary" TextTrimming="CharacterEllipsis" TextAlignment="Right" Classes="nextHint"/>
+            </Grid>
+            <controls:HarmonyPreview Name="Preview" Grid.Row="1" AutomationProperties.Name="{DynamicResource harmony.preview}"/>
+          </Grid>
+        </Border>
+        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+          <TextBlock Text="{DynamicResource harmony.name}" VerticalAlignment="Center" Classes="nextHint"/>
+          <TextBox Name="TrackName" Grid.Column="1" AutomationProperties.Name="{DynamicResource harmony.name}"/>
+        </Grid>
+        <TextBlock Text="{DynamicResource harmony.copy}" Classes="nextHint" TextWrapping="Wrap"/>
+        <TextBlock Name="Status" IsVisible="False" TextWrapping="Wrap" Foreground="{DynamicResource Next.Warning}" FontSize="12"/>
+      </StackPanel>
+    </ScrollViewer>
+    <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button Name="CancelButton" Classes="dialogAction text" Click="OnCancel" Content="{DynamicResource button.cancel}"/>
+      <Button Name="Create" Classes="dialogAction primary" Click="OnCreate" Content="{DynamicResource harmony.create}"/>
+    </StackPanel>
+  </Grid>
+</controls:WorkspaceToolView>

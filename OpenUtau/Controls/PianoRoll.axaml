@@ -374,6 +374,10 @@
             </Button>
             <TextBlock Name="VocalPreparing" Text="{DynamicResource studio.voice.preparing}" IsVisible="False"
                        Classes="nextHint" Margin="2,0,8,0" VerticalAlignment="Center"/>
+            <Button Name="HarmonyButton" Classes="nextAction compact" Click="OnHarmonyClick"
+                    Height="28" MinHeight="0" Padding="8,0" Margin="0,2,6,2"
+                    IsVisible="{Binding NotesViewModel.Part, Converter={x:Static ObjectConverters.IsNotNull}}"
+                    Content="{DynamicResource harmony.title}" ToolTip.Tip="{DynamicResource harmony.open}"/>
             <Button Name="VocalProblemButton" Click="OnVocalProblem" Classes="nextAction compact"
                     Height="28" MinHeight="0" Margin="0,2,6,2" Padding="8,0" IsVisible="False">
               <TextBlock Name="VocalProblemLabel" MaxWidth="168" TextTrimming="CharacterEllipsis"

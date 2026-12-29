@@ -643,6 +643,11 @@ namespace OpenUtau.App.Controls {
             return menu;
         }
 
+        async void OnHarmonyClick(object? sender, RoutedEventArgs args) {
+            args.Handled = true;
+            if (MainWindow != null) await MainWindow.CreateHarmonyAsync(this);
+        }
+
         void OnReferenceClicked(object? sender, RoutedEventArgs args) {
             if (ViewModel.NotesViewModel.Part != null) CreateReferenceMenu().ShowAt(ReferenceButton);
             args.Handled = true;
