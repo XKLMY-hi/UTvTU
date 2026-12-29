@@ -33,7 +33,7 @@ namespace OpenUtau.Core {
         internal UExpressionDescriptor[] Descriptors() => Expressions
             .Select(text => Yaml.DefaultDeserializer.Deserialize<UExpressionDescriptor>(text)).ToArray();
 
-        internal void Verify(ref ImportSettings current, HashSet<string> expressions, bool forward) {
+        internal void Verify(ref ImportSettings current, Dictionary<string, UExpressionDescriptor> expressions, bool forward) {
             if (Before != null || After != null) {
                 var expected = forward ? Before : After;
                 var next = forward ? After : Before;
@@ -45,7 +45,7 @@ namespace OpenUtau.Core {
             }
             foreach (var descriptor in Descriptors()) {
                 if (string.IsNullOrWhiteSpace(descriptor.abbr) ||
-                        !(forward ? expressions.Add(descriptor.abbr) : expressions.Remove(descriptor.abbr)))
+                        !(forward ? expressions.TryAdd(descriptor.abbr, descriptor) : expressions.Remove(descriptor.abbr)))
                     throw new InvalidDataException("Invalid imported expression.");
             }
         }

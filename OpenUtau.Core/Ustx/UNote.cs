@@ -87,9 +87,10 @@ namespace OpenUtau.Core.Ustx {
                     // A singer can be absent or a clip moved to another track. Retain its data
                     // without making these controls editable on a different renderer.
                     exp.descriptor = stored;
-                } else if (exp.abbr.StartsWith("uv", StringComparison.Ordinal) && float.IsFinite(exp.value)) {
-                    // Preserve future voice controls on load, save and clone. Do not register
-                    // them as project expressions or pass them to the current engine.
+                } else if ((project.PreserveUnboundExpressions || exp.abbr.StartsWith("uv", StringComparison.Ordinal))
+                        && float.IsFinite(exp.value)) {
+                    // Keep the value dormant until its descriptor is restored. Never register
+                    // unknown controls as project expressions or send them to a renderer.
                     exp.descriptor = new UExpressionDescriptor {
                         name = exp.abbr, abbr = exp.abbr, min = float.MinValue, max = float.MaxValue
                     };

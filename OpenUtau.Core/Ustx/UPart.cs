@@ -144,9 +144,16 @@ namespace OpenUtau.Core.Ustx {
                 // configuration change does not lose curves.
                 if (track.TryGetExpDescriptor(project, curve.abbr, out var descriptor)) {
                     curve.descriptor = descriptor;
+                } else if (project.PreserveUnboundExpressions && curve.descriptor == null) {
+                    // A descriptor can return via undo, redo or a future engine. Preserve
+                    // the exact sampled points without exposing an editable parameter.
+                    curve.descriptor = new UExpressionDescriptor {
+                        name = curve.abbr, abbr = curve.abbr, type = UExpressionType.Curve,
+                        min = int.MinValue, max = int.MaxValue,
+                    };
                 }
             }
-            // Same as UNote.AfterLoad: drop data whose expression no longer exists.
+            // An exchange import can still discard unknown curves.
             foreach (var curve in curves.Where(curve => curve.descriptor == null)) {
                 Log.Warning($"Removed curve \"{curve.abbr}\" with unknown expression from part \"{name}\".");
             }

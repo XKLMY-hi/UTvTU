@@ -77,6 +77,7 @@ namespace OpenUtau.Core.Format {
             // A short cut may exist only in the redo branch. Keep its exact bounds too.
             project.exactVoiceLengths = true;
             project.PreserveMissingRendererSettings = true;
+            project.PreserveUnboundExpressions = true;
             var waveNames = project.waveParts?.Select(w => (w, w.name)).ToArray();
             project.AfterLoad();
             if (waveNames != null) foreach (var (wave, name) in waveNames) wave.name = name;

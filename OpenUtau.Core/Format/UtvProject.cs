@@ -188,6 +188,7 @@ namespace OpenUtau.Core.Format {
             files.AddOrUpdate(project,next);
             UtvHistory.Adopt(project,DocManager.Inst.CopyHistory);
             project.PreserveMissingRendererSettings = true;
+            project.PreserveUnboundExpressions = true;
             project.FilePath = path;
             ApplyMediaPaths(next,audio);
             project.Saved = true;

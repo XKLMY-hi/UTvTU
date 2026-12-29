@@ -50,6 +50,7 @@ namespace OpenUtau.Core.Format {
             // The archived header belongs to the migration report only. A renamed
             // exchange file cannot opt into the old desktop duration semantics.
             project.exactVoiceLengths &= readOnlyMigration && tree?.Children.ContainsKey("ustxp_version") == true;
+            project.PreserveUnboundExpressions = readOnlyMigration;
             project.AfterLoad();
             project.ValidateFull();
 

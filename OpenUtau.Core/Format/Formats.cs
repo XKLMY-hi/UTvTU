@@ -179,7 +179,7 @@ namespace OpenUtau.Core.Format {
                 var edit = new ImportEdit(importTempo ? ImportSettings.Read(project) : null,
                     importTempo ? ImportSettings.Read(sources[0]) : null, expressions);
                 var timing = ImportSettings.Read(project);
-                edit.Verify(ref timing, project.expressions.Keys.ToHashSet(), true);
+                edit.Verify(ref timing, new Dictionary<string, UExpressionDescriptor>(project.expressions), true);
                 commands.Add(new ImportSettingsCommand(project, edit));
             }
             int offset = project.tracks.Count;

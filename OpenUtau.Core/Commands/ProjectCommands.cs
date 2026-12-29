@@ -167,51 +167,43 @@ namespace OpenUtau.Core {
     public class ConfigureExpressionsCommand : ProjectCommand {
         readonly UExpressionDescriptor[] oldProjectDescriptors;
         readonly UExpressionDescriptor[] newProjectDescriptors;
-        readonly UExpressionDescriptor[] oldTrackDescriptors;
-        readonly UExpressionDescriptor[] newTrackDescriptors;
-        readonly UTrack? track;
+        readonly UExpressionDescriptor[]? oldTrackDescriptors;
+        readonly UExpressionDescriptor[]? newTrackDescriptors;
+        readonly bool normalized;
+        internal UTrack? Track { get; }
         public override ValidateOptions ValidateOptions => new ValidateOptions {
             SkipTiming = true,
         };
-        public ConfigureExpressionsCommand(
-            UProject project,
-            UExpressionDescriptor[] descriptors) : base(project) {
-            oldProjectDescriptors = project.expressions.Values.ToArray();
-            newProjectDescriptors = descriptors;
+        public ConfigureExpressionsCommand(UProject project, UExpressionDescriptor[] descriptors)
+            : this(project, null, project.expressions.Values.ToArray(), descriptors, null, null, false) { }
+
+        public ConfigureExpressionsCommand(UProject project, UExpressionDescriptor[] projectDescriptors,
+                UTrack track, UExpressionDescriptor[] trackDescriptors)
+            : this(project, track, project.expressions.Values.ToArray(), projectDescriptors,
+                track.TrackExpressions.ToArray(), trackDescriptors, false) { }
+
+        internal ConfigureExpressionsCommand(UProject project, UTrack? track, UExpressionDescriptor[] before,
+                UExpressionDescriptor[] after, UExpressionDescriptor[]? previous, UExpressionDescriptor[]? next,
+                bool normalized = true) : base(project) {
+            oldProjectDescriptors = before;
+            newProjectDescriptors = after;
+            oldTrackDescriptors = previous;
+            newTrackDescriptors = next;
+            Track = track;
+            this.normalized = normalized;
         }
-        public ConfigureExpressionsCommand(
-            UProject project,
-            UExpressionDescriptor[] projectDescriptors,
-            UTrack track,
-            UExpressionDescriptor[] trackDescriptors) : base(project) {
-            oldProjectDescriptors = project.expressions.Values.ToArray();
-            newProjectDescriptors = projectDescriptors;
-            oldTrackDescriptors = track.TrackExpressions.ToArray();
-            newTrackDescriptors = trackDescriptors;
-            this.track = track;
-        }
+
         public override string ToString() => "Configure expressions";
-        public override void Execute() {
-            project.expressions = newProjectDescriptors.ToDictionary(descriptor => descriptor.abbr);
-            Format.Ustx.AddDefaultExpressions(project);
-            if (track != null) {
-                track.TrackExpressions = newTrackDescriptors.ToList();
-            }
-            project.parts
-                .Where(part => part is UVoicePart)
-                .ToList()
-                .ForEach(part => part.AfterLoad(project, project.tracks[part.trackNo]));
-            project.ValidateFull();
-        }
-        public override void Unexecute() {
-            project.expressions = oldProjectDescriptors.ToDictionary(descriptor => descriptor.abbr);
-            if (track != null) {
-                track.TrackExpressions = oldTrackDescriptors.ToList();
-            }
-            project.parts
-                .Where(part => part is UVoicePart)
-                .ToList()
-                .ForEach(part => part.AfterLoad(project, project.tracks[part.trackNo]));
+        public override void Execute() => Apply(newProjectDescriptors, newTrackDescriptors, !normalized);
+        public override void Unexecute() => Apply(oldProjectDescriptors, oldTrackDescriptors, false);
+
+        void Apply(UExpressionDescriptor[] globals, UExpressionDescriptor[]? local, bool addDefaults) {
+            project.expressions = globals.ToDictionary(descriptor => descriptor.abbr);
+            if (addDefaults) Format.Ustx.AddDefaultExpressions(project);
+            if (Track != null) Track.TrackExpressions = local!.ToList();
+            // Rebinding an expression must not expand an explicitly cut voice clip.
+            foreach (var part in project.parts.OfType<UVoicePart>())
+                part.BindVoice(project, project.tracks[part.trackNo], exactLength: true);
             project.ValidateFull();
         }
     }
