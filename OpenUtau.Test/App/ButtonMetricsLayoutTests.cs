@@ -52,9 +52,11 @@ namespace OpenUtau.Test.App {
         }
 
         [AvaloniaTheory]
-        [InlineData("viewTab", 34, 3)]
-        [InlineData("libTab", 30, 4)]
-        public void StudioTabsUseOneHeightInNormalAndSelectedStates(string className, int height, int count) {
+        // The 25px dock controls in studio-workbench/index.html sit in a shorter
+        // strip than the library. Selection and keyboard focus must not resize either.
+        [InlineData("viewTab", 25, 4, 4)]
+        [InlineData("libTab", 30, 6, 4)]
+        public void StudioTabsUseOneHeightInNormalAndSelectedStates(string className, int height, int radius, int count) {
             SyncPool();
             var window = new WindowEx { Width = 500, Height = 200 };
             foreach (var file in new[] { "WorkspaceShell", "FrontendShell" }) {
@@ -80,7 +82,7 @@ namespace OpenUtau.Test.App {
                         Assert.Equal(height, tab.Bounds.Height);
                         Assert.Equal(height, tab.MinHeight);
                         Assert.Equal(new Thickness(0), tab.Margin);
-                        Assert.Equal(new CornerRadius(6), tab.CornerRadius);
+                        Assert.Equal(new CornerRadius(radius), tab.CornerRadius);
                         Assert.True(tab.Focusable);
                     }
                     Assert.Same(first, window.FocusManager!.GetFocusedElement());
