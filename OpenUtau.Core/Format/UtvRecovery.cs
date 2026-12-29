@@ -20,20 +20,32 @@ namespace OpenUtau.Core.Format {
 
         static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UProject,RecoveryLog> logs = new();
 
+        // Separate checkpoints stay writable if the per-edit database is
+        // locked, the project drive is read-only or the source is an import.
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UProject,RecoveryLog> checkpoints = new();
+
+        static bool Current(RecoveryLog log) => log.Current && Preferences.Default.RecoveryPath == log.Path && File.Exists(log.Path);
         internal static bool HasCurrentRecovery(UProject p) =>
-            logs.TryGetValue(p,out var log) && log.Current &&
-            Preferences.Default.RecoveryPath == log.Path && File.Exists(log.Path);
+            (logs.TryGetValue(p,out var log) && Current(log)) ||
+            (checkpoints.TryGetValue(p,out var check) && Current(check));
 
         internal static void InvalidateRecovery(UProject p) {
             if (logs.TryGetValue(p,out var log)) log.Current = false;
+            if (checkpoints.TryGetValue(p,out var check)) check.Current = false;
         }
 
         public static void CloseRecovery(UProject p) {
-            if (!logs.TryGetValue(p,out var log)) return;
-            logs.Remove(p);
+            if (logs.TryGetValue(p,out var log)) { logs.Remove(p); Release(log); }
+            if (checkpoints.TryGetValue(p,out var check)) { checkpoints.Remove(p); Release(check); }
+        }
+
+        static void Release(RecoveryLog log) {
             if (Preferences.Default.RecoveryPath == log.Path) {
                 Preferences.Default.RecoveryPath = string.Empty;
-                Preferences.TrySave();
+                if (!Preferences.TrySave()) {
+                    Preferences.Default.RecoveryPath = log.Path;
+                    return;
+                }
             }
             try { File.Delete(log.Path); }
             catch (Exception ex) { Log.Warning(ex,"Unable to remove UTV recovery file"); }
@@ -41,15 +53,29 @@ namespace OpenUtau.Core.Format {
 
         internal static void RecordRecovery(UProject p,UCommandGroup group,string action,int cursor) {
             if (!OperatingSystem.IsWindows()) return;
+            if (checkpoints.TryGetValue(p,out var check)) check.Current = false;
             files.TryGetValue(p,out var file);
-            if (!string.IsNullOrEmpty(p.FilePath) && file?.Path != p.FilePath) return;
             var directory = file == null ? PathManager.Inst.BackupsPath : Path.GetDirectoryName(file.Path)!;
             var log = logs.GetValue(p,_ => new RecoveryLog {
                 Path = Path.Combine(directory, ".recovery-" + Id() + ".utv")
             });
+            WriteRecovery(p, log, group, action, cursor);
+        }
+
+        internal static bool TryCheckpoint(UProject p) {
+            if (!OperatingSystem.IsWindows() || p != DocManager.Inst.Project || DocManager.Inst.HasOpenUndoGroup) return false;
+            var log = checkpoints.GetValue(p, _ => new RecoveryLog {
+                Path = Path.Combine(PathManager.Inst.BackupsPath, ".checkpoint-" + Id() + ".utv")
+            });
+            return WriteRecovery(p, log, null, "checkpoint", DocManager.Inst.GetUtvCopyCounts().Undo);
+        }
+
+        static bool WriteRecovery(UProject p, RecoveryLog log, UCommandGroup? group, string action, int cursor) {
+            files.TryGetValue(p,out var file);
+            string directory = Path.GetDirectoryName(log.Path)!;
             try {
                 var manager = DocManager.Inst;
-                var gesture = manager.CopyHistory.Delta(group);
+                var gesture = group == null ? null : manager.CopyHistory.Delta(group);
                 var range = manager.GetUtvCopyCounts();
                 bool partial = range.Omitted > 0;
                 // The recovery cursor is relative to the replayable suffix. A gap
@@ -101,9 +127,11 @@ namespace OpenUtau.Core.Format {
                     }
                 }
                 log.Current = true;
+                return true;
             } catch (Exception ex) {
                 log.Current = false;
-                Log.Warning(ex,"UTV recovery unavailable, keeping periodic USTXP backup enabled");
+                Log.Warning(ex,"UTV recovery write failed for {Action}, retaining last valid copy", action);
+                return false;
             }
         }
 

@@ -188,8 +188,7 @@ namespace OpenUtau.Core {
             }
         }
 
-        // Start recording before the user picks a file format. A plain project's
-        // recorder is scoped to this load and never enables UTV recovery or changes USTXP.
+        // Start recording before the first save, including on imported projects.
         internal Format.UtvHistory CopyHistory { get; private set; } = new();
 
         // Only an explicitly confirmed save may stop at an unsupported gesture.
@@ -229,67 +228,26 @@ namespace OpenUtau.Core {
 
         private void CrashSave() {
             try {
-                if (Project == null) {
-                    Log.Warning("Crash save project is null.");
-                    return;
-                }
-                bool untitled = string.IsNullOrEmpty(Project.FilePath);
-                if (untitled) {
-                    Directory.CreateDirectory(PathManager.Inst.BackupsPath);
-                }
-                string dir = untitled
-                    ? PathManager.Inst.BackupsPath
-                    : Path.GetDirectoryName(Project.FilePath);
-                string filename = untitled
-                    ? "Untitled"
-                    : Path.GetFileNameWithoutExtension(Project.FilePath);
-                string backup = Path.Join(dir, filename + "-backup.ustxp");
-                Log.Information($"Saving backup {backup}.");
-                if (Format.Ustxp.TryAutoSave(backup, Project)) {
-                    Log.Information($"Saved backup {backup}.");
-                } else {
-                    Log.Warning("Backup was not persisted: {Path}", backup);
-                }
+                // A partial drag is not a completed operation. Keep the last
+                // committed recovery point rather than publishing a half-edit.
+                if (Project == null || HasOpenUndoGroup || Format.UtvProject.HasCurrentRecovery(Project)) return;
+                if (!Format.UtvProject.TryCheckpoint(Project)) Log.Warning("Could not publish UTV crash recovery.");
             } catch (Exception e) {
                 Log.Error(e, "Save backup failed.");
             }
         }
 
         public void AutoSave(Action? onBackupFile = null) {
-            if (Project == null) {
-                return;
-            }
-            // A live drag can still roll back. Back up only completed UTV gestures.
-            if (HasOpenUndoGroup && (EnableUtvRecovery || Format.UtvHistory.For(Project) != null)) return;
+            if (Project == null || HasOpenUndoGroup) return;
             if (EnableUtvRecovery && Format.UtvProject.HasCurrentRecovery(Project)) return;
-            if (undoQueue.LastOrDefault() == autosavedPoint && (undoGroup == null || undoGroup.Commands.Count == 0)) {
-                Log.Information("Autosave skipped.");
-                return;
-            }
+            if (undoQueue.LastOrDefault() == autosavedPoint && !modifiedOutsideHistory &&
+                (ChangesSaved || !EnableUtvRecovery)) return;
             try {
-                bool untitled = string.IsNullOrEmpty(Project.FilePath);
-                if (untitled) {
-                    Directory.CreateDirectory(PathManager.Inst.BackupsPath);
-                }
-                string dir = untitled
-                    ? PathManager.Inst.BackupsPath
-                    : Path.GetDirectoryName(Project.FilePath);
-                string filename = untitled
-                    ? "Untitled"
-                    : Path.GetFileNameWithoutExtension(Project.FilePath);
-
-                if (filename.EndsWith("-autosave", StringComparison.OrdinalIgnoreCase) &&
-                        Path.GetExtension(Project.FilePath).Equals(".ustxp", StringComparison.OrdinalIgnoreCase)) {
-                    onBackupFile?.Invoke();
-                    return;
-                }
-                string backup = Path.Join(dir, filename + "-autosave.ustxp");
-                Log.Information($"Autosave {backup}.");
-                if (Format.Ustxp.TryAutoSave(backup, Project)) {
-                    Log.Information($"Autosaved {backup}.");
+                if (Format.UtvProject.TryCheckpoint(Project)) {
                     autosavedPoint = undoQueue.LastOrDefault();
+                    if (Recovered) onBackupFile?.Invoke();
                 } else {
-                    Log.Warning("Autosave was not persisted; will retry: {Path}", backup);
+                    Log.Warning("UTV checkpoint was not persisted. Will retry.");
                 }
             } catch (Exception e) {
                 Log.Error(e, "Autosave failed.");
@@ -356,7 +314,7 @@ namespace OpenUtau.Core {
                     saveProjectNotif.Succeeded = true;
                 } else if (cmd is LoadProjectNotification notification) {
                     pendingVstEdits.Clear();
-                    if (EnableUtvRecovery && Project != null && Project != notification.project)
+                    if (Project != null && Project != notification.project)
                         Format.UtvProject.CloseRecovery(Project);
                     Pipeline.DocumentSnapshotStore.Inst.ForgetAll();
                     undoQueue.Clear();

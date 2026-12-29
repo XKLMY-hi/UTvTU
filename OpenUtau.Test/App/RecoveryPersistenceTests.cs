@@ -26,9 +26,13 @@ namespace OpenUtau.Test.App {
             Preferences.Default = new Preferences.SerializablePreferences { RecoveryPath = "previous.ustxp" };
         }
 
-        UProject Project() => new UProject {
-            name = "Recovery", FilePath = Path.Combine(directory, "song.ustxp"), Saved = false,
-        };
+        UProject Project() {
+            var project = OpenUtau.Core.Format.Ustx.Create();
+            project.name = "Recovery";
+            project.FilePath = Path.Combine(directory, "song.ustx");
+            project.Saved = false;
+            return project;
+        }
 
         [Fact]
         public void NamedUtvSaveKeepsLiveSessionAndRecoveryThroughFormatSwitches() {
@@ -281,8 +285,15 @@ namespace OpenUtau.Test.App {
                     Volume(-5);
                     Assert.False(UtvProject.HasCurrentRecovery(manager.Project));
                     manager.AutoSave();
-                    Assert.EndsWith(".ustxp",Preferences.Default.RecoveryPath);
-                    Assert.Equal(-5,Ustxp.Load(Preferences.Default.RecoveryPath).tracks[0].Volume);
+                    string fallback = Preferences.Default.RecoveryPath;
+                    Assert.EndsWith(".utv",fallback);
+                    Assert.NotEqual(log, fallback);
+                    Assert.True(UtvProject.HasCurrentRecovery(manager.Project));
+                    var check = UtvProject.OpenCopy(fallback);
+                    Assert.Equal(-5,check.tracks[0].Volume);
+                    Assert.Equal(2, UtvHistory.For(check)!.Cursor);
+                    Assert.Empty(check.FilePath);
+                    Assert.False(check.Saved);
                 }
                 Assert.Equal(-2,UtvProject.OpenCopy(log).tracks[0].Volume);
                 Volume(-6);
@@ -366,7 +377,7 @@ namespace OpenUtau.Test.App {
             source.parts.RemoveAll(p => p is UWavePart);
             var path = UtvProject.CreateCopy(Path.Combine(directory,"song"),source);
             Formats.LoadProject(new[] { path });
-            var backup = Path.Combine(Path.GetDirectoryName(path)!,Path.GetFileNameWithoutExtension(path)+"-autosave.ustxp");
+            var previous = Preferences.Default.RecoveryPath;
             var part = manager.Project.parts.OfType<UVoicePart>().First();
             var note = part.notes.First();
             int tick = note.position;
@@ -375,7 +386,7 @@ namespace OpenUtau.Test.App {
             manager.StartUndoGroup();
             manager.ExecuteCmd(TrackMixCommands.Volume(track,-15));
             manager.AutoSave();
-            Assert.False(File.Exists(backup));
+            Assert.Equal(previous, Preferences.Default.RecoveryPath);
             manager.RollBackUndoGroup();
             manager.EndUndoGroup();
             Assert.Equal(volume,track.Volume);
@@ -386,7 +397,12 @@ namespace OpenUtau.Test.App {
             for (int i = 1; i <= 10; i++) manager.ExecuteCmd(TrackMixCommands.Volume(track,-i));
             manager.EndUndoGroup();
             manager.AutoSave();
-            Assert.True(File.Exists(backup));
+            string backup = Preferences.Default.RecoveryPath;
+            Assert.NotEqual(previous, backup);
+            Assert.EndsWith(".utv", backup);
+            var checkpoint = UtvProject.OpenCopy(backup);
+            Assert.Equal(-10, checkpoint.tracks[0].Volume);
+            Assert.Equal(2, UtvHistory.For(checkpoint)!.Cursor);
             manager.Undo();
             Assert.Equal(volume,track.Volume);
             UtvProject.SaveExisting(path,manager.Project);
@@ -409,14 +425,17 @@ namespace OpenUtau.Test.App {
         public void RecoverySave_PublishesCompleteFileWithoutChangingDocumentIdentity() {
             var project = Project();
             project.tracks[0].Volume = -7;
-            string path = Path.Combine(directory, "recovery.ustxp");
-            Assert.True(Ustxp.TryAutoSave(path, project));
-            Assert.Equal(project.FilePath, Path.Combine(directory, "song.ustxp"));
+            DocManager.Inst.ExecuteCmd(new LoadProjectNotification(project));
+            Assert.True(UtvProject.TryCheckpoint(project));
+            Assert.Equal(Path.Combine(directory, "song.ustx"), project.FilePath);
             Assert.False(project.Saved);
-            Assert.Equal(path, Preferences.Default.RecoveryPath);
-            var loaded = Ustxp.Load(path);
+            var path = Preferences.Default.RecoveryPath;
+            Assert.EndsWith(".utv", path);
+            var loaded = UtvProject.OpenCopy(path);
             Assert.Equal("Recovery", loaded.name);
             Assert.Equal(-7, loaded.tracks[0].Volume);
+            Assert.Empty(loaded.FilePath);
+            Assert.False(loaded.Saved);
             Assert.Null(project.voiceParts);
             Assert.Null(project.waveParts);
             Assert.Empty(Directory.GetFiles(directory, "*.tmp"));
@@ -425,28 +444,56 @@ namespace OpenUtau.Test.App {
         [Fact]
         public void FailedReplacement_PreservesLastRecoveryAndCleansSerializationState() {
             var project = Project();
-            string path = Path.Combine(directory, "recovery.ustxp");
-            File.WriteAllText(path, "last valid recovery");
+            DocManager.Inst.ExecuteCmd(new LoadProjectNotification(project));
+            Assert.True(UtvProject.TryCheckpoint(project));
+            string path = Preferences.Default.RecoveryPath;
+            project.name = "Newer";
             using (var locked = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None)) {
-                Assert.False(Ustxp.TryAutoSave(path, project));
+                Assert.False(UtvProject.TryCheckpoint(project));
             }
-            Assert.Equal("last valid recovery", File.ReadAllText(path));
-            Assert.Equal("previous.ustxp", Preferences.Default.RecoveryPath);
+            Assert.Equal("Recovery", UtvProject.OpenCopy(path).name);
+            Assert.Equal(path, Preferences.Default.RecoveryPath);
             Assert.Null(project.voiceParts);
             Assert.Null(project.waveParts);
+            Assert.True(UtvProject.TryCheckpoint(project));
+            Assert.Equal("Newer", UtvProject.OpenCopy(path).name);
             Assert.Empty(Directory.GetFiles(directory, "*.tmp"));
         }
 
         [Fact]
-        public void BackupDoesNotCreateAnotherAutosave() {
+        public void RecoveredEditsUseANewUtvCheckpointWithoutRewritingTheSource() {
             var project = Project();
-            project.FilePath = Path.Combine(directory, "song-AUTOSAVE.ustxp");
-            DocManager.Inst.ExecuteCmd(new LoadProjectNotification(project));
+            File.WriteAllText(project.FilePath, "do not touch");
+            DocManager.Inst.ExecuteCmd(new LoadProjectNotification(project) { FromRecovery = true });
             DocManager.Inst.MarkProjectModified();
             bool warned = false;
             DocManager.Inst.AutoSave(() => warned = true);
             Assert.True(warned);
-            Assert.Empty(Directory.GetFiles(directory, "*-autosave.ustxp"));
+            Assert.EndsWith(".utv", Preferences.Default.RecoveryPath);
+            Assert.Equal("do not touch", File.ReadAllText(project.FilePath));
+            Assert.Empty(Directory.GetFiles(directory, "*.ustxp", SearchOption.AllDirectories));
+        }
+
+        [Fact]
+        public void CrashRecoveryKeepsUndoForAnImportedProjectAndNeverWritesToItsFolder() {
+            var manager = DocManager.Inst;
+            var project = Project();
+            manager.ExecuteCmd(new LoadProjectNotification(project));
+            bool prior = manager.EnableUtvRecovery;
+            try {
+                manager.EnableUtvRecovery = false;
+                manager.StartUndoGroup();
+                manager.ExecuteCmd(TrackMixCommands.Volume(project.tracks[0], -8));
+                manager.EndUndoGroup();
+                typeof(DocManager).GetMethod("CrashSave", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(manager, null);
+                string path = Preferences.Default.RecoveryPath;
+                Assert.EndsWith(".utv", path);
+                Assert.Equal(PathManager.Inst.BackupsPath, Path.GetDirectoryName(path));
+                var loaded = UtvProject.OpenCopy(path);
+                Assert.Equal(-8, loaded.tracks[0].Volume);
+                Assert.Equal(1, UtvHistory.For(loaded)!.Cursor);
+                Assert.False(File.Exists(project.FilePath));
+            } finally { manager.EnableUtvRecovery = prior; }
         }
 
         [Fact]
@@ -460,9 +507,9 @@ namespace OpenUtau.Test.App {
             project.name = "Latest edit";
             Directory.Delete(PathManager.Inst.PrefsFilePath); // This owned directory is empty.
             DocManager.Inst.AutoSave();
-            string path = Path.Combine(directory, "song-autosave.ustxp");
-            Assert.Equal(path, Preferences.Default.RecoveryPath);
-            Assert.Equal("Latest edit", Ustxp.Load(path).name); // Failed checkpoint did not suppress retry.
+            string path = Preferences.Default.RecoveryPath;
+            Assert.EndsWith(".utv", path);
+            Assert.Equal("Latest edit", UtvProject.OpenCopy(path).name); // Failed checkpoint did not suppress retry.
             Assert.Empty(Directory.GetFiles(directory, "*.tmp"));
         }
 

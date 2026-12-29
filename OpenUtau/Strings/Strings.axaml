@@ -1734,7 +1734,7 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="tracks.expressiongraph.default">Renderer default</system:String>
   <system:String x:Key="tracks.expressiongraph.none">none</system:String>
   <system:String x:Key="exps.type.maskedcurve">Masked Curve</system:String>
-    <system:String x:Key="autosave.backup">Editing an automatic backup. Save As to resume autosaving.</system:String>
+    <system:String x:Key="autosave.backup">Recovery checkpoint saved. Save as a UTV project to keep working.</system:String>
     <system:String x:Key="dialogs.drop.projects">Open as a new project? Choose No to append tracks to the current project. Multiple projects use the first project's tempo when opened together.</system:String>
     <system:String x:Key="project.replace">Replace the existing project at {0}?</system:String>
     <system:String x:Key="utv.save.partial">The current project will be saved with {1} undo steps and {2} redo steps. {0} steps cannot be saved across sessions. Your current undo stack will remain available until you close the project. Continue?</system:String>

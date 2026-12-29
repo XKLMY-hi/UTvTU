@@ -1862,7 +1862,7 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="tracks.expressiongraph.default">渲染器默认图</system:String>
   <system:String x:Key="tracks.expressiongraph.none">无</system:String>
   <system:String x:Key="exps.type.maskedcurve">遮罩曲线</system:String>
-    <system:String x:Key="autosave.backup">正在编辑自动备份，请另存为新工程以恢复自动保存。</system:String>
+    <system:String x:Key="autosave.backup">已备份恢复后的编辑。请另存为 UTV 工程。</system:String>
     <system:String x:Key="dialogs.drop.projects">是否作为新工程打开？选择“否”将轨道追加到当前工程。多个工程一起打开时使用第一个工程的速度与拍号。</system:String>
     <system:String x:Key="project.replace">是否替换已有工程「{0}」？</system:String>
     <system:String x:Key="utv.save.partial">将保存当前工程内容、{1} 步撤销和 {2} 步重做。有 {0} 步历史无法随工程保存，关闭工程前仍可使用。是否继续？</system:String>
