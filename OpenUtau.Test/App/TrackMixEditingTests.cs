@@ -56,6 +56,59 @@ namespace OpenUtau.Test.App {
             return path;
         }
 
+        [AvaloniaTheory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void CopyTrackKeepsUniqueInstancesRoutingAndOptionalLanesAfterUndoAndReopen(bool includeParts) {
+            var project = Load();
+            var track = project.tracks[0];
+            var bus = UMixBus.Create("Backing", MixBusKind.Group);
+            var aux = UMixBus.Create("Hall", MixBusKind.Reverb);
+            project.MixBuses = new([bus, aux]);
+            track.Routing = TrackRouting.Direct.Output(bus.Id).Send(aux.Id, -11);
+            track.Automation = new([new(0, -2), new(180, 1)], [new(200, 10)]);
+            track.VstSlots.Add(new(0) { PluginUid = "vst3:unavailable", StateData = [1, 2, 3], ParameterValues = new() { [7] = .125f } });
+            track.MixFx = new UMixFx { Enabled = true, EqLowDb = 2 };
+            track.EffectRack = [new() { Kind = TrackEffectKind.Vst, VstSlot = 0 },
+                new() { Kind = TrackEffectKind.Eq, Settings = new UMixFx { Enabled = true, EqLowDb = 5 } }];
+            project.parts.Add(new UVoicePart { name = "Lead", trackNo = 0, Duration = 1920 });
+            using var header = new TrackHeaderViewModel(track);
+            if (includeParts) header.Duplicate();
+            else header.DuplicateSettings();
+            var copy = project.tracks[1];
+            Assert.Equal(3, project.tracks.Count);
+            Assert.Equal(2, project.tracks[2].TrackNo);
+            Assert.Same(project, Doc.Project);
+            Assert.NotSame(track.MixFx, copy.MixFx);
+            Assert.NotSame(track.Phonemizer, copy.Phonemizer);
+            Assert.NotSame(track.EffectRack[1].Settings, copy.EffectRack![1].Settings);
+            Assert.NotEqual(track.EffectRack[1].Id, copy.EffectRack[1].Id);
+            Assert.NotSame(track.VstSlots[0].StateData, copy.VstSlots[0].StateData);
+            Assert.NotSame(track.VstSlots[0].ParameterValues, copy.VstSlots[0].ParameterValues);
+            var slot = copy.VstSlots[0].InstanceId;
+            void Check(UProject p) {
+                Assert.Equal(includeParts ? 2 : 1, p.parts.Count);
+                var added = p.tracks[1];
+                Assert.True(added.Routing.Same(track.Routing));
+                Assert.Equal(includeParts, added.Automation.Same(track.Automation));
+                Assert.Equal(!includeParts, added.Automation.IsEmpty);
+                Assert.Equal(slot, added.VstSlots[0].InstanceId);
+                Assert.NotEqual(track.VstSlots[0].InstanceId, slot);
+                Assert.Equal(new byte[] { 1, 2, 3 }, added.VstSlots[0].StateData);
+                Assert.Equal(.125f, added.VstSlots[0].ParameterValues![7]);
+                Assert.Equal(5, added.EffectRack![1].Settings!.EqLowDb);
+            }
+            Check(project);
+            string path = Save();
+            Formats.LoadProject([path]);
+            Check(Doc.Project);
+            Doc.Undo();
+            Assert.Equal(2, Doc.Project.tracks.Count);
+            Assert.Single(Doc.Project.parts);
+            Doc.Redo();
+            Check(Doc.Project);
+        }
+
         [AvaloniaFact]
         public void RejectedHeaderAndRackEdits_RestoreTheDisplayedModelValues() {
             var track = Load().tracks[0];

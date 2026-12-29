@@ -35,15 +35,8 @@ public static partial class UtvProject {
             new UTimeSignature(m.barPosition, m.beatPerBar, m.beatUnit)).ToList();
         template.timeAxis.BuildSegments(template);
         template.tracks = project.tracks.Select((track, index) => {
-            var copy = Yaml.DefaultDeserializer.Deserialize<UTrack>(Yaml.DefaultSerializer.Serialize(track));
-            copy.Unknown = track.Unknown?.Copy();
-            copy.Singer = track.Singer;
-            copy.Phonemizer = track.Phonemizer;
-            copy.VoiceColorExp = track.VoiceColorExp;
-            copy.Solo = false;
-            copy.Routing = track.Routing;
-            copy.TrackNo = index;
-            return copy;
+            Vst.VstPluginManager.Inst.SaveAllStates(track, TimeSpan.FromMilliseconds(80));
+            return track.CopyChannel(index, track.TrackName);
         }).ToList();
         WriteDetached(path, template, null, overwrite);
     }

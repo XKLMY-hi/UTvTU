@@ -19,7 +19,7 @@ namespace OpenUtau.Core.Vst {
         /// <summary>Per-slot bypass toggle.</summary>
         public bool Bypassed { get; set; }
 
-        /// <summary>Plugin processor state (VST3 getState). Base64-encoded in .ustxp.</summary>
+        /// <summary>Plugin processor state (VST3 getState). Stored in the UTV desktop state.</summary>
         [YamlIgnore]
         public byte[]? StateData { get; set; }
 

@@ -630,49 +630,25 @@ namespace OpenUtau.App.ViewModels {
             }
         }
 
-        public void Duplicate() {
+        public void Duplicate() => CopyTrack(includeParts: true);
+        public void DuplicateSettings() => CopyTrack(includeParts: false);
+
+        void CopyTrack(bool includeParts) {
+            if (!IsCurrent) return;
+            Core.Vst.VstPluginManager.Inst.SaveAllStates(track, TimeSpan.FromMilliseconds(80));
             using var edits = BeginTrackEdit("command.track.duplicate");
             if (edits == null) return;
-            var newTrack = new UTrack(track.TrackName + "_copy") {
-                TrackNo = track.TrackNo + 1,
-                Singer = track.Singer,
-                Phonemizer = track.Phonemizer,
-                RendererSettings = track.RendererSettings.Clone(),
-                Mute = track.Mute,
-                Muted = track.Muted,
-                Solo = false,
-                Volume = track.Volume,
-                Pan = track.Pan,
-                TrackColor = track.TrackColor,
-                TrackExpressions = track.TrackExpressions.Select(exp => exp.Clone()).ToList()
-            };
-            var parts = project!.parts
-                .Where(part => part.trackNo == track.TrackNo)
-                .Select(part => part.Clone()).ToList();
-            if (!ExecuteTrackCommand(edits, new AddTrackCommand(project, newTrack))) return;
+            var newTrack = track.CopyChannel(track.TrackNo + 1, track.TrackName + "_copy", includeParts);
+            newTrack.Muted = newTrack.Mute || project!.tracks.Any(t => t.Solo);
+            var parts = includeParts
+                ? project!.parts.Where(part => part.trackNo == track.TrackNo).Select(part => part.Clone()).ToArray()
+                : Array.Empty<UPart>();
+            if (!ExecuteTrackCommand(edits, new AddTrackCommand(project!, newTrack))) return;
             foreach (var part in parts) {
-                if (!project.tracks.Contains(newTrack)) break;
+                if (!project!.tracks.Contains(newTrack)) break;
                 part.trackNo = newTrack.TrackNo;
                 if (!ExecuteTrackCommand(edits, new AddPartCommand(project, part))) break;
             }
-        }
-
-        public void DuplicateSettings() {
-            using var edits = BeginTrackEdit("command.track.duplicate");
-            if (edits == null) return;
-            ExecuteTrackCommand(edits, new AddTrackCommand(project!, new UTrack(track.TrackName + "_copy") {
-                TrackNo = track.TrackNo + 1,
-                Singer = track.Singer,
-                Phonemizer = track.Phonemizer,
-                RendererSettings = track.RendererSettings.Clone(),
-                Mute = track.Mute,
-                Muted = track.Muted,
-                Solo = false,
-                Volume = track.Volume,
-                Pan = track.Pan,
-                TrackColor = track.TrackColor,
-                TrackExpressions = track.TrackExpressions.Select(exp => exp.Clone()).ToList()
-            }));
         }
 
         public void VoiceColorRemapping() {

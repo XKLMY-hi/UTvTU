@@ -147,6 +147,38 @@ namespace OpenUtau.Core.Ustx {
             TrackName = trackName;
         }
 
+        /// <summary>Copy channel settings, never its running plug-ins. Native lanes
+        /// and sends are immutable. Only a full track copy takes the song's lanes.</summary>
+        public UTrack CopyChannel(int number, string name, bool includeAutomation = false) {
+            var result = new UTrack(name) {
+                TrackNo = number,
+                TrackColor = TrackColor,
+                Unknown = Unknown?.Copy(),
+                singer = singer, Singer = Singer,
+                Phonemizer = ResolvePhonemizer(Phonemizer.Id, keepMissing: true),
+                RendererSettings = RendererSettings.Clone(),
+                TrackExpressions = TrackExpressions.Select(exp => exp.Clone()).ToList(),
+                VoiceColorNames = VoiceColorNames.ToArray(),
+                VoiceColorExp = VoiceColorExp?.Clone(),
+                VoiceColor2Exp = VoiceColor2Exp?.Clone(),
+                ExpressionGraph = ExpressionGraph,
+                Volume = Volume, Pan = Pan, Mute = Mute, Muted = Mute,
+                Routing = Routing,
+                Automation = includeAutomation ? Automation : UTrackAutomation.Empty,
+                MixFx = MixFx?.Clone(),
+                VstSlots = VstSlots.Select(slot => new VstPluginSlot(slot.SlotIndex) {
+                    PluginUid = slot.PluginUid,
+                    Bypassed = slot.Bypassed,
+                    StateData = slot.StateData?.ToArray(),
+                    ParameterValues = slot.ParameterValues == null ? null : new(slot.ParameterValues),
+                }).ToList(),
+                EffectRack = EffectRack?.Select(item => new UTrackEffect {
+                    Kind = item.Kind, VstSlot = item.VstSlot, Settings = item.Settings?.Clone(),
+                }).ToList(),
+            };
+            return result;
+        }
+
         public bool TryGetExpDescriptor(UProject project, string abbr, out UExpressionDescriptor descriptor) {
             if (Singer is UTVocal.UTVSinger v && abbr=="uvc") { descriptor=v.VoiceSelector; return true; }
             if (Singer?.SingerType == USingerType.UTVocal && UTVocal.UTVControls.ByName.TryGetValue(abbr, out descriptor)) return true;
