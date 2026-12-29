@@ -203,8 +203,8 @@ namespace OpenUtau.Test.App {
                 Settle(window);
                 var tools = roll.GetVisualDescendants().OfType<ToggleButton>().Where(b => b.Classes.Contains("dawTool")).ToArray();
                 Assert.Equal(12, tools.Length);
-                Assert.Equal(11, tools.Count(b => b.Bounds.Size == new Size(28, 28)));
-                Assert.Single(tools, b => b.Bounds.Size == new Size(20, 20));
+                Assert.Single(tools, b => b.Name == "InspectorSwitch");
+                Assert.All(tools, tool => Assert.Equal(new Size(28, 28), tool.Bounds.Size));
                 foreach (var button in tools) {
                     foreach (var icon in button.GetVisualDescendants().OfType<DawIcon>()) {
                         Contained(icon);
