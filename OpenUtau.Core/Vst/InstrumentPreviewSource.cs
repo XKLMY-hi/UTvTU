@@ -11,14 +11,18 @@ internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentP
     const int Rate = InstrumentRender.Rate;
     const int Block = InstrumentRender.Block;
     const int MaxEvents = 4096;
-    const int FirstLiveId = int.MaxValue - 128;
+    const int MaxKeys = 128 * 16;
+    const int FirstLiveId = int.MaxValue - MaxKeys;
     readonly object sync = new();
     readonly IVstInstrumentProcessor instrument;
     readonly InstrumentPcm? monitor;
     readonly Action resetVoices;
     readonly InstrumentAudioBus[] outputs = { new(new[] { new float[Block], new float[Block] }) };
     readonly InstrumentEvent[] events = new InstrumentEvent[MaxEvents];
-    readonly KeyState[] keys = new KeyState[128];
+    readonly KeyState[] keys = new KeyState[MaxKeys];
+    // Visit only active keys on each callback, including pedal-held notes.
+    readonly int[] active = new int[MaxKeys];
+    int activeCount;
     readonly Dictionary<int, InstrumentEvent> held = new(MaxEvents);
     readonly InstrumentPlayer empty;
     InstrumentPlayer timeline;
@@ -45,10 +49,13 @@ internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentP
         timeline = empty = new InstrumentPlayer(this, Array.Empty<InstrumentNote>());
     }
 
-    public void Press(int key, int velocity) {
-        if (key is < 0 or > 127 || velocity is < 1 or > 127) throw new ArgumentOutOfRangeException();
+    public void Press(int key, int velocity, int channel = 1) {
+        if (key is < 0 or > 127 || velocity is < 1 or > 127 || channel is < 1 or > 16)
+            throw new ArgumentOutOfRangeException();
         lock (sync) {
-            ref var state = ref keys[key];
+            int id = key + 128 * (channel - 1);
+            ref var state = ref keys[id];
+            if (!state.Active && state.Trigger == 0) active[activeCount++] = id;
             state.Trigger = velocity / 127f;
             // Very short clicks can arrive together while a plug-in is loading.
             state.EarliestRelease = keyCursor + Rate / 8;
@@ -56,10 +63,10 @@ internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentP
         }
     }
 
-    public void Release(int key) {
-        if (key is < 0 or > 127) throw new ArgumentOutOfRangeException();
+    public void Release(int key, int channel = 1) {
+        if (key is < 0 or > 127 || channel is < 1 or > 16) throw new ArgumentOutOfRangeException();
         lock (sync) {
-            ref var state = ref keys[key];
+            ref var state = ref keys[key + 128 * (channel - 1)];
             state.ReleaseAt = Math.Max(state.EarliestRelease, keyCursor);
         }
     }
@@ -90,6 +97,7 @@ internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentP
         // Do not cycle an already idle (or newly loaded) native processor again.
         if (startPreview || needsReset) ReleaseVoices();
         Array.Clear(keys);
+        activeCount = 0;
         cursor = end = keyCursor = 0;
     }
 
@@ -135,12 +143,7 @@ internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentP
     static float PreviewSample(float sample) =>
         float.IsFinite(sample) ? Math.Clamp(sample * .5f, -1f, 1f) : 0;
 
-    bool AnyKeys() {
-        foreach (var key in keys) {
-            if (key.Active || key.Trigger > 0) return true;
-        }
-        return false;
-    }
+    bool AnyKeys() => activeCount > 0;
 
     // The standalone device and the project producer are mutually exclusive.
     // When streaming, share key state with the editor without opening a second audio device.
@@ -194,19 +197,23 @@ internal sealed class InstrumentPreviewSource : ISampleProvider, IVstInstrumentP
             ReadOnlySpan<InstrumentAudioBus> inputs, ReadOnlySpan<InstrumentAudioBus> buses) {
         int count = 0;
         // Live edges are always at offset zero. Each key has its own ID outside the score ID range.
-        for (int i = 0; i < keys.Length; ++i) {
+        int kept = 0;
+        for (int index = 0; index < activeCount; ++index) {
+            int i = active[index];
             ref var key = ref keys[i];
             if (key.Active && (key.Trigger > 0 || keyCursor >= key.ReleaseAt)) {
-                events[count++] = new InstrumentEvent(0, FirstLiveId + i, false, i, 0, 0, 0);
+                events[count++] = new InstrumentEvent(0, FirstLiveId + i, false, i % 128, 0, i / 128, 0);
                 key.Active = false;
                 end = Math.Max(end, position + 2 * Rate);
             }
             if (key.Trigger > 0) {
-                events[count++] = new InstrumentEvent(0, FirstLiveId + i, true, i, key.Trigger, 0, 0);
+                events[count++] = new InstrumentEvent(0, FirstLiveId + i, true, i % 128, key.Trigger, i / 128, 0);
                 key.Active = true;
                 key.Trigger = 0;
             }
+            if (key.Active) active[kept++] = i;
         }
+        activeCount = kept;
         if (scheduled.Length > events.Length - count) throw new InvalidOperationException("Too many events in one block.");
         scheduled.CopyTo(events.AsSpan(count));
         var block = events.AsSpan(0, count + scheduled.Length);

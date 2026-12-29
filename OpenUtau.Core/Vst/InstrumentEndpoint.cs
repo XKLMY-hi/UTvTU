@@ -63,11 +63,11 @@ public sealed partial class InstrumentAudition {
         internal Reply Execute(Command command) {
             switch (command.Operation) {
                 case Action.Press:
-                    source.Press(command.Key, command.Velocity);
+                    source.Press(command.Key, command.Velocity, command.Channel);
                     StartAudio();
                     break;
                 case Action.Release:
-                    source.Release(command.Key);
+                    source.Release(command.Key, command.Channel);
                     break;
                 case Action.Play:
                     StopStream();

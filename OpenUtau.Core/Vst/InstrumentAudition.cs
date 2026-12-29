@@ -17,7 +17,7 @@ public sealed partial class InstrumentAudition : IAsyncDisposable {
         InstrumentOutput Output = InstrumentOutput.Device);
     enum Action { Press, Release, Play, Stop, Editor, Capture, Render, Stream, UpdateScore }
     sealed record Command(Action Operation, int Key = 0, int Velocity = 0, InstrumentNote[]? Score = null, int Frames = 0,
-        InstrumentStreamRequest? Stream = null, int Generation = 0, int NoteCount = 0);
+        InstrumentStreamRequest? Stream = null, int Generation = 0, int NoteCount = 0, int Channel = 1);
     sealed record Reply(bool Success = true, string? State = null, double Duration = 0, long Sequence = 0);
 
     readonly string name = "utvtu-midi-" + Guid.NewGuid().ToString("N");
@@ -111,10 +111,10 @@ public sealed partial class InstrumentAudition : IAsyncDisposable {
         }
     }
 
-    public Task PressAsync(int key, int velocity, CancellationToken token) =>
-        SendAsync(new Command(Action.Press, key, velocity), token);
-    public Task ReleaseAsync(int key, CancellationToken token) =>
-        SendAsync(new Command(Action.Release, key), token);
+    public Task PressAsync(int key, int velocity, CancellationToken token, int channel = 1) =>
+        SendAsync(new Command(Action.Press, key, velocity, Channel: channel), token);
+    public Task ReleaseAsync(int key, CancellationToken token, int channel = 1) =>
+        SendAsync(new Command(Action.Release, key, Channel: channel), token);
     public Task StopAsync(CancellationToken token) => SendAsync(new Command(Action.Stop), token);
     public async Task<double> PlayAsync(UInstrumentClip clip, TimeAxis axis, int origin, CancellationToken token) {
         var score = clip.Schedule(axis, origin, InstrumentRender.Rate);
