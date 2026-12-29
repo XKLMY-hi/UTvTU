@@ -100,10 +100,10 @@ public sealed class StudioHomeTests : IDisposable {
             Assert.True(chooser.IsEffectivelyVisible);
             var menu = Assert.IsType<MenuFlyout>(chooser.Flyout);
             Assert.Equal(3, menu.Items.Count);
-            var headers = panel.GetVisualDescendants().OfType<TrackHeader>().ToList();
-            var header = headers.Single(h => h.ViewModel!.TrackNo == 53);
+            TrackHeader[] Headers() => panel.GetVisualDescendants().OfType<TrackHeader>().ToArray();
             Assert.Equal(84, tracks.TrackHeight);
-            Assert.Equal(80, headers.Count);
+            Assert.Equal(80, tracks.Tracks.Count);
+            Assert.InRange(Headers().Length, 3, 24);
             var revision = Doc.Revision;
             foreach (var height in new[] { 42, 126, 84, 42 }) {
                 var option = menu.Items.OfType<MenuItem>().Single(m => m.Tag!.ToString() == height.ToString());
@@ -113,12 +113,44 @@ public sealed class StudioHomeTests : IDisposable {
                 log.WriteLine($"Arrange 80 tracks at {height}: {watch.Elapsed.TotalMilliseconds:F1} ms");
                 Assert.Equal(height, tracks.TrackHeight);
                 Assert.Equal(height, Preferences.Default.PanelLayout.TrackHeightPreset);
+                var current = Headers();
+                Assert.InRange(current.Length, 3, 26);
+                var header = current.Single(h => h.ViewModel!.TrackNo == 53);
                 Assert.Equal(height, header.Bounds.Height);
                 Assert.True(header.ViewModel!.IsSelected);
                 Assert.InRange((double)selected.TrackNo, tracks.TrackOffset - .01, tracks.TrackOffset + tracks.ViewportTracks - .99);
                 Assert.Equal((selected.TrackNo - tracks.TrackOffset) * height, Canvas.GetTop(header), 4);
                 Assert.Equal(revision, Doc.Revision);
             }
+            var scrollSamples = new System.Collections.Generic.List<double>();
+            foreach (int first in new[] { 0, 10, 22, 51, 80, 17, 5, 72, 33, 0 }) {
+                watch.Restart();
+                tracks.TrackOffset = Math.Min(tracks.VScrollBarMax, first + .42);
+                Layout();
+                scrollSamples.Add(watch.Elapsed.TotalMilliseconds);
+                var current = Headers();
+                Assert.InRange(current.Length, 3, 26);
+                var visible = Enumerable.Range(0, 80).Where(n =>
+                    n + 1 > tracks.TrackOffset && n < tracks.TrackOffset + tracks.ViewportTracks);
+                foreach (int i in visible) {
+                    var row = current.Single(h => h.ViewModel!.TrackNo == i + 1);
+                    Assert.Equal((i - tracks.TrackOffset) * 42, Canvas.GetTop(row), 4);
+                    Assert.Equal(i == 52, row.ViewModel!.IsSelected);
+                }
+                var add = panel.GetVisualDescendants().OfType<TrackAdder>().Single();
+                Assert.Equal(80, add.TrackNo);
+                Assert.Equal((80 - tracks.TrackOffset) * 42, Canvas.GetTop(add), 4);
+            }
+            log.WriteLine($"80 tracks viewport jumps: {string.Join(", ", scrollSamples.Select(v => v.ToString("F1")))} ms");
+            scrollSamples.Clear();
+            for (int i = 0; i < 60; ++i) {
+                watch.Restart();
+                tracks.TrackOffset = i + .35;
+                Layout();
+                scrollSamples.Add(watch.Elapsed.TotalMilliseconds);
+            }
+            scrollSamples.Sort();
+            log.WriteLine($"Track scroll, 60 steps: p50={scrollSamples[29]:F1}ms p95={scrollSamples[56]:F1}ms max={scrollSamples[^1]:F1}ms");
             tracks.SetTrackHeight(115);
             Assert.Equal(42, Preferences.Default.PanelLayout.TrackHeightPreset);
             using var reopened = new MainWindowViewModel();

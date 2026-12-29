@@ -58,11 +58,14 @@ namespace OpenUtau.App.Controls {
             if (!IsEffectivelyVisible || now - lastMeterSample < 29) return;
             float decay = Math.Min(96, (now - lastMeterSample) * .042f);
             lastMeterSample = now;
-            // Read even the off-screen rows, so scrolling never replays an old peak.
+            // Drain every channel even though only the visible headers have
+            // controls. Otherwise scrolling would replay an earlier transient.
             double last = trackHeight <= 0 ? 0 : trackOffset + Bounds.Height / trackHeight;
-            foreach (var (track, row) in trackHeaders) {
+            for (int i = 0; i < Items.Count; ++i) {
+                var track = Items[i];
                 int index = track.TrackNo;
                 var levels = Core.Render.TrackLevels.ReadHeader(index);
+                if (!trackHeaders.TryGetValue(track, out var row)) continue;
                 if (index + 1 <= trackOffset || index >= last) row.PeakMeter.Update(-60, -60, 96);
                 else row.PeakMeter.Update(levels.Left, levels.Right, decay);
             }
@@ -77,6 +80,8 @@ namespace OpenUtau.App.Controls {
                 MessageBus.Current.Listen<TracksRefreshEvent>()
                 .Subscribe(_ => {
                     if (!ReferenceEquals(subscriptions, lifetime)) return;
+                    // A track move can change ordinals without a collection change.
+                    if (Items.Count > EagerLimit) SynchronizeItems();
                     foreach (var header in trackHeaders.Values.ToArray()) {
                         if (header.ViewModel == null) {
                             continue;
@@ -85,7 +90,7 @@ namespace OpenUtau.App.Controls {
                         header.ViewModel.ManuallyRaise();
                     }
                     if (trackAdder != null) {
-                        trackAdder.TrackNo = trackHeaders.Count;
+                        trackAdder.TrackNo = Items.Count;
                     }
                 }).DisposeWith(lifetime);
                 MessageBus.Current.Listen<MixFxChangedNotification>()
@@ -140,7 +145,7 @@ namespace OpenUtau.App.Controls {
             trackAdder = new TrackAdder();
             trackAdder.DataContext = DataContext;
             trackAdder.Bind(this);
-            trackAdder.TrackNo = trackHeaders.Count;
+            trackAdder.TrackNo = Items.Count;
             Children.Add(trackAdder);
         }
 
@@ -148,6 +153,8 @@ namespace OpenUtau.App.Controls {
             base.OnPropertyChanged(change);
             if (change.Property == ItemsProperty) {
                 if (subscriptions != null) ObserveItems();
+            } else if (change.Property == TrackOffsetProperty || change.Property == TrackHeightProperty) {
+                if (subscriptions != null && Items.Count > EagerLimit) InvalidateMeasure();
             } else if (change.Property == DataContextProperty) {
                 if (trackAdder != null) {
                     trackAdder.DataContext = DataContext;
@@ -167,19 +174,45 @@ namespace OpenUtau.App.Controls {
             if (subscriptions != null && ReferenceEquals(sender, observedItems)) SynchronizeItems();
         }
 
-        private void SynchronizeItems() {
-            var current = new HashSet<UTrack>(Items);
-            // Reset can replace the contents as well as clear them. Never mutate an
-            // enumerated dictionary, and keep surviving headers (including move operations).
-            foreach (var track in trackHeaders.Keys.ToArray()) {
-                if (!current.Contains(track)) Remove(track);
+        const int EagerLimit = 24;
+        const int BufferRows = 3;
+        int firstRealized, afterRealized;
+
+        protected override Size MeasureOverride(Size availableSize) {
+            if (subscriptions != null && Items.Count > EagerLimit) {
+                var range = VisibleRange(availableSize.Height);
+                if (range != (firstRealized, afterRealized)) SynchronizeItems(range);
             }
-            foreach (var track in Items.ToArray()) {
-                if (!trackHeaders.ContainsKey(track)) Add(track);
+            return base.MeasureOverride(availableSize);
+        }
+
+        (int First, int After) VisibleRange(double height) {
+            if (Items.Count <= EagerLimit) return (0, int.MaxValue);
+            double extent = height > 0 && double.IsFinite(height) ? height : Bounds.Height;
+            int rows = extent > 0 && trackHeight > 0 ? (int)Math.Ceiling(extent / trackHeight) + 1 : 8;
+            int top = Math.Max(0, (int)Math.Floor(trackOffset));
+            return (Math.Max(0, top - BufferRows), top + rows + BufferRows);
+        }
+
+        private void SynchronizeItems() => SynchronizeItems(VisibleRange(Bounds.Height));
+
+        private void SynchronizeItems((int First, int After) range) {
+            (firstRealized, afterRealized) = range;
+            // Items is in insertion order, so index by the live project row,
+            // never by collection position. Keep focused inputs alive until
+            // focus actually leaves the row.
+            var current = new HashSet<UTrack>(Items);
+            foreach (var track in trackHeaders.Keys.ToArray()) {
+                if (!current.Contains(track) ||
+                    ((track.TrackNo < firstRealized || track.TrackNo >= afterRealized) &&
+                     !trackHeaders[track].IsKeyboardFocusWithin)) Remove(track);
+            }
+            foreach (var track in Items) {
+                if (track.TrackNo >= firstRealized && track.TrackNo < afterRealized && !trackHeaders.ContainsKey(track)) Add(track);
             }
             selectedTracks.IntersectWith(current);
             ApplySelection();
-            if (trackAdder != null) trackAdder.TrackNo = trackHeaders.Count;
+            if (trackAdder != null) trackAdder.TrackNo = Items.Count;
         }
 
         private void ApplySelection(bool readViewModel = true) {
@@ -212,9 +245,6 @@ namespace OpenUtau.App.Controls {
                 } else vm.Dispose();
                 throw;
             }
-            if (trackAdder != null) {
-                trackAdder.TrackNo = trackHeaders.Count;
-            }
         }
 
         void Remove(UTrack track) {
@@ -222,7 +252,7 @@ namespace OpenUtau.App.Controls {
             try { header.Dispose(); }
             finally { Children.Remove(header); }
             if (trackAdder != null) {
-                trackAdder.TrackNo = trackHeaders.Count;
+                trackAdder.TrackNo = Items.Count;
             }
         }
     }
