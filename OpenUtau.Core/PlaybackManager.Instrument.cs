@@ -58,7 +58,7 @@ public partial class PlaybackManager {
     /// The edit transport owns this request. It does not move the project cursor or loop.</summary>
     public async Task AuditionInstrumentAsync(UProject project, UWavePart? previous, UWavePart draft,
             Action<double> reportTick, CancellationToken cancellation, InstrumentAudition? session = null,
-            bool repeat = false, RecordClock? recording = null) {
+            bool repeat = false, RecordClock? recording = null, bool wholeRange = false) {
         cancellation.ThrowIfCancellationRequested();
         if (recording != null) {
             if (repeat || recording.Axis != project.timeAxis || recording.Start != draft.position)
@@ -84,7 +84,7 @@ public partial class PlaybackManager {
             ReferenceEquals(project, DocManager.Inst.Project);
         try {
             int end = draft.End;
-            if (repeat && draft.IsLiveInstrument) end = RepeatEnd(project, draft);
+            if (repeat && !wholeRange && draft.IsLiveInstrument) end = RepeatEnd(project, draft);
             var result = await Task.Run(() => RenderEngine.RenderPlayback(project, lifetime, draft.position,
                 end, -1, error => RenderNotificationPublisher.Queue(project, token, new ErrorMessageNotification(error)),
                 new InstrumentMixDraft(previous, draft, session), LiveInstruments,

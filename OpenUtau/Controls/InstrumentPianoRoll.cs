@@ -52,6 +52,7 @@ public sealed class InstrumentPianoRoll : Control {
 
     internal MidiTake? Recording { get; set; }
     internal int RecordingOffset { get; set; }
+    internal int InputChannel { get; set; } = 1;
 
     public event Action<int, bool>? KeyPlayed;
     public event Action? Edited;
@@ -292,7 +293,7 @@ public sealed class InstrumentPianoRoll : Control {
             } else {
                 draft.Begin();
                 int tick = (int)Math.Clamp(Math.Floor(TickAt(pressed.X) / Snap) * Snap, 0, int.MaxValue - Snap);
-                drawing = new UInstrumentNote { Tick = tick, Key = KeyAt(pressed.Y), Length = Snap };
+                drawing = new UInstrumentNote { Tick = tick, Key = KeyAt(pressed.Y), Length = Snap, Channel = InputChannel };
                 draft.Notes.Add(drawing);
                 draft.SelectOnly(drawing);
                 gesture = Gesture.Draw;

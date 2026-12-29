@@ -327,6 +327,39 @@ public class InstrumentPanelTests {
     }
 
     [AvaloniaFact]
+    public void DrumGridAndTableEditTheSameNotesAndSwingCanBeUndone() {
+        var editor = new InstrumentDialog(new UProject(), null, BuiltinInstruments.Drums, 0, []);
+        try {
+            var grid = editor.FindControl<DrumGrid>("Beats")!;
+            Assert.True(grid.IsVisible);
+            void Press(Key key) => grid.RaiseEvent(new KeyEventArgs {
+                RoutedEvent = InputElement.KeyDownEvent, Key = key,
+            });
+            Press(Key.Right);
+            Press(Key.Enter);
+            var first = Assert.Single(editor.NewClip().Notes);
+            Assert.Equal((120, 36, 10), (first.Tick, first.Key, first.Channel));
+            var swing = editor.FindControl<ComboBox>("SwingAmount")!;
+            swing.SelectedIndex = 4;
+            Assert.Equal(161, Assert.Single(editor.NewClip().Notes).Tick);
+            Click(editor, "UndoEdit");
+            Assert.Equal(120, Assert.Single(editor.NewClip().Notes).Tick);
+            Assert.Equal(0, swing.SelectedIndex);
+            Click(editor, "RedoEdit");
+            Click(editor, "StepCopy");
+            Assert.Equal(new[] { 161, 2081 }, editor.NewClip().Notes.Select(n => n.Tick));
+            Click(editor, "StepBack");
+            Assert.False(editor.FindControl<Button>("StepCopy")!.IsEnabled);
+            Click(editor, "ListView");
+            Assert.False(grid.IsVisible);
+            Assert.Equal(2, editor.FindControl<DataGrid>("Notes")!.ItemsSource.Cast<UInstrumentNote>().Count());
+            Click(editor, "RollView");
+            Assert.True(editor.FindControl<InstrumentPianoRoll>("Piano")!.IsVisible);
+            Assert.Equal(2, editor.NewClip().Notes.Count);
+        } finally { editor.Close(); }
+    }
+
+    [AvaloniaFact]
     public async Task EmptyRegistryStartsOnPianoAndRescanPreservesKitAndNotes() {
         var editor = new InstrumentDialog(new UProject(), null, null, 0, []);
         try {

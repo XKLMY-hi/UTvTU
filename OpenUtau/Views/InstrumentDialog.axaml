@@ -27,6 +27,7 @@
       <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
         <StackPanel Orientation="Horizontal" Spacing="6">
           <Button Name="RollView" Classes="nextAction primary" Content="{DynamicResource instrument.panel.roll}"/>
+          <Button Name="StepView" Classes="nextAction" IsVisible="False" Content="{DynamicResource instrument.panel.steps}"/>
           <Button Name="RecordView" Classes="nextAction" Content="{DynamicResource instrument.panel.record}"/>
           <Button Name="ListView" Classes="nextAction" Content="{DynamicResource instrument.panel.list}"/>
         </StackPanel>
@@ -42,6 +43,13 @@
           </ComboBox>
           <Button Name="Fit" Classes="nextAction quiet" Content="{DynamicResource instrument.panel.fit}"/>
         </StackPanel>
+        <StackPanel Grid.Column="1" Name="StepTools" Orientation="Horizontal" Spacing="6" IsVisible="False" HorizontalAlignment="Center">
+          <Button Name="StepBack" Classes="nextAction quiet" Content="‹" AutomationProperties.Name="{DynamicResource instrument.panel.prevpage}"/>
+          <TextBlock Name="StepPage" Classes="nextHint" VerticalAlignment="Center"/>
+          <Button Name="StepNext" Classes="nextAction quiet" Content="›" AutomationProperties.Name="{DynamicResource instrument.panel.nextpage}"/>
+          <Button Name="StepCopy" Classes="nextAction" Content="{DynamicResource instrument.panel.copypage}"
+                  ToolTip.Tip="{DynamicResource instrument.panel.copyhint}"/>
+        </StackPanel>
         <StackPanel Grid.Column="1" Name="ListTools" Orientation="Horizontal" Spacing="6" IsVisible="False" HorizontalAlignment="Center">
           <Button Name="Add" Classes="nextAction" Content="{DynamicResource instrument.add}"/>
           <Button Name="Remove" Classes="nextAction quiet" Content="{DynamicResource button.remove}"/>
@@ -52,6 +60,7 @@
         </StackPanel>
       </Grid>
       <Grid Grid.Row="2" MinHeight="140" MaxHeight="404">
+        <controls:DrumGrid Name="Beats" IsVisible="False" AutomationProperties.Name="{DynamicResource instrument.panel.steps}"/>
         <Grid Name="RollSurface" RowDefinitions="*,14" Background="{DynamicResource Next.StudioCanvas}">
           <controls:InstrumentPianoRoll Name="Piano" AutomationProperties.Name="{DynamicResource instrument.panel.roll}"
                 ToolTip.Tip="{DynamicResource instrument.panel.wheel}" ToolTip.ShowDelay="1500"/>
@@ -69,6 +78,14 @@
             <DataGridTextColumn Header="{DynamicResource instrument.channel}" Width="*" Binding="{Binding Channel, Mode=TwoWay}"/>
           </DataGrid.Columns>
         </DataGrid>
+      </Grid>
+      <Grid Grid.Row="3" Name="SwingBar" IsVisible="False" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
+        <TextBlock Classes="nextHint" VerticalAlignment="Center" Text="{DynamicResource instrument.panel.swing}"/>
+        <ComboBox Grid.Column="1" Width="96" Name="SwingAmount" SelectedIndex="0"
+                  AutomationProperties.Name="{DynamicResource instrument.panel.swing}"/>
+        <TextBlock Grid.Column="2" Classes="nextHint" Text="{DynamicResource instrument.panel.stepunit}"
+                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+        <Button Grid.Column="3" Name="StepFiles" Classes="nextAction quiet" Content="{DynamicResource instrument.panel.files}"/>
       </Grid>
       <Grid Grid.Row="3" Name="RecordBar" IsVisible="False" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="9">
         <ComboBox Name="RecordInput" HorizontalAlignment="Stretch" MinWidth="92"

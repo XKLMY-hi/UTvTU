@@ -100,6 +100,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
         project.timeAxis.TickPosToBarBeat(Math.Max(0, origin), out int bar, out int beat, out _);
         OriginLabel.Text = string.Format(Text("playfrom"), bar + 1, beat + 1);
         Piano.Initialize(draft, project, origin);
+        SetupDrums();
         ConfigureKeys();
         Piano.Edited += RefreshDraft;
         Piano.ViewChanged += UpdateScroll;
@@ -131,7 +132,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
         Add.Click += (_, _) => {
             if (!CommitGrid()) return;
             try {
-                var note = draft.Add(project.resolution);
+                var note = draft.Add(project.resolution, Piano.InputChannel);
                 RefreshDraft();
                 Notes.ScrollIntoView(note, null);
             } catch (OverflowException ex) { ShowError(ex); }
@@ -161,7 +162,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
         Opened += (_, _) => Dispatcher.UIThread.Post(() => {
             if (IsClosed) return;
             if (draft.Notes.Count > 0) Piano.Fit();
-            Piano.Focus();
+            if (Beats.IsVisible) Beats.Focus(); else Piano.Focus();
         });
         RefreshDraft();
         ShowHint();
@@ -213,12 +214,14 @@ public partial class InstrumentDialog : WorkspaceToolView {
         RedoEdit.IsEnabled = draft.CanRedo;
         NoteCount.Text = string.Format(Text("count"), draft.Notes.Count);
         Export.IsEnabled = draft.Notes.Count > 0;
+        RefreshDrums();
         UpdateButtons();
         Piano.UpdateView();
     }
 
     void SwitchView(bool roll) {
         if (roll && !CommitGrid()) return;
+        if (Beats.IsVisible) HideDrums();
         RollTools.IsVisible = RollSurface.IsVisible = roll;
         ListTools.IsVisible = Notes.IsVisible = !roll;
         RollView.Classes.Set("primary", roll);
@@ -293,7 +296,12 @@ public partial class InstrumentDialog : WorkspaceToolView {
     }
 
     void ConfigureKeys() {
-        Piano.SetKeyboardBase(plugin?.Uid is BuiltinInstruments.Drums or BuiltinInstruments.Bass ? 36 : 60);
+        bool kit = plugin?.Uid == BuiltinInstruments.Drums;
+        Piano.SetKeyboardBase(kit || plugin?.Uid == BuiltinInstruments.Bass ? 36 : 60);
+        Piano.InputChannel = kit ? DrumPattern.Channel : 1;
+        StepView.IsVisible = kit || HasPlugin;
+        if (kit && (draft.Notes.Count == 0 || draft.Notes.Any(n => n.Channel == DrumPattern.Channel))) ShowDrums();
+        else if (Beats.IsVisible && !StepView.IsVisible) SwitchView(true);
     }
 
     void ShowHint() {
@@ -304,6 +312,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
         else if (playback.IsRunning) SetStatus(Text("monitor"));
         else if (RecordBar.IsVisible) SetStatus(Text("recordhint"));
         else if (Notes.IsVisible) SetStatus(ThemeManager.GetString("instrument.help"));
+        else if (Beats.IsVisible) SetStatus(Text("stephint"));
         else if (plugin.Uid == BuiltinInstruments.Drums) SetStatus(Text("drumkeys"));
         else if (!soundChanged && previous == null && originalSound?.PluginUid == plugin.Uid)
             SetStatus(string.Format(Text("tracksource"), originalSound.PluginName) + " · " + Text("monitorhint"));
@@ -325,6 +334,8 @@ public partial class InstrumentDialog : WorkspaceToolView {
         ApplyLive.IsEnabled = Freeze.IsEnabled = !busy && plugin != null && draft.Notes.Count != 0;
         MixPreview.IsEnabled = !busy && (mixing || ApplyLive.IsEnabled);
         MixPreview.Content = Text(mixing ? "stopmix" : "mix");
+        StepView.IsEnabled = !Recording;
+        StepTools.IsEnabled = !mixing;
         UpdateRecordingButtons();
     }
 
@@ -486,8 +497,8 @@ public partial class InstrumentDialog : WorkspaceToolView {
         if ((busy && down) || plugin == null || IsClosed) return;
         if (Recording) {
             if (RecordInput.SelectedIndex == 0)
-                ReceiveKey(Stopwatch.GetTimestamp(), down ? 0x90 : 0x80, key, down ? 98 : 0);
-        } else MonitorKey(new PlayedKey(key, down ? 98 : 0, 1));
+                ReceiveKey(Stopwatch.GetTimestamp(), (down ? 0x90 : 0x80) + Piano.InputChannel - 1, key, down ? 98 : 0);
+        } else MonitorKey(new PlayedKey(key, down ? 98 : 0, Piano.InputChannel));
     }
 
     async void MonitorKey(PlayedKey key) {
@@ -573,7 +584,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
             return;
         }
         double ms = project.timeAxis.TickPosToMsPos(origin) + playback.Elapsed.TotalMilliseconds;
-        Piano.Playhead = project.timeAxis.MsPosToNonExactTickPos(ms) - origin;
+        MoveCursor(project.timeAxis.MsPosToNonExactTickPos(ms) - origin);
     }
 
     void ClearTransport() {
@@ -581,7 +592,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
         playback.Reset();
         Meter.IsVisible = false;
         lastBlock = idleTicks = 0;
-        Piano.Playhead = null;
+        MoveCursor(null);
     }
 
     void Confirm(string question, string button, Action action) {

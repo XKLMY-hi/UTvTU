@@ -466,11 +466,14 @@ namespace OpenUtau.Core.Ustx {
 
         // Empty live inputs are valid only inside the monitor graph. The temporary
         // range must never be serialized or replace the actual edited part.
-        internal UWavePart ForRecording(int endTick) {
-            if (!IsLiveInstrument || endTick <= position) throw new ArgumentOutOfRangeException(nameof(endTick));
+        internal UWavePart ForRecording(int endTick) => ForMonitor(position, endTick);
+
+        public UWavePart ForMonitor(int startTick, int endTick) {
+            if (!IsLiveInstrument || endTick <= startTick || startTick < 0)
+                throw new ArgumentOutOfRangeException(nameof(endTick));
             return new UWavePart {
-                trackNo = trackNo, name = name, position = position, skip = skip,
-                instrument = instrument, duration = checked(endTick - position),
+                trackNo = trackNo, name = name, position = startTick, skip = checked(skip + startTick - position),
+                instrument = instrument, duration = checked(endTick - startTick),
             };
         }
 

@@ -98,6 +98,8 @@ public partial class InstrumentDialog {
             var clip = NewClip();
             clip.Live = true;
             var wave = PrepareWave(project, previous, clip, string.Empty, origin, target);
+            bool page = Beats.IsVisible && LoopMix.IsChecked == true;
+            if (page) wave = wave.ForMonitor(checked(origin + Beats.Pattern.Start), checked(origin + Beats.Pattern.End));
             int sent = draft.Revision;
             bool sending = false;
             bool repeat = LoopMix.IsChecked == true;
@@ -116,9 +118,9 @@ public partial class InstrumentDialog {
             SetStatus(Text(repeat ? "repeating" : "playingmix"));
             transport.Start();
             await PlaybackManager.Inst.AuditionInstrumentAsync(project, previous, wave, tick => {
-                Piano.Playhead = tick - origin;
+                MoveCursor(tick - origin);
                 if (sent != draft.Revision && !sending && !draft.IsEditing && draft.InvalidIndex < 0) _ = SendLatest();
-            }, request.Token, worker, repeat);
+            }, request.Token, worker, repeat, wholeRange: page);
         } catch (OperationCanceledException) when (request.IsCancellationRequested || IsClosed) { }
         catch (Exception error) {
             if (!IsClosed) ShowError(error);

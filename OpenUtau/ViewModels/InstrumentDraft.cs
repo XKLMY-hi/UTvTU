@@ -118,9 +118,9 @@ internal sealed class InstrumentDraft {
         Commit();
     }
 
-    public UInstrumentNote Add(int defaultLength) {
+    public UInstrumentNote Add(int defaultLength, int channel = 1) {
         var note = Selection.FirstOrDefault(n => n.IsValid())?.Copy() ??
-            new UInstrumentNote { Length = defaultLength };
+            new UInstrumentNote { Length = defaultLength, Channel = channel, Key = channel == 10 ? 36 : 60 };
         note.Tick = Selection.Count > 0 ? checked(note.Tick + note.Length) : EndTick();
         if (!note.IsValid()) throw new ArgumentOutOfRangeException(nameof(defaultLength));
         Begin();
