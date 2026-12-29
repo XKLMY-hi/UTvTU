@@ -72,12 +72,15 @@ internal sealed class TrackBusMix : ISignalSource {
             map.Values.Where(b => b.Definition.Kind != MixBusKind.Group).ToArray(), nodes.Length == 0);
     }
 
-    internal float ReadAndResetPeakDb(Guid id) {
+    StereoPeaks? Meter(Guid id) {
         var current = Volatile.Read(ref plan);
-        foreach (var bus in current.Groups) if (bus.Definition.Id == id) return bus.State.PeakDb();
-        foreach (var bus in current.Returns) if (bus.Definition.Id == id) return bus.State.PeakDb();
-        return -60;
+        foreach (var bus in current.Groups) if (bus.Definition.Id == id) return bus.State.Peaks;
+        foreach (var bus in current.Returns) if (bus.Definition.Id == id) return bus.State.Peaks;
+        return null;
     }
+
+    internal float ReadAndResetPeakDb(Guid id) => Meter(id)?.TakeMaximum(12) ?? -60f;
+    internal (float Left, float Right) ReadAndResetChannels(Guid id) => Meter(id)?.Take() ?? (-60f, -60f);
 
     public bool IsReady(int position, int count) {
         foreach (var input in inputs) if (!input.Source.IsReady(position, count)) return false;
@@ -127,12 +130,12 @@ internal sealed class TrackBusMix : ISignalSource {
             foreach (var tap in path.Taps)
                 MixBuffer.Send(channel, tap.Gain, tap.Return.Data, count);
         }
-        foreach (var bus in current.Groups) bus.State.Finish(bus, destination, index, count);
+        foreach (var bus in current.Groups) bus.State.Finish(bus, position, destination, index, count);
         foreach (var bus in current.Returns) {
             var state = bus.State;
             int wetCount = state.Process(count);
             state.Apply(state.Data, position, count);
-            state.Finish(bus, destination, index, count);
+            state.Finish(bus, position, destination, index, count);
             if (bus.ToMaster && !bus.Definition.Muted && wetCount > 0)
                 end = Math.Max(end, position + wetCount);
         }
@@ -145,7 +148,7 @@ internal sealed class TrackBusMix : ISignalSource {
         readonly Freeverb? room;
         readonly float[]? delay;
         readonly int tail;
-        float peak;
+        internal readonly StereoPeaks Peaks = new();
         int cursor, remaining;
         float left, right, stepLeft, stepRight, targetLeft, targetRight;
         int ramp;
@@ -174,12 +177,7 @@ internal sealed class TrackBusMix : ISignalSource {
             room?.Reset();
             if (delay != null) Array.Clear(delay);
             remaining = cursor = 0;
-            peak = 0;
-        }
-
-        internal float PeakDb() {
-            float value = Interlocked.Exchange(ref peak, 0);
-            return value < .001f ? -60 : MathF.Min(12, 20 * MathF.Log10(value));
+            Peaks.Clear();
         }
 
         internal void Begin(Bus bus, int position, int count) {
@@ -219,11 +217,11 @@ internal sealed class TrackBusMix : ISignalSource {
             for (; i < count; ++i) samples[i] *= ((position + i) & 1) == 0 ? targetLeft : targetRight;
         }
 
-        internal void Finish(Bus bus, float[] destination, int index, int count) {
+        internal void Finish(Bus bus, int position, float[] destination, int index, int count) {
             left = bus.Left;
             right = bus.Right;
-            float high = MixBuffer.Peak(Data, 0, count, bus.ToMaster ? destination : null, index);
-            if (high > peak) peak = high;
+            var (first, second) = MixBuffer.StereoPeak(Data, 0, count, bus.ToMaster ? destination : null, index);
+            Peaks.Push(position, first, second);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveOptimization)]

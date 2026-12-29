@@ -56,6 +56,39 @@ public sealed class LiveMixerTests(ITestOutputHelper log) {
         Assert.Equal(-60f, meter.ReadAndResetPeakDb());
     }
 
+    [Theory]
+    [InlineData(0, 257)]
+    [InlineData(1, 256)]
+    [InlineData(3, 3)]
+    public void MasterAndConsoleKeepBothChannelsAndDrainIndependentlyOfHeader(int start, int count) {
+        var source = new LevelTracker(new Alternating());
+        var master = new MasterAdapter(source) { Scale = .5 };
+        master.SetPosition(start);
+        var output = Enumerable.Repeat(4f, count + 7).ToArray();
+        Assert.Equal(count, master.Read(output, 3, count));
+        Assert.Equal(4, output[2]);
+        Assert.Equal(4, output[3 + count]);
+        var program = master.ReadAndResetChannels();
+        Assert.Equal(20 * Math.Log10(.125), program.Left, 4);
+        Assert.Equal(20 * Math.Log10(.625), program.Right, 4);
+        var strip = source.ReadMixerChannels();
+        Assert.Equal(20 * Math.Log10(.25), strip.Left, 4);
+        Assert.Equal(20 * Math.Log10(1.25), strip.Right, 4);
+        Assert.Equal(strip, source.ReadAndResetChannels());
+        Assert.Equal((-60f, -60f), source.ReadMixerChannels());
+        Assert.Equal((-60f, -60f), master.ReadAndResetChannels());
+        master.Scale = 0;
+        master.Read(output, 1, count);
+        Assert.Equal((-60f, -60f), master.ReadAndResetChannels());
+        Assert.Equal(strip, source.ReadMixerChannels());
+        master.Scale = 1;
+        master.Read(output, 1, count);
+        Assert.Equal(strip, master.ReadAndResetChannels());
+        master.Read(output, 1, count);
+        master.SetPosition(0);
+        Assert.Equal((-60f, -60f), master.ReadAndResetChannels());
+    }
+
     [Fact]
     public void EachPostFxMeterIgnoresOtherTracksAndTheExistingDestination() {
         var loud = new LevelTracker(new Constant(.75f));

@@ -366,6 +366,14 @@ namespace OpenUtau.Core {
                 current[0].BusMix?.Reconfigure(preview?.After ?? project.MixBuses, preview);
         }
 
+        public (float Left, float Right) ReadMasterChannels() =>
+            masterMix?.ReadAndResetChannels() ?? (-60f, -60f);
+
+        public (float Left, float Right) ReadBusChannels(Guid bus) {
+            var current = faders;
+            return current is { Count: > 0 } ? current[0].BusMix?.ReadAndResetChannels(bus) ?? (-60f, -60f) : (-60f, -60f);
+        }
+
         public float ReadBusLevelDb(Guid bus) {
             var current = faders;
             return current is { Count: > 0 } ? current[0].BusMix?.ReadAndResetPeakDb(bus) ?? -60f : -60f;

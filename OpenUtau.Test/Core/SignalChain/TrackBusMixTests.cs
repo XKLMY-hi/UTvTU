@@ -47,6 +47,11 @@ public sealed class TrackBusMixTests(ITestOutputHelper log) {
         }
         Assert.Equal(0, dest[1]);
         Assert.Equal(0, dest[^2]);
+        var bus = mix.ReadAndResetChannels(group.Id);
+        Assert.Equal(20 * Math.Log10(.25f * g * Math.Cos(.2 * Math.PI)), bus.Left, 4);
+        Assert.Equal(20 * Math.Log10(.125f * g), bus.Right, 4);
+        Assert.Equal((-60f, -60f), mix.ReadAndResetChannels(group.Id));
+        Assert.Equal((-60f, -60f), mix.ReadAndResetChannels(echo.Id));
         Array.Clear(dest);
         mix = new TrackBusMix([Feed(new Stereo(1e-10f, -1e-10f), route)],
             new([group, room with { Solo = true }, echo with { Solo = true }]));

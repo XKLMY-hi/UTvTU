@@ -17,7 +17,7 @@ namespace OpenUtau.Core.SignalChain {
         /// <summary>主音量增益（混音台主推子，1.0 = 原声）。</summary>
         public double Scale { get; set; } = 1.0;
 
-        private float peak;
+        readonly StereoPeaks peaks = new();
         public MasterAdapter(ISignalSource source) {
             this.source = source;
             waveFormat = WaveFormat.CreateIeeeFloatWaveFormat(source.SampleRate, source.Channels);
@@ -35,18 +35,22 @@ namespace OpenUtau.Core.SignalChain {
                 spectrum.AddSamples(buffer, offset, count, waveFormat.Channels);
                 return count;
             } else {
-                int pos = source.Mix(position, buffer, offset, count);
-                int n = Math.Max(0, pos - position);
+                int start = position;
+                int pos = source.Mix(start, buffer, offset, count);
+                int n = Math.Clamp(pos - start, 0, count);
                 position = Loop?.Sample(pos) ?? pos;
                 IsWaiting = false;
-                if (Scale != 1.0) {
-                    for (int i = offset; i < offset + count; ++i) {
-                        buffer[i] = (float)(buffer[i] * Scale);
-                    }
+                double gain = Scale;
+                if (gain != 1.0) {
+                    for (int i = offset; i < offset + n; ++i)
+                        buffer[i] = (float)(buffer[i] * gain);
                 }
-                // 峰值统计（Scale 之后 = 实际可听输出）
-                float max = MixBuffer.Peak(buffer, offset, count);
-                if (max > peak) peak = max;
+                var (first, second) = MixBuffer.StereoPeak(buffer, offset, n, null, 0);
+                if (waveFormat.Channels == 2) peaks.Push(start, first, second);
+                else {
+                    float high = Math.Max(first, second);
+                    peaks.Push(0, high, high);
+                }
                 // 频谱 tap：Scale 之后 = 最终可听混音（含效果器链）；用 n（实际有数据的长度）
                 spectrum.AddSamples(buffer, offset, n, waveFormat.Channels);
                 return n;
@@ -54,18 +58,13 @@ namespace OpenUtau.Core.SignalChain {
         }
 
         /// <summary>读取主输出峰值 dB（-60..0）并清零。</summary>
-        public float ReadAndResetPeakDb() {
-            float p = peak;
-            peak = 0;
-            if (p <= 0.0001f) {
-                return -60f;
-            }
-            return Math.Clamp(20f * (float)Math.Log10(p), -60f, 0f);
-        }
+        public float ReadAndResetPeakDb() => peaks.TakeMaximum();
+        public (float Left, float Right) ReadAndResetChannels() => peaks.Take();
 
         public void SetPosition(int position) {
             this.position = position;
             Waited = 0;
+            peaks.Clear();
             // Reset time-domain state on seek (default no-op for non-EffectChain sources)
             source.Reset();
         }

@@ -25,6 +25,10 @@ namespace OpenUtau.Core.Render {
             return -60f;
         }
 
+        /// <summary>Drain the mixer tap independently of the arrangement.</summary>
+        public static (float Left, float Right) ReadMixer(int trackNo) =>
+            _trackers.TryGetValue(trackNo, out var tracker) ? tracker.ReadMixerChannels() : (-60f, -60f);
+
         /// <summary>Independent stereo peaks for the arrangement, after inserts.</summary>
         public static (float Left, float Right) ReadHeader(int trackNo) =>
             _trackers.TryGetValue(trackNo, out var tracker) ? tracker.ReadAndResetChannels() : (-60f, -60f);
