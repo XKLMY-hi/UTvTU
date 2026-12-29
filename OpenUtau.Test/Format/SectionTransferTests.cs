@@ -73,7 +73,12 @@ public class SectionTransferTests {
             doc.StartUndoGroup("section.undo");
             foreach (var command in transfer.Commands) doc.ExecuteCmd(command);
             doc.EndUndoGroup();
+            void WaitForAudio() {
+                foreach (var wave in doc.Project.parts.OfType<UWavePart>().Where(w => !w.IsLiveInstrument))
+                    Assert.Null(wave.WaitForSamples(default));
+            }
             void Check() {
+                WaitForAudio();
                 var p = doc.Project;
                 Assert.Equal(move ? 9 : 6, p.parts.Count);
                 Assert.Equal(move ? 1 : 2, p.sections.Length);
@@ -88,10 +93,12 @@ public class SectionTransferTests {
             Formats.LoadProject([path]);
             Check();
             doc.Undo();
+            WaitForAudio();
             Assert.Equal(3, doc.Project.parts.Count);
             Assert.Equal(range, Assert.Single(doc.Project.sections));
             UtvProject.SaveExisting(path, doc.Project);
             Formats.LoadProject([path]);
+            WaitForAudio();
             doc.Redo();
             Check();
         } finally {
