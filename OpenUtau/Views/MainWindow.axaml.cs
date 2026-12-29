@@ -3283,6 +3283,7 @@ namespace OpenUtau.App.Views {
         }
 
         public void OnNext(UCommand cmd, bool isUndo) {
+            if (cmd is LoadProjectNotification or SaveProjectNotification) UpdateMediaStatus();
             if (cmd is ProjectCommand { ChangesTiming: true } or LoadProjectNotification or
                 AddTrackCommand or RemoveTrackCommand or ReplacePartCommand or
                 PartCommand { part: UWavePart { instrument: not null } }) QueueInstrumentStatus();

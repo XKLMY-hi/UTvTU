@@ -224,6 +224,7 @@ namespace OpenUtau.App.Controls {
                 ? ThemeManager.GetString("instrument.live.short") + " · " + part.DisplayName
                 : needsFreeze ? ThemeManager.GetString("instrument.timing.short") + " · " + part.DisplayName : part.DisplayName;
             if (part is UWavePart wavePart) {
+                if (wavePart.Missing) Text = ThemeManager.GetString("media.part") + " · " + Text;
                 FadeIn = wavePart.fadein;
                 FadeOut = wavePart.fadeout;
                 if (wavePart.audio is { } edit) {

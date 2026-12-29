@@ -1,0 +1,43 @@
+<controls:WorkspaceToolView xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:OpenUtau.App.Controls" xmlns:views="using:OpenUtau.App.Views"
+    x:Class="OpenUtau.App.Views.UtvMediaDialog" Title="{DynamicResource media.title}"
+    Width="650" Height="404" Classes="refinedTool">
+  <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="10">
+    <StackPanel Spacing="4">
+      <TextBlock Name="Summary" Classes="nextHeading" TextTrimming="CharacterEllipsis"/>
+      <TextBlock Name="Hint" Classes="nextHint" TextWrapping="Wrap"/>
+    </StackPanel>
+    <Border Grid.Row="1" Background="{DynamicResource Next.StudioCanvas}" CornerRadius="5" ClipToBounds="True">
+      <Grid>
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <ItemsControl Name="MissingList">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="views:UtvMediaRow">
+                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" RowSpacing="3" ColumnSpacing="12" Margin="14,10">
+                  <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}"/>
+                  <TextBlock Grid.Row="1" Text="{Binding Identity}" ToolTip.Tip="{Binding Hash}" Classes="nextHint" TextTrimming="CharacterEllipsis"/>
+                  <TextBlock Grid.Column="1" Grid.RowSpan="2" Text="{Binding Usage}" Classes="nextHint" VerticalAlignment="Center"/>
+                </Grid>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+        <TextBlock Name="Complete" Classes="nextHint" VerticalAlignment="Center" HorizontalAlignment="Center"
+                   TextWrapping="Wrap" Margin="16" TextAlignment="Center" IsVisible="False"/>
+      </Grid>
+    </Border>
+    <Grid Grid.Row="2" RowDefinitions="Auto,Auto" RowSpacing="4">
+      <ProgressBar Name="Busy" Height="3" IsVisible="False" Foreground="{DynamicResource Next.StudioAction}"/>
+      <TextBlock Name="Feedback" Grid.Row="1" Classes="nextHint" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"/>
+    </Grid>
+    <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+      <StackPanel Name="Actions" Orientation="Horizontal" Spacing="8">
+        <Button Name="FileButton" Classes="dialogAction primary" Click="OnFiles" Content="{DynamicResource media.files}"/>
+        <Button Name="FolderButton" Classes="dialogAction" Click="OnFolder" Content="{DynamicResource media.folder}"
+                ToolTip.Tip="{DynamicResource media.folder.hint}"/>
+        <Button Name="RescanButton" Classes="dialogAction text" Click="OnRescan" Content="{DynamicResource media.rescan}"/>
+      </StackPanel>
+      <Button Name="Dismiss" Grid.Column="1" Classes="dialogAction text" Click="OnDismiss" Content="{DynamicResource media.close}"/>
+    </Grid>
+  </Grid>
+</controls:WorkspaceToolView>

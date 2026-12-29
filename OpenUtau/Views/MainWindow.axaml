@@ -68,6 +68,7 @@
                   </MenuItem>
                   <MenuItem Header="{DynamicResource menu.project}">
                     <MenuItem x:Name="ProjectDetailsItem" Header="{DynamicResource menu.project.details}" Click="OnMenuProjectDetails"/>
+                    <MenuItem x:Name="FindMediaItem" Header="{DynamicResource media.title}" Click="OnFindMedia"/>
                     <MenuItem Header="{DynamicResource menu.project.expressions}" Click="OnMenuExpressionss"/>
                     <MenuItem Header="{DynamicResource menu.project.remaptimeaxis}" Click="OnMenuRemapTimeaxis"/>
                   </MenuItem>
@@ -789,7 +790,12 @@
               <TextBlock Name="LiveInstrumentAlert" Grid.Column="4" IsVisible="False" VerticalAlignment="Center"
                          Margin="4,0,12,0" MaxWidth="162" TextTrimming="CharacterEllipsis"
                          FontSize="{DynamicResource Next.LabelSize}" Foreground="{DynamicResource Next.Warning}"/>
-              <TextBlock Grid.Column="5" VerticalAlignment="Center" FontSize="{DynamicResource Next.ReadoutSize}" Foreground="{DynamicResource Next.StudioMuted}" Text="{Binding AppVersion}"/>
+              <Button Grid.Column="5" Name="MissingMediaButton" Classes="nextAction compact" MinHeight="0" Height="26"
+                      IsVisible="False" Padding="8,0" Click="OnFindMedia" ToolTip.Tip="{DynamicResource media.title}">
+                <TextBlock Name="MissingMediaText" FontSize="{DynamicResource Next.LabelSize}" MaxWidth="134"
+                           Foreground="{DynamicResource Next.Warning}" TextTrimming="CharacterEllipsis"/>
+              </Button>
+              <TextBlock Grid.Column="5" IsVisible="{Binding !#MissingMediaButton.IsVisible}" VerticalAlignment="Center" FontSize="{DynamicResource Next.ReadoutSize}" Foreground="{DynamicResource Next.StudioMuted}" Text="{Binding AppVersion}"/>
             </Grid>
           </Border>
           <ContentControl Name="StudioHomeHost" Grid.Row="1" Grid.RowSpan="2" IsVisible="False" Focusable="True"

@@ -32,6 +32,10 @@ public sealed class UtvMediaRepair {
     public IReadOnlyList<UtvMissingMedia> Missing { get; }
     public bool IsCurrent => ReferenceEquals(UtvHistory.For(project)?.Media, archive);
 
+    // The status bar runs on the UI thread. Only a manual scan checks the filesystem.
+    public static int OfflineCount(UProject project) => UtvHistory.For(project)?.Media?.Clips
+        .Where(w => w.Missing).Select(w => w.FilePath).Distinct(StringComparer.OrdinalIgnoreCase).Count() ?? 0;
+
     public static UtvMediaRepair? Inspect(UProject project) =>
         UtvHistory.For(project)?.Media is { } archive ? new(project, archive) : null;
 
