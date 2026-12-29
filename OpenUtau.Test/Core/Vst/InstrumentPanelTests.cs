@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
+using Avalonia.Input;
 using Avalonia.Threading;
 using OpenUtau.App.Controls;
 using OpenUtau.App.Views;
@@ -113,6 +114,86 @@ public class InstrumentPanelTests {
             Assert.True(session.IsCompleted);
             Assert.Empty(project.parts);
         } finally { shell.Host.Shutdown(); shell.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task RecordIntoAnEmptyInstrumentDiscardAndApplyWithoutAPlugin() {
+        using var ui = DocManagerTestSetup.EnterScopedDispatcher(nullChannel: true, installScheduler: false);
+        var shell = new Shell { Width = 960, Height = 610 };
+        shell.Content = shell.Host;
+        shell.Show();
+        var doc = DocManager.Inst;
+        var player = PlaybackManager.Inst;
+        var before = (doc.Project, doc.Recovered, doc.EnableUtvRecovery, doc.playPosTick, player.AudioOutput);
+        var device = new LiveInstrumentPlaybackTests.Device();
+        var project = OpenUtau.Core.Format.Ustx.Create();
+        try {
+            doc.EnableUtvRecovery = false;
+            player.AudioOutput = device;
+            doc.ExecuteCmd(new LoadProjectNotification(project));
+            var editor = new InstrumentDialog(project, null, null, 480, [], destinationTrack: project.tracks[0]);
+            var dialog = editor.ShowDialog(shell);
+            Dispatcher.UIThread.RunJobs();
+            var piano = editor.FindControl<InstrumentPianoRoll>("Piano")!;
+            Click(editor, "RecordView");
+            Assert.True(editor.FindControl<Grid>("RecordBar")!.IsVisible);
+            Assert.False(editor.FindControl<Grid>("FileBar")!.IsVisible);
+            editor.FindControl<CheckBox>("CountIn")!.IsChecked = false;
+            editor.FindControl<CheckBox>("RecordClick")!.IsChecked = false;
+            var samples = new float[1024];
+            async Task Record(bool discard) {
+                device.Position = 0;
+                Click(editor, "RecordStart");
+                Assert.False(editor.FindControl<Button>("ApplyLive")!.IsEnabled);
+                Assert.True(await device.Started.WaitAsync(TimeSpan.FromSeconds(10)),
+                    editor.FindControl<TextBlock>("Status")!.Text);
+                async Task Pump(int blocks) {
+                    for (int i = 0; i < blocks; ++i) {
+                        Assert.Equal(samples.Length, device.Output.Read(samples, 0, samples.Length));
+                        device.Position += 512 * sizeof(float);
+                        await Task.Delay(5);
+                    }
+                }
+                await Pump(6);
+                piano.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.S });
+                await Pump(15);
+                Assert.Single(piano.Recording!.Active);
+                Assert.Empty(project.parts);
+                piano.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyUpEvent, Key = Key.S });
+                Assert.Single(piano.Recording!.Completed);
+                Click(editor, discard ? "DiscardTake" : "RecordStart");
+                for (int i = 0; i < 200 && piano.Recording != null; ++i) await Task.Delay(10);
+                Assert.Null(piano.Recording);
+            }
+            await Record(false);
+            var note = Assert.Single(editor.NewClip().Notes);
+            Assert.Equal(62, note.Key);
+            Assert.Equal(98, note.Velocity);
+            Assert.True(note.Length > 1);
+            Click(editor, "UndoEdit");
+            Assert.Empty(editor.NewClip().Notes);
+            Click(editor, "RedoEdit");
+            await Record(true);
+            Assert.Single(editor.NewClip().Notes);
+            Click(editor, "ApplyLive");
+            await dialog.WaitAsync(TimeSpan.FromSeconds(10));
+            var part = Assert.IsType<UWavePart>(Assert.Single(project.parts));
+            Assert.Equal(480, part.position);
+            Assert.Equal(BuiltinInstruments.Piano, part.instrument.PluginUid);
+            Assert.Equal(note.Tick, Assert.Single(part.instrument.Notes).Tick);
+            doc.Undo();
+            Assert.Empty(project.parts);
+        } finally {
+            shell.Host.Shutdown();
+            shell.Close();
+            player.StopPlayback();
+            await player.ReleaseInstrumentsAsync();
+            player.AudioOutput = before.AudioOutput;
+            doc.ExecuteCmd(new LoadProjectNotification(before.Project));
+            doc.ExecuteCmd(new SetPlayPosTickNotification(before.playPosTick));
+            doc.Recovered = before.Recovered;
+            doc.EnableUtvRecovery = before.EnableUtvRecovery;
+        }
     }
 
     [AvaloniaFact]

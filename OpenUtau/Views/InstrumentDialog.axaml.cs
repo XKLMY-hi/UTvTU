@@ -105,6 +105,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
         Piano.ViewChanged += UpdateScroll;
         Piano.PlayRequested += TogglePreview;
         Piano.KeyPlayed += PlayKey;
+        SetupRecording();
         Timeline.ValueChanged += (_, _) => { if (!syncing) Piano.Scroll = Timeline.Value; };
         Quantize.SelectionChanged += (_, _) => {
             Piano.Snap = project.resolution / (Quantize.SelectedIndex switch {
@@ -168,7 +169,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
 
     protected override void OnKeyDown(KeyEventArgs e) {
         base.OnKeyDown(e);
-        if (e.Handled || busy || Confirmation.IsVisible || e.KeyModifiers != KeyModifiers.Control) return;
+        if (e.Handled || busy || Recording || Confirmation.IsVisible || e.KeyModifiers != KeyModifiers.Control) return;
         if (e.Key == Key.Z || e.Key == Key.Y) {
             Step(e.Key == Key.Y);
             e.Handled = true;
@@ -221,6 +222,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
         RollTools.IsVisible = RollSurface.IsVisible = roll;
         ListTools.IsVisible = Notes.IsVisible = !roll;
         RollView.Classes.Set("primary", roll);
+        if (RecordBar.IsVisible) ShowRecordBar(false);
         ListView.Classes.Set("primary", !roll);
         RefreshDraft();
         if (roll) {
@@ -300,6 +302,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
                 ThemeManager.GetString("instrument.scan"), true);
         } else if (mixCancellation != null) SetStatus(Text("playingmix"));
         else if (playback.IsRunning) SetStatus(Text("monitor"));
+        else if (RecordBar.IsVisible) SetStatus(Text("recordhint"));
         else if (Notes.IsVisible) SetStatus(ThemeManager.GetString("instrument.help"));
         else if (plugin.Uid == BuiltinInstruments.Drums) SetStatus(Text("drumkeys"));
         else if (!soundChanged && previous == null && originalSound?.PluginUid == plugin.Uid)
@@ -322,6 +325,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
         ApplyLive.IsEnabled = Freeze.IsEnabled = !busy && plugin != null && draft.Notes.Count != 0;
         MixPreview.IsEnabled = !busy && (mixing || ApplyLive.IsEnabled);
         MixPreview.Content = Text(mixing ? "stopmix" : "mix");
+        UpdateRecordingButtons();
     }
 
     void SetBusy(bool value) {
@@ -478,19 +482,29 @@ public partial class InstrumentDialog : WorkspaceToolView {
         } finally { SetBusy(false); }
     }
 
-    async void PlayKey(int key, bool down) {
+    void PlayKey(int key, bool down) {
         if ((busy && down) || plugin == null || IsClosed) return;
+        if (Recording) {
+            if (RecordInput.SelectedIndex == 0)
+                ReceiveKey(Stopwatch.GetTimestamp(), down ? 0x90 : 0x80, key, down ? 98 : 0);
+        } else MonitorKey(new PlayedKey(key, down ? 98 : 0, 1));
+    }
+
+    async void MonitorKey(PlayedKey key) {
+        var recording = take;
         await Serialized(async () => {
-            if (down) {
+            if (recording != null && (recording != take || mixCancellation?.IsCancellationRequested != false)) return;
+            if (key.Velocity > 0) {
                 var worker = await EnsureSession();
-                await worker.PressAsync(key, 98, lifetime.Token);
+                await worker.PressAsync(key.Key, key.Velocity, lifetime.Token, key.Channel);
                 idleTicks = 0;
                 transport.Start();
-            } else if (session != null) await session.ReleaseAsync(key, lifetime.Token);
+            } else if (session != null) await session.ReleaseAsync(key.Key, lifetime.Token, key.Channel);
         });
     }
 
     async void TogglePreview() {
+        if (Recording) { EndTake(); return; }
         if (mixCancellation != null) { await StopMix(); return; }
         if (busy || plugin == null || !CommitGrid() || draft.Notes.Count == 0) return;
         if (playback.IsRunning) { StopPreview(); return; }
@@ -504,6 +518,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
     }
 
     async void StopPreview() {
+        if (Recording) { EndTake(); return; }
         Piano.ReleaseKeys();
         if (mixCancellation != null) { await StopMix(); return; }
         await Serialized(async () => {
@@ -585,6 +600,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
     }
 
     internal override void RequestClose() {
+        if (Recording) { EndTake(); return; }
         if (busy) { rendering?.Cancel(); return; }
         if (Confirmation.IsVisible) { ContinueEditing(); return; }
         mixCancellation?.Cancel();
@@ -595,6 +611,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
     }
 
     async void Shutdown() {
+        CloseInput();
         ClearTransport();
         lifetime.Cancel();
         try {

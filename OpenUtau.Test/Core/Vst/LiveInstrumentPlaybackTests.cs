@@ -36,7 +36,8 @@ public sealed class LiveInstrumentPlaybackTests(ITestOutputHelper log) {
             Stops++;
             PlaybackState = PlaybackState.Stopped;
         }
-        public long GetPosition() => 0;
+        internal long Position;
+        public long GetPosition() => Position;
         public void SelectDevice(Guid guid, int deviceNumber) { }
         public List<AudioOutputDevice> GetOutputDevices() => new();
     }

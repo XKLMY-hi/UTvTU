@@ -21,6 +21,8 @@ public sealed class MidiTake {
     int lastTick;
 
     public int Count => notes.Count + held.Count;
+    public IReadOnlyList<UInstrumentNote> Completed => notes;
+    public IReadOnlyCollection<UInstrumentNote> Active => held.Values;
 
     public MidiTake(TimeAxis axis, int origin, int snap = 0) {
         ArgumentNullException.ThrowIfNull(axis);

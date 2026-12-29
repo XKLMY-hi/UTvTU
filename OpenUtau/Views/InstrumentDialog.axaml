@@ -27,6 +27,7 @@
       <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
         <StackPanel Orientation="Horizontal" Spacing="6">
           <Button Name="RollView" Classes="nextAction primary" Content="{DynamicResource instrument.panel.roll}"/>
+          <Button Name="RecordView" Classes="nextAction" Content="{DynamicResource instrument.panel.record}"/>
           <Button Name="ListView" Classes="nextAction" Content="{DynamicResource instrument.panel.list}"/>
         </StackPanel>
         <StackPanel Grid.Column="1" Name="RollTools" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
@@ -69,7 +70,20 @@
           </DataGrid.Columns>
         </DataGrid>
       </Grid>
-      <Grid Grid.Row="3" ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="8">
+      <Grid Grid.Row="3" Name="RecordBar" IsVisible="False" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="9">
+        <ComboBox Name="RecordInput" HorizontalAlignment="Stretch" MinWidth="92"
+                  AutomationProperties.Name="{DynamicResource instrument.panel.input}"/>
+        <CheckBox Name="CountIn" Grid.Column="1" Content="{DynamicResource instrument.panel.countin}" IsChecked="True"
+                  VerticalAlignment="Center"/>
+        <CheckBox Name="RecordClick" Grid.Column="2" Content="{DynamicResource instrument.panel.click}" IsChecked="True"
+                  VerticalAlignment="Center"/>
+        <CheckBox Name="RecordSnap" Grid.Column="3" Content="{DynamicResource instrument.panel.quantize}"
+                  ToolTip.Tip="{DynamicResource instrument.panel.quantizehint}" VerticalAlignment="Center"/>
+        <Button Name="DiscardTake" Grid.Column="4" Classes="nextAction quiet" IsVisible="False"
+                Content="{DynamicResource instrument.panel.discardtake}"/>
+        <Button Name="RecordStart" Grid.Column="5" Classes="nextAction primary" Content="{DynamicResource instrument.panel.startrecord}"/>
+      </Grid>
+      <Grid Grid.Row="3" Name="FileBar" ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="8">
         <ComboBox Name="ImportMode" SelectedIndex="0" MinWidth="110" AutomationProperties.Name="{DynamicResource instrument.panel.mode}">
           <ComboBoxItem Content="{DynamicResource instrument.panel.replace}"/>
           <ComboBoxItem Content="{DynamicResource instrument.panel.append}"/>

@@ -9,6 +9,7 @@ using Avalonia.Media;
 using OpenUtau.App.ViewModels;
 using OpenUtau.Core;
 using OpenUtau.Core.Ustx;
+using OpenUtau.Core.Vst;
 using UTvTU.Next.Theming;
 
 namespace OpenUtau.App.Controls;
@@ -49,6 +50,9 @@ public sealed class InstrumentPianoRoll : Control {
     int snap = 120;
     double? playhead;
 
+    internal MidiTake? Recording { get; set; }
+    internal int RecordingOffset { get; set; }
+
     public event Action<int, bool>? KeyPlayed;
     public event Action? Edited;
     public event Action? ViewChanged;
@@ -81,7 +85,7 @@ public sealed class InstrumentPianoRoll : Control {
         }
     }
     public double VisibleTicks => Math.Max(0, Bounds.Width - KeyWidth) / beatWidth * resolution;
-    public double MaximumScroll => Math.Max(0, Math.Max(16d * resolution,
+    public double MaximumScroll => Math.Max(0, Math.Max(Recording != null ? (playhead ?? 0) + VisibleTicks : 16d * resolution,
         draft.Notes.Select(n => (double)n.Tick + n.Length).DefaultIfEmpty().Max() + resolution * 8d) - VisibleTicks);
     public double? Playhead {
         get => playhead;
@@ -204,6 +208,17 @@ public sealed class InstrumentPianoRoll : Control {
                 context.DrawRectangle(active ? selected : noteBody, null, new RoundedRect(rect, 3));
                 if (rect.Width > 34) Text(Pitch(note.Key), active ? selectedInk : noteInk, rect.X + 6, rect.Y);
             }
+            if (Recording is { } take) {
+                void ShowRecorded(UInstrumentNote note, bool held) {
+                    int tick = RecordingOffset + note.Tick;
+                    double finish = held ? playhead ?? tick : tick + note.Length;
+                    if (finish < scroll || tick > scroll + VisibleTicks) return;
+                    context.DrawRectangle(selected, null, new Rect(X(tick), Y(note.Key) + 1,
+                        Math.Max(4, X(finish) - X(tick) - 1), Row - 2));
+                }
+                foreach (var note in take.Completed) ShowRecorded(note, false);
+                foreach (var note in take.Active) ShowRecorded(note, true);
+            }
             if (gesture == Gesture.Box) context.DrawRectangle(null, major, marquee);
         }
         foreach (var note in visible) {
@@ -241,6 +256,7 @@ public sealed class InstrumentPianoRoll : Control {
             Sound(pointerKey, true);
             gesture = Gesture.Keyboard;
         } else {
+            if (Recording != null) return;
             var hit = pressed.Y >= Bottom
                 ? draft.Notes.LastOrDefault(n => Math.Abs(X(n.Tick) - pressed.X + 2) <= 6)
                 : draft.Notes.LastOrDefault(n => NoteRect(n).Contains(pressed));
@@ -367,6 +383,7 @@ public sealed class InstrumentPianoRoll : Control {
         int key = Array.IndexOf(Keyboard, e.Key);
         if (e.KeyModifiers == KeyModifiers.None && key >= 0) Sound(keyboardBase + key, true);
         else if (e.Key == Key.Space) PlayRequested?.Invoke();
+        else if (Recording != null) return;
         else {
             if (e.Key == Key.Delete) draft.Delete();
             else if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.A) draft.Selection.UnionWith(draft.Notes);
