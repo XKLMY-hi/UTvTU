@@ -352,6 +352,8 @@ namespace OpenUtau.Core {
                 current[0].BusMix?.Reconfigure(preview?.After ?? project.MixBuses, preview);
         }
 
+        public ProgramLevels MasterLevels => masterMix?.Levels ?? default;
+
         public (float Left, float Right) ReadMasterChannels() =>
             masterMix?.ReadAndResetChannels() ?? (-60f, -60f);
 
@@ -561,6 +563,7 @@ namespace OpenUtau.Core {
             AudioOutput.Stop();
             // 旧回调线程退出后才允许释放其引用的资源（VST 延迟销毁的 Flush 安全点之一）
             WaitForCallbackDrain();
+            masterMix?.EndMetering();
             // 频谱总线清零（drain 后安全——无在飞 AddSamples）
             SignalChain.SpectrumBus.Inst.Reset();
             PlayingMaster = false;
@@ -596,6 +599,7 @@ namespace OpenUtau.Core {
             metronomeEngine.StartPlayback(DocManager.Inst.Project.timeAxis, StartTick);
             var start = TimeSpan.FromMilliseconds(startMs);
             Log.Information($"StartPlayback at {start}");
+            masterAdapter.BeginMetering();
             masterMix = masterAdapter;
             masterMix.Scale = ExportMasterGain;
             AudioOutput.Stop();

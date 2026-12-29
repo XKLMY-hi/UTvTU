@@ -23,6 +23,17 @@ namespace OpenUtau.Core.SignalChain {
         double scale = 1;
 
         readonly StereoPeaks peaks = new();
+        ProgramMeter? measurements;
+        internal ProgramLevels Levels => measurements?.Reading ?? default;
+
+        // Opt in on the transport path only. Offline exports and the tuning
+        // keyboard don't pay for live monitoring.
+        internal void BeginMetering() {
+            if (waveFormat.Channels == 2) measurements = new ProgramMeter(waveFormat.SampleRate);
+        }
+
+        internal void EndMetering() => measurements?.Finish();
+
         public MasterAdapter(ISignalSource source) {
             this.source = source;
             waveFormat = WaveFormat.CreateIeeeFloatWaveFormat(source.SampleRate, source.Channels);
@@ -50,6 +61,10 @@ namespace OpenUtau.Core.SignalChain {
                     for (int i = offset; i < offset + n; ++i)
                         buffer[i] = (float)(buffer[i] * gain);
                 }
+                if (measurements is { } meter) {
+                    meter.Add(buffer, offset, n, start);
+                    if (n == 0) meter.Finish();
+                }
                 var (first, second) = MixBuffer.StereoPeak(buffer, offset, n, null, 0);
                 if (waveFormat.Channels == 2) peaks.Push(start, first, second);
                 else {
@@ -70,6 +85,7 @@ namespace OpenUtau.Core.SignalChain {
             this.position = position;
             Waited = 0;
             peaks.Clear();
+            if (measurements != null) BeginMetering();
             // Reset time-domain state on seek (default no-op for non-EffectChain sources)
             source.Reset();
         }
