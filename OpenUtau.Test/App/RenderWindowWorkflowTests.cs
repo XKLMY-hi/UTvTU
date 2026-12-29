@@ -166,6 +166,33 @@ namespace OpenUtau.Test.App {
                 Assert.Equal(40, Field<Button>(window, "StartBtn").Bounds.Height);
             } finally { window.Close(); }
         }
+        [AvaloniaTheory]
+        [InlineData(-24, false)]
+        [InlineData(-6, true)]
+        public void SilentMasterWarnsOnlyForMixdownWithMasterProcessing(double position, bool muted) {
+            var project = DocManager.Inst.Project;
+            var value = new MasterOutput(position, muted);
+            new SetMasterOutputCommand(project, value).Execute();
+            var window = new RenderWindow();
+            try {
+                window.Show();
+                Dispatcher.UIThread.RunJobs();
+                var text = Field<TextBlock>(window, "ValidationText");
+                Assert.True(text.IsVisible);
+                Assert.Equal(ThemeManager.GetString("render.warning.mastermute"), text.Text);
+                Assert.Equal(0, Plan(window).Audio.MasterGain);
+                Field<CheckBox>(window, "ChkMaster").IsChecked = false;
+                Assert.Equal(1, Plan(window).Audio.MasterGain);
+                Assert.False(text.IsVisible);
+                Field<CheckBox>(window, "ChkMaster").IsChecked = true;
+                Assert.True(text.IsVisible);
+                Field<RadioButton>(window, "RadioPerTrack").IsChecked = true;
+                Assert.False(text.IsVisible);
+                Assert.Equal(1, Plan(window).Audio.MasterGain);
+                Assert.Equal(value, project.Master);
+            } finally { window.Close(); }
+        }
+
         [AvaloniaFact]
         public async Task StartWritesARealFileAndRestoresTheJobControls() {
             var window = new RenderWindow();
@@ -189,6 +216,11 @@ namespace OpenUtau.Test.App {
                 Assert.False(Field<Button>(window, "CancelBtn").IsEnabled);
                 Assert.Equal(100, Field<ProgressBar>(window, "ProgressBarControl").Value);
                 Assert.Equal(ThemeManager.GetString("render.status.done"), Field<TextBlock>(window, "ProgressLabel").Text);
+                var result = Field<TextBlock>(window, "ProgressSubLabel");
+                Assert.True(result.IsVisible);
+                Assert.Contains("— LUFS", result.Text);
+                Assert.Contains("dBTP", result.Text);
+                Assert.DoesNotContain("renderError", result.Classes);
                 using var reader = new NAudio.Wave.WaveFileReader(Path.Combine(directory, "actual.wav"));
                 Assert.Equal(24, reader.WaveFormat.BitsPerSample);
                 Assert.Equal(48000, reader.WaveFormat.SampleRate);

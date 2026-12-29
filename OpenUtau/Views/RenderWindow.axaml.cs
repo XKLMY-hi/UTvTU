@@ -124,7 +124,8 @@ namespace OpenUtau.App.Views {
                 ModeContractHint[!TextBlock.TextProperty] = new DynamicResourceExtension(mixdown ? "render.mode.mixhint" : "render.mode.stemhint");
                 if (rendering) return;
                 if (TryPlan(out var plan, out var error)) {
-                    ValidationText.IsVisible = false;
+                    ValidationText.IsVisible = plan!.Audio.MasterGain == 0;
+                    if (ValidationText.IsVisible) ValidationText.Text = ThemeManager.GetString("render.warning.mastermute");
                     JobProgress.IsVisible = true;
                     StartBtn.IsEnabled = true;
                     string format = plan!.Audio.Format switch { ExportWaveFormat.Pcm16 => "WAV 16-bit", ExportWaveFormat.Pcm24 => "WAV 24-bit", _ => "WAV 32-bit float" };
@@ -207,7 +208,24 @@ namespace OpenUtau.App.Views {
             return false;
         }
 
-        async Task<bool> ConfirmReplacement(string[] existing) {
+        internal static string DeliveryMessage(MixdownReport? report) {
+            if (report == null) return ThemeManager.GetString("render.delivery.complete");
+            var text = new List<string>();
+            if (report.Silent) {
+                text.Add(ThemeManager.GetString("render.delivery.silent"));
+            } else {
+                if (report.ClippedSamples > 0)
+                    text.Add(string.Format(ThemeManager.GetString("render.delivery.clipped"), report.ClippedSamples));
+                string integrated = report.Levels.Integrated?.ToString("0.0", CultureInfo.CurrentCulture) ?? "—";
+                text.Add($"{integrated} LUFS");
+                text.Add($"{report.Levels.TruePeak:+0.0;-0.0;0.0} dBTP");
+            }
+            if (report.ReplacedSamples > 0)
+                text.Add(string.Format(ThemeManager.GetString("render.delivery.invalid"), report.ReplacedSamples));
+            return string.Join("  ·  ", text);
+        }
+
+        async Task<bool> ConfirmReplacement(string[] existing, bool silent) {
             confirming = true;
             browseVersion++;
             InputPanel.IsEnabled = StartBtn.IsEnabled = false;
@@ -215,6 +233,7 @@ namespace OpenUtau.App.Views {
                 string message = string.Format(ThemeManager.GetString("render.replace"), existing.Length)
                     + Environment.NewLine + string.Join(Environment.NewLine, existing.Take(4));
                 if (existing.Length > 4) message += Environment.NewLine + "…";
+                if (silent) message = ThemeManager.GetString("render.warning.mastermute") + Environment.NewLine + message;
                 return await MessageBox.Show(WindowHost, message, ThemeManager.GetString("render.page.title"),
                     MessageBox.MessageBoxButtons.YesNo) == MessageBox.MessageBoxResult.Yes;
             } finally {
@@ -252,10 +271,12 @@ namespace OpenUtau.App.Views {
             if (!TryPlan(out var plan, out _)) { RefreshOptions(); return; }
             var existing = OutputPaths(plan!).Where(File.Exists).ToArray();
             if (existing.Length != 0) {
-                if (!await ConfirmReplacement(existing) || closed || rendering) return;
+                bool silent = plan!.Audio.MasterGain == 0;
+                if (!await ConfirmReplacement(existing, silent) || closed || rendering) return;
                 // The user can change projects or bring in source media while
                 // the confirmation is open. Approval only covers these files.
-                if (!TryPlan(out plan, out _) || !OutputPaths(plan!).Where(File.Exists)
+                if (!TryPlan(out plan, out _) || (plan!.Audio.MasterGain == 0) != silent
+                    || !OutputPaths(plan).Where(File.Exists)
                         .SequenceEqual(existing, StringComparer.OrdinalIgnoreCase)) {
                     RefreshOptions();
                     return;
@@ -280,8 +301,9 @@ namespace OpenUtau.App.Views {
             ProgressBarControl.Value = 0;
             ProgressPercentText.Text = "0%";
             Exception? failure = null;
+            MixdownReport? report = null;
             try {
-                await new ConfiguredExportSession(plan!).RunAsync(new RenderWindowJobOwner.CallbackProgress<ExportDeliveryProgress>(p => jobs.PostProgress(job, () => {
+                report = await new ConfiguredExportSession(plan!).RunMeasuredAsync(new RenderWindowJobOwner.CallbackProgress<ExportDeliveryProgress>(p => jobs.PostProgress(job, () => {
                     ProgressLabel.Text = ThemeManager.GetString("render.phase." + p.Phase);
                     ProgressSubLabel.Text = $"{p.FileIndex}/{p.FileCount} · {Path.GetFileName(p.File)}";
                     ProgressBarControl.Value = p.Fraction * 100;
@@ -301,8 +323,11 @@ namespace OpenUtau.App.Views {
                         _ => "render.status.failed",
                     });
                     ProgressSubLabel.IsVisible = true;
-                    if (outcome == RenderWindowJobOwner.Outcome.Failed) ProgressSubLabel.Classes.Add("renderError");
-                    ProgressSubLabel.Text = outcome == RenderWindowJobOwner.Outcome.Completed ? ThemeManager.GetString("render.delivery.complete")
+                    if (outcome == RenderWindowJobOwner.Outcome.Failed ||
+                        (outcome == RenderWindowJobOwner.Outcome.Completed &&
+                            report is { Silent: true } or { ClippedSamples: > 0 } or { ReplacedSamples: > 0 } or { Levels.TruePeak: > 0 }))
+                        ProgressSubLabel.Classes.Add("renderError");
+                    ProgressSubLabel.Text = outcome == RenderWindowJobOwner.Outcome.Completed ? DeliveryMessage(report)
                         : outcome == RenderWindowJobOwner.Outcome.Cancelled ? ThemeManager.GetString("render.delivery.cancelled") : failure?.Message;
                     if (outcome == RenderWindowJobOwner.Outcome.Completed) {
                         deliveredDirectory = Path.GetDirectoryName(plan!.Targets[0].Path);

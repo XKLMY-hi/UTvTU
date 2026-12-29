@@ -2362,6 +2362,10 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="utv.upgrade.keep">另存新版</system:String>
   <system:String x:Key="utv.upgrade.overwrite">升级原文件</system:String>
   <system:String x:Key="command.mix.master">调整主输出</system:String>
+  <system:String x:Key="render.warning.mastermute">主输出为静音，混音文件将无声。取消勾选「包含主输出音量与静音」可绕过主推子。</system:String>
+  <system:String x:Key="render.delivery.silent">导出的 WAV 没有声音。</system:String>
+  <system:String x:Key="render.delivery.clipped">PCM 削波 {0:N0} 个采样点</system:String>
+  <system:String x:Key="render.delivery.invalid">已将 {0:N0} 个无效采样点置零</system:String>
   <system:String x:Key="instrument.panel.ready">按琴键试听。拖动绘制或移动，拖住音符右端调整时长，右键删除。</system:String>
   <system:String x:Key="instrument.panel.loading">正在加载乐器…</system:String>
   <system:String x:Key="instrument.panel.monitor">正在通过乐器试听 MIDI。</system:String>

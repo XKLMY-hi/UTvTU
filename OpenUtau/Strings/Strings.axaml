@@ -2234,6 +2234,10 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="utv.upgrade.keep">Save new version</system:String>
   <system:String x:Key="utv.upgrade.overwrite">Upgrade original</system:String>
   <system:String x:Key="command.mix.master">Adjust master output</system:String>
+  <system:String x:Key="render.warning.mastermute">The master is silent. Clear “Include master volume and mute” to export without the master fader.</system:String>
+  <system:String x:Key="render.delivery.silent">The exported WAV is silent.</system:String>
+  <system:String x:Key="render.delivery.clipped">PCM clipping on {0:N0} samples</system:String>
+  <system:String x:Key="render.delivery.invalid">Replaced {0:N0} invalid samples with silence</system:String>
   <system:String x:Key="instrument.panel.ready">Press the keys to audition. Drag to draw, move or resize. Right-click to erase.</system:String>
   <system:String x:Key="instrument.panel.loading">Starting the instrument…</system:String>
   <system:String x:Key="instrument.panel.monitor">Playing MIDI through the instrument.</system:String>
