@@ -477,6 +477,8 @@ errors.txt
             public double EditorDockHeight;
             // Channel layout in studio-workbench. Respect the previously saved width.
             public double TrackHeaderWidth = 264;
+            // Explicit presets only. Temporary wheel zoom is local to a session.
+            public int TrackHeightPreset;
             public bool TrackHeaderCollapsed = false;
 
             /// <summary>工作台右列（素材库）。默认 272：34 缩略图 + 12 间距 + 12px 名称在 272 下不折行，

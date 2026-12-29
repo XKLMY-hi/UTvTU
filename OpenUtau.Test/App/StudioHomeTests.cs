@@ -77,6 +77,57 @@ public sealed class StudioHomeTests : IDisposable {
     static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
     [AvaloniaFact]
+    public void EightyTracksDensityRetainsSelectionAndRespectsNarrowHeaderWidth() {
+        Preferences.Default.PanelLayout.TrackHeaderWidth = 200;
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 1280, Height = 800 };
+        void Layout() { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
+        var tracks = window.ViewModel.TracksViewModel;
+        try {
+            window.Show();
+            Layout();
+            var project = new UProject { Saved = true };
+            while (project.tracks.Count < 80)
+                project.tracks.Add(new UTrack("Vocals") { TrackNo = project.tracks.Count });
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            Doc.ExecuteCmd(new LoadProjectNotification(project));
+            Layout();
+            log.WriteLine($"Load and arrange 80 tracks: {watch.Elapsed.TotalMilliseconds:F1} ms");
+            var selected = project.tracks[52];
+            tracks.SelectTrack(selected);
+            var chooser = window.FindControl<Button>("TrackDensity")!;
+            var panel = window.FindControl<Border>("TracksPanelHost")!;
+            Assert.Equal(200, panel.Bounds.Width);
+            Assert.True(chooser.IsEffectivelyVisible);
+            var menu = Assert.IsType<MenuFlyout>(chooser.Flyout);
+            Assert.Equal(3, menu.Items.Count);
+            var headers = panel.GetVisualDescendants().OfType<TrackHeader>().ToList();
+            var header = headers.Single(h => h.ViewModel!.TrackNo == 53);
+            Assert.Equal(84, tracks.TrackHeight);
+            Assert.Equal(80, headers.Count);
+            var revision = Doc.Revision;
+            foreach (var height in new[] { 42, 126, 84, 42 }) {
+                var option = menu.Items.OfType<MenuItem>().Single(m => m.Tag!.ToString() == height.ToString());
+                watch.Restart();
+                option.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                Layout();
+                log.WriteLine($"Arrange 80 tracks at {height}: {watch.Elapsed.TotalMilliseconds:F1} ms");
+                Assert.Equal(height, tracks.TrackHeight);
+                Assert.Equal(height, Preferences.Default.PanelLayout.TrackHeightPreset);
+                Assert.Equal(height, header.Bounds.Height);
+                Assert.True(header.ViewModel!.IsSelected);
+                Assert.InRange((double)selected.TrackNo, tracks.TrackOffset - .01, tracks.TrackOffset + tracks.ViewportTracks - .99);
+                Assert.Equal((selected.TrackNo - tracks.TrackOffset) * height, Canvas.GetTop(header), 4);
+                Assert.Equal(revision, Doc.Revision);
+            }
+            tracks.SetTrackHeight(115);
+            Assert.Equal(42, Preferences.Default.PanelLayout.TrackHeightPreset);
+            using var reopened = new MainWindowViewModel();
+            Assert.Equal(42, reopened.TracksViewModel.TrackHeight);
+            Assert.True(Doc.ChangesSaved);
+        } finally { CloseTestShell(window); }
+    }
+
+    [AvaloniaFact]
     public async Task SplitEditorAndMixerKeepOneTimelineOneClipAndOneSelection() {
         var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 1440, Height = 900 };
         T Get<T>(string name) where T : Control => window.FindControl<T>(name)!;

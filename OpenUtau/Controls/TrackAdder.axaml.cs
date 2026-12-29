@@ -58,7 +58,7 @@ namespace OpenUtau.App.Controls {
             this.Bind(HeightProperty, canvas.GetObservable(TrackHeaderCanvas.TrackHeightProperty));
             // 宽度跟随轨头列（设计稿 264）：原来写死 300
             this.Bind(WidthProperty, canvas.GetObservable(Visual.BoundsProperty).Select(bounds => bounds.Width));
-            this.Bind(OffsetProperty, canvas.WhenAnyValue(x => x.TrackOffset, trackOffset => new Point(0, -trackOffset * TrackHeight)));
+            this.Bind(OffsetProperty, canvas.WhenAnyValue(x => x.TrackOffset, x => x.TrackHeight, (first, height) => new Point(0, -first * height)));
             SetPosition();
         }
 

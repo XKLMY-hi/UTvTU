@@ -2159,6 +2159,10 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="studio.track.audioHere">在本轨添加音频…</system:String>
   <system:String x:Key="studio.track.pan">设置声像…</system:String>
   <system:String x:Key="studio.track.fx">FX {0}</system:String>
+  <system:String x:Key="tracks.density">所有轨道的显示高度</system:String>
+  <system:String x:Key="tracks.density.compact">紧凑 · 42</system:String>
+  <system:String x:Key="tracks.density.normal">标准 · 84</system:String>
+  <system:String x:Key="tracks.density.detail">详细 · 126</system:String>
   <system:String x:Key="instrument.panel.ready">按琴键试听。拖动绘制或移动，拖住音符右端调整时长，右键删除。</system:String>
   <system:String x:Key="instrument.panel.loading">正在加载乐器…</system:String>
   <system:String x:Key="instrument.panel.monitor">正在通过乐器试听 MIDI。</system:String>

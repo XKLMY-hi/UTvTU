@@ -1654,6 +1654,21 @@ namespace OpenUtau.App.Views {
         // 拖拽/双击复位由 PanelSplitter 控件自己处理（一处实现，所有面板共用）；
         // 这里只做"落盘"和"折叠"两件事 —— 接入方按配方加自己的同名处理器即可。
 
+        private void ChangeTrackDensity(object? sender, RoutedEventArgs e) {
+            if (sender is not MenuItem item || !int.TryParse(item.Tag?.ToString(), out int height) ||
+                height is not (42 or 84 or 126)) return;
+            var tracks = viewModel.TracksViewModel;
+            trackHeight.Cancel();
+            tracks.SetTrackHeight(height);
+            int? focus = tracks.SelectedTracks.LastOrDefault()?.TrackNo ?? tracks.SelectedParts.LastOrDefault()?.trackNo;
+            if (focus is int row && (row < tracks.TrackOffset || row + 1 > tracks.TrackOffset + tracks.ViewportTracks)) {
+                tracks.TrackOffset = Math.Clamp(row - (tracks.ViewportTracks - 1) / 2, 0, tracks.VScrollBarMax);
+            }
+            Preferences.Default.PanelLayout.TrackHeightPreset = height;
+            viewModel.PersistPanelLayout();
+            e.Handled = true;
+        }
+
         /// <summary>面板头部 chevron：折叠轨头列。</summary>
         private void OnCollapseTracksPanel(object? sender, RoutedEventArgs e) {
             viewModel.TracksPanel.ToggleCollapse();

@@ -125,7 +125,7 @@ namespace OpenUtau.Test.App {
             var root = FindRepoRoot();
             string html = File.ReadAllText(Path.Combine(root, "docs", "design", "studio-workbench", "index.html"));
             string icons = File.ReadAllText(Path.Combine(root, "OpenUtau", "Assets", "NextShell.axaml"));
-            foreach (var name in new[] { "mic-vocal", "piano", "audio-lines", "rows-3", "plus", "ellipsis", "settings-2", "triangle-alert" }) {
+            foreach (var name in new[] { "mic-vocal", "piano", "audio-lines", "rows-3", "plus", "ellipsis", "settings-2", "triangle-alert", "chevron-down" }) {
                 var prefix = $"<symbol id=\"ut-{name}\"";
                 var symbol = html[html.IndexOf(prefix, StringComparison.Ordinal)..].Split("</symbol>")[0];
                 var data = symbol.Split("<path d=\"")[1].Split('"')[0];

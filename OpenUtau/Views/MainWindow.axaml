@@ -272,15 +272,31 @@
                 <!-- 面板容器：宽与显隐都取自分隔条（夹紧后的有效宽 / 放不下自动折叠），不直接绑 VM 的意图值 -->
                 <Border x:Name="TracksPanelHost" Width="{Binding #TracksPanelSplitter.PanelWidth}" IsVisible="{Binding #TracksPanelSplitter.PanelShown}" Background="{DynamicResource Next.StudioPanel}" CornerRadius="0,0,0,12" ClipToBounds="True">
                   <Grid RowDefinitions="34,16,Auto,*">
-                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto,Auto" Margin="12,0">
-                      <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                        <TextBlock Text="{DynamicResource tracks.panel.title}" FontSize="{DynamicResource Next.LabelSize}" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Next.StudioMuted}"/>
-                        <TextBlock Text="{Binding TracksViewModel.Tracks.Count}" FontSize="10" FontFamily="{DynamicResource PlusFontFamilyMono}" Foreground="{DynamicResource Next.StudioAction}" VerticalAlignment="Center"/>
-                      </StackPanel>
-                      <Button Name="SectionsButton" Grid.Column="1" Classes="panelToggle" Height="24" MinHeight="24"
-                              Padding="7,0" Content="{DynamicResource section.title}" ToolTip.Tip="{DynamicResource section.hint}"
+                    <Grid Name="TrackColumnBar" Grid.Row="0" ColumnDefinitions="*,42,Auto,24,24" Margin="8,0,4,0" ColumnSpacing="2">
+                      <Grid ColumnDefinitions="*,Auto" Margin="0,0,4,0" VerticalAlignment="Center" MaxWidth="74" HorizontalAlignment="Left">
+                        <TextBlock Text="{DynamicResource tracks.panel.title}" FontSize="12" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Next.StudioMuted}"/>
+                        <TextBlock Grid.Column="1" Margin="4,0,0,0" Text="{Binding TracksViewModel.Tracks.Count}" FontSize="11" FontFamily="{DynamicResource PlusFontFamilyMono}" Foreground="{DynamicResource Next.StudioAction}" VerticalAlignment="Center"/>
+                      </Grid>
+                      <Button Name="TrackDensity" Grid.Column="1" Height="24" Theme="{StaticResource DawButtonTheme}"
+                              CornerRadius="3" HorizontalAlignment="Stretch" AutomationProperties.Name="{DynamicResource tracks.density}"
+                              ToolTip.Tip="{DynamicResource tracks.density}">
+                        <Button.Flyout>
+                          <MenuFlyout>
+                            <MenuItem Header="{DynamicResource tracks.density.compact}" Tag="42" Click="ChangeTrackDensity"/>
+                            <MenuItem Header="{DynamicResource tracks.density.normal}" Tag="84" Click="ChangeTrackDensity"/>
+                            <MenuItem Header="{DynamicResource tracks.density.detail}" Tag="126" Click="ChangeTrackDensity"/>
+                          </MenuFlyout>
+                        </Button.Flyout>
+                        <StackPanel Orientation="Horizontal" Spacing="3">
+                          <TextBlock VerticalAlignment="Center" FontSize="11" FontFamily="{DynamicResource PlusFontFamilyMono}"
+                                     Text="{Binding TracksViewModel.TrackHeight, StringFormat='{}{0:0}'}"/>
+                          <Path Data="{StaticResource next-icon-track-chevron-down}" Width="13" Height="13" VerticalAlignment="Center" Stretch="None" Fill="{Binding $parent[Button].Foreground}"/>
+                        </StackPanel>
+                      </Button>
+                      <Button Name="SectionsButton" Grid.Column="2" Classes="panelToggle" Height="24" MinHeight="24"
+                              Padding="3,0" MaxWidth="60" Content="{DynamicResource section.title}" ToolTip.Tip="{DynamicResource section.hint}"
                               Click="OpenSections"/>
-                      <Button Name="AddTrackButton" Grid.Column="2" Classes="panelToggle" Width="24" Height="24" MinHeight="24" AutomationProperties.Name="{DynamicResource command.track.add}" ToolTip.Tip="{DynamicResource command.track.add}">
+                      <Button Name="AddTrackButton" Grid.Column="3" Classes="panelToggle" Width="24" Height="24" MinHeight="24" AutomationProperties.Name="{DynamicResource command.track.add}" ToolTip.Tip="{DynamicResource command.track.add}">
                         <Button.Flyout>
                           <MenuFlyout Placement="BottomEdgeAlignedLeft">
                             <MenuItem Header="{DynamicResource studio.track.vocal}" Click="OnWriteVocalTrack"/>
@@ -292,7 +308,7 @@
                         </Button.Flyout>
                         <c:DawIcon Data="{StaticResource icon-plus}" Width="12" Height="12" Fill="{Binding $parent[Button].Foreground}"/>
                       </Button>
-                      <Button Grid.Column="3" Classes="panelToggle" Click="OnCollapseTracksPanel" AutomationProperties.Name="{DynamicResource panel.collapse.tracks}" ToolTip.Tip="{DynamicResource panel.collapse.tracks}">
+                      <Button Grid.Column="4" Width="24" Classes="panelToggle" Click="OnCollapseTracksPanel" AutomationProperties.Name="{DynamicResource panel.collapse.tracks}" ToolTip.Tip="{DynamicResource panel.collapse.tracks}">
                         <c:DawIcon Data="{StaticResource icon-chevron-left}" Width="12" Height="12" Fill="{Binding $parent[Button].Foreground}"/>
                       </Button>
                     </Grid>

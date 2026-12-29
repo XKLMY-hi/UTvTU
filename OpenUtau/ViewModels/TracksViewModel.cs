@@ -152,7 +152,8 @@ namespace OpenUtau.App.ViewModels {
                 }).DisposeWith(subscriptions);
 
             TickWidth = ViewConstants.TickWidthDefault;
-            TrackHeight = ViewConstants.TrackHeightDefault;
+            TrackHeight = Preferences.Default.PanelLayout.TrackHeightPreset is 42 or 84 or 126
+                ? Preferences.Default.PanelLayout.TrackHeightPreset : ViewConstants.TrackHeightDefault;
             Notify();
 
             MessageBus.Current.Listen<PianoRollOpenPartChangedEvent>()
@@ -238,7 +239,7 @@ namespace OpenUtau.App.ViewModels {
         /// </summary>
         public void SetTrackHeight(double trackHeight) {
             trackHeight = Math.Clamp(trackHeight, ViewConstants.TrackHeightMin, ViewConstants.TrackHeightMax);
-            trackHeight = Math.Max(trackHeight, TrackCount);
+            // A row height measures DIPs. Its minimum is independent of the channel count.
             TrackHeight = trackHeight;
             TrackOffset = Math.Clamp(TrackOffset, 0, VScrollBarMax);
             Notify();

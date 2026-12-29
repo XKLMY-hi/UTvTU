@@ -2031,6 +2031,10 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="studio.track.audioHere">Add audio here…</system:String>
   <system:String x:Key="studio.track.pan">Edit pan…</system:String>
   <system:String x:Key="studio.track.fx">FX {0}</system:String>
+  <system:String x:Key="tracks.density">Track height for all tracks</system:String>
+  <system:String x:Key="tracks.density.compact">Compact · 42</system:String>
+  <system:String x:Key="tracks.density.normal">Standard · 84</system:String>
+  <system:String x:Key="tracks.density.detail">Detailed · 126</system:String>
   <system:String x:Key="instrument.panel.ready">Press the keys to audition. Drag to draw, move or resize. Right-click to erase.</system:String>
   <system:String x:Key="instrument.panel.loading">Starting the instrument…</system:String>
   <system:String x:Key="instrument.panel.monitor">Playing MIDI through the instrument.</system:String>
