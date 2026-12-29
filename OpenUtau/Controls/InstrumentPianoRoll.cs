@@ -20,7 +20,7 @@ public sealed class InstrumentPianoRoll : Control {
     const int KeyWidth = 54;
     const int Header = 25;
     const int Row = 17;
-    const int Lane = 52;
+    double Lane => Math.Clamp(Math.Floor(Bounds.Height * .18), 22, 52);
     static readonly Key[] Keyboard = { Key.A, Key.W, Key.S, Key.E, Key.D, Key.F, Key.T,
         Key.G, Key.Y, Key.H, Key.U, Key.J, Key.K };
     static readonly string[] Names = { "C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B" };
@@ -161,7 +161,7 @@ public sealed class InstrumentPianoRoll : Control {
         context.DrawRectangle(Color(NextColor.StudioCanvas), null, new Rect(0, 0, width, height));
         context.DrawRectangle(panel, null, new Rect(0, 0, width, Header));
         context.DrawRectangle(panel, null, new Rect(0, Bottom, width, Lane));
-        Text("VEL", ink, 13, Bottom + 16);
+        Text("VEL", ink, 13, Bottom + (Lane - 15) / 2);
         Text("MIDI", ink, 11, 5);
         using (context.PushClip(new Rect(0, Header, width, Bottom - Header))) {
             for (int i = 0; i < VisibleRows; ++i) {

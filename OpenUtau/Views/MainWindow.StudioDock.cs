@@ -74,7 +74,7 @@ public partial class MainWindow {
             // The 44 DIP toolbar and 7 DIP splitter are outside the two panes.
             bool narrow = available < 44 + 7 + split.CenterMin + split.Min;
             bool full = open && (dockFocusRequested || narrow);
-            double clipWidth = clipEditor is InstrumentDialog ? 960 : 640;
+            double clipWidth = clipEditor is InstrumentDialog ? 710 : 640;
             views.SetClipSpace(MainLayout.Bounds.Width < clipWidth + 32 + viewModel.LibraryPanel.Width);
             views.SetExpanded(full);
             var rows = MainLayout.RowDefinitions;

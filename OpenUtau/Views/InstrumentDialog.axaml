@@ -4,9 +4,24 @@
     x:Class="OpenUtau.App.Views.InstrumentDialog"
     x:CompileBindings="False" Title="{DynamicResource studio.instrument.edit}"
     Classes="refinedTool" Width="1040" Height="660" Focusable="True">
-  <Grid RowDefinitions="*,Auto,Auto" RowSpacing="10">
+  <controls:WorkspaceToolView.Styles>
+    <Style Selector="Grid.midiDock Button.nextAction">
+      <Setter Property="Height" Value="28"/>
+      <Setter Property="MinHeight" Value="28"/>
+      <Setter Property="MinWidth" Value="42"/>
+      <Setter Property="Padding" Value="10,0"/>
+    </Style>
+    <Style Selector="Grid.midiDock ComboBox">
+      <Setter Property="Height" Value="29"/>
+      <Setter Property="MinHeight" Value="29"/>
+    </Style>
+    <Style Selector="Grid.midiDock CheckBox">
+      <Setter Property="MinHeight" Value="26"/>
+    </Style>
+  </controls:WorkspaceToolView.Styles>
+  <Grid Name="SessionLayout" RowDefinitions="*,Auto,Auto" RowSpacing="10">
     <Grid Name="EditorBody" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
-      <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="7">
+      <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="6">
         <ComboBox Name="Plugins" HorizontalAlignment="Stretch" PlaceholderText="{DynamicResource instrument.choose}"
                   AutomationProperties.Name="{DynamicResource instrument.choose}">
           <ComboBox.ItemTemplate>
@@ -23,6 +38,13 @@
         <Button Grid.Column="2" Name="ResetSound" Classes="nextAction quiet" Content="{DynamicResource instrument.panel.reset}"/>
         <Button Grid.Column="3" Name="PreviewPlay" Classes="nextAction" Content="{DynamicResource instrument.panel.audition}"/>
         <Button Grid.Column="4" Name="PreviewStop" Classes="nextAction quiet" Content="{DynamicResource instrument.panel.stop}"/>
+        <Button Grid.Column="5" Name="FileToggle" Classes="nextAction" IsVisible="False"
+                ToolTip.Tip="{DynamicResource instrument.panel.files}" AutomationProperties.Name="{DynamicResource instrument.panel.files}">
+          <StackPanel Orientation="Horizontal" Spacing="4">
+            <TextBlock Text="MIDI" VerticalAlignment="Center"/>
+            <Path Width="16" Height="16" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-library-menu}" Fill="{Binding $parent[Button].Foreground}"/>
+          </StackPanel>
+        </Button>
       </Grid>
       <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
         <StackPanel Orientation="Horizontal" Spacing="6">
@@ -55,11 +77,17 @@
           <Button Name="Remove" Classes="nextAction quiet" Content="{DynamicResource button.remove}"/>
         </StackPanel>
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
-          <Button Name="UndoEdit" Classes="nextAction quiet" Content="{DynamicResource instrument.panel.undo}" ToolTip.Tip="Ctrl+Z"/>
-          <Button Name="RedoEdit" Classes="nextAction quiet" Content="{DynamicResource instrument.panel.redo}" ToolTip.Tip="Ctrl+Y"/>
+          <Button Name="UndoEdit" Classes="nextAction quiet" MinWidth="30" Width="32" Padding="0"
+                  AutomationProperties.Name="{DynamicResource instrument.panel.undo}" ToolTip.Tip="Ctrl+Z">
+            <Path Width="16" Height="16" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-undo}" Fill="{Binding $parent[Button].Foreground}"/>
+          </Button>
+          <Button Name="RedoEdit" Classes="nextAction quiet" MinWidth="30" Width="32" Padding="0"
+                  AutomationProperties.Name="{DynamicResource instrument.panel.redo}" ToolTip.Tip="Ctrl+Y">
+            <Path Width="16" Height="16" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-redo}" Fill="{Binding $parent[Button].Foreground}"/>
+          </Button>
         </StackPanel>
       </Grid>
-      <Grid Grid.Row="2" MinHeight="140" MaxHeight="404">
+      <Grid Grid.Row="2" Name="EditSurface" MinHeight="140" MaxHeight="404">
         <controls:DrumGrid Name="Beats" IsVisible="False" AutomationProperties.Name="{DynamicResource instrument.panel.steps}"/>
         <Grid Name="RollSurface" RowDefinitions="*,14" Background="{DynamicResource Next.StudioCanvas}">
           <controls:InstrumentPianoRoll Name="Piano" AutomationProperties.Name="{DynamicResource instrument.panel.roll}"

@@ -23,6 +23,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
 
     readonly UProject project;
     readonly UWavePart? previous;
+    readonly (int Position, int Skip, int Trim) initialWindow;
     readonly UTrack? placeholder;
     readonly UTrack? destination;
     readonly UInstrumentClip? originalSound;
@@ -58,6 +59,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
         InitializeComponent();
         this.project = project;
         previous = selected;
+        if (previous != null) initialWindow = (previous.position, previous.skip, previous.trim);
         destination = selected != null ? project.tracks.ElementAtOrDefault(selected.trackNo) : destinationTrack;
         if (reuseInitialTrack && selected == null && destination == null) {
             placeholder = InitialTrack(project);
@@ -246,6 +248,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
     void SetStatus(string message, bool error = false) {
         if (IsClosed) return;
         Status.Text = message;
+        ToolTip.SetTip(Status, message);
         Status[!TextBlock.ForegroundProperty] = new DynamicResourceExtension(error ? "Next.Warning" : "Next.StudioMuted");
     }
 
@@ -610,6 +613,32 @@ public partial class InstrumentDialog : WorkspaceToolView {
         Actions.IsVisible = EditorBody.IsEnabled = true;
     }
 
+    bool docked, filesVisible;
+    internal void AttachToDock() {
+        if (docked) return;
+        docked = true;
+        SessionLayout.Classes.Add("midiDock");
+        SessionLayout.RowSpacing = EditorBody.RowSpacing = 4;
+        EditSurface.MinHeight = 112;
+        EditSurface.MaxHeight = double.PositiveInfinity;
+        Status.MaxLines = 1;
+        Status.TextWrapping = Avalonia.Media.TextWrapping.NoWrap;
+        UnsavedHint.MaxLines = 1;
+        UnsavedHint.TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis;
+        FileToggle.Click += (_, _) => {
+            filesVisible = !filesVisible;
+            RefreshFileTools();
+        };
+        RefreshFileTools();
+    }
+
+    void RefreshFileTools() {
+        bool available = !RecordBar.IsVisible && !Beats.IsVisible;
+        FileToggle.IsVisible = docked && available;
+        FileToggle.Classes.Set("primary", filesVisible);
+        FileBar.IsVisible = available && (!docked || filesVisible);
+    }
+
     internal UWavePart? SourceClip => previous;
     internal bool HasPendingEdits {
         get {
@@ -658,12 +687,8 @@ public partial class InstrumentDialog : WorkspaceToolView {
     }
 
     async void RenderClip(IReadOnlyList<UWavePart> related, OpenUtau.Core.Pipeline.DocRevision revision) {
-        var manager = DocManager.Inst;
         bool IsCurrent() {
-            if (manager.Project == project && manager.Revision == revision && !manager.HasOpenUndoGroup &&
-                    (previous == null || project.parts.Contains(previous)) &&
-                    (destination == null || project.tracks.Contains(destination)) &&
-                    related.SequenceEqual(RelatedClips((InstrumentScope)ApplyScope.SelectedIndex))) return true;
+            if (CurrentTarget(revision) && related.SequenceEqual(RelatedClips((InstrumentScope)ApplyScope.SelectedIndex))) return true;
             SetStatus(ThemeManager.GetString("instrument.changed"), true);
             return false;
         }

@@ -38,7 +38,7 @@ public partial class InstrumentDialog {
 
     void ShowRecordBar(bool visible) {
         RecordBar.IsVisible = visible;
-        FileBar.IsVisible = !visible;
+        RefreshFileTools();
         RecordView.Classes.Set("primary", visible);
         RollView.Classes.Set("primary", !visible && RollSurface.IsVisible);
         ShowHint();

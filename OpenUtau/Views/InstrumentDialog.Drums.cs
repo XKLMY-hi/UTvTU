@@ -21,7 +21,10 @@ public partial class InstrumentDialog {
         StepView.Click += (_, _) => ShowDrums();
         StepBack.Click += (_, _) => PageDrums(-1);
         StepNext.Click += (_, _) => PageDrums(1);
-        StepFiles.Click += (_, _) => SwitchView(true);
+        StepFiles.Click += (_, _) => {
+            filesVisible = true;
+            SwitchView(true);
+        };
         StepCopy.Click += (_, _) => {
             if (draft.IsEditing || mixCancellation != null) return;
             Beats.Pattern.Duplicate();
@@ -41,8 +44,9 @@ public partial class InstrumentDialog {
         if (!StepView.IsVisible || Recording || !CommitGrid() || draft.IsEditing) return;
         Piano.ReleaseKeys();
         RollTools.IsVisible = RollSurface.IsVisible = Notes.IsVisible = ListTools.IsVisible = false;
-        RecordBar.IsVisible = FileBar.IsVisible = false;
+        RecordBar.IsVisible = false;
         Beats.IsVisible = SwingBar.IsVisible = StepTools.IsVisible = true;
+        RefreshFileTools();
         RecordView.Classes.Set("primary", false);
         RollView.Classes.Set("primary", false);
         ListView.Classes.Set("primary", false);
@@ -54,7 +58,7 @@ public partial class InstrumentDialog {
 
     void HideDrums() {
         Beats.IsVisible = StepTools.IsVisible = SwingBar.IsVisible = false;
-        FileBar.IsVisible = true;
+        RefreshFileTools();
         StepView.Classes.Set("primary", false);
     }
 

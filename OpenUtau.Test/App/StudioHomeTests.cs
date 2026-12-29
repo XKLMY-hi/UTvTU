@@ -219,6 +219,61 @@ public sealed class StudioHomeTests : IDisposable {
         }
     }
 
+    [AvaloniaTheory]
+    [InlineData(800, 480)]
+    [InlineData(1366, 768)]
+    [InlineData(1440, 900)]
+    public async Task DockInstrumentKeepsKeyboardAndActionsInView(int width, int height) {
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = width, Height = height };
+        void Layout() { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
+        try {
+            window.Show();
+            var create = window.AddInstrumentOnTrackAsync(Doc.Project.tracks[0], 0);
+            Layout();
+            var editor = Assert.Single(window.GetVisualDescendants().OfType<InstrumentDialog>());
+            var pane = window.FindControl<Border>("ClipPane")!;
+            var piano = editor.FindControl<InstrumentPianoRoll>("Piano")!;
+            Button Action(string name) => editor.FindControl<Button>(name)!;
+            void Check(params string[] names) {
+                foreach (string name in names) {
+                    var button = Action(name);
+                    Assert.True(button.IsEffectivelyVisible, name);
+                    var pos = button.TranslatePoint(default, pane)!.Value;
+                    Assert.InRange(pos.X + button.Bounds.Width, button.Bounds.Width, pane.Bounds.Width + 1);
+                    Assert.InRange(pos.Y + button.Bounds.Height, button.Bounds.Height, pane.Bounds.Height + 1);
+                }
+            }
+            double start = piano.Bounds.Height;
+            log.WriteLine($"{width}x{height}: pane={pane.Bounds}, piano={piano.Bounds}, editor={editor.Bounds}");
+            Assert.True(start >= 120);
+            Check("ScanInstruments", "PreviewStop", "RecordView", "Fit", "FileToggle", "UndoEdit", "RedoEdit",
+                "CancelButton", "ApplyLive", "MixPreview", "Freeze");
+            var files = editor.FindControl<Grid>("FileBar")!;
+            Assert.False(files.IsVisible);
+            Click(Action("FileToggle"));
+            Layout();
+            Assert.True(files.IsEffectivelyVisible);
+            Assert.True(piano.Bounds.Height >= 90);
+            Check("Import", "Export", "ApplyLive");
+            Click(Action("FileToggle"));
+            Layout();
+            Assert.Equal(start, piano.Bounds.Height);
+            if (height > 700) {
+                var button = window.FindControl<Button>("StudioFocusButton")!;
+                Click(button);
+                Layout();
+                Assert.True(piano.Bounds.Height > start + 100);
+                Check("ApplyLive");
+                Click(button);
+                Layout();
+                Assert.Equal(start, piano.Bounds.Height);
+            }
+            Click(Action("CancelButton"));
+            await create.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Empty(Doc.Project.parts);
+        } finally { CloseTestShell(window); }
+    }
+
     [AvaloniaFact]
     public async Task DockInstrumentDraftSurvivesViewChangesAndProtectsUnsavedNotes() {
         var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 1440, Height = 900 };
@@ -278,6 +333,16 @@ public sealed class StudioHomeTests : IDisposable {
             Click(window.FindControl<Button>("ViewTabPianoRoll")!);
             Layout();
             Assert.Same(reopened, Assert.Single(window.GetVisualDescendants().OfType<InstrumentDialog>()));
+            Doc.StartUndoGroup("Move MIDI");
+            Doc.ExecuteCmd(new MovePartCommand(project, clip, 1920, 0));
+            Doc.EndUndoGroup();
+            Click(reopened.FindControl<Button>("ApplyLive")!);
+            Layout();
+            Assert.False(reopened.IsClosed);
+            Assert.Same(clip, Assert.Single(project.parts));
+            Assert.Equal(1920, clip.position);
+            Assert.Equal(ThemeManager.GetString("instrument.changed"), reopened.FindControl<TextBlock>("Status")!.Text);
+            Doc.Undo();
             Click(reopened.FindControl<Button>("CancelButton")!);
             Layout();
             Doc.Undo();

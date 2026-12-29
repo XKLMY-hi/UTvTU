@@ -58,6 +58,7 @@ public partial class MainWindow {
             }
             clipEditor = tool;
             if (tool is AudioClipDialog audio) audio.AttachToDock(viewModel.PlaybackViewModel.MovePlayPos);
+            if (tool is InstrumentDialog instrument) instrument.AttachToDock();
             tool.Focusable = true;
             tool.Width = tool.Height = double.NaN;
             ClipEditorHost.Content = tool;
@@ -76,7 +77,7 @@ public partial class MainWindow {
         bool midi = clipEditor is InstrumentDialog;
         // A bounded editing canvas makes the piano roll consume the remaining
         // space. In a narrow window the outer scroller keeps every command reachable.
-        double minWidth = midi ? 960 : 640, minHeight = midi ? 356 : 238;
+        double minWidth = midi ? 710 : 640, minHeight = midi ? 272 : 238;
         double w = size.Width - 24, h = size.Height - 16;
         if (w < minWidth) h -= 16;
         if (h < minHeight) w -= 16;

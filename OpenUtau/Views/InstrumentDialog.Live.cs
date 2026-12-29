@@ -25,8 +25,10 @@ public partial class InstrumentDialog {
 
     bool CurrentTarget(DocRevision revision) =>
         !IsClosed && project == DocManager.Inst.Project && revision == DocManager.Inst.Revision &&
-        !DocManager.Inst.HasOpenUndoGroup && (previous == null || project.parts.Contains(previous)) &&
-        (destination == null || project.tracks.Contains(destination));
+        !DocManager.Inst.HasOpenUndoGroup && (destination == null || project.tracks.Contains(destination)) &&
+        (previous == null || (project.parts.Contains(previous) && previous.instrument == originalSound &&
+            project.tracks.ElementAtOrDefault(previous.trackNo) == destination &&
+            initialWindow == (previous.position, previous.skip, previous.trim)));
 
     async void ApplyToTrack(IReadOnlyList<UWavePart> related, DocRevision revision) {
         if (busy || plugin == null) return;
