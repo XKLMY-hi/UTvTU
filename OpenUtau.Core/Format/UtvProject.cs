@@ -101,9 +101,13 @@ namespace OpenUtau.Core.Format {
 
         static void WriteDatabase(string path,string revision,string body,UProject project) {
             using (var db = new Database(path, 6)) {
+                // Header pragmas also write the file. Share a single durable
+                // transaction with the schema and first revision, especially
+                // on removable drives where each extra flush is expensive.
+                db.Run("PRAGMA synchronous=FULL");
+                db.Run("BEGIN IMMEDIATE");
                 db.Run($"PRAGMA application_id={Magic};");
                 db.Run("PRAGMA user_version=3");
-                db.Run("BEGIN IMMEDIATE");
                 if (project.album is { } album) {
                     db.Run("CREATE TABLE album_preview(data TEXT)");
                     db.Run("INSERT INTO album_preview VALUES(?1)",
