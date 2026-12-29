@@ -825,7 +825,10 @@ namespace OpenUtau.App.ViewModels {
                     value = null;
                 if (notes.All(note => {
                     var oldValues = note.GetExpressionNoteHas(project, targetTrack, expression.abbr);
-                    return oldValues.Length == 0 ? value == null : oldValues.All(old => old == value);
+                    if (oldValues.Length != 0) return oldValues.All(old => old == value);
+                    var stored = note.phonemeExpressions.Where(e => e.abbr == expression.abbr);
+                    return value == null ? !stored.Any() : stored.Any(e => e.index == 0 && e.value == value)
+                        && stored.All(e => e.value == value);
                 }))
                     return true;
                 return Execute(new SetNotesSameExpressionCommand(project, targetTrack, part!, notes, expression.abbr, value));

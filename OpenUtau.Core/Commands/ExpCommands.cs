@@ -20,7 +20,27 @@ namespace OpenUtau.Core {
         }
     }
 
+    // The displayed value array can be empty before phonemization, or contain inferred
+    // values for missing indices. Undo needs the explicit, possibly sparse overrides.
+    sealed class StoredExpression {
+        readonly UNote note;
+        readonly string key;
+        readonly UExpression[] original;
+
+        internal StoredExpression(UNote note, string key) {
+            this.note = note;
+            this.key = key;
+            original = note.phonemeExpressions.Where(e => e.abbr == key).Select(e => e.Clone()).ToArray();
+        }
+
+        internal void Restore() {
+            note.phonemeExpressions.RemoveAll(e => e.abbr == key);
+            foreach (var entry in original) note.phonemeExpressions.Add(entry.Clone());
+        }
+    }
+
     public class SetNoteExpressionCommand : ExpCommand {
+        readonly StoredExpression snapshot;
         static readonly HashSet<string> needsPhonemizer = new HashSet<string> {
             Format.Ustx.ALT, Format.Ustx.CLR, Format.Ustx.SHFT, Format.Ustx.VEL
         };
@@ -42,13 +62,15 @@ namespace OpenUtau.Core {
             Key = abbr;
             newValue = values;
             oldValue = note.GetExpressionNoteHas(project, track, abbr);
+            snapshot = new StoredExpression(note, abbr);
         }
         public override string ToString() => $"Set note expression {Key}";
         public override void Execute() => Note.SetExpression(project, track, Key, newValue);
-        public override void Unexecute() => Note.SetExpression(project, track, Key, oldValue);
+        public override void Unexecute() => snapshot.Restore();
     }
 
     public class SetNotesSameExpressionCommand : ExpCommand {
+        readonly StoredExpression[] snapshots;
         static readonly HashSet<string> needsPhonemizer = new HashSet<string> {
             Format.Ustx.ALT, Format.Ustx.CLR, Format.Ustx.SHFT, Format.Ustx.VEL
         };
@@ -70,7 +92,8 @@ namespace OpenUtau.Core {
             Key = abbr;
             this.notes = notes.ToArray();
             newValue = value;
-            oldValue = notes.Select(note => note.GetExpressionNoteHas(project, track, abbr)).ToArray();
+            oldValue = this.notes.Select(note => note.GetExpressionNoteHas(project, track, abbr)).ToArray();
+            snapshots = this.notes.Select(note => new StoredExpression(note, abbr)).ToArray();
         }
         public override string ToString() => $"Set note expression {Key}";
         public override void Execute() {
@@ -79,13 +102,12 @@ namespace OpenUtau.Core {
             }
         }
         public override void Unexecute() {
-            for (var i = 0; i < notes.Length; i++) {
-                notes[i].SetExpression(project, track, Key, oldValue[i]);
-            }
+            foreach (var snapshot in snapshots) snapshot.Restore();
         }
     }
 
     public class SetPhonemeExpressionCommand : ExpCommand {
+        readonly StoredExpression snapshot;
         static readonly HashSet<string> needsPhonemizer = new HashSet<string> {
             Format.Ustx.ALT, Format.Ustx.CLR, Format.Ustx.SHFT, Format.Ustx.VEL
         };
@@ -105,6 +127,8 @@ namespace OpenUtau.Core {
             this.project = project;
             this.track = track;
             this.phoneme = phoneme;
+            Note = phoneme.Parent.Extends ?? phoneme.Parent;
+            snapshot = new StoredExpression(Note, abbr);
             Key = abbr;
             newValue = value;
             var oldExp = phoneme.GetExpression(project, track, abbr);
@@ -118,9 +142,7 @@ namespace OpenUtau.Core {
         public override void Execute() {
             phoneme.SetExpression(project, track, Key, newValue);
         }
-        public override void Unexecute() {
-            phoneme.SetExpression(project, track, Key, oldValue);
-        }
+        public override void Unexecute() => snapshot.Restore();
     }
 
     public class ResetExpressionsCommand : ExpCommand {

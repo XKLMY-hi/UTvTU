@@ -43,7 +43,7 @@ namespace OpenUtau.Core.Format {
             }
         }
         // Serialized numerically. Keep existing IDs stable.
-        internal enum ParameterKind { Curve, Masked, Pitch, Effects, Vocal, Tuning, Phonemizer, Vibrato, Phonemes }
+        internal enum ParameterKind { Curve, Masked, Pitch, Effects, Vocal, Tuning, Phonemizer, Vibrato, Phonemes, Expressions }
         sealed record Points(int[] X, int[] Y);
         sealed record Effects(UMixFx? Mix, List<UTrackEffect>? Rack);
         static readonly JsonSerializerOptions parameterJson = new() { IncludeFields = true, IgnoreReadOnlyProperties = true };
@@ -60,6 +60,7 @@ namespace OpenUtau.Core.Format {
                 JsonSerializer.Serialize(new Effects(track.MixFx,track.EffectRack));
 
             internal string ReadPart(UVoicePart part, UNote? note) {
+                if (Kind == ParameterKind.Expressions && note != null) return IndexedValue.Read(note);
                 if (IsSetting && note != null) return ReadSetting(Kind, note);
                 if (Kind == ParameterKind.Curve) {
                     var curve = part.curves.FirstOrDefault(c => c.abbr == Key);
@@ -82,6 +83,11 @@ namespace OpenUtau.Core.Format {
             }
 
             internal void Validate(string value) {
+                if (Kind == ParameterKind.Expressions) {
+                    if (Key != "" || Note == null) throw new InvalidDataException("Invalid UTV expression target.");
+                    IndexedValue.Decode(value);
+                    return;
+                }
                 if (IsSetting) {
                     if (Key != "" || Note == null) throw new InvalidDataException("Invalid UTV note setting target.");
                     var probe = new UNote();
@@ -166,6 +172,11 @@ namespace OpenUtau.Core.Format {
                 affected = cmd is SetNotesSameExpressionCommand many ? many.notes.Distinct().ToArray() : [expression.Note];
                 if (affected.Length == 0 || affected.Any(n => n == null)) return false;
                 targets = affected.Select(n => new ParameterTarget(ParameterKind.Vocal,PartId(part),expression.Key,NoteId(n!))).ToArray();
+            } else if (cmd is SetNoteExpressionCommand or SetNotesSameExpressionCommand
+                    or SetPhonemeExpressionCommand or ResetExpressionsCommand) {
+                affected = cmd is SetNotesSameExpressionCommand many ? many.notes.Distinct().ToArray() : [expression.Note];
+                if (affected.Length == 0 || affected.Any(n => n == null)) return false;
+                targets = affected.Select(n => new ParameterTarget(ParameterKind.Expressions, PartId(part), "", NoteId(n!))).ToArray();
             } else return false;
             var before = targets.Select((t,i) => t.ReadPart(part,affected[i])).ToArray();
             cmd.Execute();
@@ -212,6 +223,7 @@ namespace OpenUtau.Core.Format {
             }
             var affected = edits.Select(e => notes[e.Target.Note!.Value]).ToArray();
             if (target.IsSetting) return new SettingReplay(part, affected, edits);
+            if (target.Kind == ParameterKind.Expressions) return RestoreExpressions(project, part, affected, edits);
             if (target.Kind == ParameterKind.Vocal) {
                 if (edits.Any(e => e.Target.Key != target.Key) ||
                         !UTVControls.TryStorageDescriptor(target.Key, out var descriptor))

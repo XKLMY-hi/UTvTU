@@ -10,7 +10,7 @@ using OpenUtau.Core.Ustx;
 
 namespace OpenUtau.Core.Format {
     internal sealed partial class UtvHistory {
-        const int MaxHistoryVersion = 25;
+        const int MaxHistoryVersion = 26;
         internal sealed record AutomationEdit(Guid Id, UTrackAutomation Before, UTrackAutomation After);
         internal sealed record SectionEdit(USection[] Before, USection[] After);
         internal sealed record Value(int Tick, int Pitch, string Lyric) {
@@ -192,6 +192,8 @@ namespace OpenUtau.Core.Format {
             if (ArchiveTakes(p, doc, groups) is { } takes) doc = doc with { Version = 24, Takes = takes };
             if (recorded.Any(s => s.Parameters?.Any(e => e.Target.IsSetting) == true))
                 doc = doc with { Version = 25 };
+            if (recorded.Any(s => s.Parameters?.Any(e => e.Target.Kind == ParameterKind.Expressions) == true))
+                doc = doc with { Version = 26 };
             Bind(p,doc,this); // Check identity and both replay directions before publishing a new copy.
             return doc;
         }
@@ -429,6 +431,11 @@ namespace OpenUtau.Core.Format {
                                 throw new InvalidDataException("Invalid UTV parameter step.");
                             foreach (var edit in edits) {
                                 var target = edit.Target;
+                                if (target.Kind == ParameterKind.Expressions) {
+                                    if (doc.Version < 26 || s.Part != target.Owner)
+                                        throw new InvalidDataException("Invalid UTV expression version or owner.");
+                                    target.Validate(forward ? edit.Before : edit.After);
+                                }
                                 if (target.IsSetting) {
                                     if (doc.Version < 25 || s.Part != target.Owner)
                                         throw new InvalidDataException("Invalid UTV note setting version or owner.");
@@ -464,6 +471,10 @@ namespace OpenUtau.Core.Format {
                                             != (forward ? slot.Before : slot.After))
                                         throw new InvalidDataException("UTV slot history differs from the project.");
                                     slots[key] = forward ? slot.After : slot.Before;
+                                }
+                                if (doc.Version >= 26 && target.Kind == ParameterKind.Vocal) {
+                                    VerifyVocalInExpressions(parameters, edit, byNote[target.Note!.Value], forward);
+                                    continue;
                                 }
                                 var current = parameters.TryGetValue(target,out var prior) ? prior :
                                     target.Read(byPart,byNote,ids.trackIds);
