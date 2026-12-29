@@ -49,7 +49,10 @@ public partial class UTVocalTests {
     [InlineData(2)]
     [InlineData(4)]
     [InlineData(6)]
-    public void IndexedExpressionsSurviveResetVoiceControlsRecoveryAndMissingSinger(int rewind) {
+    [InlineData(0, null, 0)]
+    [InlineData(6, null, 0)]
+    [InlineData(0, 0, 120)]
+    public void IndexedExpressionsSurviveResetVoiceControlsRecoveryAndMissingSinger(int rewind, int? legacyIndex = 0, int tension = 0) {
         if (!OperatingSystem.IsWindows()) return;
         using var dispatcher = TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel: true, installScheduler: false);
         var folder = Directory.CreateTempSubdirectory("utv-parameters-");
@@ -65,7 +68,7 @@ public partial class UTVocalTests {
             track.RendererSettings.Validate(track);
             var voice = new UVoicePart { trackNo = 0, Duration = 1920 };
             var first = source.CreateNote(60, 0, 300);
-            first.phonemeExpressions.Add(new UExpression(UTVControls.ByName["uvt"]) { index = 0, value = 0 });
+            first.phonemeExpressions.Add(new UExpression("uvt") { index = legacyIndex, value = tension });
             first.phonemeExpressions.Add(new UExpression(UTVControls.ByName["uvt"]) { index = 3, value = 28 });
             first.phonemeExpressions.Add(new UExpression("uvfuture") { index = 7, value = 888 });
             first.phonemeExpressions.Add(new UExpression(source.expressions[Ustx.VEL]) { index = 4, value = 88 });
@@ -110,7 +113,8 @@ public partial class UTVocalTests {
             for (int i = rewind; i < 6; ++i) doc.Undo();
             Assert.Equal(4, First().phonemeExpressions.Count);
             Assert.Equal(888, First().phonemeExpressions.Single(e => e.index == 7).value);
-            Assert.Equal(0, UTVControls.Read(First(), "uvt"));
+            Assert.Equal(tension, UTVControls.Read(First(), "uvt"));
+            Assert.Equal(legacyIndex, First().phonemeExpressions.Single(e => e.abbr == "uvt" && e.index != 3).index);
             Assert.Equal(28, First().phonemeExpressions.Single(e => e.index == 3).value);
             Assert.Equal(88, First().phonemeExpressions.Single(e => e.index == 4).value);
             Assert.Empty(Part().notes.Last().phonemeExpressions);

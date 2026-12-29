@@ -101,10 +101,7 @@ namespace OpenUtau.Core.Format {
                     case ParameterKind.Vocal:
                         if (!UTVControls.TryStorageDescriptor(Key, out var descriptor)) break;
                         var number = JsonSerializer.Deserialize<float?>(value);
-                        if (number == null || float.IsFinite(number.Value) &&
-                                number.Value >= descriptor.min && number.Value <= descriptor.max &&
-                                (Key != "uvc" && descriptor.type != UExpressionType.Options ||
-                                    number.Value == MathF.Truncate(number.Value))) return;
+                        if (number == null || ValidVocalValue(descriptor, number.Value)) return;
                         break;
                     case ParameterKind.Curve:
                         var points = JsonSerializer.Deserialize<Points>(value);
@@ -126,6 +123,20 @@ namespace OpenUtau.Core.Format {
                 throw new InvalidDataException("Invalid UTV expression or rack data.");
             }
         }
+
+        static bool CanStoreVocal(UNote note, UExpressionDescriptor descriptor) {
+            bool found = false;
+            foreach (var exp in note.phonemeExpressions) {
+                if (exp.abbr != descriptor.abbr || exp.index is not (null or 0)) continue;
+                if (found || exp.index == null || !ValidVocalValue(descriptor, exp.value)) return false;
+                found = true;
+            }
+            return true;
+        }
+
+        static bool ValidVocalValue(UExpressionDescriptor descriptor, float value) =>
+            float.IsFinite(value) && value >= descriptor.min && value <= descriptor.max &&
+            (descriptor.abbr != "uvc" && descriptor.type != UExpressionType.Options || value == MathF.Truncate(value));
 
         bool ExecuteParameters(UCommand cmd) {
             if (cmd is TrackMixCommand { Tracks.Count:1 } mix && (mix.StoresBuiltInEffects || mix.RackSlot != null)) {
@@ -166,17 +177,19 @@ namespace OpenUtau.Core.Format {
                 };
                 if (affected.Length == 0 || affected.Any(n => n == null)) return false;
                 targets = affected.Select(n => new ParameterTarget(ParameterKind.Pitch,PartId(part),"",NoteId(n!))).ToArray();
-            } else if (UTVControls.IsNoteControl(expression.Key) &&
-                    cmd is SetNoteExpressionCommand { track.Singer: UTVSinger } or
-                        SetNotesSameExpressionCommand { track.Singer: UTVSinger }) {
-                affected = cmd is SetNotesSameExpressionCommand many ? many.notes.Distinct().ToArray() : [expression.Note];
-                if (affected.Length == 0 || affected.Any(n => n == null)) return false;
-                targets = affected.Select(n => new ParameterTarget(ParameterKind.Vocal,PartId(part),expression.Key,NoteId(n!))).ToArray();
             } else if (cmd is SetNoteExpressionCommand or SetNotesSameExpressionCommand
                     or SetPhonemeExpressionCommand or ResetExpressionsCommand) {
                 affected = cmd is SetNotesSameExpressionCommand many ? many.notes.Distinct().ToArray() : [expression.Note];
                 if (affected.Length == 0 || affected.Any(n => n == null)) return false;
-                targets = affected.Select(n => new ParameterTarget(ParameterKind.Expressions, PartId(part), "", NoteId(n!))).ToArray();
+                // v14 represents just one value at index zero. Older projects can omit the
+                // index or have a value outside today's range. Keep the exact v26 form for those.
+                bool compact = (cmd is SetNoteExpressionCommand { track.Singer: UTVSinger } or
+                        SetNotesSameExpressionCommand { track.Singer: UTVSinger }) &&
+                    UTVControls.TryStorageDescriptor(expression.Key, out var descriptor) &&
+                    affected.All(n => CanStoreVocal(n!, descriptor));
+                targets = affected.Select(n => compact
+                    ? new ParameterTarget(ParameterKind.Vocal, PartId(part), expression.Key, NoteId(n!))
+                    : new ParameterTarget(ParameterKind.Expressions, PartId(part), "", NoteId(n!))).ToArray();
             } else return false;
             var before = targets.Select((t,i) => t.ReadPart(part,affected[i])).ToArray();
             cmd.Execute();
