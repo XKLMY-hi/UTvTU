@@ -2020,6 +2020,9 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="section.short">此处切分会留下过短的片段或音符，请调整边界。</system:String>
   <system:String x:Key="section.overlap">请将播放头移到与原段落不重叠的位置，或选择追加到曲尾。</system:String>
   <system:String x:Key="section.occupied">目标位置已有片段，请选择空白区间或追加到曲尾。</system:String>
+  <system:String x:Key="studio.transcribe.hint">识别时间选区内的音频。未选择范围时，识别剪辑内的完整音频。</system:String>
+  <system:String x:Key="studio.transcribe.outside">时间选区与这段音频没有交集。请重选范围或清除选区。</system:String>
+  <system:String x:Key="studio.transcribe.empty">没有识别到音符。请尝试更清晰的独唱或更长的选区。</system:String>
   <system:String x:Key="instrument.panel.ready">按琴键试听。拖动绘制或移动，拖住音符右端调整时长，右键删除。</system:String>
   <system:String x:Key="instrument.panel.loading">正在加载乐器…</system:String>
   <system:String x:Key="instrument.panel.monitor">正在通过乐器试听 MIDI。</system:String>

@@ -1892,6 +1892,9 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="section.short">This cut would leave a fragment too short to edit. Adjust the boundaries.</system:String>
   <system:String x:Key="section.overlap">Place the playhead outside the source range, or append at song end.</system:String>
   <system:String x:Key="section.occupied">The destination contains clips. Choose an empty range or append at song end.</system:String>
+  <system:String x:Key="studio.transcribe.hint">Transcribe the selected time range, or the entire audible clip if no range is selected.</system:String>
+  <system:String x:Key="studio.transcribe.outside">The time selection does not overlap this clip. Select part of the clip or clear the range.</system:String>
+  <system:String x:Key="studio.transcribe.empty">No notes detected. Try a clearer solo vocal or a longer selection.</system:String>
   <system:String x:Key="instrument.panel.ready">Press the keys to audition. Drag to draw, move or resize. Right-click to erase.</system:String>
   <system:String x:Key="instrument.panel.loading">Starting the instrument…</system:String>
   <system:String x:Key="instrument.panel.monitor">Playing MIDI through the instrument.</system:String>

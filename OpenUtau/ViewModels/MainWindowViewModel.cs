@@ -25,6 +25,8 @@ namespace OpenUtau.App.ViewModels {
         public UPart? Part { get; set; }
         public bool IsVoicePart => Part is UVoicePart;
         public bool IsWavePart => Part is UWavePart;
+        public bool HasWaveFile => Part is UWavePart { IsLiveInstrument: false };
+        public bool HasWaveAudio => Part is UWavePart { IsLiveInstrument: false, Missing: false };
         public bool IsInstrument => Part is UWavePart { instrument: not null };
         public bool HasVocalNotes => Part is UVoicePart { notes.Count: > 0 };
         public bool HasMidiNotes => Part is UWavePart { instrument.Notes.Count: > 0 };

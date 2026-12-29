@@ -2247,6 +2247,8 @@ namespace OpenUtau.App.Views {
                         if (partControl.part is UVoicePart voicePart) {
                             menuArgs.PartApplyPitchMenuItems = DocManager.Inst.Project.parts
                                 .OfType<UWavePart>()
+                                .Where(p => !p.IsLiveInstrument && !p.Missing &&
+                                    p.position < voicePart.End && p.End > voicePart.position)
                                 .OrderBy(p => p.trackNo)
                                 .ThenBy(p => p.position)
                                 .Select(p => new MenuItemViewModel {
@@ -2527,70 +2529,39 @@ namespace OpenUtau.App.Views {
                 };
                 msgbox.Closed += closedHandler;
 
-                double srcStartMs = project.timeAxis.TickPosToMsPos(source.position);
-                double srcSkipMs = source.GetSkipMs(project);
-                double targetStartMs = project.timeAxis.TickPosToMsPos(target.position);
-                double targetEndMs = project.timeAxis.TickPosToMsPos(target.End);
-                double targetDurMs = targetEndMs - targetStartMs;
-
-                double startSrcFileMs = Math.Max(0, targetStartMs - srcStartMs + srcSkipMs - 1000);
-                double endSrcFileMs = Math.Min(source.fileDurationMs, targetEndMs - srcStartMs + srcSkipMs + 1000);
-
-                if (endSrcFileMs <= startSrcFileMs) {
-                    await MessageBox.Show(
-                        this,
-                        ThemeManager.GetString("context.part.nopitchregion"),
-                        ThemeManager.GetString("errors.caption"),
-                        MessageBox.MessageBoxButtons.Ok);
+                var doc = DocManager.Inst;
+                var revision = doc.Revision;
+                var range = ClipAudioSelection.Intersect(source, doc.rangeStartTick, doc.rangeEndTick);
+                int start = Math.Max(range.Start, target.position);
+                int end = Math.Min(range.End, target.End);
+                if (start >= end) {
+                    await MessageBox.Show(this, ThemeManager.GetString("context.part.nopitchregion"),
+                        ThemeManager.GetString("errors.caption"), MessageBox.MessageBoxButtons.Ok);
                     return;
                 }
-                endSrcFileMs = Math.Max(0, endSrcFileMs);
 
-                RmvpeResult? srcResult = await Task.Run(() => {
+                var result = await Task.Run(() => {
+                    var audio = ClipAudioSelection.Read(project, source, start, end, cts.Token);
                     using var rmvpe = new RmvpeTranscriber();
-                    using (cts.Token.Register(() => rmvpe.Interrupt())) {
-                        if (cts.Token.IsCancellationRequested) {
-                            return null;
-                        }
-                        return rmvpe.Infer(source, startSrcFileMs, endSrcFileMs);
-                    }
-                });
-
-                if (srcResult != null && !cancelled) {
-                    var frameMs = srcResult.TimeStepSeconds * 1000.0;
-                    int targetFrames = (int)Math.Ceiling(targetDurMs / frameMs) + 1;
-                    var targetMidi = new float[targetFrames];
-
-                    for (int i = 0; i < targetFrames; i++) {
-                        double currentTargetMs = i * frameMs;
-                        double absMs = targetStartMs + currentTargetMs;
-                        double srcFileMs = absMs - srcStartMs + srcSkipMs;
-
-                        int srcIdx = (int)Math.Round((srcFileMs - startSrcFileMs) / frameMs);
-                        if (srcIdx >= 0 && srcIdx < srcResult.MidiPitch.Length) {
-                            targetMidi[i] = srcResult.MidiPitch[srcIdx];
-                        } else {
-                            targetMidi[i] = float.NaN;
-                        }
-                    }
-
-                    if (targetMidi.All(float.IsNaN)) {
-                        await Dispatcher.UIThread.InvokeAsync(() => MessageBox.Show(
-                            this,
-                            ThemeManager.GetString("context.part.nopitchdetected"),
-                            ThemeManager.GetString("errors.caption"),
-                            MessageBox.MessageBoxButtons.Ok));
-                    } else {
-                        var targetResult = new RmvpeResult {
-                            TimeStepSeconds = srcResult.TimeStepSeconds,
-                            MidiPitch = targetMidi
-                        };
-
-                        DocManager.Inst.StartUndoGroup("context.part.applypitch");
-                        targetResult.ApplyToPart(project, target);
-                        DocManager.Inst.EndUndoGroup();
-                    }
+                    using var interrupt = cts.Token.Register(rmvpe.Interrupt);
+                    cts.Token.ThrowIfCancellationRequested();
+                    return rmvpe.Infer(audio);
+                }, cts.Token);
+                if (cancelled || shellDisposed || doc.Project != project || doc.Revision != revision ||
+                        !project.parts.Contains(source) || !project.parts.Contains(target)) return;
+                if (result == null || result.MidiPitch.All(float.IsNaN)) {
+                    await MessageBox.Show(this, ThemeManager.GetString("context.part.nopitchdetected"),
+                        ThemeManager.GetString("errors.caption"), MessageBox.MessageBoxButtons.Ok);
+                    return;
                 }
+                doc.StartUndoGroup("context.part.applypitch");
+                try {
+                    result.ApplyToPart(project, target, project.timeAxis.MsBetweenTickPos(target.position, start));
+                } finally {
+                    doc.EndUndoGroup();
+                }
+            } catch (Exception) when (cancelled) {
+                return;
             } catch (Exception e) {
                 DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(e));
             } finally {
@@ -2649,9 +2620,18 @@ namespace OpenUtau.App.Views {
         }
 
         async void Transcribe(UPart part) {
-            //Convert audio to notes
-            if (part is UWavePart wavePart) {
-                // Show algorithm selection dialog first
+            if (part is UWavePart { IsLiveInstrument: false, Missing: false } wavePart) {
+                var doc = DocManager.Inst;
+                var project = doc.Project;
+                var revision = doc.Revision;
+                bool IsCurrent() => !shellDisposed && doc.Project == project && revision == doc.Revision &&
+                    project.parts.Contains(wavePart);
+                var (start, end) = ClipAudioSelection.Intersect(wavePart, doc.rangeStartTick, doc.rangeEndTick);
+                if (start >= end) {
+                    await MessageBox.Show(this, ThemeManager.GetString("studio.transcribe.outside"),
+                        ThemeManager.GetString("context.part.transcribe"), MessageBox.MessageBoxButtons.Ok);
+                    return;
+                }
                 var transcribeVm = new TranscribeViewModel();
                 if (transcribeVm.NoneAvailable) {
                     await OfferRequiredPackages(new[] { "game" });
@@ -2659,7 +2639,7 @@ namespace OpenUtau.App.Views {
                 }
                 var transcribeDialog = new TranscribeDialog { DataContext = transcribeVm };
                 await transcribeDialog.ShowDialog(this);
-                if (!transcribeDialog.Confirmed) {
+                if (!transcribeDialog.Confirmed || !IsCurrent()) {
                     return;
                 }
 
@@ -2686,6 +2666,8 @@ namespace OpenUtau.App.Views {
                             return result == MessageBox.MessageBoxResult.Yes;
                         }).GetAwaiter().GetResult();
                     };
+                    var audio = await Task.Run(() => ClipAudioSelection.Read(project, wavePart, start, end, cts.Token), cts.Token);
+                    if (cancelled || !IsCurrent()) return;
                     UVoicePart? voicePart;
                     if (transcribeVm.SelectedAlgorithm == TranscribeAlgorithm.SOME) {
                         voicePart = await Task.Run(() => {
@@ -2694,7 +2676,7 @@ namespace OpenUtau.App.Views {
                                     if (cts.Token.IsCancellationRequested) {
                                         return null;
                                     }
-                                    return some.Transcribe(DocManager.Inst.Project, wavePart,
+                                    return some.Transcribe(project, audio,
                                         null, null,
                                         confirmLongChunk,
                                         (processedS, totalS) => {
@@ -2712,7 +2694,7 @@ namespace OpenUtau.App.Views {
                                     if (cts.Token.IsCancellationRequested) {
                                         return null;
                                     }
-                                    return game.Transcribe(DocManager.Inst.Project, wavePart,
+                                    return game.Transcribe(project, audio,
                                         gameOptions, batchingStrategy,
                                         confirmLongChunk,
                                         (processedS, totalS) => {
@@ -2722,8 +2704,14 @@ namespace OpenUtau.App.Views {
                             }
                         });
                     }
+                    if (voicePart == null || cancelled || !IsCurrent()) return;
+                    if (voicePart.notes.Count == 0) {
+                        await MessageBox.Show(this, ThemeManager.GetString("studio.transcribe.empty"),
+                            ThemeManager.GetString("context.part.transcribe"), MessageBox.MessageBoxButtons.Ok);
+                        return;
+                    }
                     RmvpeResult? rmvpeResult = null;
-                    if (voicePart != null && transcribeVm.PredictPitd && !cancelled) {
+                    if (transcribeVm.PredictPitd) {
                         msgbox.SetText($"{pitchText} {part.name}");
                         rmvpeResult = await Task.Run(() => {
                             using var rmvpe = new RmvpeTranscriber();
@@ -2731,25 +2719,21 @@ namespace OpenUtau.App.Views {
                                 if (cts.Token.IsCancellationRequested) {
                                     return null;
                                 }
-                                return rmvpe.Infer(wavePart);
+                                return rmvpe.Infer(audio);
                             }
                         });
                     }
-                    if (voicePart != null && !cancelled) {
-                        var project = DocManager.Inst.Project;
-                        var track = new UTrack(project);
-                        track.TrackNo = project.tracks.Count;
-                        voicePart.trackNo = track.TrackNo;
-                        DocManager.Inst.StartUndoGroup("command.part.transcribe");
-                        DocManager.Inst.ExecuteCmd(new AddTrackCommand(project, track));
-                        DocManager.Inst.ExecuteCmd(new AddPartCommand(project, voicePart));
-                        if (rmvpeResult != null) {
-                            var wavePosMs = project.timeAxis.TickPosToMsPos(wavePart.position);
-                            var voicePosMs = project.timeAxis.TickPosToMsPos(voicePart.position);
-                            var skipMs = wavePart.GetSkipMs(project);
-                            rmvpeResult.ApplyToPart(project, voicePart, wavePosMs - voicePosMs - skipMs);
-                        }
-                        DocManager.Inst.EndUndoGroup();
+                    if (cancelled || !IsCurrent()) return;
+                    var track = new UTrack(project) { TrackNo = project.tracks.Count };
+                    voicePart.trackNo = track.TrackNo;
+                    voicePart.name = Path.GetFileNameWithoutExtension(wavePart.name);
+                    doc.StartUndoGroup("command.part.transcribe");
+                    try {
+                        doc.ExecuteCmd(new AddTrackCommand(project, track));
+                        doc.ExecuteCmd(new AddPartCommand(project, voicePart));
+                        rmvpeResult?.ApplyToPart(project, voicePart);
+                    } finally {
+                        doc.EndUndoGroup();
                     }
                 } catch (Exception e) {
                     if (cancelled) {

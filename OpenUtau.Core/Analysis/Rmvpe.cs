@@ -265,7 +265,13 @@ public class RmvpeTranscriber : IDisposable {
             return null;
         }
         var mono = ToMono(wavePart.Samples, startSample, endSample, wavePart.channels);
-        var resampled = ResampleTo16k(mono, wavePart.sampleRate);
+        return InferMono(mono, wavePart.sampleRate);
+    }
+
+    public RmvpeResult? Infer(ClipAudioSelection audio) => InferMono(audio.Mono, audio.SampleRate);
+
+    RmvpeResult? InferMono(float[] mono, int sampleRate) {
+        var resampled = ResampleTo16k(mono, sampleRate);
         var waveform = new DenseTensor<float>(new[] { 1, resampled.Length });
         for (int i = 0; i < resampled.Length; ++i) {
             waveform[0, i] = Math.Clamp(resampled[i], -1f, 1f);

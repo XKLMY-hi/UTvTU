@@ -22,19 +22,6 @@ public abstract class MidiExtractor<TOptions> : IDisposable where TOptions : new
         return batch.Select(s => TranscribeWaveform(s, options)).ToList();
     }
 
-    private float[] ToMono(float[] samples, int channels) {
-        if (channels == 1) {
-            return samples;
-        }
-
-        float[] monoSamples = new float[samples.Length / channels];
-        for (int i = 0; i < monoSamples.Length; i++) {
-            monoSamples[i] = samples[(i * channels)..((i + 1) * channels)].Average();
-        }
-
-        return monoSamples;
-    }
-
     private float[] Resample(float[] samples, int fromRate, int toRate) {
         if (fromRate == toRate) {
             return samples;
@@ -60,11 +47,16 @@ public abstract class MidiExtractor<TOptions> : IDisposable where TOptions : new
 
     public UVoicePart? Transcribe(UProject project, UWavePart wavePart,
         TOptions? options, BatchingStrategy? batchingStrategy,
+        Func<bool>? confirm, Action<int, int> progress) =>
+        Transcribe(project, ClipAudioSelection.Read(project, wavePart, wavePart.position, wavePart.End),
+            options, batchingStrategy, confirm, progress);
+
+    public UVoicePart? Transcribe(UProject project, ClipAudioSelection audio,
+        TOptions? options, BatchingStrategy? batchingStrategy,
         Func<bool>? confirm, Action<int, int> progress) {
         try {
             options ??= new TOptions();
-            var monoSamples = ToMono(wavePart.Samples, wavePart.channels);
-            var resampledSamples = Resample(monoSamples, wavePart.sampleRate, AudioSlicer.SampleRate);
+            var resampledSamples = Resample(audio.Mono, audio.SampleRate, AudioSlicer.SampleRate);
             var chunks = AudioSlicer.Slice(resampledSamples);
             if (AudioSlicer.SampleRate != ExpectedSampleRate) {
                 chunks = chunks.Select(chunk => chunk with {
@@ -82,10 +74,10 @@ public abstract class MidiExtractor<TOptions> : IDisposable where TOptions : new
             }
 
             var part = new UVoicePart();
-            part.position = wavePart.position;
-            part.Duration = wavePart.Duration;
+            part.position = audio.Start;
+            part.Duration = audio.End - audio.Start;
             var timeAxis = project.timeAxis;
-            double partOffsetMs = timeAxis.TickPosToMsPos(wavePart.position);
+            double partOffsetMs = timeAxis.TickPosToMsPos(audio.Start);
             double currMs = partOffsetMs;
 
             // Total duration of all chunks in seconds
@@ -158,12 +150,15 @@ public abstract class MidiExtractor<TOptions> : IDisposable where TOptions : new
                 foreach (var note in notesByChunkIndex[ci]) {
                     var noteDurMs = note.noteDuration * 1000;
                     if (note.noteVoiced) {
-                        var posTick = timeAxis.MsPosToTickPos(currMs);
-                        var durTick = timeAxis.MsPosToTickPos(currMs + noteDurMs) - posTick;
-                        if (durTick > 0) {
+                        // A model may pad its last batch. Never write past the
+                        // selection, even after UNote enforces its 10-tick minimum.
+                        var posTick = Math.Max(audio.Start, timeAxis.MsPosToTickPos(currMs));
+                        var endTick = Math.Min(audio.End, timeAxis.MsPosToTickPos(currMs + noteDurMs));
+                        var durTick = endTick - posTick;
+                        if (durTick >= 10 && float.IsFinite(note.noteScore)) {
                             var uNote = project.CreateNote(
                                 (int)Math.Round(note.noteScore),
-                                posTick - wavePart.position,
+                                posTick - audio.Start,
                                 durTick
                             );
                             part.notes.Add(uNote);
@@ -172,11 +167,6 @@ public abstract class MidiExtractor<TOptions> : IDisposable where TOptions : new
 
                     currMs += noteDurMs;
                 }
-            }
-
-            var endTick = timeAxis.MsPosToTickPos(currMs);
-            if (endTick > part.End) {
-                part.Duration = endTick - part.position;
             }
 
             return part;

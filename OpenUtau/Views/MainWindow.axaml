@@ -379,7 +379,7 @@
                     <c:PartsCanvas.ContextMenu>
                       <ContextMenu Name="PartsContextMenu" Opening="PartsContextMenuOpening" Closing="PartsContextMenuClosing">
                         <MenuItem Header="{DynamicResource context.part.delete}" Command="{Binding PartDeleteCommand}" CommandParameter="{Binding Part}"/>
-                        <MenuItem Header="{DynamicResource context.part.gotofile}" IsVisible="{Binding IsWavePart}" Command="{Binding PartGotoFileCommand}" CommandParameter="{Binding Part}"/>
+                        <MenuItem Header="{DynamicResource context.part.gotofile}" IsVisible="{Binding HasWaveFile}" Command="{Binding PartGotoFileCommand}" CommandParameter="{Binding Part}"/>
                         <MenuItem Header="{DynamicResource studio.melody.instrument}" IsVisible="{Binding HasVocalNotes}"
                                   Command="{Binding CopyMelodyCommand}" CommandParameter="{Binding Part}"/>
                         <MenuItem Header="{DynamicResource studio.melody.vocal}" IsVisible="{Binding HasMidiNotes}"
@@ -387,7 +387,7 @@
                         <MenuItem Header="{DynamicResource studio.instrument.edit}" IsVisible="{Binding IsInstrument}" Command="{Binding EditInstrumentCommand}" CommandParameter="{Binding Part}"/>
                         <MenuItem Header="{DynamicResource context.part.replaceaudio}" IsVisible="{Binding CanReplaceAudio}" Command="{Binding PartReplaceAudioCommand}" CommandParameter="{Binding Part}"/>
                         <MenuItem Header="{DynamicResource context.part.addaudioafter}" Command="{Binding PartAddAudioCommand}" CommandParameter="{Binding Part}"/>
-                        <MenuItem Header="{DynamicResource context.part.transcribe}" IsVisible="{Binding IsWavePart}" Command="{Binding PartTranscribeCommand}" CommandParameter="{Binding Part}"/>
+                        <MenuItem Header="{DynamicResource context.part.transcribe}" ToolTip.Tip="{DynamicResource studio.transcribe.hint}" IsVisible="{Binding HasWaveAudio}" Command="{Binding PartTranscribeCommand}" CommandParameter="{Binding Part}"/>
                         <MenuItem Header="{DynamicResource context.part.rename}" IsVisible="{Binding IsVoicePart}" Command="{Binding PartRenameCommand}" CommandParameter="{Binding Part}"/>
                         <MenuItem Header="{DynamicResource context.part.merge}" IsVisible="{Binding IsVoicePart}" Command="{Binding PartMergeCommand}" CommandParameter="{Binding Part}"/>
                         <MenuItem Header="{DynamicResource context.part.split}" IsVisible="{Binding IsVoicePart}" Command="{Binding PartSplitCommand}" CommandParameter="{Binding Part}"/>
