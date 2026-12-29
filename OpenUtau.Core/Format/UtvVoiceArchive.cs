@@ -26,6 +26,21 @@ namespace OpenUtau.Core.Format {
             return owners;
         }
 
+        // A missing engine can leave the parameter undefined. Its raw curve
+        // must still be safe to sample as soon as the definition returns.
+        internal static void ValidateCurves(UVoicePart part) {
+            if (part.curves == null) throw new InvalidDataException("Missing UTV curves.");
+            foreach (var curve in part.curves) {
+                if (curve == null || string.IsNullOrWhiteSpace(curve.abbr) ||
+                    curve.xs == null || curve.ys == null || curve.xs.Count != curve.ys.Count)
+                    throw new InvalidDataException("Incomplete UTV curve.");
+                for (int i = 1; i < curve.xs.Count; ++i) {
+                    if (curve.xs[i - 1] > curve.xs[i])
+                        throw new InvalidDataException("Unordered UTV curve positions.");
+                }
+            }
+        }
+
         SavedVoice[]? ArchiveVoices(UProject project, Gesture[] gestures, int cursor) {
             var records = new List<SavedVoice>();
             var references = VoiceOwners(gestures,cursor).Select(pair => (Part:pair.Key,Owner:pair.Value));
@@ -33,6 +48,7 @@ namespace OpenUtau.Core.Format {
                 var part = parts.Single(pair => pair.Value == reference.Part).Key;
                 if (project.parts.Contains(part)) continue;
                 var track = trackIds.Single(pair => pair.Value == reference.Owner).Key;
+                ValidateCurves(part);
                 part.BeforeSave(project,track);
                 var binding = new PartBinding(reference.Part,-1,part.position,part.name,part.Duration,
                     part.notes.Select(n => new NoteBinding(NoteId(n),Value.Of(n),n.duration)).ToArray());
@@ -125,6 +141,7 @@ namespace OpenUtau.Core.Format {
             UstxYaml.CaptureUnknown(root,part);
             var saved = NoteTrees(root);
             foreach (var note in part.notes) UstxYaml.CaptureUnknown(saved[(Value.Of(note),note.duration)],note);
+            ValidateCurves(part);
             part.BindVoice(project, track, exactLength: true);
             // The desktop loader can normalise expression lists. Reject any change to archived edit data.
             var restored = VoiceTree(part);

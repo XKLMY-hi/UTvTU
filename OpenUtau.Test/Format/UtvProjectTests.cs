@@ -1230,12 +1230,39 @@ namespace OpenUtau.Test.Format {
                 Assert.False(Directory.Exists(unsupported));
                 Formats.LoadProject(new[]{archivedCopy});
                 part = manager.Project.parts.OfType<UVoicePart>().Single();
-                part.curves.Add(new UCurve("unresolved-archive-expression") { xs={0},ys={12} });
+                const string unknown = "unresolved-archive-expression";
+                part.curves.Add(new UCurve(unknown) { xs = { 0, 20 }, ys = { 12, -4 } });
+                manager.StartUndoGroup();
+                manager.ExecuteCmd(new RemoveTrackCommand(manager.Project,manager.Project.tracks[part.trackNo]));
+                manager.EndUndoGroup();
+                // An engine can be missing on this machine. Preserve its curve
+                // even if the only copy of the voice lives on the undo stack.
+                UtvProject.SaveExisting(archivedCopy,manager.Project);
+                Formats.LoadProject([archivedCopy]);
+                Assert.Empty(manager.Project.parts.OfType<UVoicePart>());
+                manager.Undo();
+                UVoicePart Current() => manager.Project.parts.OfType<UVoicePart>().Single();
+                UCurve Recovered() => Current().curves.Single(c => c.abbr == unknown);
+                Assert.Equal(new[] { 0, 20 }, Recovered().xs);
+                Assert.Equal(new[] { 12, -4 }, Recovered().ys);
+                Assert.Equal(4, Recovered().Sample(10));
+                UtvProject.SaveExisting(archivedCopy,manager.Project);
+                Formats.LoadProject([archivedCopy]);
+                Assert.Equal(new[] { 12, -4 }, Recovered().ys);
+                var intact = File.ReadAllBytes(archivedCopy);
+                part = Current();
+                Recovered().xs[1] = -1;
+                Assert.Throws<InvalidDataException>(() => UtvProject.SaveExisting(archivedCopy,manager.Project));
+                Recovered().xs[1] = 20;
+                Recovered().ys.RemoveAt(1);
+                Assert.Throws<InvalidDataException>(() => UtvProject.SaveExisting(archivedCopy,manager.Project));
                 manager.StartUndoGroup();
                 manager.ExecuteCmd(new RemoveTrackCommand(manager.Project,manager.Project.tracks[part.trackNo]));
                 manager.EndUndoGroup();
                 Assert.Throws<InvalidDataException>(() => UtvProject.SaveExisting(archivedCopy,manager.Project));
-                Assert.NotEmpty(UtvProject.OpenCopy(archivedCopy).parts.OfType<UVoicePart>());
+                Assert.Equal(intact, File.ReadAllBytes(archivedCopy));
+                var previousVoice = UtvProject.OpenCopy(archivedCopy).parts.OfType<UVoicePart>().Single();
+                Assert.Equal(new[] { 12, -4 }, previousVoice.curves.Single(c => c.abbr == unknown).ys);
             } finally {
                 if (previous != null) manager.ExecuteCmd(new LoadProjectNotification(previous));
                 folder.Delete(true);

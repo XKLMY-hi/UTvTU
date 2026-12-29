@@ -33,6 +33,7 @@ namespace OpenUtau.Core.Format {
         }
 
         static void WritePayload(JsonObject ext, UProject project, Dictionary<UWavePart,string> embedded, bool recovery) {
+            foreach (var part in project.parts.OfType<UVoicePart>()) UtvHistory.ValidateCurves(part);
             var oldPaths = project.parts.OfType<UWavePart>().ToDictionary(w => w,w => w.relativePath);
             var missingSingerColors = project.tracks.Where(track => track.Singer?.Found != true)
                 .ToDictionary(track => track,track => track.VoiceColorNames);
@@ -87,6 +88,7 @@ namespace OpenUtau.Core.Format {
                 }
             }
 
+            if (project.voiceParts != null) foreach (var part in project.voiceParts) UtvHistory.ValidateCurves(part);
             Ustx.AddDefaultExpressions(project);
             project.FilePath = filePath;
             project.Saved = true;
