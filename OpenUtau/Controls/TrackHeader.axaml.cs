@@ -201,6 +201,16 @@ namespace OpenUtau.App.Controls {
                 await main.EditTrackInstrumentAsync(track);
         }
 
+        void EditVolumeAutomation(object? sender, RoutedEventArgs args) {
+            if (track != null && FindWindow(this) is Views.MainWindow main)
+                main.EditTrackAutomation(track, AutomationParameter.Volume);
+        }
+
+        void EditPanAutomation(object? sender, RoutedEventArgs args) {
+            if (track != null && FindWindow(this) is Views.MainWindow main)
+                main.EditTrackAutomation(track, AutomationParameter.Pan);
+        }
+
         async void RecordOnTrack(object? sender, RoutedEventArgs args) {
             if (track != null && FindWindow(this) is Views.MainWindow main)
                 await main.RecordVoiceOnTrackAsync(track);

@@ -161,6 +161,10 @@
               <MenuItem Classes="context" Header="{DynamicResource dialogs.voicecolorremapping}" IsVisible="{Binding !HasAudioSource}" Command="{Binding VoiceColorRemapping}"/>
               <Separator/>
               <MenuItem Classes="context" Header="{DynamicResource voice.record.here}" Click="RecordOnTrack"/>
+            <MenuItem Classes="context" Header="{DynamicResource automation.title}">
+              <MenuItem Header="{DynamicResource automation.volume}" Click="EditVolumeAutomation"/>
+              <MenuItem Header="{DynamicResource automation.pan}" Click="EditPanAutomation"/>
+            </MenuItem>
               <MenuItem Classes="context" Header="{DynamicResource tracks.tracksettings}" Click="TrackSettingsButtonClicked"/>
               <MenuItem Classes="context" Header="{DynamicResource tracks.mixfx}" Command="{Binding OpenMixFxDialog}"/>
             </ContextMenu>

@@ -249,7 +249,7 @@
               <RowDefinition Height="Auto"/>
               <RowDefinition Height="0"/>
             </Grid.RowDefinitions>
-            <Grid Grid.Row="0" x:Name="MainLayout" ColumnDefinitions="Auto,Auto,*,Auto,Auto" RowDefinitions="Auto,*">
+            <Grid Grid.Row="0" x:Name="MainLayout" ColumnDefinitions="Auto,Auto,*,Auto,Auto" RowDefinitions="Auto,*,Auto">
                 <Border Grid.ColumnSpan="3" Background="{DynamicResource Next.StudioCanvas}" CornerRadius="12,12,0,0"
                         IsVisible="{Binding ViewSwitcher.ShowWorkspace}" Height="44" Padding="12,0">
                   <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
@@ -266,6 +266,8 @@
                               ToolTip.Tip="{DynamicResource next.split}" AutomationProperties.Name="{DynamicResource next.split}">
                         <Path Width="16" Height="16" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-split}" Fill="{Binding $parent[Button].Foreground}"/>
                       </Button>
+                      <Button x:Name="ArrangeAutomation" Classes="topBtn arrangeTool" Content="A" Click="ToggleAutomation"
+                              ToolTip.Tip="{DynamicResource automation.title}" AutomationProperties.Name="{DynamicResource automation.title}"/>
                       <Button Classes="arrangeSnap" AutomationProperties.Name="{DynamicResource pianoroll.snapdiv}">
                         <Button.Flyout>
                           <MenuFlyout Placement="BottomEdgeAlignedLeft">
@@ -412,9 +414,13 @@
                 <ScrollBar Name="VScrollBar" Grid.Column="1" Classes="music" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="0,50,0,0" Orientation="Vertical" AllowAutoHide="False" DataContext="{Binding TracksViewModel}" Maximum="{Binding VScrollBarMax, Mode=OneWay}" Value="{Binding TrackOffset}" ViewportSize="{Binding ViewportTracks}" LargeChange="{Binding ViewportTracks}" SmallChange="{Binding SmallChangeY}" PointerWheelChanged="VScrollPointerWheelChanged"/>
               </Grid>
               <!-- ── 右分隔条（面板在其**右侧** ⇒ Invert=true：向右拖 = 素材库变窄；双击复位 272） ── -->
-              <c:PanelSplitter Grid.RowSpan="2" Grid.Column="3" x:Name="LibraryPanelSplitter" IsVisible="{Binding LibraryPanelVisible}" PanelColumn="4" Invert="True" Target="{Binding LibraryPanel.Width, Mode=TwoWay}" Min="{Binding LibraryPanel.MinWidth}" Max="{Binding LibraryPanel.MaxWidth}" DefaultWidth="{Binding LibraryPanel.DefaultWidth}" CenterMin="320" DragCompleted="OnPanelSplitterDragCompleted" ToolTip.Tip="{DynamicResource panel.drag.hint}"/>
+              <Grid Grid.Row="2" Grid.ColumnSpan="3" IsVisible="{Binding ViewSwitcher.ShowWorkspace}">
+                <c:AutomationPanel Name="AutomationDock" IsVisible="False" DataContext="{Binding TracksViewModel}"
+                                   PointerWheelChanged="MainPagePointerWheelChanged"/>
+              </Grid>
+              <c:PanelSplitter Grid.RowSpan="3" Grid.Column="3" x:Name="LibraryPanelSplitter" IsVisible="{Binding LibraryPanelVisible}" PanelColumn="4" Invert="True" Target="{Binding LibraryPanel.Width, Mode=TwoWay}" Min="{Binding LibraryPanel.MinWidth}" Max="{Binding LibraryPanel.MaxWidth}" DefaultWidth="{Binding LibraryPanel.DefaultWidth}" CenterMin="320" DragCompleted="OnPanelSplitterDragCompleted" ToolTip.Tip="{DynamicResource panel.drag.hint}"/>
               <!-- ── 右：素材库 272（表头 44 / 页签 40 / 内容；工作台与混音台可见 —— 混音台里要能拖插件进链面板）── -->
-              <Border Grid.RowSpan="2" Grid.Column="4" IsVisible="{Binding ViewSwitcher.ShowLibrary}">
+              <Border Grid.RowSpan="3" Grid.Column="4" IsVisible="{Binding ViewSwitcher.ShowLibrary}">
                 <Border x:Name="LibraryPanelHost" Width="{Binding #LibraryPanelSplitter.PanelWidth}" IsVisible="{Binding #LibraryPanelSplitter.PanelShown}" Background="Transparent" BorderBrush="{DynamicResource Next.Line}" BorderThickness="0">
                   <Border Name="LibrarySurface" Margin="6,0,0,0" CornerRadius="12" BorderThickness="0" Background="{DynamicResource Next.StudioPanel}" ClipToBounds="True">
                     <Grid RowDefinitions="44,40,*">

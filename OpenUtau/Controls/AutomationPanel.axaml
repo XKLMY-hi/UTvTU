@@ -1,0 +1,71 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:OpenUtau.App.Controls" xmlns:vm="using:OpenUtau.App.ViewModels"
+             x:Class="OpenUtau.App.Controls.AutomationPanel" x:DataType="vm:TracksViewModel"
+             Background="{DynamicResource Next.StudioCanvas}" Height="150" ClipToBounds="True">
+  <UserControl.Styles>
+    <Style Selector="Button.autoTool">
+      <Setter Property="Height" Value="24"/>
+      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="MinWidth" Value="0"/>
+      <Setter Property="Padding" Value="7,0"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="CornerRadius" Value="5"/>
+    </Style>
+    <Style Selector="TextBox.pointField">
+      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="MinWidth" Value="0"/>
+      <Setter Property="Height" Value="26"/>
+      <Setter Property="Padding" Value="4,1"/>
+      <Setter Property="FontFamily" Value="{DynamicResource PlusFontFamilyMono}"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+  </UserControl.Styles>
+  <Grid RowDefinitions="32,*" ColumnDefinitions="Auto,*,8">
+    <Border Grid.ColumnSpan="3" Background="{DynamicResource Next.StudioPanel}" BorderBrush="{DynamicResource Next.GridMajor}" BorderThickness="0,1,0,0"/>
+    <Grid Grid.ColumnSpan="3" Margin="8,0" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4">
+      <Button Name="Channel" Click="SelectChannel" Classes="panelToggle autoTool" HorizontalAlignment="Stretch"
+              HorizontalContentAlignment="Left" ToolTip.Tip="{DynamicResource automation.track}">
+        <TextBlock Name="ChannelTitle" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
+      </Button>
+      <Button Name="ParameterButton" Grid.Column="1" Classes="panelToggle autoTool" ToolTip.Tip="{DynamicResource automation.choose}">
+        <Button.Flyout>
+          <MenuFlyout Placement="BottomEdgeAlignedLeft">
+            <MenuItem Header="{DynamicResource automation.volume}" Click="EditVolume"/>
+            <MenuItem Header="{DynamicResource automation.pan}" Click="EditPan"/>
+          </MenuFlyout>
+        </Button.Flyout>
+      </Button>
+      <Button Name="Clear" Grid.Column="2" Classes="panelToggle autoTool" Content="{DynamicResource automation.clear}"
+              ToolTip.Tip="{DynamicResource automation.reset}" Click="ClearLane"/>
+      <Button Grid.Column="3" Classes="panelToggle autoTool" Width="26" Click="CloseLane" Padding="0"
+              ToolTip.Tip="{DynamicResource automation.close}" AutomationProperties.Name="{DynamicResource automation.close}">
+        <Path Width="15" Height="15" Stretch="None" Data="{StaticResource next-icon-library-close}" Fill="{Binding $parent[Button].Foreground}"/>
+      </Button>
+    </Grid>
+    <Border Name="Inspector" Grid.Row="1" Background="{DynamicResource Next.StudioPanel}" ClipToBounds="True" Width="0">
+      <StackPanel Margin="12,0" Spacing="6" VerticalAlignment="Center">
+        <Grid ColumnDefinitions="*,*" ColumnSpacing="6" RowDefinitions="Auto,Auto" RowSpacing="2">
+          <TextBlock Text="{DynamicResource automation.tick}" Classes="nextHint"/>
+          <TextBlock Name="Unit" Grid.Column="1" Classes="nextHint"/>
+          <TextBox Name="TickField" Grid.Row="1" Classes="pointField" KeyDown="PointKey" MaxLength="10"
+                   AutomationProperties.Name="{DynamicResource automation.tick}"/>
+          <TextBox Name="ValueField" Grid.Row="1" Grid.Column="1" Classes="pointField" KeyDown="PointKey" MaxLength="10"
+                   AutomationProperties.Name="{DynamicResource automation.value}"/>
+        </Grid>
+        <TextBlock Name="Help" Text="{DynamicResource automation.edit}" Classes="nextHint" TextWrapping="Wrap"/>
+      </StackPanel>
+    </Border>
+    <Grid Grid.Row="1" Grid.Column="1" ClipToBounds="True">
+      <c:TickBackground Name="TimelineGrid" IsHitTestVisible="False" Foreground="{DynamicResource Next.GridMajor}"
+                        Background="{DynamicResource Next.GridMinor}" TickWidth="{Binding TickWidth}"
+                        TickOffset="{Binding TickOffset}" SnapDiv="{Binding SnapDiv}" ShowBar="False"/>
+      <c:AutomationLane Name="Lane" TickWidth="{Binding TickWidth}" TickOffset="{Binding TickOffset}"
+                        AutomationProperties.Name="{DynamicResource automation.title}"/>
+      <Canvas IsHitTestVisible="False">
+        <Rectangle Width="1" Height="{Binding #Lane.Bounds.Height}" Canvas.Left="{Binding PlayPosX}" Canvas.Top="0"
+                   Fill="{DynamicResource Next.StudioAction}"/>
+      </Canvas>
+    </Grid>
+  </Grid>
+</UserControl>
