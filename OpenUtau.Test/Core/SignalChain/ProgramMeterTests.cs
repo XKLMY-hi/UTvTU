@@ -100,6 +100,9 @@ public class ProgramMeterTests(ITestOutputHelper log) {
         var master = new MasterAdapter(new TestSignal());
         master.BeginMetering();
         var output = OpenUtau.Audio.MiniAudioOutput.ForOutputRate(master, rate);
+        Assert.Equal(0, master.Position);
+        Assert.Equal(default, master.Levels);
+        if (rate == master.WaveFormat.SampleRate) Assert.Same(master, output);
         Assert.Equal(rate, output.WaveFormat.SampleRate);
         Assert.Equal(2, output.WaveFormat.Channels);
         var samples = new float[256];

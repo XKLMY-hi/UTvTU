@@ -2,6 +2,8 @@
 using System;
 using System.Diagnostics;
 using System.Linq;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
 using System.Threading;
 using System.Threading.Tasks;
 using OpenUtau.Audio;
@@ -16,16 +18,44 @@ namespace OpenUtau.Test.Core.Vst;
 
 [Collection("UtvDesktop")]
 public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
+    // Ordinary Sleep can wake up a full 15 ms late on Windows. A local
+    // one-shot timer avoids issuing several device reads in one burst.
+    sealed class DeviceClock : WaitHandle {
+        const uint HighResolution = 2, SynchronizeAndModify = 0x00100002;
+
+        [DllImport("kernel32.dll", ExactSpelling = true)]
+        static extern SafeWaitHandle CreateWaitableTimerExW(IntPtr attributes, IntPtr name, uint flags, uint access);
+
+        [DllImport("kernel32.dll", ExactSpelling = true)]
+        static extern bool SetWaitableTimer(SafeWaitHandle timer, ref long due, int period,
+            IntPtr routine, IntPtr data, bool resume);
+
+        public DeviceClock() {
+            if (OperatingSystem.IsWindows()) {
+                SafeWaitHandle = CreateWaitableTimerExW(IntPtr.Zero, IntPtr.Zero, HighResolution, SynchronizeAndModify);
+            }
+        }
+
+        public void Delay(double ms) {
+            if (ms <= 0) return;
+            long due = -Math.Max(1, (long)(ms * TimeSpan.TicksPerMillisecond));
+            if (!SafeWaitHandle.IsInvalid && SetWaitableTimer(SafeWaitHandle, ref due, 0, IntPtr.Zero, IntPtr.Zero, false)) {
+                if (!WaitOne(1000)) throw new TimeoutException("Audio simulation clock stalled.");
+            } else Thread.Sleep((int)ms);
+        }
+    }
+
     // Simulated device with an independent clock. We never open or change the user's
     // audio device. A host scheduling stall is logged separately from the callback;
     // the unbounded catch-up stress test is in InstrumentStreamTests.
     sealed class ClockedOutput(MasterAdapter mix, int frames, int count, int rate,
                                MetronomeEngine metronome, double startMs) {
         readonly NAudio.Wave.ISampleProvider provider = MiniAudioOutput.ForOutputRate(
-            new OpenUtau.Core.PlaybackOverlay(mix, metronome, startMs), rate);
+            new CallbackTrackedSampleProvider(new OpenUtau.Core.PlaybackOverlay(mix, metronome, startMs)), rate);
         readonly float[] samples = new float[frames * 2];
         internal readonly double[] Microseconds = new double[count];
-        internal long Allocated;
+        internal long Allocated, StartupBytes;
+        internal double FirstUs;
         internal int Resyncs, Short, Late, SlowestIndex, Collections;
         internal double SkewMs;
         internal float Peak;
@@ -41,14 +71,15 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
 
         void Read() {
             try {
+                using var timer = new DeviceClock();
+                timer.Delay(.5);
                 var elapsed = Stopwatch.StartNew();
                 int initial = GC.CollectionCount(0);
                 double period = frames * 1000d / rate;
                 double adjust = 0;
                 for (int i = 0; i < count; ++i) {
                     double due = i * period + adjust;
-                    if (due > elapsed.Elapsed.TotalMilliseconds)
-                        Thread.Sleep(Math.Max(0, (int)(due - elapsed.Elapsed.TotalMilliseconds)));
+                    timer.Delay(due - elapsed.Elapsed.TotalMilliseconds);
                     double skew = elapsed.Elapsed.TotalMilliseconds - due;
                     SkewMs = Math.Max(SkewMs, skew);
                     // No real backend can play missed audio after a suspended thread
@@ -60,7 +91,9 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
                     var us = Stopwatch.GetElapsedTime(begin).TotalMicroseconds;
                     // Keep cold callback costs in the distribution. Only the
                     // allocation counter excludes the first four JIT warmup calls.
+                    if (i == 0) FirstUs = us;
                     if (i >= 4) Allocated += GC.GetAllocatedBytesForCurrentThread() - bytes;
+                    else StartupBytes += GC.GetAllocatedBytesForCurrentThread() - bytes;
                     if (read != samples.Length || mix.IsWaiting) Short++;
                     Microseconds[i] = us;
                     if (us > Microseconds[SlowestIndex]) SlowestIndex = i;
@@ -260,8 +293,10 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
                 var metronome = new MetronomeEngine();
                 metronome.SetEnabled(click);
                 metronome.StartPlayback(project.timeAxis, 120);
+                long prepare = Stopwatch.GetTimestamp();
                 var device = new ClockedOutput(warm.Master, frames, blocks, outputRate, metronome,
                     project.timeAxis.TickPosToMsPos(120));
+                double setupMs = Stopwatch.GetElapsedTime(prepare).TotalMilliseconds;
                 double cpu = processes.Sum(p => p.TotalProcessorTime.TotalSeconds);
                 var wall = Stopwatch.StartNew();
                 device.Run();
@@ -279,7 +314,8 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
                     $"alloc={device.Allocated}B late={device.Late} drops={drops} short={device.Short} peak={device.Peak:F5} " +
                     $"skew={device.SkewMs:F1}ms resyncs={device.Resyncs} processCores={cores:F2} private={memory / 1048576}MiB " +
                     $"slowestIndex={device.SlowestIndex} gen0={device.Collections} notesPerTrack={notesPerTrack} fader={fader} gain={gain:F6} routed={routed} " +
-                    $"rate={outputRate} click={click} integrated={levels.Integrated:F2}LUFS tp={levels.TruePeak:F2}dBTP");
+                    $"outputSetup={setupMs:F2}ms first={device.FirstUs:F1}us startupBytes={device.StartupBytes}B " +
+                    $"p99={costs[(int)Math.Ceiling(blocks * .99) - 1]:F1}us rate={outputRate} click={click} integrated={levels.Integrated:F2}LUFS tp={levels.TruePeak:F2}dBTP");
                 Assert.NotNull(levels.TruePeak);
                 Assert.Equal(0, device.Short);
                 Assert.True(device.Peak > .0001f && float.IsFinite(device.Peak));

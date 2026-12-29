@@ -99,9 +99,19 @@ namespace OpenUtau.Audio {
             this.sampleProvider = ForOutputRate(sampleProvider, sampleRate);
         }
 
+        static int preparedResampling;
+
         // Keep the device-independent path usable without opening a hardware endpoint.
         internal static ISampleProvider ForOutputRate(ISampleProvider source, int rate) {
             if (rate != source.WaveFormat.SampleRate) {
+                // Load and JIT WDL once on the setup thread. A separate silence
+                // source cannot consume the first note or advance recording clocks.
+                if (System.Threading.Interlocked.Exchange(ref preparedResampling, 1) == 0) {
+                    var silence = new SilenceProvider(source.WaveFormat).ToSampleProvider();
+                    var primer = new WdlResamplingSampleProvider(silence, rate);
+                    var block = new float[128 * source.WaveFormat.Channels];
+                    primer.Read(block, 0, block.Length);
+                }
                 source = new WdlResamplingSampleProvider(source, rate);
             }
             return source.ToStereo();
