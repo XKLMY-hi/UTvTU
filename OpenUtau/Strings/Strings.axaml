@@ -1895,6 +1895,7 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="studio.transcribe.hint">Transcribe the selected time range, or the entire audible clip if no range is selected.</system:String>
   <system:String x:Key="studio.transcribe.outside">The time selection does not overlap this clip. Select part of the clip or clear the range.</system:String>
   <system:String x:Key="studio.transcribe.empty">No notes detected. Try a clearer solo vocal or a longer selection.</system:String>
+  <system:String x:Key="studio.audio.copy">Write edited clips and live instruments to “{0}” next to the USTX file? Include that folder and any other referenced recordings when sharing. Keep your UTV or USTXP for further edits.</system:String>
   <system:String x:Key="instrument.panel.ready">Press the keys to audition. Drag to draw, move or resize. Right-click to erase.</system:String>
   <system:String x:Key="instrument.panel.loading">Starting the instrument…</system:String>
   <system:String x:Key="instrument.panel.monitor">Playing MIDI through the instrument.</system:String>

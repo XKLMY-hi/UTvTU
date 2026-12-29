@@ -41,6 +41,9 @@ public class UtvSectionTests {
             Assert.Equal((cursor, 3 - cursor, 0), doc.GetUtvCopyCounts());
             for (int i = cursor; i > 0; --i) doc.Undo();
             Assert.Empty(doc.Project.sections);
+            UtvProject.SaveExisting(path, doc.Project);
+            Formats.LoadProject([path]);
+            Assert.Empty(doc.Project.sections);
             doc.Redo();
             Assert.Equal(a, Assert.Single(doc.Project.sections));
             doc.Redo();

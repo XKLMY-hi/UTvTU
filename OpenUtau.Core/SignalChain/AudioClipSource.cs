@@ -8,10 +8,13 @@ namespace OpenUtau.Core.SignalChain;
 // the part; an in-flight graph can finish reading the previous array safely.
 internal sealed class AudioClipSource : ISignalSource {
     readonly float[] samples;
-    readonly int offset, end, skip, fadeIn, fadeOut, copies;
+    readonly int offset, end, skip, fadeIn, fadeOut, copies, inOffset, outOffset;
+    readonly float gain;
+    readonly bool reverse;
 
     internal AudioClipSource(float[] samples, int channels, int firstFrame, int skipFrames,
-            int trimFrames, int fadeInFrames, int fadeOutFrames) {
+            int trimFrames, int fadeInFrames, int fadeOutFrames, double gainDb = 0,
+            bool reverse = false, int inOffset = 0, int outOffset = 0) {
         if (channels is not (1 or 2) || samples.Length % channels != 0)
             throw new ArgumentException("Expected complete mono or stereo frames.");
         if (skipFrames < 0 || trimFrames < 0) throw new ArgumentOutOfRangeException(nameof(skipFrames));
@@ -23,6 +26,10 @@ internal sealed class AudioClipSource : ISignalSource {
         fadeIn = Math.Max(0, fadeInFrames);
         fadeOut = Math.Max(0, fadeOutFrames);
         copies = 2 / channels;
+        this.reverse = reverse;
+        this.inOffset = inOffset;
+        this.outOffset = outOffset;
+        gain = gainDb == 0 ? 1f : (float)Math.Pow(10, gainDb / 20);
     }
 
     public bool IsReady(int position, int count) => true;
@@ -35,7 +42,7 @@ internal sealed class AudioClipSource : ISignalSource {
         int dest = index + first - position;
         int start = first - offset;
         int length = last - first;
-        if (start / 2 >= fadeIn && (end - last) / 2 >= fadeOut) {
+        if (!reverse && gain == 1 && start / 2 >= fadeIn - inOffset && (end - last) / 2 >= fadeOut - outOffset) {
             if (copies == 1) {
                 MixBuffer.Sum(samples, skip + start, buffer, dest, length);
             } else {
@@ -46,9 +53,11 @@ internal sealed class AudioClipSource : ISignalSource {
         for (int i = 0; i < length; i++) {
             int frame = (start + i) / 2;
             int fromEnd = (end - offset) / 2 - 1 - frame;
-            float sample = samples[skip + (start + i) / copies];
-            if (frame < fadeIn) sample *= (float)frame / fadeIn;
-            if (fromEnd < fadeOut) sample *= (float)fromEnd / fadeOut;
+            // Reverse complete frames, never individual interleaved channels.
+            int source = reverse ? fromEnd * 2 + ((start + i) & 1) : start + i;
+            float sample = samples[skip + source / copies] * gain;
+            if (frame < fadeIn - inOffset) sample *= (float)(frame + inOffset) / fadeIn;
+            if (fromEnd < fadeOut - outOffset) sample *= (float)(fromEnd + outOffset) / fadeOut;
             buffer[dest + i] += sample;
         }
         return last;

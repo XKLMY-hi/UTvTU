@@ -80,7 +80,29 @@ namespace OpenUtau.Core {
         }
     }
 
+    public sealed class SetAudioClipCommand : PartCommand {
+        readonly UWavePart wave;
+        readonly UAudioEdit? before;
+        readonly UAudioEdit after;
+        readonly int skip, trim;
+
+        public SetAudioClipCommand(UProject project, UWavePart part, double gainDb, bool reverse) : base(project, part) {
+            wave = part;
+            (skip, trim, before) = (part.skip, part.trim, part.audio);
+            after = UAudioEdit.Capture(project, part) with { GainDb = gainDb, Reverse = reverse };
+            after.Validate();
+        }
+
+        public override string ToString() => "Set audio clip gain and direction";
+        public override void Execute() {
+            wave.audio = after;
+            if ((before?.Reverse ?? false) != after.Reverse) after.SetHandles(project, wave);
+        }
+        public override void Unexecute() => (wave.audio, wave.skip, wave.trim) = (before, skip, trim);
+    }
+
     public class ResizeWavePartCommand : PartCommand {
+        readonly UAudioEdit? before, after;
         public readonly new UWavePart part;
         readonly int deltaDur;
         readonly bool fromStart;
@@ -88,9 +110,12 @@ namespace OpenUtau.Core {
             this.part = part;
             this.deltaDur = deltaDur;
             this.fromStart = fromStart;
+            before = part.audio;
+            after = before?.Resize(project, part, deltaDur, fromStart);
         }
         public override string ToString() => "Change parts duration";
         public override void Execute() {
+            part.audio = after;
             if (fromStart) {
                 part.position -= deltaDur;
                 part.skip -= deltaDur;
@@ -99,6 +124,7 @@ namespace OpenUtau.Core {
             }
         }
         public override void Unexecute() {
+            part.audio = before;
             if (fromStart) {
                 part.position += deltaDur;
                 part.skip += deltaDur;
@@ -109,6 +135,7 @@ namespace OpenUtau.Core {
     }
 
     public class PartFadeInCommand : PartCommand {
+        readonly UAudioEdit? before, after;
         public readonly new UWavePart part;
         readonly int fadeTick;
         readonly int oldFade;
@@ -116,17 +143,22 @@ namespace OpenUtau.Core {
             this.part = part;
             this.fadeTick = fadeTick;
             this.oldFade = part.fadein;
+            before = part.audio;
+            after = before?.Fade(project, part, fadeTick, true);
         }
         public override string ToString() => "Fade in part";
         public override void Execute() {
+            part.audio = after;
             part.fadein = fadeTick;
         }
         public override void Unexecute() {
+            part.audio = before;
             part.fadein = oldFade;
         }
     }
 
     public class PartFadeOutCommand : PartCommand {
+        readonly UAudioEdit? before, after;
         public readonly new UWavePart part;
         readonly int fadeTick;
         readonly int oldFade;
@@ -134,12 +166,16 @@ namespace OpenUtau.Core {
             this.part = part;
             this.fadeTick = fadeTick;
             this.oldFade = part.fadeout;
+            before = part.audio;
+            after = before?.Fade(project, part, fadeTick, false);
         }
         public override string ToString() => "Fade out part";
         public override void Execute() {
+            part.audio = after;
             part.fadeout = fadeTick;
         }
         public override void Unexecute() {
+            part.audio = before;
             part.fadeout = oldFade;
         }
     }

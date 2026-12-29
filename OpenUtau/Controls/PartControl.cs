@@ -10,7 +10,6 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
-using NWaves.Signals;
 using OpenUtau.Core.Render;
 using OpenUtau.Core.Ustx;
 using OpenUtau.Core.Util;
@@ -227,6 +226,10 @@ namespace OpenUtau.App.Controls {
             if (part is UWavePart wavePart) {
                 FadeIn = wavePart.fadein;
                 FadeOut = wavePart.fadeout;
+                if (wavePart.audio is { } edit) {
+                    if (edit.Reverse) Text = "↤  " + Text;
+                    if (edit.GainDb != 0) Text += $"   {edit.GainDb:+0.0;-0.0;0} dB";
+                }
             }
         }
 
@@ -509,20 +512,22 @@ namespace OpenUtau.App.Controls {
                 wavePart.Peaks.Result == null) {
                 return;
             }
-            var wholePeaks = wavePart.Peaks.Result;
-            int skipCount = (int)(wavePart.peaksSampleRate * wavePart.GetSkipMs(Core.DocManager.Inst.Project) / 1000);
-            if (skipCount >= wholePeaks[0].Length) return;
+            var peaks = wavePart.Peaks.Result;
+            var edit = wavePart.audio;
+            int Head(int frame) => (int)((long)frame * wavePart.peaksSampleRate / Core.SignalChain.AudioSettings.SampleRate);
+            int skipCount = edit == null
+                ? (int)(wavePart.peaksSampleRate * wavePart.GetSkipMs(Core.DocManager.Inst.Project) / 1000)
+                : Head(edit.StartFrame);
+            skipCount = Math.Clamp(skipCount, 0, peaks[0].Length);
+            int available = edit == null ? peaks[0].Length - skipCount :
+                Math.Clamp(Head(edit.StartFrame + edit.Frames) - skipCount, 0, peaks[0].Length - skipCount);
+            float gain = edit == null ? 1 : (float)Math.Pow(10, edit.GainDb / 20);
 
             double height = TrackHeight;
             double monoChnlAmp = (height - 4.0) / 2;
             double stereoChnlAmp = (height - 6.0) / 4;
 
             var timeAxis = Core.DocManager.Inst.Project.timeAxis;
-            DiscreteSignal[] peaks = new DiscreteSignal[wholePeaks.Length];
-            for (int i = 0; i < wholePeaks.Length; i++) {
-                var newSamples = wholePeaks[i].Samples.Skip(skipCount);
-                peaks[i] = new DiscreteSignal(wavePart.peaksSampleRate, newSamples);
-            }
             int x = 0;
             if (TickOffset <= wavePart.position) {
                 // Part starts in or to the right of view.
@@ -532,7 +537,7 @@ namespace OpenUtau.App.Controls {
             double posMs = timeAxis.TickPosToMsPos(posTick);
             double offsetMs = timeAxis.TickPosToMsPos(wavePart.position);
             int sampleIndex = (int)(wavePart.peaksSampleRate * (posMs - offsetMs) * 0.001);
-            sampleIndex = Math.Clamp(sampleIndex, 0, peaks[0].Length);
+            sampleIndex = Math.Clamp(sampleIndex, 0, available);
             using (var frameBuffer = bitmap.Lock()) {
                 Array.Clear(bitmapData, 0, bitmapData.Length);
                 while (x < frameBuffer.Size.Width) {
@@ -542,12 +547,18 @@ namespace OpenUtau.App.Controls {
                     int nextPosTick = (int)(TickOffset + (x + 1) / TickWidth);
                     double nexPosMs = timeAxis.TickPosToMsPos(nextPosTick);
                     int nextSampleIndex = (int)(wavePart.peaksSampleRate * (nexPosMs - offsetMs) * 0.001);
-                    nextSampleIndex = Math.Clamp(nextSampleIndex, 0, peaks[0].Length);
+                    nextSampleIndex = Math.Clamp(nextSampleIndex, 0, available);
                     if (nextSampleIndex > sampleIndex) {
                         for (int i = 0; i < peaks.Length; ++i) {
-                            var segment = new ArraySegment<float>(peaks[i].Samples, sampleIndex, nextSampleIndex - sampleIndex);
-                            float min = segment.Min();
-                            float max = segment.Max();
+                            int from = skipCount + (edit?.Reverse == true ? available - nextSampleIndex : sampleIndex);
+                            var segment = peaks[i].Samples.AsSpan(from, nextSampleIndex - sampleIndex);
+                            float min = segment[0], max = segment[0];
+                            foreach (float value in segment) {
+                                min = Math.Min(min, value);
+                                max = Math.Max(max, value);
+                            }
+                            min = Math.Clamp(min * gain, -1f, 1f);
+                            max = Math.Clamp(max * gain, -1f, 1f);
                             double ySpan = peaks.Length == 1 ? monoChnlAmp : stereoChnlAmp;
                             double yOffset = i == 1 ? monoChnlAmp : 0;
                             DrawPeak(bitmapData, frameBuffer.Size.Width, x,
@@ -571,7 +582,7 @@ namespace OpenUtau.App.Controls {
                 y2 = y1;
                 y1 = temp;
             }
-            for (var y = y1; y <= y2; ++y) {
+            for (var y = Math.Max(0, y1); y <= y2 && y < data.Length / width; ++y) {
                 data[x + width * y] = rgba;
             }
         }

@@ -252,23 +252,37 @@ namespace OpenUtau.Core.Format {
             filePath = Path.GetFullPath(Path.ChangeExtension(filePath, LegacyExtension));
             CheckCopyDestination(filePath, project);
             var clips = project.parts.OfType<UWavePart>().Where(p => p.IsLiveInstrument).ToArray();
-            if (clips.Length == 0) {
+            var edits = project.parts.OfType<UWavePart>().Where(p => p.audio != null).ToArray();
+            if (clips.Length == 0 && edits.Length == 0) {
                 WriteCleanCopy(filePath, project, null);
                 return;
             }
-            string folder = Path.ChangeExtension(filePath, ".instruments");
+            string folder = Path.ChangeExtension(filePath, edits.Length == 0 ? ".instruments" : ".audio");
             bool existed = Directory.Exists(folder);
             try {
-                using var batch = await InstrumentBatch.ForCopyAsync(project, clips, folder, progress, token)
-                    .ConfigureAwait(isCurrent != null);
+                using var delivery = new AudioClipDelivery();
+                var paths = new Dictionary<UWavePart, string>();
+                int count = clips.Length + edits.Length;
+                using var batch = clips.Length == 0 ? null : await InstrumentBatch.ForCopyAsync(project, clips, folder,
+                    edits.Length == 0 ? progress : new CopyProgress(progress, count), token).ConfigureAwait(isCurrent != null);
+                if (batch != null) foreach (var item in batch.Items) paths.Add(item.Previous!, item.Wave);
+                foreach (var wave in edits) {
+                    token.ThrowIfCancellationRequested();
+                    if (isCurrent?.Invoke() == false) throw new MessageCustomizableException("The project changed during delivery.",
+                        "<translate:instrument.changed>", new InvalidOperationException(), false);
+                    progress?.Report((paths.Count + 1, count));
+                    string output = await Task.Run(() => delivery.Write(project, wave, folder, token), token)
+                        .ConfigureAwait(isCurrent != null);
+                    paths.Add(wave, output);
+                }
                 token.ThrowIfCancellationRequested();
                 if (isCurrent?.Invoke() == false) {
                     throw new MessageCustomizableException("The project changed during delivery.",
                         "<translate:instrument.changed>", new InvalidOperationException(), false);
                 }
-                var paths = batch.Items.ToDictionary(item => item.Previous!, item => item.Wave);
                 WriteCleanCopy(filePath, project, paths);
-                batch.Accept();
+                delivery.Accept();
+                batch?.Accept();
             } finally {
                 if (!existed && Directory.Exists(folder)) {
                     try {
@@ -278,6 +292,10 @@ namespace OpenUtau.Core.Format {
                     }
                 }
             }
+        }
+
+        sealed class CopyProgress(IProgress<(int Index, int Count)>? target, int total) : IProgress<(int Index, int Count)> {
+            public void Report((int Index, int Count) step) => target?.Report((step.Index, total));
         }
 
         static void WriteCleanCopy(string filePath, UProject project, Dictionary<UWavePart, string>? rendered) {
@@ -329,6 +347,12 @@ namespace OpenUtau.Core.Format {
                 Dictionary<UWavePart, string>? rendered) {
             // Clone() loads samples and duplicates instrument state. A clean copy needs
             // only the existing audio reference and trim/fade metadata.
+            if (wave.audio is { } edit) {
+                return new UWavePart {
+                    name = wave.name, comment = wave.comment, trackNo = wave.trackNo, position = wave.position,
+                    relativePath = Path.GetRelativePath(directory, rendered![wave]), fileDurationMs = UAudioEdit.Ms(edit.Frames),
+                };
+            }
             string path = wave.IsLiveInstrument && rendered != null ? rendered[wave] :
                 string.IsNullOrWhiteSpace(wave.FilePath) ? wave.relativePath : wave.FilePath;
             if (string.IsNullOrWhiteSpace(path)) throw new InvalidDataException($"No audio path for {wave.name}.");

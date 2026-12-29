@@ -2023,6 +2023,7 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="studio.transcribe.hint">识别时间选区内的音频。未选择范围时，识别剪辑内的完整音频。</system:String>
   <system:String x:Key="studio.transcribe.outside">时间选区与这段音频没有交集。请重选范围或清除选区。</system:String>
   <system:String x:Key="studio.transcribe.empty">没有识别到音符。请尝试更清晰的独唱或更长的选区。</system:String>
+  <system:String x:Key="studio.audio.copy">将已编辑的音频和实时乐器写入 USTX 副本旁的「{0}」文件夹吗？交付时请附带该文件夹和其他引用的录音。保留原 UTV 或 USTXP 工程以便继续编辑。</system:String>
   <system:String x:Key="instrument.panel.ready">按琴键试听。拖动绘制或移动，拖住音符右端调整时长，右键删除。</system:String>
   <system:String x:Key="instrument.panel.loading">正在加载乐器…</system:String>
   <system:String x:Key="instrument.panel.monitor">正在通过乐器试听 MIDI。</system:String>

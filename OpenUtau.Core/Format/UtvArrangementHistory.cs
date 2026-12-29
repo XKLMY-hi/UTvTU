@@ -2,14 +2,16 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using OpenUtau.Core.Ustx;
 
 namespace OpenUtau.Core.Format {
     internal sealed partial class UtvHistory {
-        internal sealed record WaveValue(int Track, int Tick, int Skip, int Trim, int FadeIn, int FadeOut) {
+        internal sealed record WaveValue(int Track, int Tick, int Skip, int Trim, int FadeIn, int FadeOut,
+                UAudioEdit? Audio = null) {
             internal static WaveValue Of(UWavePart wave) => new(wave.trackNo, wave.position, wave.skip,
-                wave.trim, wave.fadein, wave.fadeout);
+                wave.trim, wave.fadein, wave.fadeout, wave.audio);
             internal void Apply(UWavePart wave) {
                 wave.trackNo = Track;
                 wave.position = Tick;
@@ -17,6 +19,7 @@ namespace OpenUtau.Core.Format {
                 wave.trim = Trim;
                 wave.fadein = FadeIn;
                 wave.fadeout = FadeOut;
+                wave.audio = Audio;
             }
         }
         internal sealed record WaveEdit(Guid Clip, WaveValue Before, WaveValue After);
@@ -54,7 +57,8 @@ namespace OpenUtau.Core.Format {
                     (string)body["resources"]![(string)source["resource"]!]!["sha256"]!;
                 var state = new WaveValue(Array.IndexOf(order,Guid.Parse((string)clip["track"]!)),
                     (int)clip["tick"]!, (int)clip["skip_ticks"]!, (int)clip["trim_ticks"]!,
-                    (int)clip["fadein_ticks"]!, (int)clip["fadeout_ticks"]!);
+                    (int)clip["fadein_ticks"]!, (int)clip["fadeout_ticks"]!,
+                    clip["utvtu_audio"]?.Deserialize<UAudioEdit>());
                 var matches = waves[(state,key)].ToArray();
                 Guid id = Guid.Parse(pair.Key);
                 if (explicitIds != null) {
@@ -84,7 +88,7 @@ namespace OpenUtau.Core.Format {
                 return true;
             }
             if (cmd is PartCommand { part: UWavePart wave } &&
-                cmd is (MovePartCommand or ResizeWavePartCommand or PartFadeInCommand or PartFadeOutCommand)) {
+                cmd is (MovePartCommand or ResizeWavePartCommand or PartFadeInCommand or PartFadeOutCommand or SetAudioClipCommand)) {
                 var before = WaveValue.Of(wave);
                 cmd.Execute();
                 steps.Add(cmd,new Step(Guid.Empty,0,0,Array.Empty<Change>(),
@@ -107,6 +111,7 @@ namespace OpenUtau.Core.Format {
                 var next = forward ? wave.After : wave.Before;
                 if (waves[wave.Clip] != (forward ? wave.Before : wave.After) || next.Track < 0 || next.Track >= trackCount)
                     throw new InvalidDataException("Invalid audio history transition.");
+                next.Audio?.Validate();
                 waves[wave.Clip] = next;
                 return;
             }

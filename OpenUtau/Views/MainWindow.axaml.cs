@@ -818,9 +818,10 @@ namespace OpenUtau.App.Views {
                     return;
                 }
                 var revision = DocManager.Inst.Revision;
-                bool live = project.parts.OfType<UWavePart>().Any(p => p.IsLiveInstrument);
-                string warning = live ? string.Format(ThemeManager.GetString("instrument.live.copy"),
-                    Path.GetFileNameWithoutExtension(file) + ".instruments") : ThemeManager.GetString("ustxp.exportclean.confirm");
+                bool edits = project.parts.OfType<UWavePart>().Any(p => p.audio != null);
+                bool live = edits || project.parts.OfType<UWavePart>().Any(p => p.IsLiveInstrument);
+                string warning = live ? string.Format(ThemeManager.GetString(edits ? "studio.audio.copy" : "instrument.live.copy"),
+                    Path.GetFileNameWithoutExtension(file) + (edits ? ".audio" : ".instruments")) : ThemeManager.GetString("ustxp.exportclean.confirm");
                 bool overwrite = File.Exists(file);
                 if (overwrite) warning += "\n\n" + string.Format(ThemeManager.GetString("project.replace"), file);
                 if (await MessageBox.Show(this, warning, title, MessageBox.MessageBoxButtons.YesNo) != MessageBox.MessageBoxResult.Yes ||

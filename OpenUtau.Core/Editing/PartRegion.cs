@@ -24,6 +24,15 @@ public static class PartRegion {
         var axis = project.timeAxis;
         copy.position = destination;
         int duration = to - from;
+        if (wave.instrument == null) {
+            var edit = UAudioEdit.Capture(project, wave).Slice(project, wave, from, to);
+            copy.audio = edit;
+            edit.SetHandles(project, copy);
+            copy.Validate(new ValidateOptions(), project, project.tracks[wave.trackNo]);
+            copy.fadein = Math.Clamp(wave.fadein - (from - wave.position), 0, copy.Duration);
+            copy.fadeout = Math.Clamp(wave.fadeout - (wave.End - to), 0, copy.Duration);
+            return copy;
+        }
         if (wave.IsLiveInstrument || from == destination) {
             // Live instruments keep their editable score, phase and hidden notes.
             copy.skip = checked(wave.skip + from - wave.position);

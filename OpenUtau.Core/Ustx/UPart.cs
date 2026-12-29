@@ -447,6 +447,8 @@ namespace OpenUtau.Core.Ustx {
         [YamlMember(Order = 104)] public int fadein;
         [YamlMember(Order = 105)] public int fadeout;
         [YamlMember(Order = 106)] public UInstrumentClip? instrument;
+        [YamlMember(Order = 107, DefaultValuesHandling = DefaultValuesHandling.OmitNull)]
+        public UAudioEdit? audio;
         [YamlIgnore] public bool IsLiveInstrument => instrument?.Live == true;
 
         [YamlIgnore]
@@ -532,6 +534,7 @@ namespace OpenUtau.Core.Ustx {
                 duration = duration,
                 _filePath = _filePath,
                 instrument = instrument?.Copy(duplicate),
+                audio = audio,
                 relativePath = relativePath,
                 skip = skip,
                 trim = trim,
@@ -671,6 +674,13 @@ namespace OpenUtau.Core.Ustx {
         }
 
         private void UpdateDuration(UProject project) {
+            if (audio != null) {
+                audio.Validate();
+                if (instrument != null) throw new InvalidDataException("An instrument cannot own an audio edit.");
+                double start = project.timeAxis.TickPosToMsPos(position);
+                duration = Math.Max(1, project.timeAxis.MsPosToTickPos(start + UAudioEdit.Ms(audio.Frames)) - position);
+                return;
+            }
             double fileStartMs = project.timeAxis.TickPosToMsPos(position - skip);
             if (IsLiveInstrument) {
                 int origin = checked(position - skip);
@@ -720,6 +730,12 @@ namespace OpenUtau.Core.Ustx {
         public ISignalSource TrimSamples(UProject project) {
             var axis = project.timeAxis;
             var data = Samples ?? throw new InvalidOperationException("The audio clip is not decoded.");
+            if (audio is { } edit) {
+                edit.Validate();
+                int trim = Math.Max(0, data.Length / channels - edit.StartFrame - edit.Frames);
+                return new AudioClipSource(data, channels, UAudioEdit.Frame(project, position), edit.StartFrame,
+                    trim, edit.InLength, edit.OutLength, edit.GainDb, edit.Reverse, edit.InOffset, edit.OutOffset);
+            }
             int Frames(double ms) => (int)(ms * sampleRate / 1000);
             return new AudioClipSource(data, channels,
                 (int)(axis.TickPosToMsPos(position) * AudioSettings.SampleRate / 1000),

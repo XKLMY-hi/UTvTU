@@ -340,6 +340,8 @@ namespace OpenUtau.Core.Format {
                 clip["trim_ticks"]=wave.trim;
                 clip["fadein_ticks"]=wave.fadein;
                 clip["fadeout_ticks"]=wave.fadeout;
+                if (wave.audio == null) clip.Remove("utvtu_audio");
+                else clip["utvtu_audio"] = JsonSerializer.SerializeToNode(wave.audio);
                 if (clip.Parent == null) clips[id.ToString()]=clip;
             }
         }

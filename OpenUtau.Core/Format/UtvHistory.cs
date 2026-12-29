@@ -9,7 +9,7 @@ using OpenUtau.Core.Ustx;
 
 namespace OpenUtau.Core.Format {
     internal sealed partial class UtvHistory {
-        const int MaxHistoryVersion = 16;
+        const int MaxHistoryVersion = 17;
         internal sealed record SectionEdit(USection[] Before, USection[] After);
         internal sealed record Value(int Tick, int Pitch, string Lyric) {
             public static Value Of(UNote note) => new(note.position, note.tone, note.lyric);
@@ -131,11 +131,19 @@ namespace OpenUtau.Core.Format {
             if (p.parts.OfType<UWavePart>().Any(w => w.IsLiveInstrument) ||
                 Retained(p,doc).Any(pair => pair.Wave.IsLiveInstrument)) doc = doc with { Version = 15 };
             if (recorded.Any(s => s.Sections != null)) doc = doc with { Version = 16 };
+            if (p.parts.OfType<UWavePart>().Any(w => w.audio != null) ||
+                Retained(p,doc).Any(pair => pair.Wave.audio != null) ||
+                recorded.Any(s => s.Wave?.Before.Audio != null || s.Wave?.After.Audio != null))
+                doc = doc with { Version = 17 };
             Bind(p,doc,this); // Check identity and both replay directions before publishing a new copy.
             return doc;
         }
 
         internal static void Attach(UProject p, Document? doc, JsonObject body, Guid[]? waveIds, Dormant[]? dormant, SavedTrack[]? inactive) {
+            if ((doc?.Version ?? 0) < 17 && (p.parts.OfType<UWavePart>().Any(w => w.audio != null) ||
+                dormant?.Any(r => r.Value.Audio != null) == true ||
+                doc?.Groups.SelectMany(g => g.Steps).Any(s => s.Wave?.Before.Audio != null || s.Wave?.After.Audio != null) == true))
+                throw new InvalidDataException("The history version does not support edited audio.");
             if ((doc?.Version ?? 0) < 15 && (p.parts.OfType<UWavePart>().Any(w => w.IsLiveInstrument) ||
                 dormant?.Any(r => r.Instrument?.Live == true) == true))
                 throw new InvalidDataException("The history version does not support live instruments.");
