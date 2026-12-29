@@ -10,7 +10,6 @@ using OpenUtau.Core.Ustx;
 namespace OpenUtau.App.Controls;
 
 public partial class MixerBusStrip : UserControl {
-    readonly MixerMeter meter = new();
     MixerRoutingEditor? editor;
     UMixBus? bus;
     UMixBus? drag;
@@ -86,8 +85,7 @@ public partial class MixerBusStrip : UserControl {
 
     internal void UpdateLevel() {
         if (bus == null) return;
-        meter.Push(PlaybackManager.Inst.ReadBusLevelDb(bus.Id));
-        meter.Apply(MeterFill, FaderBox.Bounds.Height);
+        Meter.Push(PlaybackManager.Inst.ReadBusChannels(bus.Id));
     }
 
     void OnRouting(object? sender, RoutedEventArgs e) => RoutingRequested?.Invoke(BusId);

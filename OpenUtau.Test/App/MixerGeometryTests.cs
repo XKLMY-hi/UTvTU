@@ -229,13 +229,13 @@ namespace OpenUtau.Test.App {
 
                 Assert.Equal(FaderWidth, strip.FaderBox.Width);
                 Assert.True(strip.FaderBox.Bounds.Height > HandleHeight);
-                Assert.Equal(MeterWidth, strip.MeterBar.Width);
-                Assert.Equal(strip.FaderBox.Bounds.Height, strip.MeterBar.Bounds.Height);
-                Assert.Equal(MeterLeft, Canvas.GetLeft(strip.MeterBar));
-                Assert.Equal(new CornerRadius(2), strip.MeterBar.CornerRadius);
-                Assert.Equal(VerticalAlignment.Bottom, strip.MeterFill.VerticalAlignment);
-                Assert.Equal(MeterWidth, strip.MeterFill.Width);
-                Assert.Equal(new CornerRadius(2), strip.MeterFill.CornerRadius);
+                Assert.Equal(MeterWidth * 2 + 1, strip.Meter.Width);
+                Assert.Equal(strip.FaderBox.Bounds.Height, strip.Meter.Bounds.Height);
+                Assert.Equal(MeterLeft, Canvas.GetLeft(strip.Meter));
+                Assert.Equal(0, strip.Meter.WellAt(false).Left);
+                Assert.Equal(6, strip.Meter.WellAt(true).Left);
+                Assert.Equal(MeterWidth, strip.Meter.WellAt(false).Width);
+                Assert.Equal(MeterWidth, strip.Meter.WellAt(true).Width);
                 Assert.Equal(TrackWidth, strip.FaderTrack.Width);
                 Assert.Equal(strip.FaderBox.Bounds.Height, strip.FaderTrack.Bounds.Height);
                 Assert.Equal(TrackLeft, Canvas.GetLeft(strip.FaderTrack));
@@ -310,8 +310,8 @@ namespace OpenUtau.Test.App {
 
                 Assert.Equal(FaderWidth, strip.FaderBox.Bounds.Width);
                 Assert.True(strip.FaderBox.Bounds.Height > HandleHeight);
-                Assert.Equal(MeterWidth, strip.MeterBar.Bounds.Width);
-                Assert.Equal(strip.FaderBox.Bounds.Height, strip.MeterBar.Bounds.Height);
+                Assert.Equal(MeterWidth * 2 + 1, strip.Meter.Bounds.Width);
+                Assert.Equal(strip.FaderBox.Bounds.Height, strip.Meter.Bounds.Height);
                 Assert.Equal(TrackWidth, strip.FaderTrack.Bounds.Width);
                 Assert.Equal(HandleWidth, strip.FaderHandle.Bounds.Width);
                 Assert.Equal(HandleHeight, strip.FaderHandle.Bounds.Height);
@@ -370,14 +370,11 @@ namespace OpenUtau.Test.App {
 
                 Assert.Equal(BusFaderWidth, master.FaderBox.Width);
                 Assert.True(master.FaderBox.Bounds.Height > HandleHeight);
-                Assert.Equal(BusMeterWidth, master.MeterBarL.Width);
-                Assert.Equal(BusMeterWidth, master.MeterBarR.Width);
-                Assert.Equal(55, Canvas.GetLeft(master.MeterBarL));
-                Assert.Equal(61, Canvas.GetLeft(master.MeterBarR));
-                Assert.Equal(master.FaderBox.Bounds.Height, master.MeterBarL.Bounds.Height);
-                Assert.Equal(master.FaderBox.Bounds.Height, master.MeterBarR.Bounds.Height);
-                Assert.Equal(VerticalAlignment.Bottom, master.MeterFillL.VerticalAlignment);
-                Assert.Equal(VerticalAlignment.Bottom, master.MeterFillR.VerticalAlignment);
+                Assert.Equal(BusMeterWidth, master.Meter.WellAt(false).Width);
+                Assert.Equal(BusMeterWidth, master.Meter.WellAt(true).Width);
+                Assert.Equal(55, Canvas.GetLeft(master.Meter) + master.Meter.WellAt(false).Left);
+                Assert.Equal(61, Canvas.GetLeft(master.Meter) + master.Meter.WellAt(true).Left);
+                Assert.Equal(master.FaderBox.Bounds.Height, master.Meter.Bounds.Height);
                 Assert.Equal(TrackWidth, master.FaderTrack.Width);
                 Assert.Equal(BusFaderTrackLeft, Canvas.GetLeft(master.FaderTrack));
                 Assert.Equal(HandleWidth, master.FaderHandle.Width);
@@ -474,9 +471,9 @@ namespace OpenUtau.Test.App {
 
                 Assert.Equal(BusFaderWidth, master.FaderBox.Bounds.Width);
                 Assert.True(master.FaderBox.Bounds.Height > HandleHeight);
-                Assert.Equal(BusMeterWidth, master.MeterBarL.Bounds.Width);
-                Assert.Equal(BusMeterWidth, master.MeterBarR.Bounds.Width);
-                Assert.Equal(master.FaderBox.Bounds.Height, master.MeterBarL.Bounds.Height);
+                Assert.Equal(BusMeterWidth, master.Meter.WellAt(false).Width);
+                Assert.Equal(BusMeterWidth, master.Meter.WellAt(true).Width);
+                Assert.Equal(master.FaderBox.Bounds.Height, master.Meter.Bounds.Height);
                 Assert.Equal(TrackWidth, master.FaderTrack.Bounds.Width);
                 Assert.Equal(HandleWidth, master.FaderHandle.Bounds.Width);
                 Assert.Equal(BusHandleHeight, master.FaderHandle.Bounds.Height);
@@ -491,8 +488,7 @@ namespace OpenUtau.Test.App {
         }
 
         /// <summary>
-        /// 数据诚实（裁定 R5）：综合响度没有实现 ⇒ 占位「—」；限制器 / 抖动显示**当前导出设置的
-        /// 状态文本**（关 / 16-bit），不是设计稿里的假数值（-14.0 LUFS / 开 / 24-bit）。
+        /// No reading before playback. The dither row reports whether processing is active.
         /// </summary>
         [AvaloniaFact]
         public void MasterStrip_BusInfoShowsHonestStatus() {
@@ -500,8 +496,7 @@ namespace OpenUtau.Test.App {
             InWindow(master, 200, 900, () => {
                 Assert.Equal("—", master.IntegratedValue.Text);              // 无响度计：不编数
                 Assert.DoesNotContain("LUFS", master.IntegratedValue.Text);
-                Assert.Equal("16-bit", master.DitherValue.Text);             // ExportSession 固定 16-bit PCM
-                Assert.NotEqual("24-bit", master.DitherValue.Text);
+                Assert.Equal(OpenUtau.App.ThemeManager.GetString("button.off"), master.DitherValue.Text);
                 Assert.False(string.IsNullOrWhiteSpace(master.LimiterValue.Text));
                 Assert.NotEqual("开", master.LimiterValue.Text);              // 没有限制器实现，不显示"开"
                 // 每一项的来源都写在 ToolTip 里
@@ -510,15 +505,16 @@ namespace OpenUtau.Test.App {
                 Assert.False(string.IsNullOrWhiteSpace(ToolTip.GetTip(master.DitherValue) as string));
                 Assert.False(string.IsNullOrWhiteSpace(ToolTip.GetTip(master.TruePeakValue) as string));
 
-                // 真峰值 = MasterAdapter 采样峰（真实值），单位如实写 dBFS（不是设计稿的 dBTP）
-                master.UpdateLevel(-6f);
+                master.UpdateLevel((-6, -30));
                 Assert.Equal("-6.0 dB", master.MasterPeakLabel.Text);
                 Assert.Equal("-6.0 dBFS", master.TruePeakValue.Text);
                 Assert.DoesNotContain("dB dBFS", master.TruePeakValue.Text);
                 Assert.DoesNotContain("dBTP", master.TruePeakValue.Text);   // 没过采样，不冒充真峰值计
-                // 双表由同一个真实值驱动（Core 无 L/R 分流）
-                Assert.Equal(master.MeterFillL.Height, master.MeterFillR.Height, 3);
-                Assert.True(master.MeterFillL.Height > 0);
+                Assert.True(master.Meter.SignalAt(false).Height > master.Meter.SignalAt(true).Height);
+                Assert.True(master.Meter.SignalAt(true).Height > 0);
+                master.UpdateLevel((-60, 2.5f));
+                Assert.Equal("+2.5 dBFS", master.TruePeakValue.Text);
+                Assert.Equal(1, master.Meter.Right.Fraction);
             });
         }
 
@@ -672,14 +668,21 @@ namespace OpenUtau.Test.App {
 
         [AvaloniaFact]
         public void Meter_FillGrowsFromBottomAndClamps() {
-            var fill = new Border();
-            var meter = new MixerMeter();
-            meter.Push(0);
-            meter.Apply(fill, MixerMetrics.FaderHeight);
-            Assert.Equal(MixerMetrics.FaderHeight, fill.Height, 3);
-            meter.Reset();
-            meter.Apply(fill, MixerMetrics.FaderHeight);
-            Assert.Equal(0d, fill.Height, 3);
+            var bar = new MixerStereoMeter { Height = MixerMetrics.FaderHeight, Width = 11 };
+            bar.Measure(new Size(11, MixerMetrics.FaderHeight));
+            bar.Arrange(new Rect(0, 0, 11, MixerMetrics.FaderHeight));
+            bar.Push((0, -60));
+            Assert.Equal(MixerMetrics.FaderHeight, bar.SignalAt(false).Height, 3);
+            Assert.Equal(0d, bar.SignalAt(true).Height, 3);
+            for (int i = 0; i < 200; ++i) {
+                bar.Push((-60 + i % 65, -60 + i % 12));
+                Assert.Equal(MixerMetrics.FaderHeight, bar.SignalAt(false).Bottom);
+                Assert.Equal(MixerMetrics.FaderHeight, bar.SignalAt(true).Bottom);
+                Assert.True(bar.IsMeasureValid && bar.IsArrangeValid);
+            }
+            bar.Push((float.NaN, float.NegativeInfinity));
+            Assert.True(double.IsFinite(bar.SignalAt(false).Height));
+            Assert.True(double.IsFinite(bar.SignalAt(true).Height));
             Assert.Equal(0d, MixerMeter.DbToFraction(-120), 3);
             Assert.Equal(1d, MixerMeter.DbToFraction(6), 3);
         }
@@ -766,17 +769,17 @@ namespace OpenUtau.Test.App {
                 window.Show();
                 host.Children.Add(strip);              // 挂载（贴合）
                 MixerGeometryTests.Settle(window);
-                strip.UpdateLevel(-6f);
-                Assert.True(strip.MeterFill.Height > 0, "挂载后跳表");
+                strip.UpdateLevel((-6f, -24f));
+                Assert.True(strip.Meter.Left.Fraction > strip.Meter.Right.Fraction && strip.Meter.Right.Fraction > 0, "挂载后跳表");
 
                 host.Children.Remove(strip);           // 分离（摘下可视树）
-                strip.UpdateLevel(-6f);
-                Assert.True(strip.MeterFill.Height > 0, "摘下后跳表不得冻结");
+                strip.UpdateLevel((-6f, -24f));
+                Assert.True(strip.Meter.Left.Fraction > strip.Meter.Right.Fraction && strip.Meter.Right.Fraction > 0, "摘下后跳表不得冻结");
 
                 host.Children.Add(strip);              // 贴合回来
                 MixerGeometryTests.Settle(window);
-                strip.UpdateLevel(-6f);
-                Assert.True(strip.MeterFill.Height > 0, "重挂后跳表必须恢复");
+                strip.UpdateLevel((-6f, -24f));
+                Assert.True(strip.Meter.Left.Fraction > strip.Meter.Right.Fraction && strip.Meter.Right.Fraction > 0, "重挂后跳表必须恢复");
 
                 strip.PanValue = 40;                   // 重挂后声像仍写回模型
                 Assert.Equal(0.4, track.Pan, 3);

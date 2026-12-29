@@ -72,7 +72,7 @@
                            KeyDown="VolumeOrPanTextBoxKeyDown" LostFocus="VolumeOrPanTextBoxLostFocus"/>
                 </Grid>
                 <StackPanel Grid.Column="4" Name="ActionRail" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6">
-                  <ToggleButton Name="MuteButton" Classes="trackHeaderToggle mute" Theme="{StaticResource TrackHeaderToggleTheme}" MinHeight="0" Margin="0" Padding="0" Height="25" Width="26" HorizontalAlignment="Center" AutomationProperties.Name="{DynamicResource tracks.mute}" ToolTip.Tip="{DynamicResource tracks.mute}" IsChecked="{Binding Mute, Mode=OneWay}" Command="{Binding ToggleMute}" FontSize="12" FontWeight="SemiBold" Content="M">
+                  <ToggleButton Name="MuteButton" Classes="trackHeaderToggle mute" Classes.audition="{Binding Solo}" Theme="{StaticResource TrackHeaderToggleTheme}" MinHeight="0" Margin="0" Padding="0" Height="25" Width="26" HorizontalAlignment="Center" AutomationProperties.Name="{DynamicResource tracks.mute}" ToolTip.Tip="{DynamicResource tracks.mute}" IsChecked="{Binding Mute, Mode=OneWay}" Command="{Binding ToggleMute}" FontSize="12" FontWeight="SemiBold" Content="M">
                     <ToggleButton.ContextMenu>
                       <ContextMenu>
                         <MenuItem Classes="context" Header="{StaticResource tracks.mute}" Command="{Binding ToggleMute}"/>

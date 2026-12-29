@@ -1510,13 +1510,13 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="mixer.pan">声像</system:String>
   <system:String x:Key="mixer.bus.subtitle">立体声输出</system:String>
   <system:String x:Key="mixer.bus.integrated">综合响度</system:String>
-  <system:String x:Key="mixer.bus.truepeak">真峰值</system:String>
+  <system:String x:Key="mixer.bus.truepeak">采样峰值</system:String>
   <system:String x:Key="mixer.bus.limiter">限制器</system:String>
   <system:String x:Key="mixer.bus.dither">抖动</system:String>
-  <system:String x:Key="mixer.bus.tip.integrated">本版本没有响度计：宁可不显示，也不编一个数出来。</system:String>
-  <system:String x:Key="mixer.bus.tip.truepeak">主输出的样本峰值（MasterAdapter 采样峰，未过采样）——不是真峰值计。</system:String>
-  <system:String x:Key="mixer.bus.tip.limiter">播放与导出链路都没有限制器（没有可开启的实现）。</system:String>
-  <system:String x:Key="mixer.bus.tip.dither">导出为 16-bit PCM，未做抖动（ExportSession → WaveFileWriter.CreateWaveFile16）。</system:String>
+  <system:String x:Key="mixer.bus.tip.integrated">暂未测量综合响度。</system:String>
+  <system:String x:Key="mixer.bus.tip.truepeak">主推子后的左右声道采样峰值，保持 1.5 秒。</system:String>
+  <system:String x:Key="mixer.bus.tip.limiter">主输出未启用限制器。</system:String>
+  <system:String x:Key="mixer.bus.tip.dither">导出时不添加抖动。采样格式在导出面板中选择。</system:String>
   <!-- /mx-strip -->
   <!-- ⚠ mx-view: S5 视图化（A1/A4 顶栏视图胶囊 + A2/A5 分离）—— 新区块集中登记，EN/zh 成对 -->
   <system:String x:Key="view.pianoroll">钢琴卷帘</system:String>

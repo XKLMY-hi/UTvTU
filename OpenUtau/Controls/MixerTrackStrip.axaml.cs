@@ -37,7 +37,6 @@ namespace OpenUtau.App.Controls {
         private IDisposable? _volumeSubscription;
         private IDisposable? _panSubscription;
         private MixerTrackStripViewModel? _vm;
-        private readonly MixerMeter meter = new MixerMeter();
         private double panValue;
         private double dragStartX;
         private double dragStartPan;
@@ -314,6 +313,7 @@ namespace OpenUtau.App.Controls {
         private void UpdateMuteSoloButtons() {
             if (track == null) return;
             MuteBtn.Classes.Set("muteOn", track.Mute);
+            MuteBtn.Classes.Set("audition", track.Mute && track.Solo);
             SoloBtn.Classes.Set("soloOn", track.Solo);
         }
 
@@ -445,21 +445,11 @@ namespace OpenUtau.App.Controls {
             UpdateMuteSoloButtons();
         }
 
-        // ── 电平表（连续条）──────────────────────────────────
-
-        /// <summary>
-        /// 喂入本轨最终输出的峰值 dB（`TrackLevels.ReadAndReset` = LevelTracker，**fader 与
-        /// FX 之后**，见 RenderEngine.BuildTrackOutputs）。旧实现额外再加了一次 track.Volume，
-        /// 与"跟踪点在推子之后"的链路语义重复计入，已去掉；静音/最小音量直接压到底。
-        /// 不依赖订阅状态 ⇒ 重挂（视图 ↔ 分离窗）后跳表立刻恢复。
-        /// </summary>
-        public void UpdateLevel(float rawPeakDb) {
-            if (track == null) {
-                return;
-            }
-            bool silent = track.Mute || track.Volume <= MixerMetrics.FaderMinDb;
-            meter.Push(silent ? MixerMeter.MinDb : rawPeakDb);
-            meter.Apply(MeterFill, FaderBox.Bounds.Height);
+        // Post-insert samples already include the track fader. A solo temporarily
+        // overrides its own saved mute, so only the effective mute silences the meter.
+        public void UpdateLevel((float Left, float Right) db) {
+            if (track == null) return;
+            Meter.Push(track.Muted ? (-60f, -60f) : db);
         }
 
         // 刻度颜色仍走 XAML 动态资源；位置由 MixerFaderVisual 按实际推子高度与原 dB 范围排列。

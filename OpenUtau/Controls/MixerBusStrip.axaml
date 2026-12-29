@@ -74,10 +74,10 @@
       </Grid>
       <Border Name="FaderWell" Padding="0,16" MinHeight="140" Grid.Row="1">
         <c:DawFader Name="FaderBox" Minimum="-60" Width="80" FocusBrush="{DynamicResource Next.ChannelAccent}" AutomationProperties.Name="{DynamicResource controls.volume}" ToolTip.Tip="{DynamicResource controls.fader.tip}" HorizontalAlignment="Center" VerticalAlignment="Stretch">
-          <Border Name="MeterBar" Width="5" Height="{Binding #FaderBox.Bounds.Height}" Canvas.Left="55" Canvas.Top="0" CornerRadius="2" ClipToBounds="True" Background="{DynamicResource Next.MeterWell}">
-            <Border Name="MeterFill" Width="5" Height="0" CornerRadius="2" VerticalAlignment="Bottom" Background="{DynamicResource Next.MeterLevel}"/>
-          </Border>
-          <c:MeterSegments Width="5" Height="{Binding #FaderBox.Bounds.Height}" Canvas.Left="55" IsHitTestVisible="False"/>
+          <c:MixerStereoMeter Name="Meter" Width="11" Height="{Binding #FaderBox.Bounds.Height}" Canvas.Left="55"
+                               Well="{DynamicResource Next.MeterWell}" Signal="{DynamicResource Next.MeterLevel}"
+                               Warning="{DynamicResource Next.MeterWarn}" Limit="{DynamicResource Next.MeterClip}" IsHitTestVisible="False"/>
+          <c:MeterSegments Width="11" Height="{Binding #FaderBox.Bounds.Height}" Canvas.Left="55" IsHitTestVisible="False"/>
           <Border Name="FaderTrack" Width="3" Height="{Binding #FaderBox.Bounds.Height}" Canvas.Left="32" Canvas.Top="0" CornerRadius="2" Background="{DynamicResource Next.FaderSlot}"/>
           <Border Name="FaderHandle" Width="30" Height="15" Canvas.Left="18.5" Canvas.Top="146" CornerRadius="4" BoxShadow="{DynamicResource Next.FaderShadow}">
             <Grid IsHitTestVisible="False">

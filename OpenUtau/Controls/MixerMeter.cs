@@ -144,24 +144,19 @@ namespace OpenUtau.App.Controls {
 
         /// <summary>喂入一个轮询周期的峰值 dB，推进一个 tick。</summary>
         public void Push(double peakDbSample) {
-            double target = Math.Clamp(peakDbSample, MinDb, MaxDb);
+            // The scale ends at 0 dBFS, but a floating-point mix can exceed it.
+            double raw = double.IsFinite(peakDbSample) ? Math.Clamp(peakDbSample, MinDb, 12) : MinDb;
+            double target = Math.Min(raw, MaxDb);
             levelDb = target >= levelDb ? target : Math.Max(target, levelDb - FallPerTickDb);
-            if (levelDb >= peakDb) {
-                peakDb = levelDb;
+            double high = Math.Max(raw, levelDb);
+            if (high >= peakDb) {
+                peakDb = high;
                 holdTicks = PeakHoldTicks;
             } else if (holdTicks > 0) {
                 holdTicks--;
             } else {
                 peakDb = Math.Max(levelDb, peakDb - PeakFallPerTickDb);
             }
-        }
-
-        /// <summary>把当前表值写进连续条（填充自底部起长，高度 = 比例 × 轨道高）。</summary>
-        public void Apply(Border fill, double trackHeight) {
-            if (fill == null) {
-                return;
-            }
-            fill.Height = Math.Round(Fraction * trackHeight, 3);
         }
 
         public void Reset() {

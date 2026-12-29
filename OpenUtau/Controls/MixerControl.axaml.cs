@@ -216,12 +216,12 @@ public partial class MixerControl : UserControl
         {
             if (child is MixerTrackStrip strip && strip.Track != null)
             {
-                strip.UpdateLevel(TrackLevels.ReadAndReset(strip.Track.TrackNo));
+                strip.UpdateLevel(TrackLevels.ReadMixer(strip.Track.TrackNo));
                 strip.RefreshEq();
             } else if (child is MixerBusStrip bus) bus.UpdateLevel();
         }
         // 主输出电平（E5 主推子条）
-        MasterStripControl.UpdateLevel(TrackLevels.ReadMasterAndReset());
+        MasterStripControl.UpdateLevel(PlaybackManager.Inst.ReadMasterChannels());
     }
 
     private void OnTracksChanged(object? sender, NotifyCollectionChangedEventArgs e)

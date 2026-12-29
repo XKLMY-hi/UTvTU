@@ -5,25 +5,28 @@ using Avalonia.Media;
 
 namespace OpenUtau.App.Controls;
 
-/// <summary>Two post-insert peaks. No binding traffic, timers or layout passes per sample.</summary>
-public sealed class TrackHeaderMeter : Control {
+public abstract class StereoMeterControl : Control {
     public static readonly StyledProperty<IBrush?> WellProperty =
-        AvaloniaProperty.Register<TrackHeaderMeter, IBrush?>(nameof(Well));
+        AvaloniaProperty.Register<StereoMeterControl, IBrush?>(nameof(Well));
     public static readonly StyledProperty<IBrush?> SignalProperty =
-        AvaloniaProperty.Register<TrackHeaderMeter, IBrush?>(nameof(Signal));
+        AvaloniaProperty.Register<StereoMeterControl, IBrush?>(nameof(Signal));
     public static readonly StyledProperty<IBrush?> WarningProperty =
-        AvaloniaProperty.Register<TrackHeaderMeter, IBrush?>(nameof(Warning));
+        AvaloniaProperty.Register<StereoMeterControl, IBrush?>(nameof(Warning));
     public static readonly StyledProperty<IBrush?> LimitProperty =
-        AvaloniaProperty.Register<TrackHeaderMeter, IBrush?>(nameof(Limit));
+        AvaloniaProperty.Register<StereoMeterControl, IBrush?>(nameof(Limit));
     public IBrush? Well { get => GetValue(WellProperty); set => SetValue(WellProperty, value); }
     public IBrush? Signal { get => GetValue(SignalProperty); set => SetValue(SignalProperty, value); }
     public IBrush? Warning { get => GetValue(WarningProperty); set => SetValue(WarningProperty, value); }
     public IBrush? Limit { get => GetValue(LimitProperty); set => SetValue(LimitProperty, value); }
 
-    static TrackHeaderMeter() {
-        AffectsRender<TrackHeaderMeter>(WellProperty, SignalProperty, WarningProperty, LimitProperty);
+    static StereoMeterControl() {
+        AffectsRender<StereoMeterControl>(WellProperty, SignalProperty, WarningProperty, LimitProperty);
     }
 
+}
+
+/// <summary>Two post-insert peaks. No binding traffic, timers or layout passes per sample.</summary>
+public sealed class TrackHeaderMeter : StereoMeterControl {
     internal float Left { get; private set; } = -60;
     internal float Right { get; private set; } = -60;
 

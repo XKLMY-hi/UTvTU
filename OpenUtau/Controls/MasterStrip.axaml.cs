@@ -7,21 +7,9 @@ using OpenUtau.Core;
 
 namespace OpenUtau.App.Controls;
 
-/// <summary>
-/// 混音台主输出条（设计规格 Mixer.txt:691-736）。音量经
-/// <see cref="PlaybackManager.ApplyMasterVolume"/> 实时作用于 masterMix（MasterAdapter.Scale）。
-///
-/// **Bus Info 四行的数据来源（规划 R5：不许编数）**：
-/// · 综合响度 —— Core 没有 LUFS 计，显示占位「—」（ToolTip 说明原因）；
-/// · 真峰值 —— MasterAdapter 的**样本峰值**（非过采样真峰），如实标 dBFS；
-/// · 限制器 —— 播放/导出链路都没有限制器实现，显示状态文本「关」；
-/// · 抖动 —— 导出固定 16-bit PCM 且不做抖动（ExportSession → CreateWaveFile16），显示「16-bit」。
-///
-/// 双表说明：Core 只提供**全声道单一峰值**（MasterAdapter.ReadAndResetPeakDb），
-/// 没有 L/R 分流 ⇒ 设计稿的双表由同一个真实值驱动（视觉忠实 + 数据诚实，不做假的左右差异）。
-/// </summary>
+/// <summary>Live stereo output after the master fader, before hardware conversion.</summary>
 public partial class MasterStrip : UserControl {
-    private readonly MixerMeter meter = new MixerMeter();
+    double displayedPeak = double.NaN;
     private double masterDb = 0;
 
     public MasterStrip() {
@@ -34,31 +22,24 @@ public partial class MasterStrip : UserControl {
         UpdateFaderPosition();
     }
 
-    /// <summary>
-    /// Bus Info：静态三项（响度占位 / 限制器状态 / 抖动状态）+ 每项来源说明。
-    /// 真峰值行由 <see cref="UpdateLevel"/> 实时写。
-    /// </summary>
     private void InitBusInfo() {
         IntegratedValue.Text = "—";
         ToolTip.SetTip(IntegratedValue, ThemeManager.GetString("mixer.bus.tip.integrated"));
         LimiterValue.Text = ThemeManager.GetString("button.off");
         ToolTip.SetTip(LimiterValue, ThemeManager.GetString("mixer.bus.tip.limiter"));
-        DitherValue.Text = "16-bit";
+        DitherValue.Text = ThemeManager.GetString("button.off");
         ToolTip.SetTip(DitherValue, ThemeManager.GetString("mixer.bus.tip.dither"));
         ToolTip.SetTip(TruePeakValue, ThemeManager.GetString("mixer.bus.tip.truepeak"));
         ToolTip.SetTip(MasterPeakLabel, ThemeManager.GetString("mixer.bus.tip.truepeak"));
     }
 
-    /// <summary>
-    /// 主输出电平（TrackLevels.ReadMasterAndReset 数据源 = MasterAdapter 采样峰，33ms 轮询）。
-    /// 双表同值（见类型注释）。
-    /// </summary>
-    public void UpdateLevel(float rawPeakDb) {
-        meter.Push(rawPeakDb);
-        meter.Apply(MeterFillL, FaderBox.Bounds.Height);
-        meter.Apply(MeterFillR, FaderBox.Bounds.Height);
-        MasterPeakLabel.Text = FormatDb(meter.PeakDb);
-        TruePeakValue.Text = $"{FormatDbNumber(meter.PeakDb)} dBFS";
+    public void UpdateLevel((float Left, float Right) db) {
+        Meter.Push(db);
+        double value = Math.Round(Meter.PeakDb, 1);
+        if (displayedPeak == value) return;
+        displayedPeak = value;
+        MasterPeakLabel.Text = FormatDb(value);
+        TruePeakValue.Text = $"{FormatDbNumber(value)} dBFS";
     }
 
     /// <summary>-60dB 及以下显示 -∞（与推子读数同口径）。</summary>

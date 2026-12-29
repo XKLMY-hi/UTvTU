@@ -33,6 +33,12 @@
         <Setter Property="Background" Value="{DynamicResource Next.MuteActive}"/>
         <Setter Property="Foreground" Value="{DynamicResource Next.OnMixActive}"/>
       </Style>
+      <Style Selector="^.mute.audition:checked">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource Next.MuteActive}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
+      </Style>
       <Style Selector="^.solo:checked">
         <Setter Property="Background" Value="{DynamicResource Next.SoloActive}"/>
         <Setter Property="Foreground" Value="{DynamicResource Next.OnMixActive}"/>
