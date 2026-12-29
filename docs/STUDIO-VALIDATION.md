@@ -4,6 +4,26 @@
 
 在 Windows x64 上使用 SDK 9.0.321 构建，应用和测试运行时为 .NET 8。除特别标明的 Release 复测外，数据来自本机 Debug 测试进程。公开代码只包含测试方法，不包含声线、模型、插件和运行时环境。
 
+## 12 月 29 日 · 和声、乐句版本与工程信息
+
+- `HarmonyFlowProtectsLyricsAndSelectsAnIndependentTakeBesideTheOriginal` 和 `VocalVersionFlowSavesComparesRestoresAndUndoesAnUnvoicedPhrase` 在主窗口内操作面板。800 × 480 时，和声预览区为 556 × 96，创建按钮右下角为 (690, 425)。乐句对照区为 600 × 74，应用按钮右下角为 (710, 435)。这些是布局测量，尚未用真实桌面评估字体和观感。
+- `LocalVocalVersionAuditionSubstitutesOnlyTheDraftWithoutChangingTransportOrHistory` 使用本机 UTVocal 2.1 和软件音频输出，在同一音高上比较两个元音。A、B 各读到 26,460 帧，峰值分别为 0.0892、0.1675。首次含模型准备耗时 7,172 ms，第二次 194 ms。计时包括等待音频就绪并快速读取样本，不代表硬件端到端延迟。
+- `VocalVersions` 用例覆盖连音补齐、遮罩、参数曲线、未知音符字段、删除片段与重做、拖动左边界和跨会话切换。跨界音符会阻止替换。线性测试在区间内外逐点对照 721 个刻度。
+- `ProjectDetailsAndCoverFollowUndoSaveRollbackAndTheRecentProjection` 在正文和专辑投影已更新、事务尚未提交时主动抛出异常，验证两者都回到上次保存的状态。撤销至完全没有专辑后重开，仍可逐步重做。
+
+## 12 月 29 日 · 恢复日志
+
+`DesktopRecoveryBurstTimings` 在 F 盘临时目录预先建立恢复快照，再连续改变 16 次轨道音量。对照组每步同步等待，桌面组按序在后台追加，两个组都使用 SQLite 完整同步。以下为单次实测，移动磁盘负载会影响结果。
+
+| 测量 | 每步同步 | 桌面后台追加 |
+| --- | ---: | ---: |
+| 编辑线程累计耗时 | 2,227.39 ms | 0.70 ms |
+| 单步中位数 | 133.17 ms | 0.032 ms |
+| 单步最大耗时 | 217.70 ms | 0.12 ms |
+| 等到全部提交 | 2,227.42 ms | 333.26 ms |
+
+每个手势分别保存。首次快照、需要完整快照的编辑、每轮满 64 条增量后的下一次写入均同步进行。后台写入失败后保留上个有效版本，下一次编辑会重建快照，定时备份也可以使用独立的恢复文件。锁文件、撤销截断、70 步操作、关闭和换工程另有回归用例。
+
 ## 12 月 29 日 · 填词、和弦与 UTV 撤销
 
 - 用 Avalonia Headless 在真实主窗口控件中批量填词、切到混音台、返回并保存。800 × 480 时输入框可用宽度 367，音符区高度 108。外部改了目标歌词时阻止应用，轨道改名后仍允许提交。换到下一次填词时不能撤销回上一次的文本。用 24,000 个连续的拉丁字母模拟无空格粘贴，分词单次分配 721,816 字节，测试上限 4,000,000 字节。
@@ -194,6 +214,10 @@ Windows x64，Intel Core i5-6400，16 GiB 内存。测试宿主与工作目录�
 ```powershell
 $project = 'OpenUtau.Test/OpenUtau.Test.csproj'
 $env:UTVOCAL_DEVICE = 'cpu'
+dotnet test $project --no-build --filter 'FullyQualifiedName~LocalVocalVersionAudition|FullyQualifiedName~VocalVersions|FullyQualifiedName~AlbumDetails|FullyQualifiedName~HarmonyFlow' --logger trx
+$env:UTVTU_TEST_RECOVERY_TIMING = '1'
+dotnet test $project --no-build --filter 'FullyQualifiedName~RecoveryPersistenceTests' --logger trx
+Remove-Item Env:UTVTU_TEST_RECOVERY_TIMING
 dotnet test $project --no-build --filter 'FullyQualifiedName~LocalVoiceAndInstrumentSurviveReopenAndReachTheSameDelivery' --logger trx
 dotnet test $project --no-build --filter 'FullyQualifiedName~LocalModelPreviewsAndSingsOneSyllable' --logger trx
 dotnet test $project --no-build --filter 'FullyQualifiedName~InstrumentPcmTests|FullyQualifiedName~ConfiguredSingleFileSynthIsProbedOnce' --logger trx
