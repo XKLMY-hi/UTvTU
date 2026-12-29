@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using OpenUtau.Core.SignalChain.Effects;
@@ -123,10 +124,8 @@ internal sealed class TrackBusMix : ISignalSource {
                 path.Group.Apply(channel, position, count);
                 MixBuffer.Sum(channel, 0, path.Group.Data, 0, count);
             } else if (path.Audible) MixBuffer.Sum(channel, 0, destination, index, count);
-            foreach (var tap in path.Taps) {
-                var send = tap.Return.Data;
-                for (int j = 0; j < count; ++j) send[j] += channel[j] * tap.Gain;
-            }
+            foreach (var tap in path.Taps)
+                MixBuffer.Send(channel, tap.Gain, tap.Return.Data, count);
         }
         foreach (var bus in current.Groups) bus.State.Finish(bus, destination, index, count);
         foreach (var bus in current.Returns) {
@@ -150,6 +149,7 @@ internal sealed class TrackBusMix : ISignalSource {
         int cursor, remaining;
         float left, right, stepLeft, stepRight, targetLeft, targetRight;
         int ramp;
+        Vector<float> stereo;
 
         internal BusState(UMixBus settings, float left, float right) {
             this.settings = settings;
@@ -184,8 +184,16 @@ internal sealed class TrackBusMix : ISignalSource {
 
         internal void Begin(Bus bus, int position, int count) {
             Array.Clear(Data, 0, count);
-            targetLeft = bus.Left;
-            targetRight = bus.Right;
+            if (bus.Left != targetLeft || bus.Right != targetRight) {
+                targetLeft = bus.Left;
+                targetRight = bus.Right;
+                Span<float> levels = stackalloc float[Vector<float>.Count];
+                for (int i = 0; i < levels.Length; i += 2) {
+                    levels[i] = targetLeft;
+                    levels[i + 1] = targetRight;
+                }
+                stereo = new Vector<float>(levels);
+            }
             ramp = left == bus.Left && right == bus.Right ? 0 : Math.Min((count + (position & 1) + 1) / 2, 128);
             if (ramp > 0) {
                 stepLeft = (bus.Left - left) / ramp;
@@ -203,6 +211,11 @@ internal sealed class TrackBusMix : ISignalSource {
                 samples[i] *= ((position + i) & 1) == 0 ? left + stepLeft * frame : right + stepRight * frame;
             }
             if (targetLeft == 1 && targetRight == 1) return;
+            if (Vector.IsHardwareAccelerated) {
+                if (i < count && ((position + i) & 1) != 0) samples[i++] *= targetRight;
+                for (; i <= count - Vector<float>.Count; i += Vector<float>.Count)
+                    (new Vector<float>(samples, i) * stereo).CopyTo(samples, i);
+            }
             for (; i < count; ++i) samples[i] *= ((position + i) & 1) == 0 ? targetLeft : targetRight;
         }
 
@@ -222,9 +235,17 @@ internal sealed class TrackBusMix : ISignalSource {
                 remaining = tail + ((j / 2) + 1) * 2;
                 break;
             }
-            if (remaining <= 0) return 0;
+            if (remaining <= 0) {
+                // The detector treats sub-threshold input as silence. Never leak
+                // that unprocessed dry input from a wet-only return.
+                Array.Clear(Data, 0, count);
+                return 0;
+            }
             int n = Math.Min(count, remaining);
-            if (room != null) room.Process(Data, 0, count);
+            if (room != null) {
+                room.Process(Data, 0, count);
+                if ((count & 1) != 0) Data[count - 1] = 0;
+            }
             else if (delay != null) {
                 float feedback = (float)settings.Feedback;
                 for (int i = 0; i < count; ++i) {

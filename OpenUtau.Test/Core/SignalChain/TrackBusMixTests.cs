@@ -28,6 +28,32 @@ public sealed class TrackBusMixTests(ITestOutputHelper log) {
         return new TrackBusMix.Input(track, source, routing);
     }
 
+    [Theory]
+    [InlineData(0, 256)]
+    [InlineData(1, 257)]
+    [InlineData(6, 137)]
+    public void GroupVectorBalanceAndSendsHandleOddBlocksAndNeverReturnTheDryInput(int position, int count) {
+        var group = UMixBus.Create("Band", MixBusKind.Group) with { GainDb = -3, Pan = 40 };
+        var echo = UMixBus.Create("Echo", MixBusKind.Delay);
+        var room = UMixBus.Create("Room", MixBusKind.Reverb);
+        var route = TrackRouting.Direct.Output(group.Id).Send(room.Id, -9.5).Send(echo.Id, 0);
+        var dest = new float[count + 4];
+        var mix = new TrackBusMix([Feed(new Stereo(.25f, -.125f), route)], new([group, room, echo]));
+        mix.Mix(position, dest, 2, count);
+        float g = (float)Math.Pow(10, -.15);
+        for (int j = 0; j < count; j++) {
+            bool left = ((position + j) & 1) == 0;
+            Assert.Equal(left ? .25f * g * (float)Math.Cos(.2 * Math.PI) : -.125f * g, dest[j + 2], 6);
+        }
+        Assert.Equal(0, dest[1]);
+        Assert.Equal(0, dest[^2]);
+        Array.Clear(dest);
+        mix = new TrackBusMix([Feed(new Stereo(1e-10f, -1e-10f), route)],
+            new([group, room with { Solo = true }, echo with { Solo = true }]));
+        mix.Mix(position, dest, 2, count);
+        Assert.All(dest, sample => Assert.Equal(0, sample));
+    }
+
     [Fact]
     public void GroupBalancesStereoOnceSumsIntoExistingDestinationAndTracksPeak() {
         var group = UMixBus.Create("Vocal", MixBusKind.Group) with { Pan = -100 };

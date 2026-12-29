@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 
 namespace OpenUtau.Core.SignalChain.Effects {
     /// <summary>
@@ -112,6 +113,9 @@ namespace OpenUtau.Core.SignalChain.Effects {
             preDelayIdx = 0;
         }
 
+        // Optimize the complete network on the first block, before the device
+        // starts its steady stream. Avoid on-stack replacement while playing.
+        [MethodImpl(MethodImplOptions.AggressiveOptimization)]
         public void Process(float[] buffer, int offset, int count) {
             if (bypassed) {
                 return;
@@ -180,6 +184,7 @@ namespace OpenUtau.Core.SignalChain.Effects {
                 damp2 = 1f - d;
             }
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public float Process(float x) {
                 float y = buf[idx];
                 filtStore = y * damp2 + filtStore * damp1;
@@ -206,6 +211,7 @@ namespace OpenUtau.Core.SignalChain.Effects {
                 buf = new float[Math.Max(1, size)];
             }
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public float Process(float x) {
                 float bufOut = buf[idx];
                 float y = -x + bufOut;

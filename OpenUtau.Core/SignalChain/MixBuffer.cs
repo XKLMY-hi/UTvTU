@@ -23,6 +23,20 @@ internal static class MixBuffer {
         for (; i < count; i++) buffer[dest + i] += input[start + i];
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    internal static void Send(float[] source, float gain, float[] destination, int count) {
+        if (gain == 0) return;
+        int i = 0;
+        if (Vector.IsHardwareAccelerated) {
+            var level = new Vector<float>(gain);
+            for (; i <= count - Vector<float>.Count; i += Vector<float>.Count) {
+                var sum = new Vector<float>(destination, i) + new Vector<float>(source, i) * level;
+                sum.CopyTo(destination, i);
+            }
+        }
+        for (; i < count; ++i) destination[i] += source[i] * gain;
+    }
+
     // Peak of this channel only, optionally adding its post-FX samples into the
     // accumulated mix. Compare before selecting to ignore NaN like the scalar loop.
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]

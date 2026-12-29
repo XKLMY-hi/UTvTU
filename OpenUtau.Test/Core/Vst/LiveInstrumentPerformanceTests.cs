@@ -181,7 +181,10 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
     [Fact]
     public Task PacedMasterMixWithConcurrentBuiltinInstruments() => PacedMaster(true);
 
-    async Task PacedMaster(bool builtin) {
+    [Fact]
+    public Task PacedBuiltinMixWithAutomationGroupAndTwoSends() => PacedMaster(true, routed: true);
+
+    async Task PacedMaster(bool builtin, bool routed = false) {
         using var synth = builtin ? null : new LocalSynth();
         using var dispatcher = DocManagerTestSetup.EnterScopedDispatcher(installScheduler: false);
         int Setting(string name, int fallback, int min, int max) =>
@@ -212,6 +215,19 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
             }
             part.Load(project);
             project.parts.Add(part);
+        }
+        if (routed) {
+            var group = UMixBus.Create("Band", MixBusKind.Group) with { GainDb = -1.5, Pan = -12 };
+            var room = UMixBus.Create("Room", MixBusKind.Reverb);
+            var echo = UMixBus.Create("Delay", MixBusKind.Delay) with { DelayMs = 180, Feedback = .25 };
+            project.MixBuses = new([group, room, echo]);
+            for (int i = 0; i < voices; ++i) {
+                int pan = (i & 1) == 0 ? -40 : 40;
+                project.tracks[i].Routing = TrackRouting.Direct.Output(group.Id).Send(room.Id, -12).Send(echo.Id, -16);
+                project.tracks[i].Automation = new(
+                    [new(0, -6), new(3600, 0), new(38400, -6)],
+                    [new(0, pan), new(3600, -pan), new(38400, pan)]);
+            }
         }
         var keys = project.parts.OfType<UWavePart>().Select(p => LiveSound.For(project, p)).ToArray();
         var rack = new LiveInstrumentRack();
@@ -249,7 +265,7 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
                     $"p50={costs[blocks / 2]:F1}us p95={costs[(int)Math.Ceiling(blocks * .95) - 1]:F1}us max={costs[^1]:F1}us " +
                     $"alloc={device.Allocated}B late={device.Late} drops={drops} short={device.Short} peak={device.Peak:F5} " +
                     $"skew={device.SkewMs:F1}ms resyncs={device.Resyncs} processCores={cores:F2} private={memory / 1048576}MiB " +
-                    $"slowestIndex={device.SlowestIndex} gen0={device.Collections} notesPerTrack={notesPerTrack} fader={fader} gain={gain:F6}");
+                    $"slowestIndex={device.SlowestIndex} gen0={device.Collections} notesPerTrack={notesPerTrack} fader={fader} gain={gain:F6} routed={routed}");
                 Assert.Equal(0, device.Short);
                 Assert.True(device.Peak > .0001f && float.IsFinite(device.Peak));
                 Assert.Equal(workers.Select(p => p.Id), status.Select(s => s.Pid));
