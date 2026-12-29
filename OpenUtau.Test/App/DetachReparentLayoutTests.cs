@@ -194,6 +194,7 @@ namespace OpenUtau.Test.App {
             } finally {
                 MainWindow.DetachAndFlush(hostView);
                 MainWindow.DetachAndFlush(hostDetached);
+                mixer.Shutdown();
                 winMain.Close();
                 winDetached.Close();
             }
@@ -253,6 +254,7 @@ namespace OpenUtau.Test.App {
                 Assert.True(mixer.LevelTimerRunning, "控件回到视图区后 VU 定时器应重新起表");
             } finally {
                 MainWindow.DetachAndFlush(hostView);
+                mixer.Shutdown();
                 winMain.Close();
                 if (!prefsExisted && System.IO.File.Exists(prefsPath)) {
                     try { System.IO.File.Delete(prefsPath); } catch { /* 清理失败不影响断言结果 */ }

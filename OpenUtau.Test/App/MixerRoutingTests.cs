@@ -20,6 +20,79 @@ public class MixerRoutingTests {
     static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     static void Pump() => Dispatcher.UIThread.RunJobs();
 
+    [AvaloniaFact]
+    public void OpenMixerPublishesOneTrackListAndKeepsUnchangedChannels() {
+        using var dispatcher = DocManagerTestSetup.EnterScopedDispatcher(nullChannel: true, installScheduler: false);
+        var doc = DocManager.Inst;
+        var previous = (doc.Project, doc.Recovered, doc.EnableUtvRecovery, doc.playPosTick);
+        MixerControl mixer = null;
+        try {
+            doc.EnableUtvRecovery = false;
+            doc.ExecuteCmd(new LoadProjectNotification(OpenUtau.Core.Format.Ustx.Create()));
+            // A mixer can stay alive offscreen while the arranger opens another project.
+            mixer = new MixerControl();
+            var project = OpenUtau.Core.Format.Ustx.Create();
+            while (project.tracks.Count < 80)
+                project.tracks.Add(new UTrack(project) { TrackNo = project.tracks.Count });
+            var strips = mixer.TrackStripsPanel.Children;
+            int lists = 0, created = 0;
+            mixer.ViewModel.Tracks.CollectionChanged += (_, _) => ++lists;
+            strips.CollectionChanged += (_, e) => created += e.NewItems?.OfType<MixerTrackStrip>().Count() ?? 0;
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            doc.ExecuteCmd(new LoadProjectNotification(project));
+            Pump();
+            TestContext.Current.TestOutputHelper!.WriteLine(
+                $"Mixer load 80 tracks: {timer.Elapsed.TotalMilliseconds:F1} ms, lists={lists}, strips={created}");
+            Assert.Equal(1, lists);
+            Assert.Equal(80, created);
+            Assert.Equal(80, strips.Count);
+            var lead = project.tracks[2];
+            var chosen = Assert.IsType<MixerTrackStrip>(strips[2]);
+            var other = strips[0];
+            mixer.ViewModel.SelectTrack(lead);
+
+            void Edit(UCommand cmd) {
+                doc.StartUndoGroup();
+                doc.ExecuteCmd(cmd);
+                doc.EndUndoGroup();
+                Pump();
+            }
+
+            Edit(new RenameTrackCommand(project, lead, "副歌"));
+            Assert.Same(chosen, strips[2]);
+            Assert.Equal("副歌", chosen.TrackNameLabel.Text);
+            Assert.Equal(1, lists);
+            Edit(new MoveTrackCommand(project, lead, true));
+            Assert.Same(chosen, strips[1]);
+            Assert.Equal("02", chosen.ChannelNumber.Text);
+            Assert.Same(other, strips[0]);
+            Assert.True(chosen.IsSelected);
+            Assert.Same(lead, mixer.ViewModel.SelectedTrack);
+            var track = new UTrack(project) { TrackNo = 0 };
+            Edit(new AddTrackCommand(project, track));
+            Assert.Equal(81, strips.Count);
+            Assert.Same(chosen, strips[2]);
+            Assert.Same(other, strips[1]);
+            doc.Undo();
+            Pump();
+            Assert.Equal(80, strips.Count);
+            Assert.Same(chosen, strips[1]);
+            Edit(new RemoveTrackCommand(project, lead));
+            Assert.NotSame(lead, mixer.ViewModel.SelectedTrack);
+            Assert.DoesNotContain(chosen, strips);
+            Assert.Same(other, strips[0]);
+            doc.Undo();
+            Pump();
+            Assert.Equal(project.tracks, strips.OfType<MixerTrackStrip>().Select(x => x.Track).ToList());
+        } finally {
+            mixer?.Shutdown();
+            doc.ExecuteCmd(new LoadProjectNotification(previous.Project));
+            doc.ExecuteCmd(new SetPlayPosTickNotification(previous.playPosTick));
+            doc.EnableUtvRecovery = previous.EnableUtvRecovery;
+            doc.Recovered = previous.Recovered;
+        }
+    }
+
     [AvaloniaTheory]
     [InlineData(480, 360)]
     [InlineData(910, 480)]

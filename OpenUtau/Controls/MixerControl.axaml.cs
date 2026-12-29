@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.Specialized;
+using System.Linq;
 using System.Threading;
 using Avalonia;
 using Avalonia.Controls;
@@ -60,6 +62,7 @@ public partial class MixerControl : UserControl
         UpdateRackLayout();
         RebuildStrips();
         ViewModel.Tracks.CollectionChanged += OnTracksChanged;
+        ViewModel.ChannelChanged += RefreshChannel;
         // 选中轨道 → 通道条选中态（右侧链面板消费 ViewModel.SelectedTrack，见冻结接口 §1.1-2）
         _selectionSubscription = ViewModel.WhenAnyValue(x => x.SelectedTrack)
             .Subscribe(_ => SyncStripSelection());
@@ -230,6 +233,14 @@ public partial class MixerControl : UserControl
         RebuildStrips();
     }
 
+    private void RefreshChannel(UTrack track) {
+        if (shutdown) return;
+        var strip = TrackStripsPanel.Children.OfType<MixerTrackStrip>()
+            .FirstOrDefault(s => ReferenceEquals(s.Track, track));
+        strip?.Refresh();
+        if (RouteHost.IsVisible && routing != null) RoutingPanel.Refresh(routing);
+    }
+
     private void OnStripSelected(object? sender, EventArgs e) {
         if (sender is MixerTrackStrip strip) {
             ViewModel.SelectTrack(strip.Track);
@@ -257,31 +268,50 @@ public partial class MixerControl : UserControl
             Dispatcher.UIThread.Post(RebuildStrips);
             return;
         }
-        foreach (var child in TrackStripsPanel.Children)
-            if (child is MixerTrackStrip strip) {
-                strip.Selected -= OnStripSelected;
-                strip.SlotClicked -= OnSlotClicked;
-                strip.RoutingRequested -= ShowRouting;
-                strip.DisposeSubscriptions();
+        var children = TrackStripsPanel.Children;
+        if (routing?.Project != DocManager.Inst.Project) ClearChannels();
+        // Keep strips, live editors and subscriptions bound to the track object
+        // through insertions, moves and undo. Bus strips stay after normal tracks.
+        var wanted = ViewModel.Tracks.ToHashSet();
+        var existing = new Dictionary<UTrack, MixerTrackStrip>();
+        for (int i = children.Count - 1; i >= 0; --i) {
+            if (children[i] is not MixerTrackStrip strip) continue;
+            if (strip.Track != null && wanted.Contains(strip.Track)) {
+                existing.Add(strip.Track, strip);
+            } else {
+                ReleaseStrip(strip);
+                children.RemoveAt(i);
             }
-        DetachRouting();
-        TrackStripsPanel.Children.Clear();
-        if (ViewModel.Tracks.Count == 0) {
-            RefreshRouting();
-            StatusText.Text = string.Format(ThemeManager.GetString("mixer.tracks"), 0);
-            return;
         }
-        for (int i = 0; i < ViewModel.Tracks.Count; i++)
-        {
-            var strip = new MixerTrackStrip(ViewModel.Tracks[i]) { TrackIndex = i };
-            strip.Selected += OnStripSelected;
-            strip.SlotClicked += OnSlotClicked;
-            strip.RoutingRequested += ShowRouting;
-            TrackStripsPanel.Children.Add(strip);
+        for (int i = 0; i < ViewModel.Tracks.Count; ++i) {
+            var track = ViewModel.Tracks[i];
+            if (!existing.TryGetValue(track, out var strip)) {
+                strip = new MixerTrackStrip(track);
+                strip.Selected += OnStripSelected;
+                strip.SlotClicked += OnSlotClicked;
+                strip.RoutingRequested += ShowRouting;
+                children.Insert(i, strip);
+            } else if (!ReferenceEquals(children[i], strip)) {
+                children.Move(children.IndexOf(strip), i);
+            }
+            strip.TrackIndex = i;
         }
         SyncStripSelection();
         RefreshRouting();
         StatusText.Text = string.Format(ThemeManager.GetString("mixer.tracks"), ViewModel.Tracks.Count);
+    }
+
+    private void ReleaseStrip(MixerTrackStrip strip) {
+        strip.Selected -= OnStripSelected;
+        strip.SlotClicked -= OnSlotClicked;
+        strip.RoutingRequested -= ShowRouting;
+        strip.DisposeSubscriptions();
+    }
+
+    private void ClearChannels() {
+        foreach (var strip in TrackStripsPanel.Children.OfType<MixerTrackStrip>()) ReleaseStrip(strip);
+        DetachRouting();
+        TrackStripsPanel.Children.Clear();
     }
 
     public void Shutdown()
@@ -294,17 +324,9 @@ public partial class MixerControl : UserControl
         _visibilitySubscription?.Dispose();
         _visibilitySubscription = null;
         ViewModel.Tracks.CollectionChanged -= OnTracksChanged;
+        ViewModel.ChannelChanged -= RefreshChannel;
         ViewModel.RoutingChanged -= RefreshRouting;
-        foreach (var child in TrackStripsPanel.Children) {
-            if (child is MixerTrackStrip strip) {
-                strip.Selected -= OnStripSelected;
-                strip.SlotClicked -= OnSlotClicked;
-                strip.RoutingRequested -= ShowRouting;
-                strip.DisposeSubscriptions();
-            }
-        }
-        DetachRouting();
-        TrackStripsPanel.Children.Clear();
+        ClearChannels();
 
         MixerRackPanel.Shutdown();
         ViewModel.Dispose();

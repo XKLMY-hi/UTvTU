@@ -2,6 +2,7 @@ using System;
 using OpenUtau.Core.SignalChain;
 using System.Collections.ObjectModel;
 using System.Linq;
+using DynamicData.Binding;
 using System.Reactive;
 using Avalonia;
 using Avalonia.Threading;
@@ -14,7 +15,8 @@ using ReactiveUI.Fody.Helpers;
 namespace OpenUtau.App.ViewModels {
     public class MixerViewModel : ViewModelBase, ICmdSubscriber, IDisposable {
         bool disposed;
-        public ObservableCollection<UTrack> Tracks { get; } = new();
+        readonly ObservableCollectionExtended<UTrack> tracks = new();
+        public ObservableCollection<UTrack> Tracks => tracks;
 
         [Reactive] public bool HasProject { get; set; }
 
@@ -52,16 +54,20 @@ namespace OpenUtau.App.ViewModels {
         }
 
         internal event Action? RoutingChanged;
+        internal event Action<UTrack>? ChannelChanged;
 
         public void OnNext(UCommand cmd, bool isUndo) {
-            if (!disposed && cmd is SetMixRoutingCommand) {
-                affinity.Post(() => { if (!disposed) RoutingChanged?.Invoke(); });
-                return;
-            }
             if (disposed) return;
-            if (cmd is LoadProjectNotification || cmd is WillRemoveTrackNotification || cmd is TrackCommand) {
-                // TrackCommand 覆盖新建/删除/移动/重命名轨道（含撤销重做）
+            if (cmd is SetMixRoutingCommand) {
+                affinity.Post(() => { if (!disposed) RoutingChanged?.Invoke(); });
+            } else if (cmd is LoadProjectNotification or WillRemoveTrackNotification
+                    or AddTrackCommand or RemoveTrackCommand or MoveTrackCommand) {
                 RefreshTracks();
+            } else if (cmd is TrackCommand change) {
+                affinity.Post(() => {
+                    if (!disposed && ReferenceEquals(change.project, DocManager.Inst.Project))
+                        ChannelChanged?.Invoke(change.track);
+                });
             }
         }
 
@@ -91,15 +97,12 @@ namespace OpenUtau.App.ViewModels {
 
         void RefreshTracksCore() {
             if (disposed) return;
-            Tracks.Clear();
+            // Publish the finished order once. Listeners must never see 80 partial
+            // track lists while loading an 80-channel session.
             var project = DocManager.Inst.Project;
-            if (project?.tracks == null) {
-                HasProject = false;
-                SelectTrack(null);
-                return;
-            }
-            foreach (var t in project.tracks) {
-                Tracks.Add(t);
+            using (tracks.SuspendNotifications()) {
+                tracks.Clear();
+                if (project?.tracks != null) tracks.AddRange(project.tracks);
             }
             HasProject = Tracks.Count > 0;
             // 轨道删除/重建后，选中项必须仍在列表里；空选中时默认选第一条（链面板有内容可显示）。
