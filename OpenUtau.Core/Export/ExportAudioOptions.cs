@@ -22,6 +22,7 @@ namespace OpenUtau.Core.Export {
         public bool TrackVolumeAndPan { get; init; } = true;
         public double MasterGain { get; init; } = 1;
         public IReadOnlyCollection<int>? TrackIndices { get; init; }
+        internal MixBusBank? Buses { get; init; }
         internal IReadOnlyDictionary<int, ExportTrackParameters>? TrackParameters { get; init; }
         internal IReadOnlyDictionary<int, Vst.VstEffect[]>? OwnedVstEffects { get; init; }
         internal System.Threading.CancellationToken Cancellation { get; init; }
@@ -41,6 +42,7 @@ namespace OpenUtau.Core.Export {
     internal sealed record ExportTrackParameters(double Volume, float Pan, UMixFx? Effects) {
         public IReadOnlyList<UTrackEffect>? Rack { get; init; }
         public UTrackAutomation Automation { get; init; } = UTrackAutomation.Empty;
+        public TrackRouting Routing { get; init; } = TrackRouting.Direct;
     }
 
     public sealed class ExportDeliveryPlan {
@@ -70,9 +72,11 @@ namespace OpenUtau.Core.Export {
             if (!double.IsFinite(DurationSeconds) || DurationSeconds <= 0) throw new ArgumentException("The project or export range is empty.");
             var indices = selection.Select(t => project.tracks.IndexOf(t)).ToArray();
             Audio = options with { EndTick = end, TrackIndices = Array.AsReadOnly(indices), MasterGain = perTrack ? 1 : options.MasterGain,
+                Buses = project.MixBuses,
                 TrackParameters = new ReadOnlyDictionary<int, ExportTrackParameters>(selection.ToDictionary(t => project.tracks.IndexOf(t),
                     t => new ExportTrackParameters(t.Volume, (float)t.Pan, t.MixFx?.Clone()) {
                         Automation = t.Automation,
+                        Routing = t.Routing,
                         Rack = t.EffectRack == null ? null : TrackEffectRack.Read(t).Select(e => e.Clone()).ToArray()
                     })) };
             vstIdentities = selection.ToDictionary(t => t, VstIdentity);

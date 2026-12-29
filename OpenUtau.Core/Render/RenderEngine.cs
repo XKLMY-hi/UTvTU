@@ -357,9 +357,13 @@ namespace OpenUtau.Core.Render {
         private List<ISignalSource> BuildTrackOutputs(RenderPartRequest[] requests, ILookup<int, ISignalSource> waves,
             MixFxMode mode, List<Fader> faders,
             ExportAudioOptions export = null) {
-            // 每轨各自持有 UMixFx（没有全局 FX 总线）。Off 时整条效果链不接；
+            // Every track owns its inserts. Groups and post-insert sends are mixed once below.
             // Snapshot/Live 下轨道空转（无 FX / 主开关关 / 模块全透传）原样透传。
             var trackOutputs = new List<ISignalSource>();
+            var bank = export?.Buses ?? project.MixBuses;
+            bool route = AudioSettings.Channels == 2 && export?.TrackVolumeAndPan != false &&
+                (mode == MixFxMode.Live || bank.Buses.Count > 0);
+            var inputs = route ? new List<TrackBusMix.Input>() : null;
             for (int i = 0; i < project.tracks.Count; ++i) {
                 if (trackNo != -1 && trackNo != i) {
                     continue;
@@ -437,6 +441,12 @@ namespace OpenUtau.Core.Render {
                     // Export cannot replace playback's meter source.
                     trackOutputs.Add(trackOut);
                 }
+                inputs?.Add(new TrackBusMix.Input(track, trackOutputs[^1], parameters?.Routing ?? track.Routing));
+            }
+            if (inputs != null && inputs.Count != 0) {
+                var routed = new TrackBusMix(inputs, bank, mode != MixFxMode.Off && export?.BuiltInEffects != false);
+                if (mode == MixFxMode.Live) foreach (var fader in faders) fader.BusMix = routed;
+                return new List<ISignalSource> { routed };
             }
             return trackOutputs;
         }

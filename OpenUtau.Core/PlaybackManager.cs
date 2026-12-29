@@ -357,6 +357,20 @@ namespace OpenUtau.Core {
             return masterMix?.ReadAndResetPeakDb() ?? -60f;
         }
 
+        // A mixer drag may audition a graph without publishing intermediate
+        // project states or adding a command per mouse move. Null restores it.
+        public void PreviewMixRouting(SetMixRoutingCommand? preview = null) {
+            var current = faders;
+            var project = DocManager.Inst.Project;
+            if (current is { Count: > 0 } && (preview == null || ReferenceEquals(preview.Project, project)))
+                current[0].BusMix?.Reconfigure(preview?.After ?? project.MixBuses, preview);
+        }
+
+        public float ReadBusLevelDb(Guid bus) {
+            var current = faders;
+            return current is { Count: > 0 } ? current[0].BusMix?.ReadAndResetPeakDb(bus) ?? -60f : -60f;
+        }
+
         public void PlayTestSound() {
             masterMix = null;
             PlayingMaster = false;
@@ -960,6 +974,9 @@ namespace OpenUtau.Core {
                 StopPlayback();
                 int tick = _cmd!.playPosTick;
                 DocManager.Inst.ExecuteCmd(new SetPlayPosTickNotification(tick, false, _cmd.pause));
+            } else if (cmd is SetMixRoutingCommand routing) {
+                var current = faders;
+                if (current is { Count: > 0 }) current[0].BusMix?.Reconfigure(routing.Project.MixBuses);
             } else if (cmd is SetTrackAutomationCommand automation) {
                 if (faders != null) {
                     foreach (var fader in faders) {

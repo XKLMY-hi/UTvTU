@@ -32,6 +32,39 @@ namespace OpenUtau.Test.Render {
             return project;
         }
         [Theory]
+        [InlineData(false, true)]
+        [InlineData(true, true)]
+        [InlineData(false, false)]
+        [InlineData(true, false)]
+        public async Task DeliveryFreezesTrackAutomationGroupAndWetSendOrBypassesForDryAudio(bool mixed, bool effects) {
+            using var dispatcher = DocManagerTestSetup.EnterScopedDispatcher();
+            var project = Project();
+            var track = project.tracks[0];
+            var group = UMixBus.Create("Group", MixBusKind.Group) with { GainDb = -6 };
+            var echo = UMixBus.Create("Delay", MixBusKind.Delay) with { DelayMs = 10, Feedback = 0, GainDb = 0 };
+            project.MixBuses = new([group, echo]);
+            track.Routing = TrackRouting.Direct.Output(group.Id).Send(echo.Id, -6);
+            track.Automation = new([new(0, -6)], []);
+            var options = new ExportAudioOptions { Format = ExportWaveFormat.Float32, VstEffects = false,
+                BuiltInEffects = effects, TrackVolumeAndPan = mixed, TailSeconds = .025 };
+            var plan = new ExportDeliveryPlan(project, Destination, false, options, project.tracks);
+            project.MixBuses = MixBusBank.Empty;
+            track.Routing = TrackRouting.Direct;
+            track.Automation = UTrackAutomation.Empty;
+            await new ConfiguredExportSession(plan).RunAsync(new Reports());
+            using var reader = new WaveFileReader(Destination);
+            var audio = new float[11024];
+            Assert.True(reader.ToSampleProvider().Read(audio, 0, audio.Length) > 9750);
+            double gain = Math.Pow(10, -.3);
+            double dry = mixed ? .25 * Math.Sqrt(.5) * gain * gain : .25;
+            double wet = mixed && effects ? dry * gain : 0;
+            Assert.Equal(dry, audio[0], 5);
+            Assert.Equal(dry + wet, audio[980], 5);
+            Assert.Equal(wet, audio[9100], 5);
+            Assert.Equal(0, audio[9800], 5);
+        }
+
+        [Theory]
         [InlineData(ExportWaveFormat.Pcm16, 44100, 16)]
         [InlineData(ExportWaveFormat.Pcm24, 48000, 24)]
         [InlineData(ExportWaveFormat.Float32, 96000, 32)]

@@ -11,6 +11,10 @@ namespace OpenUtau.Core.SignalChain {
         }
 
         [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+        public void Reset() {
+            foreach (var source in sources) source.Reset();
+        }
+
         public bool IsReady(int position, int count) {
             foreach (var source in sources) {
                 if (!source.IsReady(position, count)) return false;

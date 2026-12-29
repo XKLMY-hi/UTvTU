@@ -7,6 +7,7 @@ namespace OpenUtau.Core.SignalChain {
         private readonly ISignalSource source;
         private volatile ChannelAutomation? automation;
         internal Ustx.UTrack? Owner { get; private set; }
+        internal TrackBusMix? BusMix { get; set; }
 
         internal void SetAutomation(Ustx.UProject project, Ustx.UTrack track, Ustx.UTrackAutomation data) {
             Owner = track;
