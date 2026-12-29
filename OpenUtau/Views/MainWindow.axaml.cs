@@ -1880,7 +1880,8 @@ namespace OpenUtau.App.Views {
         private void HandleGlobalShortcut(KeyEventArgs args) {
             if (Home != null) return;
             if (ToolDialogHost.IsBlocking || ToolWorkspaceHost.IsVisible || ContextToolHost.IsKeyboardFocusWithin || renderTool?.IsRendering == true) return;
-            if (ClipEditorHost.IsKeyboardFocusWithin && args.Key is not (Key.M or Key.S or Key.D1 or Key.D2 or Key.D3)) return;
+            if ((ClipEditorHost.IsKeyboardFocusWithin || pianoRoll?.TypingLyrics == true) &&
+                args.Key is not (Key.M or Key.S or Key.D1 or Key.D2 or Key.D3)) return;
             // W47：隧道路径同样先做焦点让位判定（对 Ctrl 组合是空操作，纯为把规则收在一处）
             if (ShouldYieldShortcutToFocus(FocusManager?.GetFocusedElement(), args.Key, args.KeyModifiers)) {
                 return;
@@ -1932,6 +1933,8 @@ namespace OpenUtau.App.Views {
                 return;
             }
             if (ClipOwnsKey(args)) return;
+            if (pianoRoll?.TypingLyrics == true && ((args.KeyModifiers & cmdKey) == 0 ||
+                args.Key is not (Key.M or Key.S or Key.D1 or Key.D2 or Key.D3))) return;
             // W47 焦点让位（可访问性）：焦点在文本输入上时不吞任何按键；在 Button/ToggleButton/
             // CheckBox/RadioButton/MenuItem/ComboBox 上时不吞 Space/Enter ⇒ 激活键语义还给控件。
             // 不置 Handled：让焦点控件继续处理（窗口级命令本轮完全不参与）。
@@ -2458,6 +2461,11 @@ namespace OpenUtau.App.Views {
             int generation = ++pianoRollOpenGeneration;
             if (shellDisposed || !project.parts.Contains(part)) return;
             try {
+                if (pianoRoll?.Draft is { } pending && pending.Part != part) {
+                    if (!await ResolveLyrics(DraftPurpose.Replace) || shellDisposed ||
+                        generation != pianoRollOpenGeneration || project != DocManager.Inst.Project ||
+                        !project.parts.Contains(part)) return;
+                }
                 if (pianoRoll == null) {
                     var creation = pianoRollCreationTask ??= CreatePianoRollAsync();
                     try {
@@ -3074,7 +3082,8 @@ namespace OpenUtau.App.Views {
                 if (!exitPending) ToolDialogHost.CloseTop();
                 return;
             }
-            if (!forceClose && (HasClipChanges || resolvingDraft)) {
+            pianoRoll?.SyncLyricInput();
+            if (!forceClose && (HasClipChanges || pianoRoll?.HasLyricChanges == true || resolvingDraft)) {
                 e.Cancel = true;
                 if (!resolvingDraft) TryExitWithDraft();
                 return;

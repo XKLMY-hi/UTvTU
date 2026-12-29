@@ -55,7 +55,7 @@ namespace OpenUtau.App.Controls {
 
         void UpdateRibbonHeight(double height) {
             // The concept's dock also includes the 35px tab bar above this control.
-            LyricRibbon.IsVisible = words.Length != 0 && height > 280;
+            LyricRibbon.IsVisible = Draft == null && words.Length != 0 && height > 280;
             LyricRibbon.Height = height <= 320 ? 29 : 35;
         }
 

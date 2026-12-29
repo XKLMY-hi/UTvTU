@@ -112,7 +112,7 @@ public partial class MainWindow {
             RevealClipEditor();
             return false;
         }
-        if (!await ResolveDraft(DraftPurpose.Replace)) return false;
+        if (!await ResolveClipOnly(DraftPurpose.Replace)) return false;
         clipEditor?.Close();
         return true;
     }
@@ -123,6 +123,62 @@ public partial class MainWindow {
     // A navigation action never drops input captured by the keyboard or a
     // live take. Ordinary view changes don't come through this path at all.
     internal async Task<bool> ResolveDraft(DraftPurpose purpose) {
+        if (!await ResolveLyrics(purpose)) return false;
+        return await ResolveClipOnly(purpose);
+    }
+
+    internal Task OpenPartFromLyrics(UVoicePart part) => OpenPianoRollPartAsync(part, part.position);
+
+    void RevealLyrics() {
+        if (pianoRoll == null || shellDisposed) return;
+        if (Home != null) ExitStudioHome();
+        if (pianoRollWindow != null) {
+            pianoRollWindow.Show();
+            pianoRollWindow.Activate();
+        } else SwitchToView(AppSurface.PianoRoll);
+        pianoRoll.FocusLyrics();
+    }
+
+    async Task<bool> ResolveLyrics(DraftPurpose purpose) {
+        if (resolvingDraft || shellDisposed) return false;
+        if (pianoRoll is not { Draft: { } draft } editor) return true;
+        editor.SyncLyricInput();
+        bool leaving = purpose is DraftPurpose.Replace or DraftPurpose.Exit;
+        if (!editor.HasLyricChanges) {
+            if (leaving) editor.CloseLyrics();
+            return true;
+        }
+        if (ToolDialogHost.HasDialogs) return false;
+        var project = DocManager.Inst.Project;
+        resolvingDraft = true;
+        try {
+            string source = $"{ThemeManager.GetString("lyrics.caption")}  ·  {draft.TrackName} / {draft.Part.DisplayName}";
+            string text = draft.Text;
+            var identity = draft.Cells;
+            var prompt = new ClipDecisionDialog(purpose, source, ThemeManager.GetString("lyrics.apply"), draft.CanApply);
+            await prompt.ShowDialog(this);
+            if (shellDisposed || project != DocManager.Inst.Project || editor.Draft != draft) return false;
+            editor.SyncLyricInput();
+            if (text != draft.Text || identity != draft.Cells) return false;
+            if (prompt.Choice == DraftChoice.Apply && editor.CommitLyrics()) return true;
+            if (prompt.Choice == DraftChoice.Continue) {
+                if (leaving) editor.CloseLyrics();
+                return true;
+            }
+            RevealLyrics();
+            return false;
+        } catch (Exception error) {
+            if (!shellDisposed) {
+                RevealLyrics();
+                await MessageBox.ShowError(this, error);
+            }
+            return false;
+        } finally {
+            resolvingDraft = false;
+        }
+    }
+
+    async Task<bool> ResolveClipOnly(DraftPurpose purpose) {
         if (resolvingDraft || shellDisposed) return false;
         if (clipEditor is not { } editor || !HasClipChanges) return true;
         if (ToolDialogHost.HasDialogs) return false;

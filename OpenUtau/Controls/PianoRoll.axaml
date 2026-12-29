@@ -1,4 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="http://schemas.microsoft.com/expression/blend/2008" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:vm="using:OpenUtau.App.ViewModels" xmlns:api="using:OpenUtau.Api" xmlns:c="clr-namespace:OpenUtau.App.Controls" mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="650" x:Class="OpenUtau.App.Controls.PianoRoll" Focusable="True" Background="Transparent" GotFocus="OnPianoRollFocus">
+  <UserControl.Resources>
+    <StreamGeometry x:Key="VoiceDropArrow">M3.107 4.354q-.235 .08-.352 .286-.038 .079-.038 .235 0 .156 .044 .241 .048 .083 1.73 1.768 1.685 1.682 1.768 1.73 .086 .044 .241 .044 .156 0 .238-.044 .086-.048 1.768-1.73 1.685-1.685 1.73-1.768 .047-.085 .047-.241 0-.156-.038-.235-.092-.155-.26-.247-.054-.026-.092-.039-.038-.012-.143-.012-.105 0-.143 .012-.038 .013-.105 .039-.092 .054-1.545 1.51l-1.457 1.454-2.625-2.612q-.289-.273-.39-.352-.079-.051-.184-.051h-.026q-.13 0-.168 .012z</StreamGeometry>
+  </UserControl.Resources>
   <UserControl.Styles>
     <StyleInclude Source="/Controls/PianoRollStyles.axaml"/>
     <StyleInclude Source="/Styles/PianoEditorToolbar.axaml"/>
@@ -24,6 +27,43 @@
         <ColumnDefinition Width="48"/>
         <ColumnDefinition Width="Auto"/>
       </Grid.ColumnDefinitions>
+      <Border Name="LyricBatch" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="4" IsVisible="False"
+              Padding="10,5,10,7" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Next.Line}"
+              Background="{DynamicResource Next.StudioPanel}" ClipToBounds="True">
+        <Grid RowDefinitions="24,32,20" RowSpacing="4">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+            <Button Name="LyricOptions" Theme="{StaticResource DawButtonTheme}" Height="24" Padding="6,0"
+                    MinHeight="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                    Click="ShowLyricOptions" ToolTip.Tip="{DynamicResource vocal.fill.options}">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+                <TextBlock Name="LyricTarget" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                           VerticalAlignment="Center" Foreground="{Binding $parent[Button].Foreground}"/>
+                <Canvas Grid.Column="1" Width="13" Height="13" VerticalAlignment="Center">
+                  <Path Data="{StaticResource VoiceDropArrow}" Fill="{Binding $parent[Button].Foreground}"/>
+                </Canvas>
+              </Grid>
+            </Button>
+            <TextBlock Name="LyricStatus" Grid.Column="1" FontSize="12" MaxWidth="204" TextTrimming="CharacterEllipsis"
+                       VerticalAlignment="Center" Classes="nextHint"/>
+          </Grid>
+          <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+            <TextBox Name="LyricInput" AutomationProperties.Name="{DynamicResource lyrics.caption}" Classes="lyricsEditor"
+                     TextChanged="LyricsChanged" KeyDown="OnLyricInputKey" AcceptsReturn="True" TextWrapping="NoWrap"
+                     VerticalContentAlignment="Center" Height="32" MinHeight="0" Margin="0" Padding="8,4" FontSize="15"
+                     ToolTip.Tip="{DynamicResource vocal.fill.help}"/>
+            <Button Name="LyricCancel" Grid.Column="1" Content="{DynamicResource button.cancel}" Click="CancelLyrics"
+                    Classes="nextAction compact" Height="32" MinHeight="0" Padding="12,0" Margin="0"/>
+            <Button Name="LyricApply" Grid.Column="2" Content="{DynamicResource lyrics.apply}" Click="ApplyLyrics"
+                    Classes="nextAction compact primary" Height="32" MinHeight="0" Padding="12,0" Margin="0"
+                    ToolTip.Tip="{DynamicResource vocal.fill.apply}"/>
+          </Grid>
+          <ScrollViewer Grid.Row="2" Name="LyricPreviewScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
+                        PointerWheelChanged="ScrollLyricPreview" ToolTip.Tip="{DynamicResource vocal.fill.preview}">
+            <TextBlock Name="LyricPreview" VerticalAlignment="Center" FontSize="12"
+                       Foreground="{DynamicResource Next.StudioText}"/>
+          </ScrollViewer>
+        </Grid>
+      </Border>
       <Grid Grid.Column="1" Grid.ColumnSpan="4" Grid.Row="1" Name="LyricRibbon" IsVisible="False" ClipToBounds="True"
             ColumnDefinitions="64,*,Auto" Margin="0,0,12,0" ColumnSpacing="4">
         <Button Name="LyricEditButton" Height="24" Margin="0" Padding="4,0" CornerRadius="3" MinHeight="0"
@@ -328,7 +368,7 @@
                 <TextBlock Name="ReferenceEmpty" Text="{DynamicResource vocal.ref.empty}" FontSize="11" VerticalAlignment="Center"
                            IsVisible="{Binding NotesViewModel.Reference.Empty}" Foreground="{DynamicResource Next.StudioMuted}"/>
                 <Canvas Width="13" Height="13" VerticalAlignment="Center">
-                  <Path Data="M3.107 4.354q-.235 .08-.352 .286-.038 .079-.038 .235 0 .156 .044 .241 .048 .083 1.73 1.768 1.685 1.682 1.768 1.73 .086 .044 .241 .044 .156 0 .238-.044 .086-.048 1.768-1.73 1.685-1.685 1.73-1.768 .047-.085 .047-.241 0-.156-.038-.235-.092-.155-.26-.247-.054-.026-.092-.039-.038-.012-.143-.012-.105 0-.143 .012-.038 .013-.105 .039-.092 .054-1.545 1.51l-1.457 1.454-2.625-2.612q-.289-.273-.39-.352-.079-.051-.184-.051h-.026q-.13 0-.168 .012z" Fill="{Binding $parent[Button].Foreground}"/>
+                  <Path Data="{StaticResource VoiceDropArrow}" Fill="{Binding $parent[Button].Foreground}"/>
                 </Canvas>
               </StackPanel>
             </Button>

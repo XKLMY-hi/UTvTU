@@ -34,4 +34,7 @@
   <Style Selector="Button.lyricWord TextBlock">
     <Setter Property="Foreground" Value="{Binding $parent[Button].Foreground}"/>
   </Style>
+  <Style Selector="TextBlock#LyricStatus.warning">
+    <Setter Property="Foreground" Value="{DynamicResource Next.Warning}"/>
+  </Style>
 </Styles>

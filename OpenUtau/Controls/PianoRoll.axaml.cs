@@ -793,28 +793,6 @@ namespace OpenUtau.App.Controls {
             EditLyrics();
         }
 
-        void EditLyrics() {
-            if (ViewModel.NotesViewModel.Part == null) {
-                return;
-            }
-            if (ViewModel.NotesViewModel.Part.notes.Count < 1) {
-                _ = MessageBox.Show(
-                    RootWindow,
-                    ThemeManager.GetString("lyrics.nonote"),
-                    ThemeManager.GetString("lyrics.caption"),
-                    MessageBox.MessageBoxButtons.Ok);
-                return;
-            }
-
-            var vm = new LyricsViewModel();
-            var (notes, selection) = ViewModel.NotesViewModel.PrepareInsertLyrics();
-            vm.Start(ViewModel.NotesViewModel.Part, notes, selection);
-            var dialog = new LyricsDialog() {
-                DataContext = vm,
-            };
-            dialog.ShowDialog(RootWindow);
-        }
-
         void OnMenuNoteDefaults(object sender, RoutedEventArgs args) {
             EditNoteDefaults();
         }
@@ -1114,6 +1092,7 @@ namespace OpenUtau.App.Controls {
             if ((point.Properties.IsLeftButtonPressed || point.Properties.IsRightButtonPressed) && args.KeyModifiers == KeyModifiers.None
                 && ViewModel.NotesViewModel.HitTest.HitTestOtherPartNote(point.Position, pitchPointTool) is UVoicePart otherPart) {
                 // The click goes on as on the open part's notes, now in the other part.
+                if (!CanFollowPart(otherPart)) { args.Handled = true; return; }
                 OpenOtherPart(otherPart);
             }
             if (point.Properties.IsLeftButtonPressed) {
@@ -1713,6 +1692,7 @@ namespace OpenUtau.App.Controls {
             if ((point.Properties.IsLeftButtonPressed || point.Properties.IsRightButtonPressed) && args.KeyModifiers == KeyModifiers.None
                 && ViewModel.NotesViewModel.HitTest.HitTestOtherPartPhoneme(point.Position) is UVoicePart otherPart) {
                 // The click goes on as on the open part's phonemes, now in the other part.
+                if (!CanFollowPart(otherPart)) { args.Handled = true; return; }
                 OpenOtherPart(otherPart);
             }
             if (point.Properties.IsLeftButtonPressed) {
@@ -1872,6 +1852,7 @@ namespace OpenUtau.App.Controls {
             } else if (index < 0) {
                 index = parts.Length - 1;
             }
+            if (!CanFollowPart(parts[index])) return true;
             DocManager.Inst.ExecuteCmd(new LoadPartNotification(parts[index], notesVm.Project, tick));
             AttachExpressions();
             return true;
@@ -1924,6 +1905,7 @@ namespace OpenUtau.App.Controls {
         }
 
         void OnKeyDown(object? sender, KeyEventArgs args) {
+            if (TypingLyrics) return;
             var notesVm = ViewModel.NotesViewModel;
             if (notesVm.Part == null) {
                 args.Handled = false;
@@ -2593,6 +2575,7 @@ namespace OpenUtau.App.Controls {
 
         void OnNextCore(UCommand cmd, bool isUndo) {
             if (disposed) return;
+            LyricDocumentChanged(cmd);
             if (cmd is LoadProjectNotification || cmd is LoadPartNotification ||
                 (cmd is RemovePartCommand remove && ReferenceEquals(remove.part, ViewModel.NotesViewModel.Part))) {
                 CancelActiveInput();
