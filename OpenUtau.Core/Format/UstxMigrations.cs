@@ -5,22 +5,8 @@ using OpenUtau.Core.Ustx;
 using Serilog;
 
 namespace OpenUtau.Core.Format {
-    /// <summary>
-    /// W27（task-37）**迁移表**：把原先散在 `UstxCompatibility.Load` 与 `Ustx.Load` 里的两份 if 阶梯
-    /// （v0.4→v0.9 完全重复的拷贝）收敛成一张可查、可测、可扩展的表。
-    ///
-    /// 用法：`UstxMigrations.Run(project, UstxMigrations.Kind.Ustx)` —— 按版本升序执行所有
-    /// `from &lt; 项目版本` 的迁移；每步自带 `ValidateFull()`，与旧行为一致。
-    /// 新增格式版本时只需在对应的表里加一行（`0.9→0.10` 那种"无结构变化"的版本留空迁移占位）。
-    /// </summary>
+    /// <summary>Only the upstream USTX exchange model uses this upgrade sequence.</summary>
     public static class UstxMigrations {
-        public enum Kind {
-            /// <summary>上游 USTX 基线（`ustx_version`）。</summary>
-            Ustx,
-            /// <summary>Plus 扩展（`ustxp_version`）。</summary>
-            Plus,
-        }
-
         public readonly struct Step {
             /// <summary>项目版本低于此值时执行（即"迁移到该版本"）。</summary>
             public readonly Version To;
@@ -45,24 +31,11 @@ namespace OpenUtau.Core.Format {
             new Step(new Version(0, 10), MigrateToV10, "无结构变化（占位，与上游 0.10 对齐）"),
         };
 
-        /// <summary>Plus 扩展迁移表（升序）。目前 1.0 是首版，只有占位。</summary>
-        public static readonly IReadOnlyList<Step> PlusSteps = new List<Step> {
-            new Step(new Version(1, 0), _ => { }, "Plus 1.0：首个 .ustxp 版本（占位）"),
-        };
-
-        public static IReadOnlyList<Step> Table(Kind kind) => kind == Kind.Ustx ? UstxSteps : PlusSteps;
-
-        /// <summary>
-        /// 按版本升序执行所有适用的迁移。<paramref name="project"/> 的版本字段**不被这里改写**
-        /// （调用方决定何时把版本提升到最新）。
-        /// </summary>
-        public static void Run(UProject project, Kind kind, Version? from = null) {
-            Version version = from
-                ?? (kind == Kind.Ustx ? project.ustxVersion : project.ustxpVersion)
-                ?? new Version(0, 0);
-            foreach (var step in Table(kind)) {
+        public static void Run(UProject project, Version? from = null) {
+            Version version = from ?? project.ustxVersion ?? new Version(0, 0);
+            foreach (var step in UstxSteps) {
                 if (version < step.To) {
-                    Log.Information($"Migrating ({kind}) {version} → {step.To}: {step.Description}");
+                    Log.Information($"Migrating USTX {version} → {step.To}: {step.Description}");
                     step.Apply(project);
                 }
             }

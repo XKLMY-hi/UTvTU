@@ -11,18 +11,18 @@ namespace OpenUtau.Core.Format {
         // Independent of the public manifest schema, musical history and crash log.
         // Older desktop snapshots used a Plus file header inside their YAML instead.
         const int PayloadVersion = 1;
-        static readonly Version LegacyPayloadVersion = new(1, 0);
+        // This is the serialized model revision for payload 1, independent of
+        // future upgrades to the exchange importer.
+        static readonly Version PayloadModelVersion = new(0, 10);
 
         static void WritePayload(JsonObject ext, UProject project, Dictionary<UWavePart,string> embedded, bool recovery) {
             var oldPaths = project.parts.OfType<UWavePart>().ToDictionary(w => w,w => w.relativePath);
             var missingSingerColors = project.tracks.Where(track => track.Singer?.Found != true)
                 .ToDictionary(track => track,track => track.VoiceColorNames);
             var oldBase = project.ustxVersion;
-            var oldPlus = project.ustxpVersion;
             bool oldBounds = project.exactVoiceLengths;
             try {
-                project.ustxVersion = Ustx.kUstxVersion;
-                project.ustxpVersion = null;
+                project.ustxVersion = PayloadModelVersion;
                 project.exactVoiceLengths = false;
                 project.BeforeSave(recovery ? TimeSpan.FromMilliseconds(100) : null);
                 foreach (var pair in missingSingerColors) {
@@ -34,7 +34,6 @@ namespace OpenUtau.Core.Format {
                 ext["yaml"] = ProjectYaml.Encode(project);
             } finally {
                 project.ustxVersion = oldBase;
-                project.ustxpVersion = oldPlus;
                 project.exactVoiceLengths = oldBounds;
                 project.AfterSave();
                 foreach (var entry in oldPaths) entry.Key.relativePath = entry.Value;
@@ -48,10 +47,11 @@ namespace OpenUtau.Core.Format {
                 throw new InvalidDataException("Unsupported UTV desktop payload version.");
             var text = (string?)ext["yaml"] ?? throw new InvalidDataException("Missing desktop data.");
             var (project, tree) = ProjectYaml.Decode(text, filePath);
-            if (project.ustxVersion != Ustx.kUstxVersion ||
-                    (legacy ? project.ustxpVersion != LegacyPayloadVersion : project.ustxpVersion != null))
+            if (tree == null || project.ustxVersion != PayloadModelVersion)
+                throw new InvalidDataException("Invalid UTV desktop model.");
+            bool archived = tree.Children.TryGetValue("ustxp_version", out var header);
+            if (archived != legacy || archived && header is not YamlDotNet.RepresentationModel.YamlScalarNode { Value: "1.0" })
                 throw new InvalidDataException("Invalid UTV desktop payload header.");
-            project.ustxpVersion = null;
 
             if (project.waveParts != null) {
                 foreach (var wave in project.waveParts) {

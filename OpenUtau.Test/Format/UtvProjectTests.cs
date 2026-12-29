@@ -27,7 +27,7 @@ namespace OpenUtau.Test.Format {
                 blank.tracks.Add(new UTrack(blank) { TrackNo = 1 });
                 if (fromUstxp) {
                     string original = Path.Combine(folder.FullName,"original.ustxp");
-                    File.WriteAllText(original,UstxCompatibility.SerializeForSave(blank));
+                    File.WriteAllText(original,ProjectYaml.Encode(blank));
                     var migrated = UtvProject.ConvertUstxpFile(original, Path.Combine(folder.FullName, "original.utv"), out _);
                     Formats.LoadProject([migrated]);
                 } else manager.ExecuteCmd(new LoadProjectNotification(blank));
@@ -160,7 +160,7 @@ namespace OpenUtau.Test.Format {
             var waves = new System.Collections.Generic.List<UWavePart>();
             try {
                 var fixture = Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp");
-                var source = UstxCompatibility.Load(fixture);
+                var source = LegacyProjectFixture.Read(fixture);
                 var wave = source.parts.OfType<UWavePart>().Single();
                 var input = Path.Combine(folder.FullName, "original.wav");
                 using (var writer = new NAudio.Wave.WaveFileWriter(input,new NAudio.Wave.WaveFormat(44100,16,1)))
@@ -200,7 +200,7 @@ namespace OpenUtau.Test.Format {
             try {
                 var file = Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp");
                 UProject Source() {
-                    var source = UstxCompatibility.Load(file);
+                    var source = LegacyProjectFixture.Read(file);
                     source.parts.RemoveAll(p => p is UWavePart);
                     return source;
                 }
@@ -373,7 +373,7 @@ namespace OpenUtau.Test.Format {
             var previous = manager.Project;
             var folder = Directory.CreateTempSubdirectory("utv-rack-");
             try {
-                var source = UstxCompatibility.Load(Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp"));
+                var source = LegacyProjectFixture.Read(Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp"));
                 source.parts.Clear();
                 source.tracks[0].VstSlots.Clear();
                 string path = UtvProject.CreateCopy(Path.Combine(folder.FullName,"project"),source);
@@ -419,7 +419,7 @@ namespace OpenUtau.Test.Format {
             var previous = manager.Project;
             var folder = Directory.CreateTempSubdirectory("utv-instrument-");
             try {
-                var source = UstxCompatibility.Load(Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp"));
+                var source = LegacyProjectFixture.Read(Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp"));
                 source.parts.Clear();
                 string path = UtvProject.CreateCopy(Path.Combine(folder.FullName,"project"),source);
                 Formats.LoadProject(new[]{path});
@@ -471,7 +471,7 @@ namespace OpenUtau.Test.Format {
             var manager = DocManager.Inst;
             var previous = manager.Project;
             try {
-                var source = UstxCompatibility.Load(Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp"));
+                var source = LegacyProjectFixture.Read(Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp"));
                 source.parts.Clear();
                 var path = UtvProject.CreateCopy(Path.Combine(folder.FullName,"song"),source);
                 Formats.LoadProject(new[]{path});
@@ -529,7 +529,7 @@ namespace OpenUtau.Test.Format {
             try {
                 var fixture = Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp");
                 var originalBytes = File.ReadAllBytes(fixture);
-                var source = UstxCompatibility.Load(fixture);
+                var source = LegacyProjectFixture.Read(fixture);
                 source.parts.RemoveAll(part => part is UWavePart);
                 var path = UtvProject.CreateCopy(Path.Combine(folder.FullName,"project"),source);
                 Formats.LoadProject(new[]{path});
@@ -622,7 +622,7 @@ namespace OpenUtau.Test.Format {
             var previous = manager.Project;
             try {
                 var fixture = Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp");
-                var source = UstxCompatibility.Load(fixture);
+                var source = LegacyProjectFixture.Read(fixture);
                 source.parts.RemoveAll(part => part is UWavePart);
                 var manifest = UtvProject.CreateCopy(Path.Combine(folder.FullName,"project"),source);
                 Formats.LoadProject(new[]{manifest});
@@ -701,7 +701,7 @@ namespace OpenUtau.Test.Format {
             try {
                 var fixture = Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp");
                 var legacy = File.ReadAllBytes(fixture);
-                var source = UstxCompatibility.Load(fixture);
+                var source = LegacyProjectFixture.Read(fixture);
                 source.parts.RemoveAll(part => part is UWavePart);
                 var manifest = UtvProject.CreateCopy(Path.Combine(folder.FullName,"project"),source);
                 Formats.LoadProject(new[]{manifest});
@@ -789,7 +789,7 @@ namespace OpenUtau.Test.Format {
             var previous = manager.Project;
             try {
                 var fixture = Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp");
-                var source = UstxCompatibility.Load(fixture);
+                var source = LegacyProjectFixture.Read(fixture);
                 source.parts.RemoveAll(p => p is UWavePart);
                 var manifest = UtvProject.CreateCopy(Path.Combine(folder.FullName,"project"),source);
                 Formats.LoadProject(new[]{manifest});
@@ -846,7 +846,7 @@ namespace OpenUtau.Test.Format {
                 var bytesA = File.ReadAllBytes(audioA);
                 var bytesB = File.ReadAllBytes(audioB);
                 var fixture = Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp");
-                var original = UstxCompatibility.Load(fixture);
+                var original = LegacyProjectFixture.Read(fixture);
                 original.parts.RemoveAll(p => p is UWavePart);
                 var manifest = UtvProject.CreateCopy(Path.Combine(folder.FullName,"edited"),original);
                 Formats.LoadProject(new[]{manifest});
@@ -1044,7 +1044,7 @@ namespace OpenUtau.Test.Format {
                     Assert.True(manager.ChangesSaved);
                     var saved = WithAudio(Formats.ReadProject(new[]{manifest})!);
                     Assert.Contains(saved.parts.OfType<UVoicePart>().First().notes,n => n.lyric == "converted");
-                    Assert.Contains("future_field",UstxCompatibility.SerializeForSave(saved));
+                    Assert.Contains("future_field",ProjectYaml.Encode(saved));
                     var stale = WithAudio(Formats.ReadProject(new[]{manifest})!);
                     manager.StartUndoGroup();
                     manager.ExecuteCmd(new ChangeNoteLyricCommand(singing,singing.notes.First(),"newer"));
@@ -1081,7 +1081,7 @@ namespace OpenUtau.Test.Format {
                 Assert.Equal(File.ReadAllBytes(audio),File.ReadAllBytes(wave.FilePath));
                 Assert.StartsWith(Path.Combine(moved,"media"),wave.FilePath);
                 Assert.Equal(("track.wav",100,10,20),(wave.name,wave.trim,wave.fadein,wave.fadeout));
-                var old = WithAudio(UstxCompatibility.ReadForMigration(File.ReadAllText(origin),origin));
+                var old = WithAudio(LegacyProjectFixture.Read(origin));
                 Assert.Equal(old.tracks.Select(t => (t.Volume,t.Pan,t.Mute,t.Solo)),reopened.tracks.Select(t => (t.Volume,t.Pan,t.Mute,t.Solo)));
                 File.Move(wave.FilePath,wave.FilePath+".unavailable");
                 var missing = Formats.ReadProject(new[]{manifest})!.parts.OfType<UWavePart>().Single();
@@ -1099,7 +1099,7 @@ namespace OpenUtau.Test.Format {
             var previous = manager.Project;
             try {
                 var fixture = Path.Combine(AppContext.BaseDirectory, "Files", "Format", "upstream-v0.10.ustxp");
-                var source = UstxCompatibility.Load(fixture);
+                var source = LegacyProjectFixture.Read(fixture);
                 source.parts.RemoveAll(part => part is UWavePart);
                 var initial = source.parts.OfType<UVoicePart>().First();
                 var twin = initial.notes.First().Clone();
@@ -1250,7 +1250,7 @@ namespace OpenUtau.Test.Format {
             try {
                 var fixture = Path.Combine(AppContext.BaseDirectory, "Files", "Format", "upstream-v0.10.ustxp");
                 var source = File.ReadAllBytes(fixture);
-                var p = UstxCompatibility.Load(fixture);
+                var p = LegacyProjectFixture.Read(fixture);
                 var path = Path.Combine(folder.FullName, "Song.utv");
                 Assert.Throws<FileNotFoundException>(() => UtvProject.CreateCopy(path, p));
                 p.parts.RemoveAll(part => part is UWavePart);

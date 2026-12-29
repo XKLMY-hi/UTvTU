@@ -97,7 +97,7 @@ public class UtvMixBusTests {
             Assert.True(doc.Project.MixBuses.Same(bank));
             Assert.True(doc.Project.tracks[0].Routing.Same(lead));
             Assert.True(doc.Project.tracks[1].Routing.Same(backing));
-            Assert.DoesNotContain("routing:", UstxCompatibility.SerializeForSave(doc.Project));
+            Assert.DoesNotContain("routing:", ProjectYaml.Encode(doc.Project));
             Apply(new MoveTrackCommand(doc.Project, doc.Project.tracks[0], false));
             Apply(new SetMixRoutingCommand(doc.Project, bank.Upsert(group with { Solo = true })));
             SaveAndOpen();

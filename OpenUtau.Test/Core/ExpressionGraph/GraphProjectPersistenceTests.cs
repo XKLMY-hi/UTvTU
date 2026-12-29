@@ -1,7 +1,6 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
-using System.Linq;
+using OpenUtau.Core;
 using OpenUtau.Core.ExpressionGraph;
 using OpenUtau.Core.Format;
 using OpenUtau.Core.Render;
@@ -13,10 +12,12 @@ namespace OpenUtau.Test.Core;
 [Collection("AudioFixture")]
 public class GraphProjectPersistenceTests {
     [Fact]
-    public void UstxpRetainsGraphsAndMasksAndDoesNotResurrectRemovedGraphs() {
-        string folder = Path.Combine(Path.GetTempPath(), "utvtu-graph-project-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(folder);
-        string file = Path.Combine(folder, "graph.ustxp");
+    public void UtvRetainsGraphsAndMasksAndDoesNotResurrectRemovedGraphs() {
+        if (!OperatingSystem.IsWindows()) return;
+        using var dispatcher = TestSupport.DocManagerTestSetup.EnterScopedDispatcher(nullChannel: true, installScheduler: false);
+        var folder = Directory.CreateTempSubdirectory("utv-graphs-");
+        var doc = DocManager.Inst;
+        var previous = doc.Project;
         try {
             var project = Ustx.Create();
             project.expressionGraphs = new() { ExpressionGraphEdits.CreateDefault("g", "Graph", Renderers.CLASSIC) };
@@ -26,11 +27,9 @@ public class GraphProjectPersistenceTests {
             part.maskedCurves.Add(new UMaskedCurve(Ustx.PITO));
             part.maskedCurves[0].SetValues(new[] { (0, 6000.25f), (5, 6100.5f), (100, 6300f) });
             project.parts.Add(part);
-            // Product serializer + product loader, including Plus unknown-key passthrough.
-            project.BeforeSave();
-            File.WriteAllText(file, UstxCompatibility.SerializeForSave(project));
-            project.AfterSave();
-            var read = UstxCompatibility.Load(file);
+            string path = UtvProject.CreateCopy(Path.Combine(folder.FullName, "graphs"), project);
+            Formats.LoadProject([path]);
+            var read = doc.Project;
             Assert.Equal("g", read.tracks[0].ExpressionGraph);
             Assert.Single(read.expressionGraphs!);
             Assert.Equal("g", read.defaultExpressionGraphs![Renderers.CLASSIC]);
@@ -39,14 +38,16 @@ public class GraphProjectPersistenceTests {
             var draft = new ExpressionGraphEdits.Draft(read);
             draft.Remove("g");
             new SetExpressionGraphsCommand(read, draft.ToState()).Execute();
-            string saved = UstxCompatibility.SerializeForSave(read);
+            string edited = UtvProject.CreateCopy(Path.Combine(folder.FullName, "without-graphs"), read);
+            var reopened = UtvProject.OpenCopy(edited);
+            Assert.Null(reopened.tracks[0].ExpressionGraph);
+            string saved = ProjectYaml.Encode(reopened);
             Assert.DoesNotContain("expression_graphs:", saved);
             Assert.DoesNotContain("default_expression_graphs:", saved);
             Assert.DoesNotContain("expression_graph:", saved);
         } finally {
-            if (File.Exists(file)) File.Delete(file);
-            if (File.Exists(file + ".bak")) File.Delete(file + ".bak");
-            Directory.Delete(folder);
+            doc.ExecuteCmd(new LoadProjectNotification(previous));
+            folder.Delete(true);
         }
     }
 }

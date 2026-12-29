@@ -306,7 +306,7 @@ namespace OpenUtau.Core.Vst {
         /// <summary>
         /// Build a stable, cross-machine UID for a VST2 dll from its file name.
         /// Uses xxHash (deterministic across runs/machines) — NOT string.GetHashCode
-        /// which is non-deterministic in .NET Core+ and would break .ustxp portability.
+        /// which is non-deterministic in .NET Core+ and would break UTV project portability.
         /// </summary>
         internal static string BuildVst2Uid(string dllName) {
             ulong hash = XXH64.DigestOf(Encoding.UTF8.GetBytes(dllName));

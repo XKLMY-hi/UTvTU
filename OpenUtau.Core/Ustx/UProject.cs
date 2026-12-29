@@ -48,9 +48,6 @@ namespace OpenUtau.Core.Ustx {
         [YamlMember(SerializeAs = typeof(string))]
         public Version ustxVersion;
 
-        // Input metadata for archived Plus projects and legacy UTV snapshots only.
-        [YamlMember(SerializeAs = typeof(string), DefaultValuesHandling = DefaultValuesHandling.OmitNull)]
-        public Version? ustxpVersion;
         [YamlIgnore] public int resolution => 480;
 
         [Obsolete("Since ustx v0.6")] public double bpm = 120;

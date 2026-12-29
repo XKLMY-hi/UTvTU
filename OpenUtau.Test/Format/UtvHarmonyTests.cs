@@ -73,8 +73,8 @@ public class UtvHarmonyTests {
             var change = new SetHarmonyCommand(p, 9, chart);
             Assert.False(change.AffectsSynthesis);
             Apply(change);
-            Assert.DoesNotContain("harmony:", UstxCompatibility.SerializeForSave(p));
-            Assert.DoesNotContain(original.Id.ToString(), UstxCompatibility.SerializeForSave(p));
+            Assert.DoesNotContain("harmony:", ProjectYaml.Encode(p));
+            Assert.DoesNotContain(original.Id.ToString(), ProjectYaml.Encode(p));
             Assert.Throws<InvalidOperationException>(() => SectionTransfer.Plan(p, range, 960, false));
             var plan = SectionTransfer.Plan(p, range, 1920, true);
             Apply(plan.Commands.ToArray());

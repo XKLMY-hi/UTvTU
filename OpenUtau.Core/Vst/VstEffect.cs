@@ -233,7 +233,7 @@ namespace OpenUtau.Core.Vst {
 
         // ── State Persistence ──────────────────────────────────
 
-        /// <summary>Save processor state (for .ustxp). Returns null on failure.</summary>
+        /// <summary>Save processor state (for UTV). Returns null on failure.</summary>
         public byte[]? SaveState() {
             if (_handle == IntPtr.Zero) return null;
             return HostThread.Invoke(() => _bridge.SaveState(_handle));
@@ -254,7 +254,7 @@ namespace OpenUtau.Core.Vst {
             }
         }
 
-        /// <summary>Restore processor state (from .ustxp). Returns true on success.</summary>
+        /// <summary>Restore processor state (from UTV). Returns true on success.</summary>
         public bool RestoreState(byte[]? data) {
             if (_handle == IntPtr.Zero || data == null || data.Length == 0) return false;
             return HostThread.Invoke(() => _bridge.RestoreState(_handle, data));

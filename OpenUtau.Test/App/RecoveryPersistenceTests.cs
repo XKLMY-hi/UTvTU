@@ -252,7 +252,7 @@ namespace OpenUtau.Test.App {
         public void PitchCurvesAndRackReplayFromDeltasAndAcrossSaveCursors() {
             if (!OperatingSystem.IsWindows()) return;
             var manager = DocManager.Inst;
-            var source = UstxCompatibility.Load(Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp"));
+            var source = LegacyProjectFixture.Read(Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp"));
             source.parts.RemoveAll(p => p is UWavePart);
             UVoicePart Part(UProject p) => p.parts.OfType<UVoicePart>().First();
             Part(source).curves.Clear();
@@ -330,7 +330,7 @@ namespace OpenUtau.Test.App {
         public void UtvLogTrimsUndoHistoryAndRetriesAfterLockedFile(bool background) {
             if (!OperatingSystem.IsWindows()) return;
             var manager = DocManager.Inst;
-            var source = UstxCompatibility.Load(Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp"));
+            var source = LegacyProjectFixture.Read(Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp"));
             source.parts.RemoveAll(p => p is UWavePart);
             var path = UtvProject.CreateCopy(Path.Combine(directory,"limited"),source);
             Formats.LoadProject(new[] { path });
@@ -392,7 +392,7 @@ namespace OpenUtau.Test.App {
         public void UtvLogRecoversBranchesWithoutOverwritingTheSavedProject(bool background) {
             if (!OperatingSystem.IsWindows()) return;
             var manager = DocManager.Inst;
-            var source = UstxCompatibility.Load(Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp"));
+            var source = LegacyProjectFixture.Read(Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp"));
             source.parts.RemoveAll(p => p is UWavePart);
             var path = UtvProject.CreateCopy(Path.Combine(directory,"journal"),source);
             var original = File.ReadAllBytes(path);
@@ -452,7 +452,7 @@ namespace OpenUtau.Test.App {
         public void CompletedDragsPersistAsSingleTransitionsAndRollbackNeverReachesBackup() {
             if (!OperatingSystem.IsWindows()) return;
             var manager = DocManager.Inst;
-            var source = UstxCompatibility.Load(Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp"));
+            var source = LegacyProjectFixture.Read(Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp"));
             source.parts.RemoveAll(p => p is UWavePart);
             var path = UtvProject.CreateCopy(Path.Combine(directory,"song"),source);
             Formats.LoadProject(new[] { path });

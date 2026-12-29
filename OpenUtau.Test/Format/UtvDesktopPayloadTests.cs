@@ -63,7 +63,7 @@ public class UtvDesktopPayloadTests {
             Formats.LoadProject([path]);
             Assert.Equal(original, File.ReadAllBytes(path));
             var loaded = doc.Project;
-            Assert.Null(loaded.ustxpVersion);
+            Assert.DoesNotContain("ustxp_version:", ProjectYaml.Encode(loaded));
             var voice = Assert.IsType<UVoicePart>(Assert.Single(loaded.parts));
             Assert.Equal(120, voice.Duration);
             doc.StartUndoGroup();
@@ -96,14 +96,14 @@ public class UtvDesktopPayloadTests {
             string source = ProjectYaml.Encode(OpenUtau.Core.Format.Ustx.Create());
             File.WriteAllText(path, source);
             var imported = Formats.ReadProject([path])!;
-            Assert.Null(imported.ustxpVersion);
+            Assert.DoesNotContain("ustxp_version:", ProjectYaml.Encode(imported));
             NativeData(UtvProject.CreateCopy(Path.Combine(folder.FullName, "converted"), imported));
             Assert.Equal(source, File.ReadAllText(path));
             string plus = Path.ChangeExtension(path, ".ustxp");
             File.WriteAllText(plus, "ustxp_version: \"1.0\"\n" + source);
             var final = UtvProject.ConvertUstxpFile(plus, Path.ChangeExtension(path, ".utv"), out _);
             NativeData(final);
-            Assert.Null(UtvProject.OpenCopy(final).ustxpVersion);
+            Assert.DoesNotContain("ustxp_version:", ProjectYaml.Encode(UtvProject.OpenCopy(final)));
             using var db = new UtvProject.Database(final, 1);
             var migration = JsonNode.Parse(db.Read("SELECT body FROM revision"))![Key]!["migration"]!;
             Assert.Equal("1.0", (string)migration["ustxp_version"]!);
@@ -116,6 +116,8 @@ public class UtvDesktopPayloadTests {
     [InlineData("future")]
     [InlineData("mixed")]
     [InlineData("legacy-future")]
+    [InlineData("mixed-null")]
+    [InlineData("legacy-sequence")]
     public void MissingFutureAndConflictingPayloadVersionsFailBeforeEditing(string mode) {
         if (!OperatingSystem.IsWindows()) return;
         using var dispatcher = DocManagerTestSetup.EnterScopedDispatcher(nullChannel: true, installScheduler: false);
@@ -125,7 +127,9 @@ public class UtvDesktopPayloadTests {
             Rewrite(file, body => {
                 var ext = body[Key]!.AsObject();
                 if (mode == "future") ext["payload_version"] = 999;
-                if (mode is "missing" or "legacy-future") ext.Remove("payload_version");
+                if (mode is "missing" or "legacy-future" or "legacy-sequence") ext.Remove("payload_version");
+                if (mode == "mixed-null") ext["yaml"] = "ustxp_version: null\n" + (string)ext["yaml"]!;
+                if (mode == "legacy-sequence") ext["yaml"] = "ustxp_version: [1.0]\n" + (string)ext["yaml"]!;
                 if (mode is "mixed" or "legacy-future")
                     ext["yaml"] = $"ustxp_version: \"{(mode == "mixed" ? "1.0" : "99.0")}\"\n" + (string)ext["yaml"]!;
             });

@@ -30,8 +30,7 @@ namespace OpenUtau.Core.Format {
                 throw new InvalidDataException("Select a USTXP project.");
             var bytes = File.ReadAllBytes(source);
             var text = new UTF8Encoding(false,true).GetString(bytes).TrimStart((char)0xfeff);
-            var project = UstxCompatibility.ReadForMigration(text,source);
-            var tree = UstxYaml.ParseTree(text);
+            var project = UstxCompatibility.ReadForMigration(text, source, out var tree);
             string? VersionOf(string key) => tree.Children.TryGetValue(key,out var node) ? node.ToString() : null;
             var fields = new List<string>();
             void NoteFields(IUnknownYamlHolder owner,string path) {

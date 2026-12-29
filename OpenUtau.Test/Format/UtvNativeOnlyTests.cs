@@ -36,10 +36,16 @@ public class UtvNativeOnlyTests {
         try {
             var source = Path.Combine(folder.FullName, "song.UsTxP");
             var destination = Path.ChangeExtension(source, ".utv");
-            var yaml = UstxCompatibility.SerializeForSave(OpenUtau.Core.Format.Ustx.Create());
+            var yaml = ProjectYaml.Encode(OpenUtau.Core.Format.Ustx.Create());
             File.WriteAllText(source, yaml + "\nfuture_key: preserve-me\n", new System.Text.UTF8Encoding(true));
             var bytes = File.ReadAllBytes(source);
             Assert.Throws<MessageCustomizableException>(() => Formats.ReadProject([source]));
+            Assert.Throws<MessageCustomizableException>(() => UstxCompatibility.Load(source));
+#pragma warning disable CS0618 // Compatibility entry points must enforce the same restrictions.
+            Assert.Throws<MessageCustomizableException>(() => OpenUtau.Core.Format.Ustx.Load(source));
+            Assert.Throws<InvalidDataException>(() => OpenUtau.Core.Format.Ustx.Save(source, previous));
+#pragma warning restore CS0618
+            Assert.Equal(bytes, File.ReadAllBytes(source));
             Assert.Throws<MessageCustomizableException>(() => Formats.RecoveryProject([source]));
             Assert.Throws<InvalidDataException>(() => UtvProject.SaveAs(source, OpenUtau.Core.Format.Ustx.Create(), false, true));
             Assert.Same(previous, manager.Project);
@@ -72,6 +78,33 @@ public class UtvNativeOnlyTests {
             manager.ExecuteCmd(new LoadProjectNotification(previous));
             folder.Delete(true);
         }
+    }
+
+    [Fact]
+    public void LegacyApiOnlyExportsAnExchangeCopyWithoutTakingOwnership() {
+        using var dispatcher = DocManagerTestSetup.EnterScopedDispatcher(nullChannel:true, installScheduler:false);
+        var folder = Directory.CreateTempSubdirectory("utv-export-");
+        try {
+            var active = OpenUtau.Core.Format.Ustx.Create();
+            string path = active.FilePath = Path.Combine(folder.FullName, "active.utv");
+            var recovery = OpenUtau.Core.Util.Preferences.Default.RecoveryPath;
+            active.name = "Working";
+            active.tracks[0].VstSlots.Add(new OpenUtau.Core.Vst.VstPluginSlot { PluginUid = "private.uid" });
+            string export = Path.Combine(folder.FullName, "copy.ustx");
+#pragma warning disable CS0618
+            Assert.Throws<InvalidDataException>(() => OpenUtau.Core.Format.Ustx.Save(path, active));
+            OpenUtau.Core.Format.Ustx.Save(export, active);
+            var exchange = OpenUtau.Core.Format.Ustx.Load(export);
+#pragma warning restore CS0618
+            Assert.Equal(active.name, exchange.name);
+            Assert.Empty(exchange.tracks[0].VstSlots);
+            Assert.DoesNotContain("private.uid", File.ReadAllText(export));
+            Assert.Single(active.tracks[0].VstSlots);
+            Assert.Equal(path, active.FilePath);
+            Assert.False(active.Saved);
+            Assert.False(File.Exists(path));
+            Assert.Equal(recovery, OpenUtau.Core.Util.Preferences.Default.RecoveryPath);
+        } finally { folder.Delete(true); }
     }
 
     [Fact]

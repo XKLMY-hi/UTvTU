@@ -1,12 +1,8 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Text;
 using OpenUtau.Classic;
 using OpenUtau.Core.Ustx;
-using OpenUtau.Core.Util;
-using Serilog;
 
 namespace OpenUtau.Core.Format {
     public class Ustx {
@@ -102,58 +98,15 @@ namespace OpenUtau.Core.Format {
             return project;
         }
 
-        [Obsolete("W27：本方法全仓无调用方（工程保存由 UtvProject 处理）。保留仅为兼容外部调用，勿在新代码里用。")]
+        // Public compatibility shims. Neither API owns a document save point or recovery path.
+        [Obsolete("Use UstxCompatibility.ExportCleanUstx for an exchange copy, or save a UTV project.")]
         public static void Save(string filePath, UProject project) {
-            try {
-                project.ustxVersion = kUstxVersion;
-                project.FilePath = filePath;
-                project.BeforeSave();
-                File.WriteAllText(filePath, Yaml.DefaultSerializer.Serialize(project), Encoding.UTF8);
-                project.Saved = true;
-                project.AfterSave();
-                Preferences.Default.RecoveryPath = string.Empty;
-                Preferences.Save();
-                DocManager.Inst.Recovered = false;
-            } catch (Exception ex) {
-                var e = new MessageCustomizableException($"Failed to save ustx: {filePath}", $"<translate:errors.failed.save>: {filePath}", ex);
-                DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(e));
-            }
+            if (!UstxCompatibility.IsUstxFile(filePath))
+                throw new InvalidDataException("An exchange copy must have the .ustx extension.");
+            UstxCompatibility.ExportCleanUstx(filePath, project);
         }
 
-        [Obsolete("W27：本方法全仓无调用方（崩溃恢复由 UtvProject 处理）。保留仅为兼容外部调用，勿在新代码里用。")]
-        public static void AutoSave(string filePath, UProject project) {
-            try {
-                project.ustxVersion = kUstxVersion;
-                project.BeforeSave();
-                File.WriteAllText(filePath, Yaml.DefaultSerializer.Serialize(project), Encoding.UTF8);
-                project.AfterSave();
-                Preferences.Default.RecoveryPath = filePath;
-                Preferences.Save();
-            } catch (Exception ex) {
-                Log.Error(ex, $"Failed to autosave: {filePath}");
-            }
-        }
-
-        [Obsolete("W27：本方法全仓无调用方（真入口是 UstxCompatibility.Load）。保留仅为兼容外部调用，勿在新代码里用。")]
-        public static UProject Load(string filePath) {
-            string text = File.ReadAllText(filePath, Encoding.UTF8);
-            UProject project = Yaml.DefaultDeserializer.Deserialize<UProject>(text);
-            AddDefaultExpressions(project);
-            project.FilePath = filePath;
-            project.Saved = true;
-            project.AfterLoad();
-            project.ValidateFull();
-            if (project.ustxVersion > kUstxVersion) {
-                throw new MessageCustomizableException($"Project file is newer than software: {filePath}", $"<translate:errors.failed.opennewerproject>:\n{filePath}", new FileFormatException("Project file is newer than software."));
-            }
-            if (project.ustxVersion < kUstxVersion) {
-                Log.Information($"Upgrading project from {project.ustxVersion} to {kUstxVersion}");
-            }
-            // W27：迁移阶梯收敛到 UstxMigrations 一张表（原先这里是 UstxCompatibility.Load 的重复拷贝）
-            UstxMigrations.Run(project, UstxMigrations.Kind.Ustx);
-
-            project.ustxVersion = kUstxVersion;
-            return project;
-        }
+        [Obsolete("Use Formats.ReadProject to import an exchange file.")]
+        public static UProject Load(string filePath) => UstxCompatibility.Load(filePath);
     }
 }

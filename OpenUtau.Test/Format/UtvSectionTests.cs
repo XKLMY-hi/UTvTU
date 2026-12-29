@@ -77,6 +77,6 @@ public class UtvSectionTests {
         Assert.Throws<InvalidDataException>(() => USection.Create(" ", 12, 60));
         Assert.Throws<InvalidDataException>(() => new SetSectionsCommand(project, [a, a with { Start = 0 }]));
         Assert.Empty(project.sections);
-        Assert.DoesNotContain("sections:", UstxCompatibility.SerializeForSave(project));
+        Assert.DoesNotContain("sections:", ProjectYaml.Encode(project));
     }
 }

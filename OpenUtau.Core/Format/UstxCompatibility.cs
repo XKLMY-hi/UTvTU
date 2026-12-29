@@ -10,6 +10,7 @@ using OpenUtau.Classic;
 using OpenUtau.Core.Ustx;
 using OpenUtau.Core.Util;
 using Serilog;
+using YamlDotNet.RepresentationModel;
 
 namespace OpenUtau.Core.Format {
     /// <summary>USTX exchange and one-way import of archived Plus projects.</summary>
@@ -22,17 +23,33 @@ namespace OpenUtau.Core.Format {
         internal static bool IsUstxFile(string path) =>
             path.EndsWith(LegacyExtension, StringComparison.OrdinalIgnoreCase);
 
-        internal static UProject Load(string filePath) =>
-            Deserialize(File.ReadAllText(filePath, Encoding.UTF8), filePath, false);
+        internal static void RejectArchive(string path) {
+            if (IsUstxpFile(path))
+                throw new MessageCustomizableException("Migrate this legacy file to UTV first.",
+                    "<translate:utv.migrate.required>", new FileFormatException(path), false);
+        }
 
-        internal static UProject ReadForMigration(string text, string path) => Deserialize(text, path, true);
+        internal static UProject Load(string filePath) {
+            RejectArchive(filePath);
+            return Deserialize(File.ReadAllText(filePath, Encoding.UTF8), filePath, false, out _);
+        }
 
-        static UProject Deserialize(string text, string filePath, bool readOnlyMigration) {
-            var (project, _) = ProjectYaml.Decode(text, filePath);
+        internal static UProject ReadForMigration(string text, string path, out YamlMappingNode tree) {
+            var project = Deserialize(text, path, true, out var parsed);
+            tree = parsed ?? throw new InvalidDataException("Cannot read legacy project metadata.");
+            return project;
+        }
+
+        static UProject Deserialize(string text, string filePath, bool readOnlyMigration, out YamlMappingNode? tree) {
+            var decoded = ProjectYaml.Decode(text, filePath);
+            tree = decoded.Tree;
+            var project = decoded.Project;
             Ustx.AddDefaultExpressions(project);
             project.FilePath = filePath;
             project.Saved = true;
-            project.exactVoiceLengths &= project.ustxpVersion != null;
+            // The archived header belongs to the migration report only. A renamed
+            // exchange file cannot opt into the old desktop duration semantics.
+            project.exactVoiceLengths &= readOnlyMigration && tree?.Children.ContainsKey("ustxp_version") == true;
             project.AfterLoad();
             project.ValidateFull();
 
@@ -47,7 +64,7 @@ namespace OpenUtau.Core.Format {
             }
 
             // 迁移阶梯（一张可查的表，见 UstxMigrations）
-            UstxMigrations.Run(project, UstxMigrations.Kind.Ustx);
+            UstxMigrations.Run(project);
 
             // Upgrade USTX base version to latest
             project.ustxVersion = Ustx.kUstxVersion;
@@ -198,7 +215,5 @@ namespace OpenUtau.Core.Format {
             };
         }
 
-        // In-memory round trips of legacy fixtures. No path in the editor writes a Plus file.
-        internal static string SerializeForSave(UProject project) => ProjectYaml.Encode(project);
     }
 }

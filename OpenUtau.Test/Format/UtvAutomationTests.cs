@@ -44,7 +44,7 @@ public class UtvAutomationTests {
             var volume = Both.With(AutomationParameter.Pan, []);
             Apply(new SetTrackAutomationCommand(Target(), volume));
             Apply(new SetTrackAutomationCommand(Target(), Both));
-            Assert.DoesNotContain("automation:", UstxCompatibility.SerializeForSave(doc.Project));
+            Assert.DoesNotContain("automation:", ProjectYaml.Encode(doc.Project));
             for (int i = cursor; i < 2; i++) doc.Undo();
             UtvProject.SaveExisting(path, doc.Project);
             var body = Body(path);

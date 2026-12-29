@@ -56,9 +56,7 @@ namespace OpenUtau.Core.Format {
             if (files.Length < 1) {
                 return null;
             }
-            if (files.Any(UstxCompatibility.IsUstxpFile))
-                throw new MessageCustomizableException("Migrate this legacy file to UTV first.",
-                    "<translate:utv.migrate.required>", new FileFormatException(files[0]), false);
+            foreach (var file in files) UstxCompatibility.RejectArchive(file);
             if (UtvProject.IsProject(files[0])) return UtvProject.OpenCopy(files[0]);
             if (UstxCompatibility.IsUstxFile(files[0])) {
                 return UstxCompatibility.Load(files[0]);

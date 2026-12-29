@@ -89,12 +89,12 @@ namespace OpenUtau.Test.Core.Format {
         public void Fixture_LoadsWithProductLoader_AllSectionsIntact() {
             using var singers = new ScopedSingers();   // 全局表换副本，用后还原
             RegisterDummySinger();   // 声库必须在加载前就位，否则渲染器设置会被 Validate 清空
-            var project = UstxCompatibility.Load(FixturePath);
+            var project = LegacyProjectFixture.Read(FixturePath);
             output.WriteLine($"name={project.name} tracks={project.tracks.Count} parts={project.parts.Count} " +
-                             $"ustxVersion={project.ustxVersion} ustxpVersion={project.ustxpVersion}");
+                             $"ustxVersion={project.ustxVersion}");
 
             Assert.Equal("W7 Rack Fixture", project.name);
-            Assert.Equal(new Version(1, 0), project.ustxpVersion);
+            Assert.DoesNotContain("ustxp_version:", ProjectYaml.Encode(project));
             Assert.Equal(Ustx.kUstxVersion, project.ustxVersion);   // 加载后升级到当前基线
             Assert.Equal(2, project.tracks.Count);
 
@@ -177,7 +177,7 @@ namespace OpenUtau.Test.Core.Format {
             output.WriteLine($"singer Id={singer.Id} Name={singer.Name}");
             Assert.Equal("W7DUMMYCV", singer.Id);
 
-            var project = UstxCompatibility.Load(FixturePath);
+            var project = LegacyProjectFixture.Read(FixturePath);
             var track = project.tracks[0];
             output.WriteLine($"track.singer={track.singer} → resolved Id={track.Singer?.Id} Found={track.Singer?.Found} " +
                              $"Type={track.Singer?.SingerType}");
@@ -199,7 +199,7 @@ namespace OpenUtau.Test.Core.Format {
             using var singers = new ScopedSingers();
             SingerManager.Inst.Singers.Remove("W7DUMMYCV");   // 副本内显式确保"无声库"
             {
-                var project = UstxCompatibility.Load(FixturePath);
+                var project = LegacyProjectFixture.Read(FixturePath);
                 var track = project.tracks[0];
                 output.WriteLine($"无声库：Singer.Found={track.Singer?.Found} Name={track.Singer?.Name} " +
                                  $"renderer={track.RendererSettings.renderer ?? "(null)"} " +
@@ -222,7 +222,7 @@ namespace OpenUtau.Test.Core.Format {
                 output.WriteLine($"原地 Validate 后（仅补装声库）：renderer={project.tracks[0].RendererSettings.renderer ?? "(null)"} " +
                                  $"Singer.Found={project.tracks[0].Singer?.Found}");
 
-                var reloaded = UstxCompatibility.Load(FixturePath);
+                var reloaded = LegacyProjectFixture.Read(FixturePath);
                 output.WriteLine($"重新加载后：renderer={reloaded.tracks[0].RendererSettings.renderer} " +
                                  $"Singer.Found={reloaded.tracks[0].Singer?.Found} Found渲染器={reloaded.tracks[0].RendererSettings.Renderer?.GetType().Name}");
                 Assert.Equal(Renderers.CLASSIC, reloaded.tracks[0].RendererSettings.renderer);
