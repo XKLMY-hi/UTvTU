@@ -204,7 +204,8 @@ namespace OpenUtau.App.ViewModels {
         /// <summary>左列分隔条可见性（视图可见 + 面板未折叠）；顶栏「布局」flyout 与折叠按钮共用。</summary>
         public bool TracksPanelVisible => ViewSwitcher.ShowTimeline && !TracksPanel.IsCollapsed;
         /// <summary>右列分隔条可见性（工作台/混音台可见 + 面板未折叠）。</summary>
-        public bool LibraryPanelVisible => ViewSwitcher.ShowLibrary && !LibraryPanel.IsCollapsed;
+        public bool LibraryPanelVisible => ViewSwitcher.ShowInspector ||
+            (ViewSwitcher.ShowLibrary && !LibraryPanel.IsCollapsed);
         /// <summary>仅在编曲区可见而轨头已折叠时显示恢复入口。</summary>
         public bool ShowTracksRevealTab => ViewSwitcher.ShowTimeline && TracksPanel.IsCollapsed;
         /// <summary>素材库那侧的快捷展开标签（工作台/混音台都在）。</summary>
@@ -302,7 +303,7 @@ namespace OpenUtau.App.ViewModels {
             TracksPanel.PropertyChanged += (_, args) => OnPanelChanged(args.PropertyName, persist: false);
             LibraryPanel.PropertyChanged += (_, args) => OnPanelChanged(args.PropertyName, persist: false);
             ViewSwitcher.PropertyChanged += (_, args) => {
-                if (args.PropertyName is nameof(ViewSwitcherState.ShowTimeline) or nameof(ViewSwitcherState.ShowLibrary)) {
+                if (args.PropertyName is nameof(ViewSwitcherState.ShowTimeline) or nameof(ViewSwitcherState.ShowLibrary) or nameof(ViewSwitcherState.ShowInspector)) {
                     RaisePanelFlags();
                 }
             };

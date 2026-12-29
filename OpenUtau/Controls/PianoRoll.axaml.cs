@@ -80,9 +80,29 @@ namespace OpenUtau.App.Controls {
 
         private bool syncingExpPanel;
 
-        // Leave room for numeric input and the slider while keeping the note canvas usable.
+        // The embedded and detached editor share one inspector, selection
+        // subscription and input session. Moving it is independent of ShowNoteParams.
+        ContentControl? inspectorHost;
+        internal void SetInspectorHost(ContentControl? target, Action? showLibrary = null) {
+            if (ReferenceEquals(target, inspectorHost)) return;
+            if (inspectorHost == null) NoteInspector.Child = null;
+            else inspectorHost.Content = null;
+            inspectorHost = target;
+            InspectorContent.SetLibraryAction(showLibrary);
+            if (target == null) {
+                NoteInspector.Width = double.NaN;
+                InspectorContent.Width = LocalInspectorWidth(Bounds.Width);
+                NoteInspector.Child = InspectorContent;
+            } else {
+                NoteInspector.Width = 0;
+                InspectorContent.Width = double.NaN;
+                target.Content = InspectorContent;
+            }
+        }
+
+        static double LocalInspectorWidth(double width) => Math.Clamp(Math.Round(width * .24), 272, 344);
         private void EditorSizeChanged(object? sender, SizeChangedEventArgs args) {
-            InspectorContent.Width = Math.Clamp(Math.Round(args.NewSize.Width * .24), 272, 344);
+            if (inspectorHost == null) InspectorContent.Width = LocalInspectorWidth(args.NewSize.Width);
         }
 
         public PianoRoll(PianoRollViewModel model) {
@@ -287,6 +307,7 @@ namespace OpenUtau.App.Controls {
             this.LayoutUpdated -= PianoRollLayoutUpdated;
             lyricsDialogCommand?.Dispose();
             noteDefaultsCommand?.Dispose();
+            SetInspectorHost(null);
             InspectorContent.VocalPitchRequested -= GenerateVocalPitch;
             noteBatchEditCommand?.Dispose();
             ViewModel?.Dispose();

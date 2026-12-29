@@ -110,7 +110,24 @@ namespace OpenUtau.App.ViewModels {
         }
         public bool ShowTimeline => !maximized;
         bool clipNeedsSpace;
-        public bool ShowLibrary => (ShowTimeline || !ShowPianoRoll) && !(ShowClip && (maximized || clipNeedsSpace));
+        bool inspectorEnabled, libraryInFocus;
+        public bool ShowInspector => ShowPianoRoll && inspectorEnabled;
+        public bool ShowLibrary => !ShowInspector && (ShowTimeline || !ShowPianoRoll || libraryInFocus) &&
+            !(ShowClip && (maximized || clipNeedsSpace));
+
+        internal void SetInspector(bool enabled) {
+            if (inspectorEnabled == enabled) return;
+            inspectorEnabled = enabled;
+            if (enabled) libraryInFocus = false;
+            this.RaisePropertyChanged(nameof(ShowInspector));
+            this.RaisePropertyChanged(nameof(ShowLibrary));
+        }
+
+        internal void RevealLibrary() {
+            if (!ShowPianoRoll || libraryInFocus) return;
+            libraryInFocus = true;
+            this.RaisePropertyChanged(nameof(ShowLibrary));
+        }
 
         // Preserve the user's saved library width and visibility when a small
         // window needs the whole row for the editor.
@@ -140,6 +157,7 @@ namespace OpenUtau.App.ViewModels {
             this.RaisePropertyChanged(nameof(ShowMixer));
             this.RaisePropertyChanged(nameof(ShowClip));
             this.RaisePropertyChanged(nameof(ShowContext));
+            this.RaisePropertyChanged(nameof(ShowInspector));
             this.RaisePropertyChanged(nameof(ShowLibrary));
             this.RaisePropertyChanged(nameof(Chrome));
         }

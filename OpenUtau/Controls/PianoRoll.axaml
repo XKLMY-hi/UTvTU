@@ -22,6 +22,7 @@
         <ColumnDefinition Width="*"/>
         <ColumnDefinition Width="16"/>
         <ColumnDefinition Width="48"/>
+        <ColumnDefinition Width="Auto"/>
       </Grid.ColumnDefinitions>
       <Grid Grid.Column="1" Grid.Row="1" Grid.RowSpan="2">
         <Rectangle HorizontalAlignment="Left" VerticalAlignment="Stretch" Width="4" Fill="{Binding NotesViewModel.TrackAccentColor}"/>
@@ -138,7 +139,7 @@
         <Rectangle Name="SelectionBox" StrokeThickness="2" Stroke="{DynamicResource SystemControlForegroundBaseHighBrush}" Fill="{DynamicResource Next.GridMinor}" ZIndex="1000" IsHitTestVisible="False" IsVisible="False"/>
         <Polyline Name="PitchPreviewLine" StrokeThickness="2" Stroke="{DynamicResource Next.ChannelAccent}" StrokeDashArray="4,2" IsHitTestVisible="False" IsVisible="False" ZIndex="999"/>
       </Canvas>
-      <Border Name="EditorToolbar" Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="5" Background="{DynamicResource Next.StudioPanel}" BorderBrush="{DynamicResource Next.Line}" BorderThickness="0,0,0,1" Padding="8,4">
+      <Border Name="EditorToolbar" Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="6" Background="{DynamicResource Next.StudioPanel}" BorderBrush="{DynamicResource Next.Line}" BorderThickness="0,0,0,1" Padding="8,4">
         <Grid ColumnDefinitions="*,Auto">
           <Border Grid.Column="0" Background="Transparent" DoubleTapped="OnHidePianoRoll"/>
           <WrapPanel Name="EditorGroups" Orientation="Horizontal" VerticalAlignment="Center">
@@ -435,9 +436,9 @@
         </ListBox.Items>
       </ListBox>
       <TextBlock Classes="tips" Grid.Row="5" Grid.Column="2" IsHitTestVisible="False" VerticalAlignment="Bottom" Margin="10,5" IsVisible="{Binding NotesViewModel.PrimaryKeyNotSupported}" Text="{DynamicResource tip.exps.notsupported}"/>
-      <Border Name="NoteInspector" Grid.Column="0" Grid.Row="1" Grid.RowSpan="6"
+      <Border Name="NoteInspector" Grid.Column="5" Grid.Row="1" Grid.RowSpan="6"
               IsEnabled="{Binding NotesViewModel.ShowNoteParams}" IsVisible="{Binding NotesViewModel.ShowNoteParams}"
-              BorderBrush="{DynamicResource Next.Line}" BorderThickness="0,0,1,0" ClipToBounds="True">
+              BorderBrush="{DynamicResource Next.Line}" BorderThickness="1,0,0,0" ClipToBounds="True">
         <c:NotePropertiesControl Name="InspectorContent" Width="300"/>
       </Border>
       <Border Grid.Row="2" Grid.RowSpan="2" Grid.Column="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" BoxShadow="{DynamicResource Next.CanvasInset}" ClipToBounds="True" IsHitTestVisible="False">

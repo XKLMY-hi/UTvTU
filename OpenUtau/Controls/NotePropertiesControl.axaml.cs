@@ -20,6 +20,12 @@ using SharpCompress;
 namespace OpenUtau.App.Controls {
     public partial class NotePropertiesControl : UserControl, ICmdSubscriber {
         internal event Action<UVoicePart>? VocalPitchRequested;
+        internal Action? LibraryRequested { get; private set; }
+        internal void SetLibraryAction(Action? show) {
+            LibraryRequested = show;
+            InspectorLibrary.IsVisible = show != null;
+        }
+        void OnShowLibrary(object? sender, Avalonia.Interactivity.RoutedEventArgs e) => LibraryRequested?.Invoke();
         private readonly NotePropertiesViewModel ViewModel;
         readonly OpenUtau.App.UiThreadAffinity affinity = new();
         CompositeDisposable? subscriptions;

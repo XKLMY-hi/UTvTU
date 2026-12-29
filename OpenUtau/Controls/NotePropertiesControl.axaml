@@ -4,7 +4,11 @@
   </UserControl.Styles>
   <Grid RowDefinitions="40,*" Background="{DynamicResource Next.StudioPanel}" Name="InspectorLayout">
     <Border Name="InspectorHeading" Padding="14,0" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Next.Line}">
-      <TextBlock Text="{Binding Title}" Height="NaN" Padding="0" HorizontalAlignment="Left" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold"/>
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold"/>
+        <Button Grid.Column="1" Name="InspectorLibrary" IsVisible="False" Click="OnShowLibrary" Classes="libTab"
+                Content="{DynamicResource sidebar.library}" ToolTip.Tip="{DynamicResource sidebar.library}"/>
+      </Grid>
     </Border>
     <ScrollViewer Margin="0" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" AllowAutoHide="False" Grid.Row="1" Name="InspectorScroll" Padding="10,10,10,12">
       <StackPanel Margin="0" Spacing="8">

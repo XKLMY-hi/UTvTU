@@ -98,7 +98,7 @@ namespace OpenUtau.Test.App {
                     var scroll = roll.FindControl<Avalonia.Controls.Primitives.ScrollBar>("HScrollBar")!;
                     Assert.True(inspector.IsVisible);
                     Assert.InRange(inspector.Bounds.Width, 272, 346);
-                    Assert.True(inspector.Bounds.Right <= canvas.Bounds.Left);
+                    Assert.True(inspector.Bounds.Left >= canvas.Bounds.Right);
                     Assert.True(toolbar.Bounds.Bottom <= inspector.Bounds.Top);
                     Assert.Equal(ruler.Bounds.Left, canvas.Bounds.Left, 1);
                     Assert.Equal(ruler.Bounds.Width, canvas.Bounds.Width, 1);

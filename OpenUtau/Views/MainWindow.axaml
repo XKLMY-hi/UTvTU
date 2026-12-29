@@ -401,7 +401,11 @@
                       <!-- 表头 -->
                       <Border Grid.Row="0" BorderThickness="0">
                         <Grid ColumnDefinitions="*,Auto,Auto" Margin="12,0">
-                          <TextBlock Text="{DynamicResource sidebar.library}" FontSize="14" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Next.StudioText}"/>
+                          <Grid ColumnDefinitions="*,Auto" Margin="0,0,6,0">
+                            <TextBlock Text="{DynamicResource sidebar.library}" FontSize="14" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Next.StudioText}"/>
+                            <Button Grid.Column="1" Name="LibraryProperties" Click="OnLibraryProperties" Classes="libTab"
+                                    Content="{DynamicResource noteproperty}" IsVisible="{Binding ViewSwitcher.ShowPianoRoll}"/>
+                          </Grid>
                           <Button Grid.Column="1" Classes="panelToggle" Width="24" Height="24" MinHeight="24" VerticalAlignment="Center" AutomationProperties.Name="{DynamicResource sidebar.refresh}" ToolTip.Tip="{DynamicResource sidebar.refresh}">
                             <Button.Flyout>
                               <MenuFlyout Placement="BottomEdgeAlignedRight">
@@ -655,6 +659,17 @@
                     </Grid>
                   </Border>
                 </Border>
+              </Border>
+              <Border Name="RightInspector" Grid.RowSpan="5" Grid.Column="4"
+                      IsVisible="{Binding ViewSwitcher.ShowInspector}" ClipToBounds="True">
+                <Grid Width="{Binding #LibraryPanelSplitter.PanelWidth}" IsVisible="{Binding #LibraryPanelSplitter.PanelShown}">
+                  <Border Margin="6,0,0,0" CornerRadius="6" ClipToBounds="True" Background="{DynamicResource Next.StudioPanel}">
+                    <ScrollViewer Name="InspectorViewport" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                      <ContentControl Name="RightInspectorHost" Width="{Binding #InspectorViewport.Bounds.Width}" MinWidth="264"
+                                      HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+                    </ScrollViewer>
+                  </Border>
+                </Grid>
               </Border>
               <c:PanelSplitter x:Name="StudioDockSplitter" Grid.Row="3" Grid.ColumnSpan="3"
                                PanelRow="4" Invert="True" Min="235" Max="4096" CenterMin="142" IsVisible="False"

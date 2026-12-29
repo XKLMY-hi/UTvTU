@@ -1702,7 +1702,26 @@ namespace OpenUtau.App.Views {
         private void OnRevealTracksPanel(object? sender, EventArgs e) => viewModel.RevealTracksPanel();
 
         /// <summary>素材库那侧的快捷展开（同上）。</summary>
-        private void OnRevealLibraryPanel(object? sender, EventArgs e) => viewModel.RevealLibraryPanel();
+        private void OnRevealLibraryPanel(object? sender, EventArgs e) => OnInspectorLibrary();
+
+        void OnEditorPanelChanged(object? sender, PropertyChangedEventArgs args) {
+            if (shellDisposed || pianoRollWindow != null || args.PropertyName != nameof(NotesViewModel.ShowNoteParams)) return;
+            if (sender is NotesViewModel editor) viewModel.ViewSwitcher.SetInspector(editor.ShowNoteParams);
+        }
+
+        void OnLibraryProperties(object? sender, RoutedEventArgs args) {
+            if (pianoRoll != null && viewModel.ViewSwitcher.ShowPianoRoll)
+                pianoRoll.ViewModel.NotesViewModel.ShowNoteParams = true;
+        }
+
+        void OnInspectorLibrary() {
+            if (shellDisposed) return;
+            if (pianoRoll != null && viewModel.ViewSwitcher.ShowPianoRoll) {
+                pianoRoll.ViewModel.NotesViewModel.ShowNoteParams = false;
+                viewModel.ViewSwitcher.RevealLibrary();
+            }
+            viewModel.RevealLibraryPanel();
+        }
 
         private void OnPanelSplitterDragCompleted(object? sender, EventArgs e) {
             viewModel.PersistPanelLayout();
@@ -1968,7 +1987,7 @@ namespace OpenUtau.App.Views {
         }
 
         void OnPointerPressed(object? sender, PointerPressedEventArgs args) {
-            if (Home != null || ToolDialogHost.IsBlocking || ToolWorkspaceHost.IsVisible || ContextToolPanel.IsPointerOver || ClipEditorHost.IsPointerOver || PreferencesHost.IsVisible) return;
+            if (Home != null || ToolDialogHost.IsBlocking || ToolWorkspaceHost.IsVisible || ContextToolPanel.IsPointerOver || ClipEditorHost.IsPointerOver || RightInspector.IsPointerOver || PreferencesHost.IsVisible) return;
             // 卷帘正在显示时点它内部不该抢走焦点；其余视图点空白一律把焦点收回窗口
             bool pianoRollShown = viewModel.ViewSwitcher.ShowPianoRoll && PianoRollContainer.IsPointerOver;
             if (!pianoRollShown && !args.Handled && args.ClickCount == 1) {
@@ -2484,6 +2503,9 @@ namespace OpenUtau.App.Views {
                 await Dispatcher.UIThread.InvokeAsync(control.InitializePianoRollWindowAsync);
                 if (shellDisposed) throw new OperationCanceledException();
                 control.ViewModel.PlaybackViewModel = viewModel.PlaybackViewModel;
+                control.ViewModel.NotesViewModel.PropertyChanged += OnEditorPanelChanged;
+                control.SetInspectorHost(RightInspectorHost, OnInspectorLibrary);
+                viewModel.ViewSwitcher.SetInspector(control.ViewModel.NotesViewModel.ShowNoteParams);
                 return control;
             } catch {
                 if (control != null) control.Dispose();
@@ -2498,6 +2520,8 @@ namespace OpenUtau.App.Views {
 
         /// <summary>建卷帘分离窗口：用户关窗 = 收回视图区（控件不随窗口销毁）。</summary>
         private PianoRollDetachedWindow CreatePianoRollWindow() {
+            pianoRoll!.SetInspectorHost(null);
+            viewModel.ViewSwitcher.SetInspector(false);
             var window = new PianoRollDetachedWindow(pianoRoll!) { WorkspaceOwner = this };
             window.ReturnToHost = () => AttachPianoRollView();
             pianoRollWindow = window;
@@ -2528,6 +2552,8 @@ namespace OpenUtau.App.Views {
                 window.ReturnToHost = null;
                 window.ReleaseControl();   // 摘 Content → 关窗（不 Shutdown：PianoRoll 的订阅随控件存活）
             }
+            pianoRoll.SetInspectorHost(RightInspectorHost, OnInspectorLibrary);
+            viewModel.ViewSwitcher.SetInspector(pianoRoll.ViewModel.NotesViewModel.ShowNoteParams);
             PianoRollContainer.Content = pianoRoll;
             Preferences.Default.DetachPianoRoll = false;
             Preferences.Save();
@@ -3139,6 +3165,7 @@ namespace OpenUtau.App.Views {
             ShutdownTools();
             cleanCopy?.Cancel();
             _ = PlaybackManager.Inst.ReleaseInstrumentsAsync();
+            if (pianoRoll != null) pianoRoll.ViewModel.NotesViewModel.PropertyChanged -= OnEditorPanelChanged;
             pianoRoll?.Dispose();
             viewModel.PluginBrowser.PropertyChanged -= OnHomePluginCountChanged;
             sidebarViewModel.Dispose();

@@ -732,6 +732,109 @@ public sealed class StudioHomeTests : IDisposable {
     }
 
     [AvaloniaFact]
+    public async Task SharedInspectorStaysWithVocalEditorWhenResizingDetachingAndMixing() {
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 1366, Height = 768 };
+        T Get<T>(string name) where T : Control => window.FindControl<T>(name)!;
+        void Layout() {
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+        }
+        Rect Box(Control c) => new(c.TranslatePoint(default, window)!.Value, c.Bounds.Size);
+        int Subscribers() => ((System.Collections.Generic.IEnumerable<ICmdSubscriber>)typeof(DocManager)
+            .GetField("subscribers", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(Doc)!).Count();
+        NotePropertiesViewModel? inspectorModel = null;
+        try {
+            window.ShowStudioHome(initial: true);
+            window.Show();
+            await window.WriteFromResourceAsync(null);
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            var piano = Assert.Single(window.GetVisualDescendants().OfType<PianoRoll>());
+            var notes = piano.ViewModel.NotesViewModel;
+            var part = Assert.IsType<UVoicePart>(Assert.Single(Doc.Project.parts));
+            var note = Doc.Project.CreateNote(60, 0, 480);
+            part.notes.Add(note);
+            notes.ShowNoteParams = true;
+            notes.SelectNote(note);
+            var view = window.ViewModel.ViewSwitcher;
+            var host = Get<ContentControl>("RightInspectorHost");
+            var library = Get<Border>("LibraryPanelHost");
+            var right = Get<Border>("RightInspector");
+            Layout();
+            var inspector = Assert.IsType<NotePropertiesControl>(host.Content);
+            inspectorModel = Assert.IsType<NotePropertiesViewModel>(inspector.DataContext);
+            var scroll = inspector.FindControl<ScrollViewer>("InspectorScroll")!;
+            var revision = Doc.Revision;
+            foreach (var size in new[] { (1366, 768), (800, 480), (910, 760), (1440, 900) }) {
+                (window.Width, window.Height) = size;
+                Layout();
+                Assert.True(view.ShowInspector && right.IsEffectivelyVisible && inspector.IsEffectivelyVisible);
+                Assert.False(view.ShowLibrary || library.IsEffectivelyVisible);
+                log.WriteLine($"{size}: editor={Box(piano)}, right={Box(right)}, inspector={Box(inspector)}");
+                Assert.True(Box(right).Left >= Box(piano).Right - 1);
+                Assert.True(Box(right).Height > Box(piano).Height);
+                Assert.True(Box(right).Width >= 220);
+                Assert.InRange(inspector.Bounds.Width, 264, Box(right).Width - 5);
+                Assert.True(Box(inspector.FindControl<Button>("InspectorLibrary")!).Right <= Box(right).Right);
+                var tuning = inspector.GetVisualDescendants().OfType<Slider>().First(x => x.Tag as string == "Tuning");
+                Assert.True(Box(tuning).Width >= 32 && Box(tuning).Right <= Box(right).Right, $"tuning={Box(tuning)}");
+                Assert.Same(inspector, Assert.Single(window.GetVisualDescendants().OfType<NotePropertiesControl>()));
+                Assert.True(notes.Selection.Contains(note));
+                Click(inspector.FindControl<Button>("InspectorLibrary")!);
+                Layout();
+                Assert.True(library.IsEffectivelyVisible && view.ShowLibrary && !view.ShowInspector);
+                Click(Get<Button>("LibraryProperties"));
+                Layout();
+                Assert.Same(inspector, host.Content);
+                Assert.True(inspector.IsEffectivelyVisible);
+            }
+            var slot = window.ViewModel.LibraryPanel;
+            foreach (double width in new double[] { 220, 272, 320, 480, 272 }) {
+                slot.Width = width;
+                Layout();
+                Assert.InRange(inspector.Bounds.Width, Math.Max(264, width - 7), Math.Max(264, width - 5));
+                var viewport = Get<ScrollViewer>("InspectorViewport");
+                Assert.Equal(width < 270, viewport.Extent.Width > viewport.Viewport.Width + 1);
+            }
+            scroll.Offset = new Vector(0, 88);
+            Layout();
+            double offset = scroll.Offset.Y;
+            Assert.True(offset > 0);
+            window.OnMenuMixer(window, new RoutedEventArgs());
+            Layout();
+            Assert.True(view.ShowMixer && library.IsEffectivelyVisible);
+            Assert.False(inspector.IsEffectivelyVisible);
+            window.OnMenuMixer(window, new RoutedEventArgs());
+            Layout();
+            Assert.True(view.ShowInspector && inspector.IsEffectivelyVisible);
+            Assert.Equal(offset, scroll.Offset.Y, 1);
+            int count = Subscribers();
+            for (int i = 0; i < 3; i++) {
+                Preferences.Default.DetachPianoRoll = true;
+                window.SetPianoRollAttachment();
+                Layout();
+                var detached = Assert.IsType<PianoRollDetachedWindow>(TopLevel.GetTopLevel(piano));
+                detached.UpdateLayout();
+                Assert.Null(host.Content);
+                Assert.Same(detached, TopLevel.GetTopLevel(inspector));
+                Assert.Same(inspector, Assert.Single(detached.GetVisualDescendants().OfType<NotePropertiesControl>()));
+                Assert.False(view.ShowInspector);
+                Preferences.Default.DetachPianoRoll = false;
+                window.SetPianoRollAttachment();
+                Layout();
+                Assert.Same(inspector, host.Content);
+                Assert.Same(window, TopLevel.GetTopLevel(inspector));
+                Assert.True(view.ShowInspector && notes.Selection.Contains(note));
+                Assert.Equal(count, Subscribers());
+                Assert.Equal(offset, scroll.Offset.Y, 1);
+            }
+            Assert.Equal(revision, Doc.Revision);
+        } finally { CloseTestShell(window); }
+        Assert.True(inspectorModel!.IsDisposed);
+    }
+
+    [AvaloniaFact]
     public async Task DockPianoRollKeepsTheSelectionAndPluginHelpUsesTheSameWorkspace() {
         var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 910, Height = 610 };
         try {
