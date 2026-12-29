@@ -52,11 +52,11 @@ namespace OpenUtau.Core.Ustx {
         UnknownYaml? Unknown { get; set; }
     }
 
-    /// <summary>YAML 树 ↔ 模型 的未知键搬运工具（只在 .ustxp 读写路径上用）。</summary>
+    /// <summary>YAML 树 ↔ 模型 的未知键搬运工具（UTV 桌面快照与旧项目迁移共用）。</summary>
     public static class UstxYaml {
         // 已知键集合：按类型各算一次（序列化一个默认实例，取其 mapping 的键）。
         // 注意 OmitNull 会让"默认值为 null"的键不在集合里 ⇒ 文件里出现同名键时会被当成未知键保留，
-        // 这在保存时是安全的（模型若产出同名键则以模型为准，见 MergeInto）。
+        // 可撤销到 null 的字段必须补入集合，否则 MergeInto 会重新写回已删除的数据。
         private static readonly Dictionary<Type, HashSet<string>> KnownKeys = new Dictionary<Type, HashSet<string>>();
         private static readonly object KnownKeysLock = new object();
         private static readonly IDeserializer treeDeserializer = new DeserializerBuilder().Build();
@@ -86,7 +86,7 @@ namespace OpenUtau.Core.Ustx {
                     }
                     // Nullable modeled fields must not be resurrected by unknown-key passthrough
                     // after a user removes the last graph or resets a track override.
-                    if (type == typeof(UProject)) set.UnionWith(new[] { "expression_graphs", "default_expression_graphs", "sections", "exact_voice_lengths" });
+                    if (type == typeof(UProject)) set.UnionWith(new[] { "expression_graphs", "default_expression_graphs", "sections", "exact_voice_lengths", "album" });
                     if (type == typeof(UWavePart)) set.UnionWith(new[] { "instrument", "audio" });
                     if (type == typeof(UTrack)) set.UnionWith(new[] { "expression_graph", "mix_fx", "effect_rack" });
                     KnownKeys[type] = set;

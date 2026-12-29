@@ -88,6 +88,7 @@ namespace OpenUtau.Core.Format {
             if (!path.EndsWith(".utv", StringComparison.OrdinalIgnoreCase)) return null;
             try {
                 using var db = new Database(path, 1);
+                db.Run("PRAGMA trusted_schema=OFF");
                 var json = db.Read("SELECT data FROM album_preview WHERE length(data) <= 524288 LIMIT 1");
                 using var doc = JsonDocument.Parse(json);
                 var value = doc.RootElement;
@@ -108,11 +109,7 @@ namespace OpenUtau.Core.Format {
                 db.Run("BEGIN IMMEDIATE");
                 db.Run($"PRAGMA application_id={Magic};");
                 db.Run("PRAGMA user_version=3");
-                if (project.album is { } album) {
-                    db.Run("CREATE TABLE album_preview(data TEXT)");
-                    db.Run("INSERT INTO album_preview VALUES(?1)",
-                        JsonSerializer.Serialize(new { project.name, album.template, album.coverJpeg }));
-                }
+                WriteAlbumPreview(db, project);
                 db.Run("CREATE TABLE revision(id TEXT PRIMARY KEY,label TEXT,ops TEXT,body TEXT)");
                 db.Run("CREATE TABLE timeline(pos INTEGER PRIMARY KEY,id TEXT UNIQUE)");
                 db.Run("CREATE TABLE head(cursor INTEGER,saved TEXT)");
@@ -469,7 +466,7 @@ namespace OpenUtau.Core.Format {
             if (!files.TryGetValue(project, out var file) || !string.Equals(file.Path,Path.GetFullPath(path),StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException("Save a new UTV copy before editing this file.");
             var (next,audio) = Snapshot(file,project,allowPartialHistory);
-            Commit(file,next,audio,beforeCommit);
+            Commit(file,next,audio,project,beforeCommit);
             CloseRecovery(project);
             project.Saved = true;
         }
@@ -535,7 +532,7 @@ namespace OpenUtau.Core.Format {
             return (body.ToJsonString(),audio);
         }
 
-        static void Commit(EditingFile file,string next,AudioPlan audio,Action? beforeCommit) {
+        static void Commit(EditingFile file,string next,AudioPlan audio,UProject project,Action? beforeCommit) {
             using var db = new Database(file.Path,2);
             db.Run("PRAGMA trusted_schema=OFF");
             db.Run("BEGIN IMMEDIATE");
@@ -546,6 +543,7 @@ namespace OpenUtau.Core.Format {
                 throw new IOException("This UTV was changed outside this session. Save to a new directory.");
             audio.Publish(Path.GetDirectoryName(file.Path)!);
             db.Run("UPDATE revision SET body=?1 WHERE id=?2",next,file.Revision);
+            WriteAlbumPreview(db, project);
             beforeCommit?.Invoke();
             db.Run("COMMIT");
             file.Body = next;
