@@ -351,7 +351,7 @@ namespace OpenUtau.Test.App {
                 manager.Undo();
                 if (background) Assert.True(UtvProject.HasCurrentRecovery(manager.Project));
                 using (var db = new UtvProject.Database(log,1)) {
-                    Assert.Equal("4",db.Read("SELECT count(*) FROM recovery"));
+                    Assert.Equal("5",db.Read("SELECT count(*) FROM recovery"));
                 }
                 var recovered = UtvProject.OpenCopy(log);
                 Assert.Equal(-2,recovered.tracks[0].Volume);
@@ -429,8 +429,8 @@ namespace OpenUtau.Test.App {
                 manager.AutoSave();
                 Assert.Equal(log,Preferences.Default.RecoveryPath);
                 using (var db = new UtvProject.Database(log,1)) {
-                    Assert.Equal("8",db.Read("SELECT count(*) FROM recovery"));
-                    Assert.Equal("undo",db.Read("SELECT payload FROM recovery WHERE seq=3"));
+                    Assert.Equal("9",db.Read("SELECT count(*) FROM recovery"));
+                    Assert.Equal("undo",db.Read("SELECT payload FROM recovery WHERE seq=4"));
                 }
                 Assert.Equal(original,File.ReadAllBytes(path));
                 Assert.Throws<IOException>(() => UtvProject.SaveExisting(path,p,() => throw new IOException()));

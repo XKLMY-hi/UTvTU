@@ -400,6 +400,11 @@ namespace OpenUtau.Core {
             Log.Information("undoGroup started");
         }
 
+        void RecordRecovery(UCommandGroup group, string action) {
+            if (EnableUtvRecovery) Format.UtvProject.RecordRecovery(Project, group, action, undoQueue.Count);
+            else Format.UtvProject.InvalidateRecovery(Project);
+        }
+
         public void EndUndoGroup() {
             if (undoGroup == null) {
                 Log.Error("No active undoGroup to end.");
@@ -422,8 +427,7 @@ namespace OpenUtau.Core {
                 undoGroup.Merge();
             var finished = undoGroup;
             undoGroup = null;
-            if (EnableUtvRecovery && finished.Commands.Count > 0)
-                Format.UtvProject.RecordRecovery(Project,finished,"edit",undoQueue.Count);
+            if (finished.Commands.Count > 0) RecordRecovery(finished, "edit");
             Log.Information("undoGroup ended");
             Publish(new CommandHistoryChangedNotification());
             if (affectsSynthesis) ExecuteCmd(new PreRenderNotification());
@@ -466,7 +470,7 @@ namespace OpenUtau.Core {
                 Publish(cmd, true);
             }
             redoQueue.AddToBack(group);
-            if (EnableUtvRecovery) Format.UtvProject.RecordRecovery(Project,group,"undo",undoQueue.Count);
+            RecordRecovery(group, "undo");
             Publish(new CommandHistoryChangedNotification());
             if (group.Commands.Any(c => c.AffectsSynthesis)) ExecuteCmd(new PreRenderNotification());
         }
@@ -491,7 +495,7 @@ namespace OpenUtau.Core {
                 Publish(cmd);
             }
             undoQueue.AddToBack(group);
-            if (EnableUtvRecovery) Format.UtvProject.RecordRecovery(Project,group,"redo",undoQueue.Count);
+            RecordRecovery(group, "redo");
             Publish(new CommandHistoryChangedNotification());
             if (group.Commands.Any(c => c.AffectsSynthesis)) ExecuteCmd(new PreRenderNotification());
         }

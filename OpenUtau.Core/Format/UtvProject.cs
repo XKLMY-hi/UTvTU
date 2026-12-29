@@ -205,6 +205,7 @@ namespace OpenUtau.Core.Format {
             project.FilePath = path;
             ApplyMediaPaths(next,audio,project);
             project.Saved = true;
+            RememberRecoveryBase(next, allowPartialHistory);
         }
 
         internal static void Detach(UProject project) {
@@ -452,6 +453,7 @@ namespace OpenUtau.Core.Format {
             public required string Path;
             public required string Body;
             public required string Revision;
+            internal RecoveryBase? Baseline;
         }
         static readonly System.Runtime.CompilerServices.ConditionalWeakTable<UProject, EditingFile> files = new();
 
@@ -462,6 +464,7 @@ namespace OpenUtau.Core.Format {
             Commit(file,next,audio,project,beforeCommit);
             CloseRecovery(project);
             project.Saved = true;
+            RememberRecoveryBase(file, allowPartialHistory);
         }
 
         static (string, AudioPlan) Snapshot(EditingFile file,UProject project,bool allowPartialHistory = false,
@@ -599,7 +602,10 @@ namespace OpenUtau.Core.Format {
             if (key == ExtensionKey) {
                 p.FilePath = Path.GetFullPath(file);
                 p.Saved = true;
-                files.Add(p,new EditingFile { Path=p.FilePath, Body=raw, Revision=revision });
+                var fileState = new EditingFile { Path=p.FilePath, Body=raw, Revision=revision };
+                if (revision.Length > 0 && history != null && session.PreviousFormatSource == null)
+                    fileState.Baseline = new RecoveryBase(history.Cursor, session.KnownNoteIds());
+                files.Add(p, fileState);
             } else {
                 p.FilePath = string.Empty;
                 p.Saved = false;

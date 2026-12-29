@@ -12,6 +12,16 @@ namespace OpenUtau.Core.Format {
         const int RecoveryMagic = 0x55545231;
         const int MaxDeltas = 64;
         const int RecoveryVersion = 2; // Adds note images to insertion gestures. Version 1 remains readable.
+        // Only the first continuous gesture after loading or saving a native file can
+        // start from its immutable body. Its note identities predate any new insertion.
+        sealed record RecoveryBase(int Cursor, HashSet<Guid> KnownNotes);
+
+        static void RememberRecoveryBase(EditingFile file, bool partial) {
+            var manager = DocManager.Inst;
+            file.Baseline = partial ? null :
+                new RecoveryBase(manager.GetUtvCopyCounts().Undo, manager.CopyHistory.KnownNoteIds());
+        }
+
         sealed class RecoveryLog {
             internal required string Path;
             internal int Count;
@@ -36,6 +46,7 @@ namespace OpenUtau.Core.Format {
             (checkpoints.TryGetValue(p,out var check) && Current(check));
 
         internal static void InvalidateRecovery(UProject p) {
+            if (files.TryGetValue(p, out var file)) file.Baseline = null;
             if (logs.TryGetValue(p,out var log)) log.Current = false;
             if (checkpoints.TryGetValue(p,out var check)) check.Current = false;
         }
@@ -66,7 +77,9 @@ namespace OpenUtau.Core.Format {
             var log = logs.GetValue(p,_ => new RecoveryLog {
                 Path = Path.Combine(directory, ".recovery-" + Id() + ".utv")
             });
-            WriteRecovery(p, log, group, action, cursor);
+            var baseline = file?.Baseline;
+            if (file != null) file.Baseline = null;
+            WriteRecovery(p, log, group, action, cursor, baseline);
         }
 
         internal static bool TryCheckpoint(UProject p) {
@@ -77,7 +90,8 @@ namespace OpenUtau.Core.Format {
             return WriteRecovery(p, log, null, "checkpoint", DocManager.Inst.GetUtvCopyCounts().Undo);
         }
 
-        static bool WriteRecovery(UProject p, RecoveryLog log, UCommandGroup? group, string action, int cursor) {
+        static bool WriteRecovery(UProject p, RecoveryLog log, UCommandGroup? group, string action, int cursor,
+                RecoveryBase? baseline = null) {
             files.TryGetValue(p,out var file);
             string directory = Path.GetDirectoryName(log.Path)!;
             try {
@@ -88,18 +102,24 @@ namespace OpenUtau.Core.Format {
                 // The recovery cursor is relative to the replayable suffix. A gap
                 // changes the baseline once, then later gestures can append deltas.
                 if (partial) cursor = range.Undo;
+                if (partial || !p.Saved || file == null || log.Current || log.Count != 0) baseline = null;
+                if (baseline != null) {
+                    log.Cursor = baseline.Cursor;
+                    log.KnownNotes = baseline.KnownNotes;
+                }
                 int retired = action == "edit" ? log.Cursor + 1 - cursor : 0;
-                bool reset = partial != log.Partial || !log.Current || log.Count >= MaxDeltas || gesture == null ||
-                    cursor != log.Cursor + (action == "undo" ? -1 : 1) - retired ||
-                    retired < 0 || log.Writer?.Failed == true || !File.Exists(log.Path);
+                bool canAppend = log.Current && partial == log.Partial && log.Count < MaxDeltas &&
+                    log.Writer?.Failed != true && File.Exists(log.Path);
+                bool reset = (baseline == null && !canAppend) || gesture == null || retired < 0 ||
+                    cursor != log.Cursor + (action == "undo" ? -1 : 1) - retired;
                 log.Current = false;
                 UtvHistory.RecoveryEdit? edit = null;
                 if (!reset && action == "edit") {
                     edit = manager.CopyHistory.DescribeRecovery(p, group!, gesture!, retired, log.KnownNotes);
                     reset = edit == null;
                 }
-                if (!reset) {
-                    string payload = edit == null ? action : JsonSerializer.Serialize(edit);
+                string payload = edit == null ? action : JsonSerializer.Serialize(edit);
+                if (!reset && baseline == null) {
                     if (manager.BackgroundUtvRecovery) {
                         string path = log.Path;
                         log.Writer ??= new RecoveryWriter((first, rows) => AppendRecovery(path, first, rows));
@@ -111,13 +131,21 @@ namespace OpenUtau.Core.Format {
                         AppendRecovery(log.Path, log.Count + 1, [payload]);
                     }
                 }
-                if (reset) {
+                if (reset || baseline != null) {
                     log.Writer?.Flush();
                     log.Writer = null;
-                    var (body,audio) = file == null ? NewSnapshot(p,null,partial,recovery:true)
-                        : Snapshot(file,p,partial,recovery:true);
                     Directory.CreateDirectory(directory);
-                    audio.Publish(directory);
+                    string body;
+                    if (reset) {
+                        AudioPlan audio;
+                        (body, audio) = file == null ? NewSnapshot(p,null,partial,recovery:true)
+                            : Snapshot(file,p,partial,recovery:true);
+                        audio.Publish(directory);
+                    } else {
+                        // The recovery file lives beside the saved manifest, sharing its
+                        // relative media paths. Copy the body, never refer back to the file.
+                        body = file!.Body;
+                    }
                     using var db = new Database(log.Path,6);
                     db.Run("PRAGMA trusted_schema=OFF");
                     db.Run("PRAGMA synchronous=FULL");
@@ -127,10 +155,13 @@ namespace OpenUtau.Core.Format {
                     db.Run("CREATE TABLE IF NOT EXISTS recovery(seq INTEGER PRIMARY KEY, payload TEXT NOT NULL)");
                     db.Run("DELETE FROM recovery");
                     db.Run("INSERT INTO recovery VALUES(0,?1)",body);
+                    // Both rows must become durable before publishing the recovery path.
+                    if (!reset) db.Run("INSERT INTO recovery VALUES(1,?1)", payload);
                     db.Run("COMMIT");
                     log.Partial = partial;
-                    if (group != null) log.KnownNotes = manager.CopyHistory.KnownNoteIds();
-                } else if (edit?.Added != null) {
+                    if (reset && group != null) log.KnownNotes = manager.CopyHistory.KnownNoteIds();
+                }
+                if (!reset && edit?.Added != null) {
                     foreach (var image in edit.Added) log.KnownNotes.Add(image.Id);
                 }
                 log.Count = reset ? 0 : log.Count+1;
