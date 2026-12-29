@@ -6,7 +6,7 @@ using Serilog;
 
 namespace OpenUtau.Core.Format {
     /// <summary>
-    /// W27（task-37）**迁移表**：把原先散在 `Ustxp.Load` 与 `Ustx.Load` 里的两份 if 阶梯
+    /// W27（task-37）**迁移表**：把原先散在 `UstxCompatibility.Load` 与 `Ustx.Load` 里的两份 if 阶梯
     /// （v0.4→v0.9 完全重复的拷贝）收敛成一张可查、可测、可扩展的表。
     ///
     /// 用法：`UstxMigrations.Run(project, UstxMigrations.Kind.Ustx)` —— 按版本升序执行所有

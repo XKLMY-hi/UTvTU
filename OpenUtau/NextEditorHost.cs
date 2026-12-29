@@ -60,7 +60,7 @@ internal sealed class NextEditorHost : ICmdSubscriber {
             string[]? paths = null;
             if (action == FileAction.Open) {
                 paths = await FilePicker.OpenFilesAboutProject(Window, "menu.file.open", FilePicker.ProjectFiles,
-                    FilePicker.UTV, FilePicker.USTXP, FilePicker.USTX, FilePicker.VSQX, FilePicker.UST,
+                    FilePicker.UTV, FilePicker.USTX, FilePicker.VSQX, FilePicker.UST,
                     FilePicker.MIDI, FilePicker.UFDATA, FilePicker.MUSICXML, FilePicker.SVP);
                 if (paths == null || paths.Length == 0) return false;
             }
@@ -86,7 +86,7 @@ internal sealed class NextEditorHost : ICmdSubscriber {
         bool Current() => ReferenceEquals(project, doc.Project) && !doc.HasOpenUndoGroup && Window.IsVisible;
         var file = project.FilePath;
         bool IsUtv(string path) => string.Equals(Path.GetExtension(path), ".utv", StringComparison.OrdinalIgnoreCase);
-        if (saveAs || string.IsNullOrEmpty(file) || !(IsUtv(file) || Ustxp.IsUstxpFile(file))) {
+        if (saveAs || string.IsNullOrEmpty(file) || !IsUtv(file)) {
             file = await FilePicker.SaveProjectAs(Window);
         }
         if (!Current() || string.IsNullOrEmpty(file)) return false;

@@ -278,7 +278,6 @@ namespace OpenUtau.App.Views {
                 this, "menu.file.open",
                 FilePicker.ProjectFiles,
                 FilePicker.UTV,
-                FilePicker.USTXP,
                 FilePicker.USTX,
                 FilePicker.VSQX,
                 FilePicker.UST,
@@ -484,7 +483,7 @@ namespace OpenUtau.App.Views {
         public async Task Save() {
             var project = DocManager.Inst.Project;
             var path = project.FilePath ?? string.Empty;
-            if (!IsUtv(path) && !Ustxp.IsUstxpFile(path)) {
+            if (!IsUtv(path)) {
                 await SaveAs();
             } else {
                 if (!await SaveTo(project,path) || !DocManager.Inst.ChangesSaved) return;
@@ -561,13 +560,21 @@ namespace OpenUtau.App.Views {
 
         async void OnMenuUtvConvert(object sender, RoutedEventArgs args) {
             try {
-                var source = await FilePicker.OpenFileAboutProject(this,"menu.file.utvconvert",FilePicker.USTXP);
-                if (string.IsNullOrEmpty(source)) return;
-                var target = await FilePicker.SaveFile(this,"menu.file.utvcopy",FilePicker.UTV);
-                if (string.IsNullOrEmpty(target)) return;
-                var file = UtvProject.ConvertUstxp(source,target,out var report);
-                await MessageBox.Show(this,ThemeManager.GetString("utv.migration.result") + "\n" + report + "\n" + file,
-                    "UTV",MessageBox.MessageBoxButtons.Ok);
+                var source = await FilePicker.OpenFileAboutProject(this, "menu.file.utvconvert", FilePicker.LegacyUstxp);
+                if (!string.IsNullOrEmpty(source)) await MigrateUstxp(source);
+            } catch (Exception ex) {
+                DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(ex));
+            }
+        }
+
+        async Task MigrateUstxp(string source) {
+            try {
+                var target = await FilePicker.SaveFile(this, "menu.file.utvconvert", FilePicker.UTV);
+                if (string.IsNullOrEmpty(target) || shellDisposed) return;
+                var file = UtvProject.ConvertUstxpFile(source, FilePicker.ProjectPath(target), out var report);
+                if (await MessageBox.Show(this, ThemeManager.GetString("utv.migration.result") + "\n" + report + "\n" + file,
+                        "UTV", MessageBox.MessageBoxButtons.YesNo) != MessageBox.MessageBoxResult.Yes) return;
+                if (await CanReplaceSession()) viewModel.OpenProject([file]);
             } catch (Exception ex) {
                 DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(ex));
             }
@@ -580,7 +587,7 @@ namespace OpenUtau.App.Views {
                 if (string.IsNullOrEmpty(path) || !ReferenceEquals(project, DocManager.Inst.Project)) return;
                 var manager = DocManager.Inst;
                 var counts = manager.GetUtvCopyCounts();
-                bool partial = counts.Omitted > 0 && !string.Equals(Path.GetExtension(project.FilePath), ".utv", StringComparison.OrdinalIgnoreCase);
+                bool partial = counts.Omitted > 0;
                 if (partial) {
                     string warning = string.Format(ThemeManager.GetString("utv.copy.partial"), counts.Omitted, counts.Undo, counts.Redo);
                     if (await MessageBox.Show(this, warning, "UTV", MessageBox.MessageBoxButtons.YesNo) != MessageBox.MessageBoxResult.Yes ||
@@ -640,11 +647,15 @@ namespace OpenUtau.App.Views {
                 try {
                     var name = Path.GetFileNameWithoutExtension(file);
                     if (string.IsNullOrWhiteSpace(name)) return;
-                    file = Path.Combine(PathManager.Inst.TemplatesPath, name + Ustxp.Extension);
-                    if (File.Exists(file) && await MessageBox.Show(this,
+                    file = Path.Combine(PathManager.Inst.TemplatesPath, name + UtvProject.Extension);
+                    bool overwrite = File.Exists(file);
+                    if (overwrite && await MessageBox.Show(this,
                             string.Format(ThemeManager.GetString("project.replace"), file), dialog.Title,
                             MessageBox.MessageBoxButtons.YesNo) != MessageBox.MessageBoxResult.Yes) return;
-                    if (!shellDisposed && project == DocManager.Inst.Project) Ustxp.SaveTemplate(file, project);
+                    if (!shellDisposed && project == DocManager.Inst.Project) {
+                        UtvProject.SaveTemplate(file, project, overwrite);
+                        viewModel.RefreshTemplates();
+                    }
                 } catch (Exception ex) {
                     DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(ex));
                 }
@@ -682,7 +693,6 @@ namespace OpenUtau.App.Views {
                 this, "menu.file.importtracks",
                 FilePicker.ProjectFiles,
                 FilePicker.UTV,
-                FilePicker.USTXP,
                 FilePicker.USTX,
                 FilePicker.VSQX,
                 FilePicker.UST,
@@ -814,18 +824,18 @@ namespace OpenUtau.App.Views {
             var file = await FilePicker.SaveFileAboutProject(this, "menu.file.exportcleanustx", FilePicker.USTX);
             if (string.IsNullOrEmpty(file) || project != DocManager.Inst.Project || shellDisposed) return;
             try {
-                file = Path.GetFullPath(Path.ChangeExtension(file, Ustxp.LegacyExtension));
+                file = Path.GetFullPath(Path.ChangeExtension(file, UstxCompatibility.LegacyExtension));
                 string title = ThemeManager.GetString("menu.file.exportcleanustx");
                 if (!string.IsNullOrEmpty(project.FilePath) &&
                         string.Equals(file, Path.GetFullPath(project.FilePath), StringComparison.OrdinalIgnoreCase)) {
-                    await MessageBox.Show(this, ThemeManager.GetString("ustxp.exportclean.source"), title, MessageBox.MessageBoxButtons.Ok);
+                    await MessageBox.Show(this, ThemeManager.GetString("ustx.exportclean.source"), title, MessageBox.MessageBoxButtons.Ok);
                     return;
                 }
                 var revision = DocManager.Inst.Revision;
                 bool edits = project.parts.OfType<UWavePart>().Any(p => p.audio != null);
                 bool live = edits || project.parts.OfType<UWavePart>().Any(p => p.IsLiveInstrument);
                 string warning = live ? string.Format(ThemeManager.GetString(edits ? "studio.audio.copy" : "instrument.live.copy"),
-                    Path.GetFileNameWithoutExtension(file) + (edits ? ".audio" : ".instruments")) : ThemeManager.GetString("ustxp.exportclean.confirm");
+                    Path.GetFileNameWithoutExtension(file) + (edits ? ".audio" : ".instruments")) : ThemeManager.GetString("ustx.exportclean.confirm");
                 bool overwrite = File.Exists(file);
                 if (overwrite) warning += "\n\n" + string.Format(ThemeManager.GetString("project.replace"), file);
                 if (await MessageBox.Show(this, warning, title, MessageBox.MessageBoxButtons.YesNo) != MessageBox.MessageBoxResult.Yes ||
@@ -842,16 +852,16 @@ namespace OpenUtau.App.Views {
                             string.Format(ThemeManager.GetString("instrument.panel.progress"), step.Index, step.Count)));
                     });
                     try {
-                        await Ustxp.ExportCleanUstxAsync(file, project, Current, progress, request.Token);
+                        await UstxCompatibility.ExportCleanUstxAsync(file, project, Current, progress, request.Token);
                     } catch (OperationCanceledException) when (request.IsCancellationRequested) {
                         return;
                     } finally {
                         cleanCopy = null;
                         if (!shellDisposed) DocManager.Inst.ExecuteCmd(new ProgressBarNotification(0, string.Empty));
                     }
-                } else Ustxp.ExportCleanUstx(file, project);
+                } else UstxCompatibility.ExportCleanUstx(file, project);
                 DocManager.Inst.ExecuteCmd(new ProgressBarNotification(0,
-                    $"{ThemeManager.GetString("ustxp.exportclean.done")} {file}"));
+                    $"{ThemeManager.GetString("ustx.exportclean.done")} {file}"));
             } catch (Exception ex) {
                 DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(ex));
             }
@@ -1926,7 +1936,11 @@ namespace OpenUtau.App.Views {
         }
 
         internal async Task OpenDroppedFiles(string[] files, bool fromWelcome) {
-            string[] ProjectExts = { ".utv", ".ustxp", ".ustx", ".ust", ".vsqx", ".ufdata", ".musicxml", ".mid", ".midi", ".svp", ".sv2" };
+            if (files.Length == 1 && UstxCompatibility.IsUstxpFile(files[0])) {
+                await MigrateUstxp(files[0]);
+                return;
+            }
+            string[] ProjectExts = { ".utv", ".ustx", ".ust", ".vsqx", ".ufdata", ".musicxml", ".mid", ".midi", ".svp", ".sv2" };
             string[] ArchiveExts = { ".zip", ".rar", ".uar" };
             var AudioExts = FilePicker.AudioFiles.Patterns!.Select(pattern => pattern.TrimStart('*')).ToArray();
             string[] SupportedExts = ProjectExts

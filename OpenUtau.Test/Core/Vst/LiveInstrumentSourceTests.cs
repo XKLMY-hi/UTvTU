@@ -160,9 +160,9 @@ public sealed class LiveInstrumentSourceTests {
             part.Load(project);
             project.parts.Add(part);
             var destination = Path.Combine(folder.FullName, "交付.ustx");
-            await Ustxp.ExportCleanUstxAsync(destination, project);
+            await UstxCompatibility.ExportCleanUstxAsync(destination, project);
             Assert.DoesNotContain("instrument:", await File.ReadAllTextAsync(destination));
-            var copy = Ustxp.Load(destination);
+            var copy = UstxCompatibility.Load(destination);
             var audio = Assert.IsType<UWavePart>(Assert.Single(copy.parts));
             await audio.Peaks;
             Assert.Null(audio.instrument);
@@ -186,7 +186,7 @@ public sealed class LiveInstrumentSourceTests {
             string path = Path.Combine(folder.FullName, "prior.ustx");
             await File.WriteAllTextAsync(path, "previous");
             await Assert.ThrowsAsync<MessageCustomizableException>(() =>
-                Ustxp.ExportCleanUstxAsync(path, project, () => false));
+                UstxCompatibility.ExportCleanUstxAsync(path, project, () => false));
             Assert.Equal("previous", await File.ReadAllTextAsync(path));
             Assert.Empty(folder.EnumerateDirectories());
             Assert.Single(folder.EnumerateFiles());

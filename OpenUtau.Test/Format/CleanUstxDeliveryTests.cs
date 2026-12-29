@@ -28,7 +28,7 @@ namespace OpenUtau.Test.Format {
             var project = new UProject {
                 name = "Vocal", FilePath = Path.Combine(source, "live.utv"), Saved = saved, key = 3,
                 album = new ProjectAlbum { coverJpeg = "private-cover" },
-                tempos = new() { new UTempo(0, 112) }, ustxpVersion = Ustxp.kUstxpVersion,
+                tempos = new() { new UTempo(0, 112) }, ustxpVersion = UstxCompatibility.DesktopPayloadVersion,
             };
             var track = project.tracks.Single();
             track.TrackName = "Track"; track.Volume = -3; track.Pan = .25;
@@ -52,14 +52,14 @@ namespace OpenUtau.Test.Format {
             var colors = track.VoiceColorNames;
 
             string output = Path.Combine(target, "delivery.ustx");
-            Ustxp.ExportCleanUstx(Path.ChangeExtension(output, ".utv"), project);
+            UstxCompatibility.ExportCleanUstx(Path.ChangeExtension(output, ".utv"), project);
 
             string yaml = File.ReadAllText(output);
             foreach (string key in new[] { "album:", "ustxp_version:", "mix_fx:", "effect_rack:",
                 "vst_slots:", "instrument:", "private-", "cGF0Y2g=" }) {
                 Assert.DoesNotContain(key, yaml);
             }
-            var copy = Ustxp.Load(output);
+            var copy = UstxCompatibility.Load(output);
             Assert.Equal(project.name, copy.name);
             Assert.Equal(3, copy.key);
             Assert.Equal(112, copy.tempos.Single().bpm);
@@ -96,7 +96,7 @@ namespace OpenUtau.Test.Format {
             File.WriteAllText(original, "original");
             var project = new UProject { FilePath = original };
             Assert.Throws<MessageCustomizableException>(() =>
-                Ustxp.ExportCleanUstx(Path.Combine(root, ".", "live.ustxp"), project));
+                UstxCompatibility.ExportCleanUstx(Path.Combine(root, ".", "live.ustxp"), project));
             Assert.Equal("original", File.ReadAllText(original));
             Assert.False(project.Saved);
         }
@@ -108,7 +108,7 @@ namespace OpenUtau.Test.Format {
             var project = new UProject();
             var wave = new UWavePart { name = "No path" };
             project.parts.Add(wave);
-            Assert.Throws<InvalidDataException>(() => Ustxp.ExportCleanUstx(previous, project));
+            Assert.Throws<InvalidDataException>(() => UstxCompatibility.ExportCleanUstx(previous, project));
             Assert.Equal("previous", File.ReadAllText(previous));
             Assert.False(project.Saved);
             Assert.Null(project.waveParts);
@@ -117,20 +117,20 @@ namespace OpenUtau.Test.Format {
         }
 
         [Fact]
-        public void TemplateDoesNotDiscardRecoveryOrOverwriteActiveUstxp() {
+        public void TemplateDoesNotDiscardRecoveryOrOverwriteActiveUtv() {
             var prefs = Preferences.Default;
             string previous = prefs.RecoveryPath;
             bool recovered = DocManager.Inst.Recovered;
-            var project = new UProject { FilePath = Path.Combine(root, "live.ustxp") };
+            var project = new UProject { FilePath = Path.Combine(root, "live.utv") };
             project.parts.Add(new UVoicePart());
             try {
                 prefs.RecoveryPath = Path.Combine(root, "recovery.utv");
                 DocManager.Inst.Recovered = true;
-                string template = Path.Combine(root, "template.ustxp");
-                Assert.True(Ustxp.SaveTemplate(template, project));
-                Assert.Empty(Ustxp.Load(template).parts);
+                string template = Path.Combine(root, "template.utv");
+                UtvProject.SaveTemplate(template, project);
+                Assert.Empty(UtvProject.OpenCopy(template).parts);
                 Assert.Throws<MessageCustomizableException>(() =>
-                    Ustxp.SaveTemplate(Path.Combine(root, "live.ustx"), project));
+                    UtvProject.SaveTemplate(Path.Combine(root, "live.utv"), project, true));
                 Assert.Equal(Path.Combine(root, "recovery.utv"), prefs.RecoveryPath);
                 Assert.True(DocManager.Inst.Recovered);
                 Assert.False(project.Saved);

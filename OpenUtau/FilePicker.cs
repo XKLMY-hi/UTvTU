@@ -9,14 +9,14 @@ using OpenUtau.Core.Util;
 namespace OpenUtau.App {
     internal class FilePicker {
         public static FilePickerFileType ProjectFiles { get; } = new("Project Files") {
-            Patterns = new[] { "*.utv", "*.ustxp", "*.ustx", "*.vsqx", "*.ust", "*.mid", "*.midi", "*.ufdata", "*.musicxml", "*.svp", "*.sv2" },
+            Patterns = new[] { "*.utv", "*.ustx", "*.vsqx", "*.ust", "*.mid", "*.midi", "*.ufdata", "*.musicxml", "*.svp", "*.sv2" },
         };
         public static FilePickerFileType ExpressionGraph { get; } = new("Expression graph") { Patterns = new[] { "*.ougraph" } };
         public static FilePickerFileType UTV { get; } = new("UTV") { Patterns = new[] { "*.utv" } };
         public static FilePickerFileType USTX { get; } = new("USTX") {
             Patterns = new[] { "*.ustx" },
         };
-        public static FilePickerFileType USTXP { get; } = new("USTXP") {
+        public static FilePickerFileType LegacyUstxp { get; } = new("USTXP") {
             Patterns = new[] { "*.ustxp" },
         };
         public static FilePickerFileType VSQX { get; } = new("VSQX") {
@@ -176,18 +176,20 @@ namespace OpenUtau.App {
             return await SaveFile(window, titleKey, null, null, types);
         }
 
-        internal static string ProjectPath(string path,FilePickerFileType? selected) {
-            string ext = Path.GetExtension(path);
-            if (ext.Equals(".utv",System.StringComparison.OrdinalIgnoreCase) ||
-                ext.Equals(".ustxp",System.StringComparison.OrdinalIgnoreCase)) return path;
-            return path + (selected == USTXP ? ".ustxp" : ".utv");
+        internal static string ProjectPath(string path) {
+            var ext = Path.GetExtension(path);
+            return ext.ToLowerInvariant() switch {
+                ".utv" => path,
+                ".ustxp" or ".ustx" or ".ust" => Path.ChangeExtension(path, ".utv"),
+                _ => path + ".utv",
+            };
         }
 
         internal static async Task<string?> SaveProjectAs(Window window) {
             var recent = Preferences.Default.RecentOpenProjectDirectory;
             var result = await window.StorageProvider.SaveFilePickerWithResultAsync(new FilePickerSaveOptions {
                 Title = ThemeManager.GetString("menu.file.saveas"),
-                FileTypeChoices = new[] { UTV, USTXP },
+                FileTypeChoices = new[] { UTV },
                 SuggestedFileType = UTV,
                 SuggestedStartLocation = string.IsNullOrEmpty(recent) ? null :
                     await window.StorageProvider.TryGetFolderFromPathAsync(recent),
@@ -196,7 +198,7 @@ namespace OpenUtau.App {
                 ShowOverwritePrompt = false,
             });
             var path = result.File?.TryGetLocalPath();
-            return string.IsNullOrEmpty(path) ? null : ProjectPath(path,result.SelectedFileType);
+            return string.IsNullOrEmpty(path) ? null : ProjectPath(path);
         }
 
         public async static Task<string?> SaveFileAboutProject

@@ -95,13 +95,12 @@ public sealed class LiveInstrumentProjectTests : IDisposable {
         Verify(Doc.Project, 64);
         Doc.Redo();
         Verify(Doc.Project, 62);
-        var legacy = Path.Combine(folder.FullName, "piano.ustxp");
-        Assert.True(Ustxp.Save(legacy, Doc.Project));
-        Verify(Ustxp.Load(legacy), 62);
+        var copy = UtvProject.CreateCopy(Path.Combine(folder.FullName, "piano"), Doc.Project);
+        Verify(UtvProject.OpenCopy(copy), 62);
     }
 
     [Fact]
-    public void LocalSoundIsStillPlayableAfterBothProjectFormatsAndUndo() {
+    public void LocalSoundIsStillPlayableAfterUtvReopenCopyAndUndo() {
         clip.PluginUid = BuiltinInstruments.Electric;
         clip.StateBase64 = null;
         InstrumentDialog.PublishLive(project, null, clip, 480, project.tracks[0]);
@@ -111,9 +110,8 @@ public sealed class LiveInstrumentProjectTests : IDisposable {
         Doc.Undo();
         Assert.Empty(Doc.Project.parts);
         Doc.Redo();
-        string legacy = Path.Combine(folder.FullName, "local.ustxp");
-        Assert.True(Ustxp.Save(legacy, Doc.Project));
-        foreach (var current in new[] { Doc.Project, Ustxp.Load(legacy) }) {
+        string copy = UtvProject.CreateCopy(Path.Combine(folder.FullName, "local"), Doc.Project);
+        foreach (var current in new[] { Doc.Project, UtvProject.OpenCopy(copy) }) {
             var part = Assert.IsType<UWavePart>(Assert.Single(current.parts));
             Assert.True(part.IsLiveInstrument);
             Assert.Equal(480, part.position);

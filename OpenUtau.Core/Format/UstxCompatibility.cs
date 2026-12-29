@@ -13,115 +13,18 @@ using Serilog;
 using YamlDotNet.RepresentationModel;
 
 namespace OpenUtau.Core.Format {
-    /// <summary>
-    /// OpenUTAU Plus native project format (.ustxp).
-    /// Extension of the USTX format with additional Plus-specific data:
-    /// - Per-track VST plugin chains
-    /// - Mixer state
-    /// - Plus-only expressions and settings
-    ///
-    /// Saving: always writes .ustxp (Plus default).
-    /// Loading: reads both .ustx (legacy) and .ustxp (native).
-    /// </summary>
-    public static class Ustxp {
-        public static readonly Version kUstxpVersion = new Version(1, 0);
-
-        public const string Extension = ".ustxp";
+    /// <summary>Compatibility boundary for USTX exchange, one-way legacy
+    /// migration and the historical YAML payload embedded in a UTV manifest.
+    /// Project persistence, backups and templates belong to UtvProject.</summary>
+    public static class UstxCompatibility {
+        internal static readonly Version DesktopPayloadVersion = new Version(1, 0);
         public const string LegacyExtension = ".ustx";
 
-        public static bool IsUstxpFile(string path) {
-            return path.EndsWith(Extension, StringComparison.OrdinalIgnoreCase);
-        }
+        public static bool IsUstxpFile(string? path) =>
+            string.Equals(Path.GetExtension(path), ".ustxp", StringComparison.OrdinalIgnoreCase);
 
-        public static bool IsUstxFile(string path) {
-            return path.EndsWith(LegacyExtension, StringComparison.OrdinalIgnoreCase);
-        }
-
-        public static bool IsSupportedFile(string path) {
-            return IsUstxpFile(path) || IsUstxFile(path);
-        }
-
-        /// <summary>
-        /// Save project in .ustxp (Plus native) format.
-        /// </summary>
-        public static bool Save(string filePath, UProject project) => Save(filePath, project, false);
-
-        /// <summary>A template is a separate document, never a save of the active project.</summary>
-        public static bool SaveTemplate(string filePath, UProject project) {
-            CheckCopyDestination(Path.ChangeExtension(filePath, Extension), project);
-            return Save(filePath, project.CloneAsTemplate(), true);
-        }
-
-        private static bool Save(string filePath, UProject project, bool isTemplate) {
-            string previousPath = project.FilePath;
-            try {
-                // Ensure .ustxp extension
-                if (!filePath.EndsWith(Extension, StringComparison.OrdinalIgnoreCase)) {
-                    filePath = Path.ChangeExtension(filePath, Extension);
-                }
-                project.ustxVersion = Ustx.kUstxVersion; // Base USTX version for compatibility
-                project.ustxpVersion = kUstxpVersion;    // Plus version for Plus-specific tracking
-                project.FilePath = filePath;
-                project.BeforeSave();
-                AtomicFile.WriteAllText(filePath, SerializeForSave(project));
-                project.Saved = true;
-            } catch (Exception ex) {
-                project.FilePath = previousPath;
-                var e = new MessageCustomizableException(
-                    $"Failed to save ustxp: {filePath}",
-                    $"<translate:errors.failed.save>: {filePath}", ex);
-                DocManager.Inst.ExecuteCmd(new ErrorMessageNotification(e));
-                return false;
-            } finally {
-                project.AfterSave();
-            }
-            if (isTemplate) return true;
-            // A preferences failure does not undo a successfully persisted project.
-            try {
-                Preferences.Default.RecoveryPath = string.Empty;
-                Preferences.Save();
-                DocManager.Inst.Recovered = false;
-            } catch (Exception ex) {
-                Log.Warning(ex, "Project saved, but recovery preferences could not be updated");
-            }
-            return true;
-        }
-
-        /// <summary>
-        /// Auto-save for crash recovery. Uses .ustxp extension.
-        /// </summary>
-        public static void AutoSave(string filePath, UProject project) => TryAutoSave(filePath, project);
-
-        /// <summary>Return success only when both the recovery file and its locator
-        /// are durable, so a failed automatic save remains eligible for retry.</summary>
-        public static bool TryAutoSave(string filePath, UProject project) {
-            string previousRecoveryPath = Preferences.Default.RecoveryPath;
-            try {
-                // Always save as .ustxp for recovery
-                if (!filePath.EndsWith(Extension, StringComparison.OrdinalIgnoreCase) &&
-                    !filePath.EndsWith(LegacyExtension, StringComparison.OrdinalIgnoreCase)) {
-                    filePath = Path.ChangeExtension(filePath, Extension);
-                }
-                project.ustxVersion = Ustx.kUstxVersion;
-                project.ustxpVersion = kUstxpVersion;
-                // Autosave must still persist note edits if a plugin GUI is busy or hung.
-                // A timed-out capture keeps the last stored plugin state, never an empty state.
-                project.BeforeSave(TimeSpan.FromMilliseconds(100));
-                AtomicFile.WriteAllText(filePath, SerializeForSave(project));
-                Preferences.Default.RecoveryPath = filePath;
-                if (!Preferences.TrySave()) {
-                    Preferences.Default.RecoveryPath = previousRecoveryPath;
-                    return false;
-                }
-                return true;
-            } catch (Exception ex) {
-                Log.Error(ex, $"Failed to autosave: {filePath}");
-                Preferences.Default.RecoveryPath = previousRecoveryPath;
-                return false;
-            } finally {
-                project.AfterSave();
-            }
-        }
+        internal static bool IsUstxFile(string path) =>
+            path.EndsWith(LegacyExtension, StringComparison.OrdinalIgnoreCase);
 
         /// <summary>
         /// Load a project from either .ustxp or .ustx format.
@@ -132,7 +35,7 @@ namespace OpenUtau.Core.Format {
         /// - **版本墙放宽**：`ustx_version` 比我们新时不再直接抛，改为 warning + 自动 `.bak` + 尽力读；
         ///   只有**解析失败**才抛（并给出可操作提示），因为"能读一部分"远好于"完全打不开"。
         /// </summary>
-        public static UProject Load(string filePath) {
+        internal static UProject Load(string filePath) {
             return Deserialize(File.ReadAllText(filePath, Encoding.UTF8), filePath, false);
         }
 
@@ -162,7 +65,7 @@ namespace OpenUtau.Core.Format {
             }
 
             if (desktopCopy && (project.ustxVersion != Ustx.kUstxVersion ||
-                project.ustxpVersion != kUstxpVersion)) {
+                project.ustxpVersion != DesktopPayloadVersion)) {
                 throw new InvalidDataException("Unsupported desktop copy payload.");
             }
 
@@ -215,11 +118,11 @@ namespace OpenUtau.Core.Format {
             project.ustxVersion = Ustx.kUstxVersion;
 
             // Run Plus-specific migrations if ustxpVersion is present
-            if (project.ustxpVersion != null && project.ustxpVersion < kUstxpVersion) {
-                Log.Information($"Upgrading Plus project from {project.ustxpVersion} to {kUstxpVersion}");
+            if (project.ustxpVersion != null && project.ustxpVersion < DesktopPayloadVersion) {
+                Log.Information($"Upgrading Plus project from {project.ustxpVersion} to {DesktopPayloadVersion}");
                 RunPlusMigrations(project, project.ustxpVersion);
             }
-            project.ustxpVersion = kUstxpVersion;
+            project.ustxpVersion = DesktopPayloadVersion;
             return project;
         }
 
@@ -326,7 +229,7 @@ namespace OpenUtau.Core.Format {
             if (!string.IsNullOrWhiteSpace(project.FilePath) &&
                 string.Equals(Path.GetFullPath(filePath), Path.GetFullPath(project.FilePath), StringComparison.OrdinalIgnoreCase)) {
                 throw new MessageCustomizableException("Choose a different file for the copy.",
-                    "<translate:ustxp.exportclean.source>", new IOException(filePath), false);
+                    "<translate:ustx.exportclean.source>", new IOException(filePath), false);
             }
         }
 

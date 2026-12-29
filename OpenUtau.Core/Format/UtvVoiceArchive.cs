@@ -113,7 +113,7 @@ namespace OpenUtau.Core.Format {
             var note = Yaml.DefaultDeserializer.Deserialize<UNote>(yaml);
             UstxYaml.CaptureUnknown(node,note);
             note.AfterLoad(project,track,part);
-            if (!node.Equals(NoteTree(note))) throw new InvalidDataException("Cannot restore detached note losslessly. Save as USTXP.");
+            if (!node.Equals(NoteTree(note))) throw new InvalidDataException("Cannot restore detached note losslessly.");
             return note;
         }
 
@@ -130,10 +130,10 @@ namespace OpenUtau.Core.Format {
             var restored = VoiceTree(part);
             var restoredNotes = NoteTrees(restored);
             if (saved.Count != restoredNotes.Count || saved.Any(n => !restoredNotes.TryGetValue(n.Key,out var node) || !node.Equals(n.Value)))
-                throw new InvalidDataException("Archived note data cannot be restored losslessly. Save as USTXP.");
+                throw new InvalidDataException("Archived note data cannot be restored losslessly.");
             root.Children.Remove("notes");
             restored.Children.Remove("notes");
-            if (!root.Equals(restored)) throw new InvalidDataException("Archived voice data cannot be restored losslessly. Save as USTXP.");
+            if (!root.Equals(restored)) throw new InvalidDataException("Archived voice data cannot be restored losslessly.");
             return part;
         }
 
@@ -151,7 +151,7 @@ namespace OpenUtau.Core.Format {
             foreach (YamlMappingNode node in (YamlSequenceNode)sequence) {
                 var note = Yaml.DefaultDeserializer.Deserialize<UNote>(UstxYaml.SerializeTree(node));
                 if (!notes.TryAdd((Value.Of(note),note.duration),node))
-                    throw new InvalidDataException("Ambiguous archived note identity. Save as USTXP.");
+                    throw new InvalidDataException("Ambiguous archived note identity.");
             }
             return notes;
         }

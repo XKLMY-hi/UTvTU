@@ -102,7 +102,7 @@ namespace OpenUtau.Core.Format {
         }
 
         internal Document Capture(UProject p, UCommandGroup[] groups, int cursor) {
-            if (unsupported) throw new NotSupportedException("This session used an unsupported edit. Save your current work as USTXP.");
+            if (unsupported) throw new NotSupportedException("This session used an unsupported edit.");
             foreach (var track in p.tracks) TrackId(track);
             var bindings = p.parts.OfType<UVoicePart>().Select(part => {
                 var simultaneous = part.notes.GroupBy(n => n.position).Where(g => g.Skip(1).Any()).Select(g => g.Key).ToHashSet();
@@ -111,7 +111,7 @@ namespace OpenUtau.Core.Format {
                         simultaneous.Contains(n.position) ? TwinImage(p,part,n) : null)).ToArray());
             }).ToArray();
             var gestures = groups.Select(group => completed.TryGetValue(group,out var gesture)
-                ? gesture : throw new NotSupportedException("Unsupported history group. Save as USTXP.")).ToArray();
+                ? gesture : throw new NotSupportedException("Unsupported history group.")).ToArray();
             var recorded = gestures.SelectMany(g => g.Steps).ToArray();
             int version = 1;
             if (recorded.Any(step => step.Source != null || step.Parameters?.Any(e => e.Target.Kind == ParameterKind.Vocal) == true)) version = 14;

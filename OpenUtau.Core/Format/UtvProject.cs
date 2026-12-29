@@ -18,13 +18,19 @@ namespace OpenUtau.Core.Format {
         static string Id() => Guid.NewGuid().ToString();
         static string Digest(JsonObject body) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(body.ToJsonString())));
 
-        public static string ConvertUstxp(string source,string directory,out string report) {
+        public static string ConvertUstxp(string source,string directory,out string report) =>
+            MigrateUstxp(source, directory, false, out report);
+
+        public static string ConvertUstxpFile(string source, string destination, out string report) =>
+            MigrateUstxp(source, destination, true, out report);
+
+        static string MigrateUstxp(string source,string destination,bool singleFile,out string report) {
             source = Path.GetFullPath(source);
             if (!string.Equals(Path.GetExtension(source),".ustxp",StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("Select a USTXP project.");
             var bytes = File.ReadAllBytes(source);
             var text = new UTF8Encoding(false,true).GetString(bytes).TrimStart((char)0xfeff);
-            var project = Ustxp.ReadForMigration(text,source);
+            var project = UstxCompatibility.ReadForMigration(text,source);
             var tree = UstxYaml.ParseTree(text);
             string? VersionOf(string key) => tree.Children.TryGetValue(key,out var node) ? node.ToString() : null;
             var fields = new List<string>();
@@ -43,12 +49,14 @@ namespace OpenUtau.Core.Format {
             }
             report = $"USTX {VersionOf("ustx_version")}, USTXP {VersionOf("ustxp_version") ?? "—"}";
             if (fields.Count > 0) report += "\n" + string.Join(", ",fields);
-            return CreateCopy(directory,project,new JsonObject {
+            var migration = new JsonObject {
                 ["ustx_version"]=VersionOf("ustx_version"), ["ustxp_version"]=VersionOf("ustxp_version"),
                 ["desktop_extension_fields"]=JsonSerializer.SerializeToNode(fields),
                 ["format"]="ustxp", ["source_sha256"]=Convert.ToHexString(SHA256.HashData(bytes)),
                 ["original_base64"]=Convert.ToBase64String(bytes)
-            });
+            };
+            return singleFile ? WriteDetached(destination, project, migration, false)
+                : CreateCopy(destination, project, migration);
         }
         public static string CreateCopy(string directory, UProject project) => CreateCopy(directory,project,false);
 
@@ -113,7 +121,7 @@ namespace OpenUtau.Core.Format {
 
         static (string, AudioPlan) NewSnapshot(UProject project, JsonNode? provenance, bool allowPartialHistory, bool recovery = false) {
             if (project.parts.Any(p => p is not (UVoicePart or UWavePart)))
-                throw new NotSupportedException("This part type cannot be saved as UTV. Save the project as USTXP.");
+                throw new NotSupportedException("This part type cannot be saved as UTV.");
             var manager = DocManager.Inst;
             var session = ReferenceEquals(project, manager.Project) ? manager.CopyHistory : UtvHistory.For(project);
             var history = session == null
@@ -154,8 +162,9 @@ namespace OpenUtau.Core.Format {
         internal static void SaveAs(string path,UProject project,bool allowPartialHistory,
                 bool overwrite,Action? beforePublish = null) {
             path = Path.GetFullPath(path);
+            if (!IsProject(path)) throw new InvalidDataException("Expected a UTV project file.");
             if (File.Exists(path) && !overwrite) throw new IOException("Project already exists.");
-            if (File.Exists(path+"-journal") || File.Exists(path+"-wal"))
+            if (HasSidecar(path))
                 throw new IOException("This project has a pending SQLite transaction. Open it before replacing it.");
             var (body,audio) = files.TryGetValue(project,out var previous)
                 ? Snapshot(previous,project,allowPartialHistory)
@@ -192,19 +201,21 @@ namespace OpenUtau.Core.Format {
                 .ToDictionary(track => track,track => track.VoiceColorNames);
             var oldBase = project.ustxVersion;
             var oldPlus = project.ustxpVersion;
+            bool oldBounds = project.exactVoiceLengths;
             try {
                 project.ustxVersion = Ustx.kUstxVersion;
-                project.ustxpVersion = Ustxp.kUstxpVersion;
+                project.ustxpVersion = UstxCompatibility.DesktopPayloadVersion;
                 project.BeforeSave(recovery ? TimeSpan.FromMilliseconds(100) : null);
                 foreach (var pair in missingSingerColors) {
                     pair.Key.VoiceColorNames = pair.Value;
                     pair.Key.singer ??= pair.Key.Singer?.Name;
                 }
                 foreach (var wave in oldPaths.Keys) wave.relativePath = embedded[wave];
-                return Ustxp.SerializeForSave(project);
+                return UstxCompatibility.SerializeForSave(project);
             } finally {
                 project.ustxVersion = oldBase;
                 project.ustxpVersion = oldPlus;
+                project.exactVoiceLengths = oldBounds;
                 project.AfterSave();
                 foreach (var entry in oldPaths) entry.Key.relativePath = entry.Value;
             }
@@ -357,7 +368,7 @@ namespace OpenUtau.Core.Format {
             var archived = extension["inactive_layout"]?.AsObject() ?? new JsonObject();
             if (archived.Parent == null) extension["inactive_layout"] = archived;
             if (body["automation"]!.AsObject().Count != 0 || mixer["devices"]!.AsObject().Count != 0)
-                throw new NotSupportedException("Track layout with framework automation or devices cannot be updated. Save as USTXP.");
+                throw new NotSupportedException("Track layout with framework automation or devices cannot be updated.");
             foreach (var id in order.Select(n => (string)n!).Except(active)) {
                 var track = tracks[id]!;
                 string channel = (string)track["channel"]!;
@@ -365,7 +376,7 @@ namespace OpenUtau.Core.Format {
                     (string?)r.Value?["target"] == channel).ToArray();
                 if (connections.Length != 1 || (string?)connections[0].Value?["target"] != (string?)mixer["master"] ||
                     (string?)connections[0].Value?["role"] != "output")
-                    throw new NotSupportedException("Unsupported track routing. Save as USTXP.");
+                    throw new NotSupportedException("Unsupported track routing.");
                 var route = connections[0];
                 archived[id] = new JsonObject { ["track"]=track.DeepClone(), ["channel"]=channels[channel]!.DeepClone(),
                     ["routeId"]=route.Key, ["route"]=route.Value!.DeepClone() };
@@ -407,7 +418,7 @@ namespace OpenUtau.Core.Format {
                         sources[id]!["events"]!.AsArray().Count != 0 ||
                         clip.Value!.AsObject().Any(f => f.Key is not ("source" or "track" or "anchor" or "tick")) ||
                         sources[id]!["notes"]!.AsArray().Any(n => n!.AsObject().Any(f => f.Key is not ("id" or "length" or "tick" or "pitch" or "lyric")))) {
-                    throw new NotSupportedException("Cannot discard extended singing clip data. Save as USTXP.");
+                    throw new NotSupportedException("Cannot discard extended singing clip data.");
                 }
                 clips.Remove(clip.Key);
                 sources.Remove(id);
@@ -464,7 +475,7 @@ namespace OpenUtau.Core.Format {
                 var activeIds = part.Notes.Select(n => n.Id.ToString()).ToHashSet();
                 foreach (var previous in existing.Where(k => !activeIds.Contains(k.Key))) {
                     if (previous.Value!.AsObject().Any(field => field.Key is not ("id" or "length" or "tick" or "pitch" or "lyric")))
-                        throw new NotSupportedException("Cannot remove an extended framework note losslessly. Save as USTXP.");
+                        throw new NotSupportedException("Cannot remove an extended framework note losslessly.");
                 }
                 array.Clear();
                 foreach (var n in part.Notes) {
@@ -560,7 +571,7 @@ namespace OpenUtau.Core.Format {
                 throw new NotSupportedException("The arrangement was changed by another editor. Its desktop snapshot is no longer current.");
             var history = key == LegacyExtensionKey ? null : ext["history"]?.Deserialize<UtvHistory.Document>()
                 ?? throw new InvalidDataException("Missing UTV history.");
-            var p = Ustxp.DeserializeDesktopCopy((string?)ext["yaml"] ?? throw new InvalidDataException("Missing desktop data."),Path.GetFullPath(file),body["resources"]!.AsObject().Select(r => (string)r.Value!["sha256"]!).ToHashSet(),history);
+            var p = UstxCompatibility.DeserializeDesktopCopy((string?)ext["yaml"] ?? throw new InvalidDataException("Missing desktop data."),Path.GetFullPath(file),body["resources"]!.AsObject().Select(r => (string)r.Value!["sha256"]!).ToHashSet(),history);
             if (history != null) UtvHistory.ValidateProjection(history, body);
             UtvHistory.Attach(p, history, body, ext["wave_ids"]?.Deserialize<Guid[]>(), ext["retained_waves"]?.Deserialize<UtvHistory.Dormant[]>(),ext["retained_tracks"]?.Deserialize<UtvHistory.SavedTrack[]>());
             if (key == ExtensionKey) {

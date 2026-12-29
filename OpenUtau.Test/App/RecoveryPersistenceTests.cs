@@ -35,7 +35,7 @@ namespace OpenUtau.Test.App {
         }
 
         [Fact]
-        public void NamedUtvSaveKeepsLiveSessionAndRecoveryThroughFormatSwitches() {
+        public void NamedUtvSaveRejectsRetiredFormatsWithoutSwitchingTheSession() {
             var manager = DocManager.Inst;
             var p = OpenUtau.Core.Format.Ustx.Create();
             manager.ExecuteCmd(new LoadProjectNotification(p));
@@ -49,9 +49,11 @@ namespace OpenUtau.Test.App {
                 manager.EndUndoGroup();
             }
             try {
-                Assert.Equal("mix.utv",OpenUtau.App.FilePicker.ProjectPath("mix",null));
-                Assert.Equal("mix.ustxp",OpenUtau.App.FilePicker.ProjectPath("mix",OpenUtau.App.FilePicker.USTXP));
-                Assert.Equal("mix.UTV",OpenUtau.App.FilePicker.ProjectPath("mix.UTV",OpenUtau.App.FilePicker.UTV));
+                Assert.Equal("mix.utv",OpenUtau.App.FilePicker.ProjectPath("mix"));
+                Assert.Equal("mix.utv",OpenUtau.App.FilePicker.ProjectPath("mix.USTXP"));
+                Assert.Equal("mix.UTV",OpenUtau.App.FilePicker.ProjectPath("mix.UTV"));
+                Assert.Equal("mix.v3.utv",OpenUtau.App.FilePicker.ProjectPath("mix.v3"));
+                Assert.DoesNotContain("*.ustxp", OpenUtau.App.FilePicker.ProjectFiles.Patterns!);
                 Edit(TrackMixCommands.Volume(p.tracks[0],-3));
                 var firstLog = Preferences.Default.RecoveryPath;
                 Assert.True(UtvProject.HasCurrentRecovery(p));
@@ -91,14 +93,24 @@ namespace OpenUtau.Test.App {
                 var opened = UtvProject.OpenCopy(path);
                 Assert.Equal(143,opened.tempos[0].bpm);
                 Assert.Single(UtvHistory.For(opened)!.Groups);
-                manager.ExecuteCmd(new SaveProjectNotification(classic));
-                Assert.Equal(classic,p.FilePath);
-                Assert.Null(UtvHistory.For(p));
                 var savedUtv = File.ReadAllBytes(path);
                 Edit(TrackMixCommands.Volume(p.tracks[0],-9));
-                manager.ExecuteCmd(new SaveProjectNotification(""));
-                Assert.Equal(-9,Ustxp.Load(classic).tracks[0].Volume);
+                var checkpoint = Preferences.Default.RecoveryPath;
+                foreach (var ext in new[] { ".ustxp", ".ust", ".ustx" }) {
+                    var file = Path.ChangeExtension(classic, ext);
+                    File.WriteAllText(file, "original");
+                    var attempt = new SaveProjectNotification(file) { Overwrite = true };
+                    manager.ExecuteCmd(attempt);
+                    Assert.False(attempt.Succeeded);
+                    Assert.Equal("original", File.ReadAllText(file));
+                    Assert.Equal(path, p.FilePath);
+                    Assert.Same(manager.CopyHistory, UtvHistory.For(p));
+                    Assert.False(manager.ChangesSaved);
+                    Assert.Equal(checkpoint, Preferences.Default.RecoveryPath);
+                }
                 Assert.Equal(savedUtv,File.ReadAllBytes(path));
+                manager.ExecuteCmd(new SaveProjectNotification("") { AllowPartialHistory = true });
+                Assert.Equal(-9,UtvProject.OpenCopy(path).tracks[0].Volume);
                 Assert.False(UtvProject.HasCurrentRecovery(p));
             } finally {
                 UtvProject.CloseRecovery(p);
@@ -180,7 +192,7 @@ namespace OpenUtau.Test.App {
         public void PitchCurvesAndRackReplayFromDeltasAndAcrossSaveCursors() {
             if (!OperatingSystem.IsWindows()) return;
             var manager = DocManager.Inst;
-            var source = Formats.ReadProject(new[] { Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp") })!;
+            var source = UstxCompatibility.Load(Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp"));
             source.parts.RemoveAll(p => p is UWavePart);
             UVoicePart Part(UProject p) => p.parts.OfType<UVoicePart>().First();
             Part(source).curves.Clear();
@@ -256,7 +268,7 @@ namespace OpenUtau.Test.App {
         public void UtvLogTrimsUndoHistoryAndRetriesAfterLockedFile() {
             if (!OperatingSystem.IsWindows()) return;
             var manager = DocManager.Inst;
-            var source = Formats.ReadProject(new[] { Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp") })!;
+            var source = UstxCompatibility.Load(Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp"));
             source.parts.RemoveAll(p => p is UWavePart);
             var path = UtvProject.CreateCopy(Path.Combine(directory,"limited"),source);
             Formats.LoadProject(new[] { path });
@@ -314,7 +326,7 @@ namespace OpenUtau.Test.App {
         public void UtvLogRecoversBranchesWithoutOverwritingTheSavedProject() {
             if (!OperatingSystem.IsWindows()) return;
             var manager = DocManager.Inst;
-            var source = Formats.ReadProject(new[] { Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp") })!;
+            var source = UstxCompatibility.Load(Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp"));
             source.parts.RemoveAll(p => p is UWavePart);
             var path = UtvProject.CreateCopy(Path.Combine(directory,"journal"),source);
             var original = File.ReadAllBytes(path);
@@ -373,7 +385,7 @@ namespace OpenUtau.Test.App {
         public void CompletedDragsPersistAsSingleTransitionsAndRollbackNeverReachesBackup() {
             if (!OperatingSystem.IsWindows()) return;
             var manager = DocManager.Inst;
-            var source = Formats.ReadProject(new[] { Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp") })!;
+            var source = UstxCompatibility.Load(Path.Combine(AppContext.BaseDirectory,"Files","Format","upstream-v0.10.ustxp"));
             source.parts.RemoveAll(p => p is UWavePart);
             var path = UtvProject.CreateCopy(Path.Combine(directory,"song"),source);
             Formats.LoadProject(new[] { path });

@@ -58,9 +58,8 @@ public class UtvSectionTests {
             Assert.Equal(new[] { a, b }, doc.Project.sections);
             doc.Undo();
             Assert.Equal(new[] { c, b }, doc.Project.sections);
-            string legacy = Path.Combine(folder.FullName, "sections.ustxp");
-            Assert.True(Ustxp.Save(legacy, doc.Project));
-            Assert.Equal(doc.Project.sections, Ustxp.Load(legacy).sections);
+            var copy = UtvProject.CreateCopy(Path.Combine(folder.FullName, "copy"), doc.Project);
+            Assert.Equal(doc.Project.sections, UtvProject.OpenCopy(copy).sections);
         } finally {
             doc.ExecuteCmd(new LoadProjectNotification(before.Project));
             doc.ExecuteCmd(new SetPlayPosTickNotification(before.playPosTick));
@@ -78,6 +77,6 @@ public class UtvSectionTests {
         Assert.Throws<InvalidDataException>(() => USection.Create(" ", 12, 60));
         Assert.Throws<InvalidDataException>(() => new SetSectionsCommand(project, [a, a with { Start = 0 }]));
         Assert.Empty(project.sections);
-        Assert.DoesNotContain("sections:", Ustxp.SerializeForSave(project));
+        Assert.DoesNotContain("sections:", UstxCompatibility.SerializeForSave(project));
     }
 }

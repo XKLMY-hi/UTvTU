@@ -18,16 +18,14 @@
         <Expander Name="DeliveryHelp" IsExpanded="False" Header="{DynamicResource render.delivery.help}"
                   HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch">
           <Border Classes="renderCard">
-            <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="{DynamicResource Next.Gap}"
+            <Grid RowDefinitions="Auto,Auto,Auto" ColumnDefinitions="Auto,*" RowSpacing="{DynamicResource Next.Gap}"
                   ColumnSpacing="{DynamicResource Next.SectionGap}">
               <TextBlock Classes="renderFieldLabel" Text="WAV"/>
               <TextBlock Grid.Column="1" Classes="renderHint" Text="{DynamicResource render.delivery.wav}"/>
               <TextBlock Grid.Row="1" Classes="renderFieldLabel" Text="UTV"/>
               <TextBlock Grid.Row="1" Grid.Column="1" Classes="renderHint" Text="{DynamicResource render.delivery.utv}"/>
-              <TextBlock Grid.Row="2" Classes="renderFieldLabel" Text="USTXP"/>
-              <TextBlock Grid.Row="2" Grid.Column="1" Classes="renderHint" Text="{DynamicResource render.delivery.ustxp}"/>
-              <TextBlock Grid.Row="3" Classes="renderFieldLabel" Text="USTX"/>
-              <TextBlock Grid.Row="3" Grid.Column="1" Classes="renderHint" Text="{DynamicResource render.delivery.ustx}"/>
+              <TextBlock Grid.Row="2" Classes="renderFieldLabel" Text="USTX"/>
+              <TextBlock Grid.Row="2" Grid.Column="1" Classes="renderHint" Text="{DynamicResource render.delivery.ustx}"/>
             </Grid>
           </Border>
         </Expander>

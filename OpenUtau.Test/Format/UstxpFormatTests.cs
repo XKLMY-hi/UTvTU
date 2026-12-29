@@ -49,7 +49,7 @@ namespace OpenUtau.Test.Format {
             string file = CopyFixture("v011.ustxp", ("ustx_version: \"0.10\"", "ustx_version: \"0.11\""));
             string original = File.ReadAllText(file);
 
-            var project = Ustxp.Load(file);          // 修复前：抛 MessageCustomizableException（0.11 > 我们支持的 0.10）
+            var project = UstxCompatibility.Load(file);          // 修复前：抛 MessageCustomizableException（0.11 > 我们支持的 0.10）
 
             Assert.Equal("Probe", project.name);
             Assert.NotEmpty(project.tracks);
@@ -62,7 +62,7 @@ namespace OpenUtau.Test.Format {
         [Fact]
         public void NewerVersion_AlsoOpens_BestEffort() {
             string file = CopyFixture("v020.ustxp", ("ustx_version: \"0.10\"", "ustx_version: \"0.20\""));
-            var project = Ustxp.Load(file);
+            var project = UstxCompatibility.Load(file);
             Assert.Equal("Probe", project.name);
             Assert.True(File.Exists(file + ".bak"));
         }
@@ -71,7 +71,7 @@ namespace OpenUtau.Test.Format {
         public void UnparsableFile_StillThrows_WithActionableMessage() {
             string file = Path.Combine(dir, "broken.ustxp");
             File.WriteAllText(file, "ustx_version: [not: a mapping\n  {");
-            var ex = Assert.Throws<MessageCustomizableException>(() => Ustxp.Load(file));
+            var ex = Assert.Throws<MessageCustomizableException>(() => UstxCompatibility.Load(file));
             Assert.Contains("Failed to parse", ex.Message);
         }
 
@@ -97,12 +97,12 @@ namespace OpenUtau.Test.Format {
             }
             File.WriteAllLines(file, lines);
 
-            var loaded = Ustxp.Load(file);
+            var loaded = UstxCompatibility.Load(file);
             Assert.Equal("Probe", loaded.name);
             Assert.NotEmpty(loaded.tracks);
             Assert.NotEmpty(loaded.parts);
 
-            string saved = Ustxp.SerializeForSave(loaded);
+            string saved = UstxCompatibility.SerializeForSave(loaded);
             foreach (string key in new[] {
                 "future_project_key", "future_expression_graphs", "future_track_key", "future_part_key", "future_note_key" }) {
                 Assert.Contains(key, saved);
@@ -113,7 +113,7 @@ namespace OpenUtau.Test.Format {
 
             string file2 = Path.Combine(dir, "unknown2.ustxp");
             File.WriteAllText(file2, saved);
-            string saved2 = Ustxp.SerializeForSave(Ustxp.Load(file2));
+            string saved2 = UstxCompatibility.SerializeForSave(UstxCompatibility.Load(file2));
             foreach (string key in new[] { "future_project_key", "future_track_key", "future_part_key", "future_note_key" }) {
                 Assert.Contains(key, saved2);
             }
@@ -124,27 +124,27 @@ namespace OpenUtau.Test.Format {
             string file = CopyFixture("tricky.ustxp",
                 ("ustx_version: \"0.10\"",
                  "ustx_version: \"0.10\"\nfuture_key:\n  position: 999999\n  bpm: 999"));
-            var project = Ustxp.Load(file);
+            var project = UstxCompatibility.Load(file);
             Assert.Equal(120, project.tempos[0].bpm);
             Assert.DoesNotContain(project.parts, p => p.position == 999999);
-            Assert.Contains("future_key", Ustxp.SerializeForSave(project));
+            Assert.Contains("future_key", UstxCompatibility.SerializeForSave(project));
         }
 
         // ── 3. 纯净导出 ─────────────────────────────────────────────────────
 
         [Fact]
         public void ExportCleanUstx_StripsPlusFields_AndLoadsBack() {
-            var project = Ustxp.Load(CopyFixture("src.ustxp"));
+            var project = UstxCompatibility.Load(CopyFixture("src.ustxp"));
             project.tracks[0].VstSlots.Add(new OpenUtau.Core.Vst.VstPluginSlot {
                 PluginUid = "vst-uid-1",
                 SlotIndex = 0,
                 StateDataBase64 = Convert.ToBase64String(new byte[] { 1, 2, 3, 4 }),
             });
             project.tracks[0].MixFx = new UMixFx { Enabled = true };
-            project.ustxpVersion = Ustxp.kUstxpVersion;
+            project.ustxpVersion = UstxCompatibility.DesktopPayloadVersion;
 
             string clean = Path.Combine(dir, "clean.ustx");
-            Ustxp.ExportCleanUstx(clean, project);
+            UstxCompatibility.ExportCleanUstx(clean, project);
 
             string text = File.ReadAllText(clean);
             foreach (string plusKey in new[] { "ustxp_version", "vst_slots", "mix_fx", "plugin_uid" }) {
@@ -153,7 +153,7 @@ namespace OpenUtau.Test.Format {
             Assert.Contains("ustx_version:", text);
             Assert.Contains("tracks:", text);
 
-            var reloaded = Ustxp.Load(clean);
+            var reloaded = UstxCompatibility.Load(clean);
             Assert.Empty(reloaded.tracks[0].VstSlots);
             Assert.Null(reloaded.tracks[0].MixFx);
             Assert.NotEmpty(reloaded.parts);
@@ -166,7 +166,7 @@ namespace OpenUtau.Test.Format {
             Assert.Contains("menu.file.exportcleanustx", xaml);
             Assert.Contains("Click=\"OnMenuExportCleanUstx\"", xaml);
             string code = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Views", "MainWindow.axaml.cs"));
-            Assert.Contains("Ustxp.ExportCleanUstx(file, project)", code);
+            Assert.Contains("UstxCompatibility.ExportCleanUstx(file, project)", code);
         }
 
         // ── 5. 迁移表逐级 ───────────────────────────────────────────────────
@@ -183,7 +183,7 @@ namespace OpenUtau.Test.Format {
 
         [Fact]
         public void Migrations_RunStepwise() {
-            var project = Ustxp.Load(CopyFixture("mig.ustxp"));
+            var project = UstxCompatibility.Load(CopyFixture("mig.ustxp"));
             project.expressions.Clear();
             project.expressions["acc"] = new UExpressionDescriptor("accent", "acc", 0, 200, 100);
             UstxMigrations.Run(project, UstxMigrations.Kind.Ustx, new Version(0, 0, 3));

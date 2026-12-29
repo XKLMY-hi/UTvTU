@@ -49,7 +49,7 @@ namespace OpenUtau.Test.App {
         }
 
         string Save(string name = "song") {
-            string path = Path.Combine(directory, name + ".ustxp");
+            string path = Path.Combine(directory, name + ".utv");
             Doc.ExecuteCmd(new SaveProjectNotification(path));
             Assert.True(Doc.ChangesSaved);
             Assert.True(File.Exists(path));
@@ -149,7 +149,7 @@ namespace OpenUtau.Test.App {
             Doc.Undo();
             Assert.Equal(-3, track.Volume);
             Assert.True(Doc.ChangesSaved);
-            Assert.Equal(-3, Ustxp.Load(path).tracks[0].Volume);
+            Assert.Equal(-3, UtvProject.OpenCopy(path).tracks[0].Volume);
         }
 
         [AvaloniaFact]
@@ -242,7 +242,7 @@ namespace OpenUtau.Test.App {
             rack.Revert();
             Assert.Equal(0, track.MixFx!.EqLowDb);
             Assert.False(Doc.ChangesSaved);
-            Assert.Equal(4, Ustxp.Load(path).tracks[0].MixFx!.EqLowDb);
+            Assert.Equal(4, UtvProject.OpenCopy(path).tracks[0].MixFx!.EqLowDb);
             Doc.Undo();
             Assert.Equal(4, track.MixFx.EqLowDb);
             Assert.Equal(4, rack.EqLowDb);
@@ -250,7 +250,7 @@ namespace OpenUtau.Test.App {
             Doc.Redo();
             Assert.Equal(0, rack.EqLowDb);
             Save();
-            Assert.Equal(0, Ustxp.Load(path).tracks[0].MixFx!.EqLowDb);
+            Assert.Equal(0, UtvProject.OpenCopy(path).tracks[0].MixFx!.EqLowDb);
         }
 
         [AvaloniaFact]
@@ -283,16 +283,16 @@ namespace OpenUtau.Test.App {
         public void FailedSave_PreservesDirtyState_PreviousPath_AndDiskContents() {
             var track = Load().tracks[0];
             string path = Save();
-            string originalFile = File.ReadAllText(path);
+            var originalFile = File.ReadAllBytes(path);
             using var edits = new TrackMixEditSession(track);
             edits.SetVolume(-12);
-            string blockedPath = Path.Combine(directory, "blocked.ustxp");
+            string blockedPath = Path.Combine(directory, "blocked.utv");
             Directory.CreateDirectory(blockedPath);
             using var recorder = new Recorder();
             Doc.ExecuteCmd(new SaveProjectNotification(blockedPath));
             Assert.False(Doc.ChangesSaved);
             Assert.Equal(path, Doc.Project.FilePath);
-            Assert.Equal(originalFile, File.ReadAllText(path));
+            Assert.Equal(originalFile, File.ReadAllBytes(path));
             Assert.Empty(Directory.GetFiles(directory, "*.tmp"));
             Assert.Contains(recorder.Commands, cmd => cmd is ErrorMessageNotification);
             Doc.Undo();

@@ -69,7 +69,7 @@ namespace OpenUtau.Core.Format {
                     waveIds.Add(matches[0],id);
                 } else {
                     // Older files can contain indistinguishable clips and no audio history.
-                    // Keep the content readable and offer USTXP as the lossless save fallback.
+                    // Keep the content readable without guessing which clip an edit targets.
                     unsupported = true;
                 }
             }

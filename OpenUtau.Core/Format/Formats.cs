@@ -18,6 +18,7 @@ namespace OpenUtau.Core.Format {
         const string musicxmlMatch = "score-partwise";
 
         public static ProjectFormats DetectProjectFormat(string file) {
+            if (UstxCompatibility.IsUstxpFile(file)) return ProjectFormats.Unknown;
             string extension = Path.GetExtension(file);
             if (extension.Equals(".svp", System.StringComparison.OrdinalIgnoreCase) ||
                 extension.Equals(".sv2", System.StringComparison.OrdinalIgnoreCase)) return ProjectFormats.Svp;
@@ -55,21 +56,18 @@ namespace OpenUtau.Core.Format {
             if (files.Length < 1) {
                 return null;
             }
-            // Route .ustxp files to Ustxp.Load, .ustx to the same for unified loading
-            if (string.Equals(Path.GetExtension(files[0]), ".utv", System.StringComparison.OrdinalIgnoreCase)) {
-                return UtvProject.OpenCopy(files[0]);
-            }
-            if (Ustxp.IsUstxpFile(files[0])) {
-                return Ustxp.Load(files[0]);
-            }
-            if (Ustxp.IsUstxFile(files[0])) {
-                return Ustxp.Load(files[0]);
+            if (files.Any(UstxCompatibility.IsUstxpFile))
+                throw new MessageCustomizableException("Migrate this legacy file to UTV first.",
+                    "<translate:utv.migrate.required>", new FileFormatException(files[0]), false);
+            if (UtvProject.IsProject(files[0])) return UtvProject.OpenCopy(files[0]);
+            if (UstxCompatibility.IsUstxFile(files[0])) {
+                return UstxCompatibility.Load(files[0]);
             }
             ProjectFormats format = DetectProjectFormat(files[0]);
             UProject? project = null;
             switch (format) {
                 case ProjectFormats.Ustx:
-                    project = Ustxp.Load(files[0]);
+                    project = UstxCompatibility.Load(files[0]);
                     break;
                 case ProjectFormats.Vsq3:
                 case ProjectFormats.Vsq4:

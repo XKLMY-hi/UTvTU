@@ -179,6 +179,10 @@ public partial class MainWindow {
     }
 
     async Task OpenHomeFiles(string[] files, bool template = false) {
+        if (files.Length == 1 && Core.Format.UstxCompatibility.IsUstxpFile(files[0])) {
+            await MigrateUstxp(files[0]);
+            return;
+        }
         if (files.Length == 1 && !template && Home?.HasSession == true &&
             string.Equals(files[0], DocManager.Inst.Project.FilePath, StringComparison.OrdinalIgnoreCase)) {
             ExitStudioHome();
@@ -197,6 +201,11 @@ public partial class MainWindow {
 
     internal async Task OpenStartupFile(string path) {
         try {
+            if (Core.Format.UstxCompatibility.IsUstxpFile(path)) {
+                ShowStudioHome(initial: true);
+                await MigrateUstxp(path);
+                return;
+            }
             if (IsSingleMidi([path])) {
                 ShowStudioHome(initial: true);
                 await OpenMidiAsync(path, MidiEntry.Open);

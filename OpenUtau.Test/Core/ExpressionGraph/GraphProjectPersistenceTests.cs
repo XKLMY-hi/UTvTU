@@ -28,9 +28,9 @@ public class GraphProjectPersistenceTests {
             project.parts.Add(part);
             // Product serializer + product loader, including Plus unknown-key passthrough.
             project.BeforeSave();
-            File.WriteAllText(file, Ustxp.SerializeForSave(project));
+            File.WriteAllText(file, UstxCompatibility.SerializeForSave(project));
             project.AfterSave();
-            var read = Ustxp.Load(file);
+            var read = UstxCompatibility.Load(file);
             Assert.Equal("g", read.tracks[0].ExpressionGraph);
             Assert.Single(read.expressionGraphs!);
             Assert.Equal("g", read.defaultExpressionGraphs![Renderers.CLASSIC]);
@@ -39,7 +39,7 @@ public class GraphProjectPersistenceTests {
             var draft = new ExpressionGraphEdits.Draft(read);
             draft.Remove("g");
             new SetExpressionGraphsCommand(read, draft.ToState()).Execute();
-            string saved = Ustxp.SerializeForSave(read);
+            string saved = UstxCompatibility.SerializeForSave(read);
             Assert.DoesNotContain("expression_graphs:", saved);
             Assert.DoesNotContain("default_expression_graphs:", saved);
             Assert.DoesNotContain("expression_graph:", saved);

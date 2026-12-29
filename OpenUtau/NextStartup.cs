@@ -132,7 +132,7 @@ internal sealed class NextStartup {
 
     // Preferences stores most recently opened first, independently of file modification time.
     internal static string[] AvailableProjects(System.Collections.Generic.IEnumerable<string> recent) =>
-        recent.Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        recent.Where(file => !Core.Format.UstxCompatibility.IsUstxpFile(file) && File.Exists(file)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
     // Create a fresh, unsaved copy per click. No synthetic paths enter the recent list.
     internal static Core.Ustx.UProject CreateDemo() {

@@ -1,0 +1,94 @@
+using System;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text.Json.Nodes;
+using OpenUtau.App;
+using OpenUtau.Core;
+using OpenUtau.Core.Format;
+using OpenUtau.Test.TestSupport;
+using Xunit;
+
+namespace OpenUtau.Test.Format;
+
+[Collection("UtvDesktop")]
+public class UtvNativeOnlyTests {
+    [Theory]
+    [InlineData("mix", "mix.utv")]
+    [InlineData("mix.v2", "mix.v2.utv")]
+    [InlineData("mix.USTX", "mix.utv")]
+    [InlineData("mix.Ust", "mix.utv")]
+    [InlineData("mix.UsTxP", "mix.utv")]
+    [InlineData("mix.UTV", "mix.UTV")]
+    public void SavingTargetsOnlyUtv(string path, string expected) {
+        Assert.Equal(expected, FilePicker.ProjectPath(path));
+        Assert.Equal("*.utv", Assert.Single(FilePicker.UTV.Patterns!));
+        Assert.DoesNotContain("*.ustxp", FilePicker.ProjectFiles.Patterns!);
+        Assert.Contains("*.ustx", FilePicker.ProjectFiles.Patterns!);
+        Assert.Contains("*.ust", FilePicker.ProjectFiles.Patterns!);
+    }
+
+    [Fact]
+    public void OnlyExplicitMigrationReadsLegacyAndArchivesExactInputWithoutOverwriting() {
+        using var dispatcher = DocManagerTestSetup.EnterScopedDispatcher(nullChannel:true, installScheduler:false);
+        var folder = Directory.CreateTempSubdirectory("native-migrate-");
+        var manager = DocManager.Inst;
+        var previous = manager.Project;
+        try {
+            var source = Path.Combine(folder.FullName, "song.UsTxP");
+            var destination = Path.ChangeExtension(source, ".utv");
+            var yaml = UstxCompatibility.SerializeForSave(OpenUtau.Core.Format.Ustx.Create());
+            File.WriteAllText(source, yaml + "\nfuture_key: preserve-me\n", new System.Text.UTF8Encoding(true));
+            var bytes = File.ReadAllBytes(source);
+            Assert.Throws<MessageCustomizableException>(() => Formats.ReadProject([source]));
+            Assert.Throws<MessageCustomizableException>(() => Formats.RecoveryProject([source]));
+            Assert.Throws<InvalidDataException>(() => UtvProject.SaveAs(source, OpenUtau.Core.Format.Ustx.Create(), false, true));
+            Assert.Same(previous, manager.Project);
+            var result = UtvProject.ConvertUstxpFile(source, destination, out var report);
+            Assert.Equal(destination, result);
+            Assert.Contains("future_key", report);
+            var before = File.ReadAllBytes(result);
+            Assert.Throws<IOException>(() => UtvProject.ConvertUstxpFile(source, destination, out _));
+            Assert.Equal(before, File.ReadAllBytes(result));
+            Formats.LoadProject([destination]);
+            var project = manager.Project;
+            manager.StartUndoGroup();
+            manager.ExecuteCmd(TrackMixCommands.Volume(project.tracks[0], -4));
+            manager.EndUndoGroup();
+            var save = new SaveProjectNotification("");
+            manager.ExecuteCmd(save);
+            Assert.True(save.Succeeded);
+            Formats.LoadProject([destination]);
+            Assert.Equal(-4, manager.Project.tracks[0].Volume);
+            manager.Undo();
+            Assert.Equal(0, manager.Project.tracks[0].Volume);
+            using var db = new UtvProject.Database(result, 1);
+            var body = JsonNode.Parse(db.Read("SELECT body FROM revision"))!;
+            var migration = body["utvtu_desktop_v2"]!["migration"]!;
+            Assert.Equal(Convert.ToHexString(SHA256.HashData(bytes)), (string?)migration["source_sha256"]);
+            Assert.Equal(bytes, Convert.FromBase64String((string)migration["original_base64"]!));
+            Assert.Equal(bytes, File.ReadAllBytes(source));
+            Assert.False(File.Exists(source + ".bak"));
+        } finally {
+            manager.ExecuteCmd(new LoadProjectNotification(previous));
+            folder.Delete(true);
+        }
+    }
+
+    [Theory]
+    [InlineData("-journal")]
+    [InlineData("-wal")]
+    [InlineData("-shm")]
+    public void SidecarsBlockReplacingAnInterruptedProject(string suffix) {
+        var folder = Directory.CreateTempSubdirectory("native-sidecar-");
+        try {
+            var target = Path.Combine(folder.FullName, "unfinished.utv");
+            File.WriteAllText(target + suffix, "keep");
+            Assert.Throws<IOException>(() => UtvProject.SaveAs(target, OpenUtau.Core.Format.Ustx.Create(), false, true));
+            Assert.Throws<IOException>(() => UtvProject.SaveTemplate(target, OpenUtau.Core.Format.Ustx.Create(), true));
+            Assert.False(File.Exists(target));
+            Assert.Equal("keep", File.ReadAllText(target + suffix));
+        } finally {
+            folder.Delete(true);
+        }
+    }
+}

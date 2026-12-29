@@ -126,8 +126,8 @@ public sealed class StudioHomeTests : IDisposable {
         template.name = "Template Track";
         template.tracks[0].TrackName = "Configured";
         Directory.CreateDirectory(PathManager.Inst.TemplatesPath);
-        var path = Path.Combine(PathManager.Inst.TemplatesPath, "default.ustxp");
-        Assert.True(OpenUtau.Core.Format.Ustxp.Save(path, template));
+        var path = Path.Combine(PathManager.Inst.TemplatesPath, "default.utv");
+        OpenUtau.Core.Format.UtvProject.SaveTemplate(path, template);
         Assert.Equal(path, NextStartup.StartupFile(["UTvTU.exe", "--next-editor", path]));
         Assert.Equal(path, NextStartup.StartupFile(["UTvTU.exe", path]));
         Assert.Null(NextStartup.StartupFile(["UTvTU.exe", "--next-editor"]));
@@ -149,7 +149,7 @@ public sealed class StudioHomeTests : IDisposable {
             Assert.True(string.IsNullOrEmpty(Doc.Project.FilePath));
             Assert.DoesNotContain(path, Preferences.Default.RecentFiles);
             window.ViewModel.OpenTemplate(path);
-            Assert.Equal("Template Track", Doc.Project.name);
+            Assert.Equal("default", Doc.Project.name);
             Assert.True(string.IsNullOrEmpty(Doc.Project.FilePath));
             Assert.DoesNotContain(path, Preferences.Default.RecentFiles);
         } finally {
@@ -159,8 +159,9 @@ public sealed class StudioHomeTests : IDisposable {
 
     [AvaloniaFact]
     public void ClosingInitialHomeLeavesUnopenedRecoveryDiscoverable() {
-        string previous = Path.Combine(folder.FullName, "previous-autosave.ustxp");
-        Assert.True(OpenUtau.Core.Format.Ustxp.TryAutoSave(previous, OpenUtau.Core.Format.Ustx.Create()));
+        string previous = Path.Combine(folder.FullName, "previous-autosave.utv");
+        OpenUtau.Core.Format.UtvProject.SaveTemplate(previous, OpenUtau.Core.Format.Ustx.Create());
+        Preferences.Default.RecoveryPath = previous;
         var window = new MainWindow(skipWelcome: true, checkForUpdates: false);
         window.ShowStudioHome(initial: true);
         window.Show();
@@ -188,8 +189,11 @@ public sealed class StudioHomeTests : IDisposable {
             Preferences.Default.RecoveryPath = backup;
         } else {
             project.tracks[0].Volume = -7;
-            backup = Path.Combine(folder.FullName, "previous-autosave.ustxp");
-            Assert.True(OpenUtau.Core.Format.Ustxp.TryAutoSave(backup, project));
+            Assert.True(OpenUtau.Core.Format.UtvProject.TryCheckpoint(project));
+            backup = Path.Combine(folder.FullName, "previous-autosave.utv");
+            File.Copy(Preferences.Default.RecoveryPath, backup);
+            OpenUtau.Core.Format.UtvProject.CloseRecovery(project);
+            Preferences.Default.RecoveryPath = backup;
         }
         var data = File.ReadAllBytes(backup);
         Doc.EnableUtvRecovery = false;
@@ -570,9 +574,8 @@ public sealed class StudioHomeTests : IDisposable {
         var wave = Assert.IsType<UWavePart>(Assert.Single(project.parts));
         await wave.Peaks;
         wave.name = "Live take";
-        string file = Path.Combine(folder.FullName, "song.ustxp");
-        Assert.True(OpenUtau.Core.Format.Ustxp.Save(file, project));
-        var restored = Assert.IsType<UWavePart>(Assert.Single(OpenUtau.Core.Format.Ustxp.Load(file).parts));
+        string file = OpenUtau.Core.Format.UtvProject.CreateCopy(Path.Combine(folder.FullName, "song"), project);
+        var restored = Assert.IsType<UWavePart>(Assert.Single(OpenUtau.Core.Format.UtvProject.OpenCopy(file).parts));
         await restored.Peaks;
         Assert.Equal("Live take", restored.name);
         string broken = Path.Combine(folder.FullName, "no.wav");

@@ -102,7 +102,7 @@ namespace OpenUtau.Core.Format {
             return project;
         }
 
-        [Obsolete("W27：本方法全仓无调用方（真入口是 Ustxp.Save）。保留仅为兼容外部调用，勿在新代码里用。")]
+        [Obsolete("W27：本方法全仓无调用方（工程保存由 UtvProject 处理）。保留仅为兼容外部调用，勿在新代码里用。")]
         public static void Save(string filePath, UProject project) {
             try {
                 project.ustxVersion = kUstxVersion;
@@ -120,7 +120,7 @@ namespace OpenUtau.Core.Format {
             }
         }
 
-        [Obsolete("W27：本方法全仓无调用方（真入口是 Ustxp.AutoSave）。保留仅为兼容外部调用，勿在新代码里用。")]
+        [Obsolete("W27：本方法全仓无调用方（崩溃恢复由 UtvProject 处理）。保留仅为兼容外部调用，勿在新代码里用。")]
         public static void AutoSave(string filePath, UProject project) {
             try {
                 project.ustxVersion = kUstxVersion;
@@ -134,7 +134,7 @@ namespace OpenUtau.Core.Format {
             }
         }
 
-        [Obsolete("W27：本方法全仓无调用方（真入口是 Ustxp.Load）。保留仅为兼容外部调用，勿在新代码里用。")]
+        [Obsolete("W27：本方法全仓无调用方（真入口是 UstxCompatibility.Load）。保留仅为兼容外部调用，勿在新代码里用。")]
         public static UProject Load(string filePath) {
             string text = File.ReadAllText(filePath, Encoding.UTF8);
             UProject project = Yaml.DefaultDeserializer.Deserialize<UProject>(text);
@@ -149,7 +149,7 @@ namespace OpenUtau.Core.Format {
             if (project.ustxVersion < kUstxVersion) {
                 Log.Information($"Upgrading project from {project.ustxVersion} to {kUstxVersion}");
             }
-            // W27：迁移阶梯收敛到 UstxMigrations 一张表（原先这里是 Ustxp.Load 的重复拷贝）
+            // W27：迁移阶梯收敛到 UstxMigrations 一张表（原先这里是 UstxCompatibility.Load 的重复拷贝）
             UstxMigrations.Run(project, UstxMigrations.Kind.Ustx);
 
             project.ustxVersion = kUstxVersion;

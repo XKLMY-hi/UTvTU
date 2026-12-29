@@ -261,9 +261,8 @@ public partial class UTVocalTests {
             note.phonemeExpressions.Add(new UExpression(singer.VoiceSelector){value=1,index=0});
             part.notes.Add(note);
             p.parts.Add(part);
-            string path=Path.Combine(dir.FullName,"test.ustxp");
-            Ustxp.Save(path,p);
-            var restored=Ustxp.Load(path);
+            string path=UtvProject.CreateCopy(Path.Combine(dir.FullName, "test"), p);
+            var restored=UtvProject.OpenCopy(path);
             Assert.Equal(singer.Id,restored.tracks[0].Singer.Id);
             var result=UTVControls.From(Assert.Single(Assert.Single(restored.parts.OfType<UVoicePart>()).notes));
             Assert.Equal(65,result.Tension);

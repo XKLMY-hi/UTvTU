@@ -190,7 +190,6 @@ namespace OpenUtau.Core.Util {
             switch(ext){
                 case ".utv":
                 case ".ustx":
-                case ".ustxp":
                     AddRecentFile(filePath);
                     break;
                 case ".mid":

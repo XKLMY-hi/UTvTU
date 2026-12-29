@@ -253,8 +253,8 @@
   <system:String x:Key="instrument.changed">工程已更改，请重新打开片段后再试。</system:String>
   <system:String x:Key="instrument.silent">乐器未输出声音，请检查预设和音域。</system:String>
   <system:String x:Key="menu.file.utvcopy">另存独立 UTV 工程副本…</system:String>
-    <system:String x:Key="menu.file.utvconvert">只读转换 USTXP 到新 UTV 工程…</system:String>
-    <system:String x:Key="utv.migration.result">已创建 project.utv 并归档原始 USTXP 字节。调声、插件状态与未知字段依赖桌面数据，框架尚不能独立编辑。</system:String>
+    <system:String x:Key="menu.file.utvconvert">迁移旧版 USTXP 到 UTV…</system:String>
+    <system:String x:Key="utv.migration.result">UTV 副本已创建，内含旧工程原始数据。原文件未改动。现在打开新工程吗？</system:String>
     <system:String x:Key="utv.copy.created">打开新目录中的 project.utv 后可原位保存。</system:String>
     <system:String x:Key="menu.file.saveas">另存为...</system:String>
   <system:String x:Key="menu.file.savetemplate">保存模板...</system:String>
@@ -1546,7 +1546,7 @@ Syntax: prefix,suffix</system:String>-->
   <!-- /panel -->
   <!-- ⚠ ustrxp: W27 格式止血 —— 另存为纯净 .ustx（跨软件交付唯一安全路径）—— EN/zh 成对 -->
   <system:String x:Key="menu.file.exportcleanustx">导出 OpenUtau 副本 (.ustx)…</system:String>
-  <system:String x:Key="ustxp.exportclean.done">已导出 USTX 副本，当前工程未保存到该文件。</system:String>
+  <system:String x:Key="ustx.exportclean.done">已导出 USTX 副本，当前工程未保存到该文件。</system:String>
   <!-- /ustrxp -->
   <!-- ⚠ mx-strip: W19 混音台链面板折叠入口（宿主侧 chevron）—— EN/zh 成对 -->
   <system:String x:Key="panel.collapse.fxchain">折叠效果链面板</system:String>
@@ -1604,7 +1604,7 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="welcome.new.shortcut">Ctrl + N</system:String>
   <system:String x:Key="welcome.open.browse">浏览文件…</system:String>
   <system:String x:Key="welcome.search.noresult">没有匹配的工程。</system:String>
-  <system:String x:Key="welcome.open.supported">支持 .utv / .ustxp / .ustx / .ust / .mid / .vsqx / .musicxml</system:String>
+  <system:String x:Key="welcome.open.supported">支持 .utv / .ustx / .ust / .mid / .vsqx / .musicxml</system:String>
   <system:String x:Key="welcome.search.placeholder">搜索最近工程…</system:String>
   <system:String x:Key="welcome.new.blank">新建空白工程</system:String>
   <!-- /welcome -->
@@ -2023,13 +2023,15 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="studio.transcribe.hint">识别时间选区内的音频。未选择范围时，识别剪辑内的完整音频。</system:String>
   <system:String x:Key="studio.transcribe.outside">时间选区与这段音频没有交集。请重选范围或清除选区。</system:String>
   <system:String x:Key="studio.transcribe.empty">没有识别到音符。请尝试更清晰的独唱或更长的选区。</system:String>
-  <system:String x:Key="studio.audio.copy">将已编辑的音频和实时乐器写入 USTX 副本旁的「{0}」文件夹吗？交付时请附带该文件夹和其他引用的录音。保留原 UTV 或 USTXP 工程以便继续编辑。</system:String>
+  <system:String x:Key="studio.audio.copy">将已编辑的音频和实时乐器写入 USTX 副本旁的「{0}」文件夹吗？交付时请附带该文件夹和其他引用的录音。保留原 UTV 工程以便继续编辑。</system:String>
   <system:String x:Key="studio.audio.edit">编辑音频片段</system:String>
   <system:String x:Key="studio.audio.crossfade">交叉淡化重叠部分</system:String>
   <system:String x:Key="studio.audio.overlap">请将同轨两段音频的首尾叠放，再选中这两段进行交叉淡化。</system:String>
   <system:String x:Key="studio.audio.gain">片段增益 (dB)</system:String>
   <system:String x:Key="studio.audio.reverse">反向播放</system:String>
   <system:String x:Key="studio.audio.hint">调整在轨道效果器之前生效，原始录音保持不变。</system:String>
+  <system:String x:Key="utv.save.required">请选择 .utv 文件保存工程。</system:String>
+  <system:String x:Key="utv.migrate.required">请通过「文件 → 迁移旧版 USTXP」生成 UTV 工程。</system:String>
   <system:String x:Key="instrument.panel.ready">按琴键试听。拖动绘制或移动，拖住音符右端调整时长，右键删除。</system:String>
   <system:String x:Key="instrument.panel.loading">正在加载乐器…</system:String>
   <system:String x:Key="instrument.panel.monitor">正在通过乐器试听 MIDI。</system:String>
@@ -2134,14 +2136,13 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="utvocal.unavailablevoice">未找到声线 {0}</system:String>
   <system:String x:Key="render.delivery.help">工程与音频的区别</system:String>
   <system:String x:Key="render.delivery.utv">默认工作工程，保留乐器、效果与撤销历史。</system:String>
-  <system:String x:Key="render.delivery.ustxp">兼容编辑，保留乐器和效果，不含撤销历史。</system:String>
   <system:String x:Key="render.delivery.ustx">供原版 OpenUtau 使用。乐器只保留冻结音频引用，需另附音频。不含效果或历史。</system:String>
   <system:String x:Key="render.delivery.wav">混音输出一个立体声文件。分轨按所选轨道分别输出，默认不含轨道处理。</system:String>
   <system:String x:Key="render.validation.source">不能覆盖工程引用的音频，请更换输出路径。</system:String>
   <system:String x:Key="render.replace">将替换 {0} 个现有音频文件。继续吗？</system:String>
   <system:String x:Key="render.stem.prefix">文件名作为前缀，分轨自动附加轨道编号和名称。</system:String>
-  <system:String x:Key="ustxp.exportclean.source">请另选文件名，不能用交付副本覆盖当前工程。</system:String>
-  <system:String x:Key="ustxp.exportclean.confirm">将导出供原版 OpenUtau 使用的副本。乐器只保留冻结音频引用，需另附音频文件。副本不包含乐器 MIDI、音色、效果和撤销历史。要继续编辑，请保留 UTV 或 USTXP 工程。继续导出吗？</system:String>
+  <system:String x:Key="ustx.exportclean.source">请另选文件名，不能用交付副本覆盖当前工程。</system:String>
+  <system:String x:Key="ustx.exportclean.confirm">将导出供原版 OpenUtau 使用的副本。乐器只保留冻结音频引用，需另附音频文件。副本不包含乐器 MIDI、音色、效果和撤销历史。要继续编辑，请保留 UTV 工程。继续导出吗？</system:String>
   <system:String x:Key="studio.track.synths">乐器</system:String>
   <system:String x:Key="studio.track.audioName">音频</system:String>
   <system:String x:Key="studio.track.midiCount">MIDI · {0}</system:String>
@@ -2223,7 +2224,7 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="instrument.panel.loopmix">循环合奏</system:String>
   <system:String x:Key="instrument.panel.loophint">循环到当前草稿最后一拍。延长乐段后，重新开始合奏可更新循环范围。</system:String>
   <system:String x:Key="instrument.panel.repeating">正在循环合奏。可以直接改音符或调音色，下一轮就能听到变化。</system:String>
-  <system:String x:Key="instrument.live.copy">要把实时乐器渲染到 USTX 副本旁的「{0}」文件夹吗？交付时请附带该文件夹和其他引用的音频。保留原 UTV 或 USTXP 工程以便继续编辑 MIDI、音色、效果和撤销历史。</system:String>
+  <system:String x:Key="instrument.live.copy">要把实时乐器渲染到 USTX 副本旁的「{0}」文件夹吗？交付时请附带该文件夹和其他引用的音频。保留原 UTV 工程以便继续编辑 MIDI、音色、效果和撤销历史。</system:String>
   <system:String x:Key="instrument.status.loading">加载乐器 · {0}/{1}</system:String>
   <system:String x:Key="instrument.status.loading.hint">正在加载工程乐器。停止播放后，已加载的乐器保持就绪。</system:String>
   <system:String x:Key="instrument.status.ready">实时乐器 · {0}</system:String>

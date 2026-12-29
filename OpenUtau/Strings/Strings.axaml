@@ -338,8 +338,8 @@ Do you want to continue by splitting at the nearest position after current playh
   <system:String x:Key="instrument.changed">The project changed. Reopen the clip and try again.</system:String>
   <system:String x:Key="instrument.silent">The instrument returned silence. Check the preset and note range.</system:String>
   <system:String x:Key="menu.file.utvcopy">Save a separate UTV project copy…</system:String>
-    <system:String x:Key="menu.file.utvconvert">Convert USTXP to a new UTV project…</system:String>
-    <system:String x:Key="utv.migration.result">Created project.utv. The original USTXP bytes are archived in the project. Tuning, plug-in state and unknown fields use the desktop payload; the framework does not edit them.</system:String>
+    <system:String x:Key="menu.file.utvconvert">Migrate USTXP to UTV…</system:String>
+    <system:String x:Key="utv.migration.result">Created a UTV copy. The original file is unchanged and archived inside the copy. Open the new project now?</system:String>
     <system:String x:Key="utv.copy.created">Open project.utv in the new directory. Save updates the opened project.</system:String>
     <system:String x:Key="menu.file.saveas">Save As...</system:String>
   <system:String x:Key="menu.file.savetemplate">Save Template...</system:String>
@@ -1418,7 +1418,7 @@ Range {2}–{3} s · Tail {4} s
   <!-- /panel -->
   <!-- ⚠ ustrxp: W27 格式止血 —— 另存为纯净 .ustx（跨软件交付唯一安全路径）—— EN/zh 成对 -->
   <system:String x:Key="menu.file.exportcleanustx">Export OpenUtau copy (.ustx)…</system:String>
-  <system:String x:Key="ustxp.exportclean.done">Exported USTX copy. Current project unchanged.</system:String>
+  <system:String x:Key="ustx.exportclean.done">Exported USTX copy. Current project unchanged.</system:String>
   <!-- /ustrxp -->
   <!-- ⚠ mx-strip: W19 混音台链面板折叠入口（宿主侧 chevron）—— EN/zh 成对 -->
   <system:String x:Key="panel.collapse.fxchain">Collapse effect chain panel</system:String>
@@ -1476,7 +1476,7 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="welcome.new.shortcut">Ctrl + N</system:String>
   <system:String x:Key="welcome.open.browse">Browse files…</system:String>
   <system:String x:Key="welcome.search.noresult">No matching projects.</system:String>
-  <system:String x:Key="welcome.open.supported">Supported formats · .utv / .ustxp / .ustx / .ust / .mid / .vsqx / .musicxml</system:String>
+  <system:String x:Key="welcome.open.supported">Supported formats · .utv / .ustx / .ust / .mid / .vsqx / .musicxml</system:String>
   <system:String x:Key="welcome.search.placeholder">Search recent projects…</system:String>
   <system:String x:Key="welcome.new.blank">New blank project</system:String>
   <!-- /welcome -->
@@ -1895,13 +1895,15 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="studio.transcribe.hint">Transcribe the selected time range, or the entire audible clip if no range is selected.</system:String>
   <system:String x:Key="studio.transcribe.outside">The time selection does not overlap this clip. Select part of the clip or clear the range.</system:String>
   <system:String x:Key="studio.transcribe.empty">No notes detected. Try a clearer solo vocal or a longer selection.</system:String>
-  <system:String x:Key="studio.audio.copy">Write edited clips and live instruments to “{0}” next to the USTX file? Include that folder and any other referenced recordings when sharing. Keep your UTV or USTXP for further edits.</system:String>
+  <system:String x:Key="studio.audio.copy">Write edited clips and live instruments to “{0}” next to the USTX file? Include that folder and any other referenced recordings when sharing. Keep your UTV for further edits.</system:String>
   <system:String x:Key="studio.audio.edit">Edit audio clip</system:String>
   <system:String x:Key="studio.audio.crossfade">Crossfade overlap</system:String>
   <system:String x:Key="studio.audio.overlap">Overlap two clips on the same track, then select the pair to crossfade. Neither clip should fully contain the other.</system:String>
   <system:String x:Key="studio.audio.gain">Clip gain (dB)</system:String>
   <system:String x:Key="studio.audio.reverse">Reverse playback</system:String>
   <system:String x:Key="studio.audio.hint">Changes apply before track effects. The recording stays intact.</system:String>
+  <system:String x:Key="utv.save.required">Choose a .utv file to save this project.</system:String>
+  <system:String x:Key="utv.migrate.required">Use File → Migrate USTXP to create a UTV project.</system:String>
   <system:String x:Key="instrument.panel.ready">Press the keys to audition. Drag to draw, move or resize. Right-click to erase.</system:String>
   <system:String x:Key="instrument.panel.loading">Starting the instrument…</system:String>
   <system:String x:Key="instrument.panel.monitor">Playing MIDI through the instrument.</system:String>
@@ -2006,14 +2008,13 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="utvocal.unavailablevoice">Voice {0} not found</system:String>
   <system:String x:Key="render.delivery.help">Project and audio formats</system:String>
   <system:String x:Key="render.delivery.utv">Working project with instruments, effects and undo history.</system:String>
-  <system:String x:Key="render.delivery.ustxp">Editable project with instruments and effects, without undo history.</system:String>
   <system:String x:Key="render.delivery.ustx">OpenUtau copy with linked frozen audio only for instruments. Include the audio files. Effects and history are omitted.</system:String>
   <system:String x:Key="render.delivery.wav">Mixdown exports one stereo file. Stems export separate tracks with track processing off by default.</system:String>
   <system:String x:Key="render.validation.source">Choose a different destination to avoid replacing audio used by the project.</system:String>
   <system:String x:Key="render.replace">Replace {0} existing audio file(s)?</system:String>
   <system:String x:Key="render.stem.prefix">Each stem adds its track number and name to the file name you enter.</system:String>
-  <system:String x:Key="ustxp.exportclean.source">Choose a different file name to avoid replacing the current project with a copy.</system:String>
-  <system:String x:Key="ustxp.exportclean.confirm">This copy is for OpenUtau. Instruments become links to frozen audio. Send the audio files with the copy. Instrument MIDI, patches, effects and undo history are omitted. Keep your editable project in UTV or USTXP. Continue?</system:String>
+  <system:String x:Key="ustx.exportclean.source">Choose a different file name to avoid replacing the current project with a copy.</system:String>
+  <system:String x:Key="ustx.exportclean.confirm">This copy is for OpenUtau. Instruments become links to frozen audio. Send the audio files with the copy. Instrument MIDI, patches, effects and undo history are omitted. Keep your editable project in UTV. Continue?</system:String>
   <system:String x:Key="studio.track.synths">Instruments</system:String>
   <system:String x:Key="studio.track.audioName">Audio</system:String>
   <system:String x:Key="studio.track.midiCount">MIDI · {0}</system:String>
@@ -2095,7 +2096,7 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="instrument.panel.loopmix">Loop mix</system:String>
   <system:String x:Key="instrument.panel.loophint">Repeat up to the last beat of the current draft. Restart to change the loop length.</system:String>
   <system:String x:Key="instrument.panel.repeating">Looping the mix. Edit notes or the plug-in to hear changes on the next pass.</system:String>
-  <system:String x:Key="instrument.live.copy">Render live instruments to “{0}” beside the USTX copy? Send this folder and any other referenced audio with the copy. Keep the UTV or USTXP project for MIDI, plug-in sounds, effects and undo history.</system:String>
+  <system:String x:Key="instrument.live.copy">Render live instruments to “{0}” beside the USTX copy? Send this folder and any other referenced audio with the copy. Keep the UTV project for MIDI, plug-in sounds, effects and undo history.</system:String>
   <system:String x:Key="instrument.status.loading">Starting VSTi · {0}/{1}</system:String>
   <system:String x:Key="instrument.status.loading.hint">Loading instruments for this project. They stay ready when playback stops.</system:String>
   <system:String x:Key="instrument.status.ready">VSTi · {0}</system:String>

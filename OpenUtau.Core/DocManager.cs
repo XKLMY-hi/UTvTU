@@ -286,27 +286,27 @@ namespace OpenUtau.Core {
             }
             if (cmd is UNotification) {
                 if (cmd is SaveProjectNotification saveProjectNotif) {
-                    if (undoGroup != null) EndUndoGroup();
                     string path = string.IsNullOrEmpty(saveProjectNotif.Path) ? Project.FilePath : saveProjectNotif.Path;
-                    if (string.Equals(Path.GetExtension(path), ".utv", StringComparison.OrdinalIgnoreCase)) {
-                        try {
-                            if (string.Equals(path,Project.FilePath,StringComparison.OrdinalIgnoreCase)) {
-                                Format.UtvProject.SaveExisting(path,Project,allowPartialHistory:saveProjectNotif.AllowPartialHistory);
-                            } else {
-                                Format.UtvProject.SaveAs(path,Project,saveProjectNotif.AllowPartialHistory,saveProjectNotif.Overwrite);
-                            }
-                            Recovered = false;
-                            if (!string.IsNullOrEmpty(Preferences.Default.RecoveryPath)) {
-                                Preferences.Default.RecoveryPath = string.Empty;
-                                Preferences.TrySave();
-                            }
-                        } catch (Exception ex) {
-                            ExecuteCmd(new ErrorMessageNotification(ex));
-                            return;
+                    if (!Format.UtvProject.IsProject(path)) {
+                        ExecuteCmd(new ErrorMessageNotification(new MessageCustomizableException(
+                            "Save the project as UTV.", "<translate:utv.save.required>", new NotSupportedException(path), false)));
+                        return;
+                    }
+                    if (undoGroup != null) EndUndoGroup();
+                    try {
+                        if (string.Equals(path,Project.FilePath,StringComparison.OrdinalIgnoreCase)) {
+                            Format.UtvProject.SaveExisting(path,Project,allowPartialHistory:saveProjectNotif.AllowPartialHistory);
+                        } else {
+                            Format.UtvProject.SaveAs(path,Project,saveProjectNotif.AllowPartialHistory,saveProjectNotif.Overwrite);
                         }
-                    } else {
-                        if (!Format.Ustxp.Save(path,Project)) return;
-                        Format.UtvProject.Detach(Project);
+                        Recovered = false;
+                        if (!string.IsNullOrEmpty(Preferences.Default.RecoveryPath)) {
+                            Preferences.Default.RecoveryPath = string.Empty;
+                            Preferences.TrySave();
+                        }
+                    } catch (Exception ex) {
+                        ExecuteCmd(new ErrorMessageNotification(ex));
+                        return;
                     }
                     savedPoint = undoQueue.LastOrDefault();
                     saveProjectNotif.Path = Project.FilePath;

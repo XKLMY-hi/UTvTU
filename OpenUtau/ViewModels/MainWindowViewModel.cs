@@ -265,7 +265,7 @@ namespace OpenUtau.App.ViewModels {
             ProgressText = string.Empty;
             // StudioHome reads metadata and covers asynchronously. Only the classic view needs this list.
             if (readLegacyRecents) {
-                RecentFiles.AddRange(Preferences.Default.RecentFiles
+                RecentFiles.AddRange(Preferences.Default.RecentFiles.Where(path => !Core.Format.UstxCompatibility.IsUstxpFile(path))
                     .Select(file => new RecentFileInfo(file))
                     .OrderByDescending(f => f.LastWriteTime));
             }
@@ -273,8 +273,7 @@ namespace OpenUtau.App.ViewModels {
             this.WhenAnyValue(x => x.WelcomeSearch).Subscribe(_ => ApplyWelcomeSearch()).DisposeWith(subscriptions);
             TemplateFiles.Clear();
             Directory.CreateDirectory(PathManager.Inst.TemplatesPath);
-            var templates = Directory.GetFiles(PathManager.Inst.TemplatesPath, "*.ustxp")
-                .Concat(Directory.GetFiles(PathManager.Inst.TemplatesPath, "*.ustx"));
+            var templates = Directory.GetFiles(PathManager.Inst.TemplatesPath, "*.utv");
             TemplateFiles.AddRange(templates
                 .Select(file => new RecentFileInfo(file)));
 
@@ -425,8 +424,7 @@ namespace OpenUtau.App.ViewModels {
         public void NewProject((string Name, ProjectAlbum Album)? creation = null, bool useTemplate = true) {
             UProject? project = null;
             if (useTemplate) {
-                var template = Path.Combine(PathManager.Inst.TemplatesPath, "default.ustxp");
-                if (!File.Exists(template)) template = Path.ChangeExtension(template, ".ustx");
+                var template = Path.Combine(PathManager.Inst.TemplatesPath, "default.utv");
                 if (File.Exists(template)) {
                     try {
                         project = ReadTemplate(template);
@@ -445,13 +443,7 @@ namespace OpenUtau.App.ViewModels {
             LoadNewProject(project, fromTemplate, creation.HasValue);
         }
 
-        static UProject ReadTemplate(string path) {
-            var project = Core.Format.Formats.ReadProject([path]) ?? throw new InvalidDataException(path);
-            // Detach before notifying subscribers. A template must never become a recent project or save target.
-            project.FilePath = string.Empty;
-            project.Saved = false;
-            return project;
-        }
+        static UProject ReadTemplate(string path) => Core.Format.UtvProject.OpenTemplate(path);
 
         void LoadNewProject(UProject project, bool fromTemplate, bool named) {
             var manager = DocManager.Inst;
@@ -688,7 +680,7 @@ namespace OpenUtau.App.ViewModels {
 
         public void RefreshOpenRecent() {
             openRecentMenuItems.Clear();
-            openRecentMenuItems.AddRange(Preferences.Default.RecentFiles.Select(file => new MenuItemViewModel() {
+            openRecentMenuItems.AddRange(Preferences.Default.RecentFiles.Where(path => !Core.Format.UstxCompatibility.IsUstxpFile(path)).Select(file => new MenuItemViewModel() {
                 Header = file,
                 Command = OpenRecentCommand,
                 CommandParameter = file,
@@ -697,8 +689,9 @@ namespace OpenUtau.App.ViewModels {
 
         public void RefreshTemplates() {
             Directory.CreateDirectory(PathManager.Inst.TemplatesPath);
-            var templates = Directory.GetFiles(PathManager.Inst.TemplatesPath, "*.ustxp")
-                .Concat(Directory.GetFiles(PathManager.Inst.TemplatesPath, "*.ustx")).ToList();
+            var templates = Directory.GetFiles(PathManager.Inst.TemplatesPath, "*.utv").ToList();
+            TemplateFiles.Clear();
+            TemplateFiles.AddRange(templates.Select(file => new RecentFileInfo(file)));
             openTemplatesMenuItems.Clear();
             openTemplatesMenuItems.AddRange(templates.Select(file => new MenuItemViewModel() {
                 Header = Path.GetRelativePath(PathManager.Inst.TemplatesPath, file),

@@ -129,8 +129,8 @@ public class AudioClipEditTests {
             new SetAudioClipCommand(project, clip, -4.5, true).Execute();
             var expected = Read(project);
             string path = Path.Combine(folder.FullName, "clean.ustx");
-            Ustxp.ExportCleanUstx(path, project);
-            var clean = Ustxp.Load(path);
+            UstxCompatibility.ExportCleanUstx(path, project);
+            var clean = UstxCompatibility.Load(path);
             var audio = Assert.IsType<UWavePart>(Assert.Single(clean.parts));
             Assert.Null(audio.audio);
             Assert.Equal((0, 0, 0, 0), (audio.skip, audio.trim, audio.fadein, audio.fadeout));
@@ -159,7 +159,7 @@ public class AudioClipEditTests {
             File.WriteAllText(path, "previous");
             int check = 0;
             await Assert.ThrowsAsync<MessageCustomizableException>(() =>
-                Ustxp.ExportCleanUstxAsync(path, project, () => ++check == 1));
+                UstxCompatibility.ExportCleanUstxAsync(path, project, () => ++check == 1));
             Assert.Equal("previous", File.ReadAllText(path));
             Assert.Equal(prior, Assert.Single(Directory.GetFiles(directory)));
         } finally {
