@@ -428,7 +428,7 @@ namespace OpenUtau.Core.Ustx {
         }
     }
 
-    public class UWavePart : UPart {
+    public partial class UWavePart : UPart {
         string _filePath;
 
         [YamlIgnore]
@@ -569,7 +569,8 @@ namespace OpenUtau.Core.Ustx {
                 throw new InvalidDataException("Could not decode instrument preview.", failure);
         }
 
-        internal void Load(UProject project, Func<string, NAudio.Wave.WaveStream> open, bool buildPeaks = true) {
+        internal void Load(UProject project, Func<string, NAudio.Wave.WaveStream> open, bool buildPeaks = true,
+                CancellationToken cancellation = default) {
             if (IsLiveInstrument) {
                 // Reuse the arrangement's trim, fade and undo model, without inventing
                 // a WAV, queuing a decoder, or opening the plug-in while loading a file.
@@ -611,28 +612,31 @@ namespace OpenUtau.Core.Ustx {
                     return;
                 }
                 int channelCount = channels;
-                Peaks = Task.Run(() => LoadSamples(path, open, channelCount, ready, buildPeaks));
+                var warp = audio?.Warp;
+                Peaks = Task.Run(() => LoadSamples(path, open, channelCount, ready, buildPeaks, warp, cancellation));
             }
         }
 
         DiscreteSignal[] LoadSamples(string path, Func<string, NAudio.Wave.WaveStream> open, int channelCount,
-                TaskCompletionSource<Exception?> ready, bool buildPeaks) {
+                TaskCompletionSource<Exception?> ready, bool buildPeaks, UAudioWarp? warp, CancellationToken cancellation) {
             var timer = Stopwatch.StartNew();
             float[] samples;
             try {
                 using (var wave = open(path)) {
                     if (Math.Min(wave.WaveFormat.Channels, 2) != channelCount)
                         throw new InvalidDataException("Audio channels changed while loading.");
+                    cancellation.ThrowIfCancellationRequested();
                     samples = Format.Wave.GetStereoSamples(wave);
                     if (samples.Length == 0 || samples.Length % channelCount != 0)
                         throw new InvalidDataException("Audio could not be decoded into complete frames.");
                 }
+                if (warp != null) samples = AudioWarpProcessor.Render(samples, channelCount, warp, cancellation);
             } catch (Exception error) {
                 lock (loadLockObj) {
                     if (sampleLoad == ready) Missing = true;
                     ready.TrySetResult(error);
                 }
-                Log.Error(error, "Failed to decode wave part {Path}", path);
+                if (error is not OperationCanceledException) Log.Error(error, "Failed to decode wave part {Path}", path);
                 return null!;
             }
             const int rate = 44100;
@@ -670,6 +674,7 @@ namespace OpenUtau.Core.Ustx {
         }
 
         public override void Validate(ValidateOptions options, UProject project, UTrack track) {
+            if (audio?.Warp != null && sampleLoad == null && Samples == null) Load(project);
             UpdateDuration(project);
         }
 

@@ -112,6 +112,8 @@ namespace OpenUtau.Core.Format {
                 if (waves[wave.Clip] != (forward ? wave.Before : wave.After) || next.Track < 0 || next.Track >= trackCount)
                     throw new InvalidDataException("Invalid audio history transition.");
                 next.Audio?.Validate();
+                if (wave.Before.Audio?.Warp != wave.After.Audio?.Warp)
+                    throw new InvalidDataException("A stretch must replace the decoded clip atomically.");
                 waves[wave.Clip] = next;
                 return;
             }
@@ -210,7 +212,7 @@ namespace OpenUtau.Core.Format {
                     }
                     wave.FilePath = Path.GetFullPath(path);
                 }
-                wave.Load(p);
+                wave.LoadRetained(p);
                 wave.name = r.Name;
                 waveIds.Add(wave,r.Id);
             }

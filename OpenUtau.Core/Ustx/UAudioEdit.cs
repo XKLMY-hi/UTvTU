@@ -20,6 +20,37 @@ public sealed record UAudioEdit {
     public int OutLength { get; init; }
     public int OutOffset { get; init; }
 
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    [YamlDotNet.Serialization.YamlMember(DefaultValuesHandling = YamlDotNet.Serialization.DefaultValuesHandling.OmitNull)]
+    public UAudioWarp? Warp { get; init; }
+
+    // A cut through a stretched clip maps endpoints back into the same
+    // original. Repeated pitch changes never build up resampling loss.
+    internal UAudioEdit Retime(double durationRatio, double semitones) {
+        Validate();
+        if (!(durationRatio is >= .5 and <= 2) || !(semitones is >= -12 and <= 12))
+            throw new ArgumentOutOfRangeException(nameof(durationRatio));
+        int start = Warp?.OriginalAt(StartFrame) ?? StartFrame;
+        int end = Warp?.OriginalAt(StartFrame + Frames) ?? StartFrame + Frames;
+        int rawFrames = Warp?.OriginalFrames ?? SourceFrames;
+        start = Math.Min(rawFrames - 1, start);
+        int length = Math.Max(1, end - start);
+        int output = checked((int)Math.Round(length * durationRatio, MidpointRounding.AwayFromZero));
+        if (Math.Abs(Frames - output) <= 1 && Warp?.Semitones == semitones &&
+                Math.Abs(Warp.OutputFrames - durationRatio * Warp.InputFrames) < 1e-6) return this;
+        var warp = output == length && semitones == 0 ? null : new UAudioWarp {
+            OriginalFrames = rawFrames, InputStart = start, InputFrames = length,
+            OutputFrames = output, Semitones = semitones,
+        };
+        int Scale(int value) => checked((int)Math.Round(value * (double)output / Frames));
+        return this with {
+            SourceFrames = warp == null ? rawFrames : output,
+            StartFrame = warp == null ? start : 0, Frames = output, Warp = warp,
+            InLength = Scale(InLength), InOffset = Scale(InOffset),
+            OutLength = Scale(OutLength), OutOffset = Scale(OutOffset),
+        };
+    }
+
     internal int Before => Reverse ? SourceFrames - StartFrame - Frames : StartFrame;
     internal int After => SourceFrames - Frames - Before;
     internal static int Frame(UProject project, int tick) =>
@@ -27,7 +58,9 @@ public sealed record UAudioEdit {
     internal static double Ms(int frames) => frames * (1000d / AudioSettings.SampleRate);
 
     internal void Validate() {
-        if (Frames < 1 || StartFrame < 0 || SourceFrames < Frames || StartFrame > SourceFrames - Frames ||
+        Warp?.Validate();
+        if ((Warp != null && Warp.OutputFrames != SourceFrames) ||
+            Frames < 1 || StartFrame < 0 || SourceFrames < Frames || StartFrame > SourceFrames - Frames ||
             !double.IsFinite(GainDb) || GainDb < MinGainDb || GainDb > MaxGainDb ||
             InOffset < 0 || InOffset > InLength || OutOffset < 0 || OutOffset > OutLength)
             throw new InvalidDataException("Invalid audio edit.");

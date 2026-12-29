@@ -78,6 +78,73 @@ public class AudioClipEditTests {
     }
 
     [Fact]
+    public void StretchUsesOriginalFramesSurvivesCutsAndReopensWithoutBakingUtvAudio() {
+        using var dispatcher = DocManagerTestSetup.EnterScopedDispatcher(nullChannel: true, installScheduler: false);
+        var doc = DocManager.Inst;
+        var before = (doc.Project, doc.Recovered, doc.EnableUtvRecovery, doc.playPosTick);
+        var folder = Directory.CreateTempSubdirectory("utv-time-pitch-");
+        UWavePart Transform(UWavePart part, double ratio, double pitch) =>
+            System.Threading.Tasks.Task.Run(() => part.PrepareAudioEditAsync(doc.Project, -2, true, ratio, pitch))
+                .GetAwaiter().GetResult();
+        void Apply(params UCommand[] commands) {
+            doc.StartUndoGroup("studio.audio.edit");
+            foreach (var command in commands) doc.ExecuteCmd(command);
+            doc.EndUndoGroup();
+        }
+        try {
+            doc.EnableUtvRecovery = false;
+            var project = OpenUtau.Core.Format.Ustx.Create();
+            var clip = Track(folder, project);
+            var bytes = File.ReadAllBytes(clip.FilePath);
+            doc.ExecuteCmd(new LoadProjectNotification(project));
+            var raw = Read(project);
+            var start = UAudioEdit.Capture(project, clip);
+            var first = Transform(clip, 1.25, -2);
+            Assert.Equal(start.StartFrame, first.audio!.Warp!.InputStart);
+            Assert.Equal(start.Frames, first.audio.Warp.InputFrames);
+            Apply(new ReplacePartCommand(project, clip, first));
+            var adjusted = Transform(first, .75, 3);
+            var oneStep = Transform(clip, .75, 3);
+            Assert.True(oneStep.Samples.AsSpan().SequenceEqual(adjusted.Samples));
+            Assert.True(Transform(adjusted, 1, 0).Samples.AsSpan().SequenceEqual(clip.Samples));
+            Apply(new ReplacePartCommand(project, first, adjusted));
+            var output = Read(project);
+            Apply(AudioClipActions.Split(project, adjusted, adjusted.position + adjusted.Duration / 2));
+            Assert.True(output.AsSpan().SequenceEqual(Read(project)));
+            string path = UtvProject.CreateCopy(Path.Combine(folder.FullName, "time"), project);
+            Formats.LoadProject([path]);
+            Assert.Equal(2, doc.Project.parts.Count);
+            Assert.True(output.AsSpan().SequenceEqual(Read(doc.Project)));
+            Assert.Equal(bytes, File.ReadAllBytes(Assert.Single(Directory.GetFiles(
+                Path.Combine(Path.GetDirectoryName(path)!, "media")))));
+            doc.Undo();
+            Assert.True(output.AsSpan().SequenceEqual(Read(doc.Project)));
+            doc.Undo();
+            Assert.Equal(-2, ((UWavePart)Assert.Single(doc.Project.parts)).audio!.Warp!.Semitones);
+            Assert.NotNull(Read(doc.Project));
+            doc.Undo();
+            Assert.True(raw.AsSpan().SequenceEqual(Read(doc.Project)));
+            UtvProject.SaveExisting(path, doc.Project);
+            Formats.LoadProject([path]);
+            doc.Redo();
+            doc.Redo();
+            Assert.True(output.AsSpan().SequenceEqual(Read(doc.Project)));
+            var cleanPath = Path.Combine(folder.FullName, "exchange.ustx");
+            UstxCompatibility.ExportCleanUstx(cleanPath, doc.Project);
+            var clean = UstxCompatibility.Load(cleanPath);
+            Assert.DoesNotContain("semitones:", File.ReadAllText(cleanPath));
+            Assert.True(output.AsSpan().SequenceEqual(Read(clean)));
+            Assert.Equal(bytes, File.ReadAllBytes(clip.FilePath));
+        } finally {
+            doc.ExecuteCmd(new LoadProjectNotification(before.Project));
+            doc.ExecuteCmd(new SetPlayPosTickNotification(before.playPosTick));
+            doc.EnableUtvRecovery = before.EnableUtvRecovery;
+            doc.Recovered = before.Recovered;
+            folder.Delete(true);
+        }
+    }
+
+    [Fact]
     public void SplitAndCrossfadeAffectOnlyAPartialOverlapOnTheSameTrack() {
         var folder = Directory.CreateTempSubdirectory("edit-pair-");
         try {

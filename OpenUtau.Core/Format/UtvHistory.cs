@@ -9,7 +9,7 @@ using OpenUtau.Core.Ustx;
 
 namespace OpenUtau.Core.Format {
     internal sealed partial class UtvHistory {
-        const int MaxHistoryVersion = 19;
+        const int MaxHistoryVersion = 20;
         internal sealed record AutomationEdit(Guid Id, UTrackAutomation Before, UTrackAutomation After);
         internal sealed record SectionEdit(USection[] Before, USection[] After);
         internal sealed record Value(int Tick, int Pitch, string Lyric) {
@@ -156,11 +156,20 @@ namespace OpenUtau.Core.Format {
             if (recorded.Any(s => s.Routing != null) || p.MixBuses.Buses.Count > 0 ||
                     recorded.Any(s => s.Track != null && trackIds.Any(t => t.Value == s.Track.Id && !t.Key.Routing.IsDirect)))
                 doc = doc with { Version = 19 };
+            if (p.parts.OfType<UWavePart>().Any(w => w.audio?.Warp != null) ||
+                    Retained(p,doc).Any(pair => pair.Wave.audio?.Warp != null) ||
+                    recorded.Any(s => s.Wave?.Before.Audio?.Warp != null || s.Wave?.After.Audio?.Warp != null))
+                doc = doc with { Version = 20 };
             Bind(p,doc,this); // Check identity and both replay directions before publishing a new copy.
             return doc;
         }
 
         internal static void Attach(UProject p, Document? doc, JsonObject body, Guid[]? waveIds, Dormant[]? dormant, SavedTrack[]? inactive) {
+            if ((doc?.Version ?? 0) < 20 && (p.parts.OfType<UWavePart>().Any(w => w.audio?.Warp != null) ||
+                    dormant?.Any(r => r.Value.Audio?.Warp != null) == true ||
+                    doc?.Groups.SelectMany(g => g.Steps).Any(s => s.Wave?.Before.Audio?.Warp != null ||
+                        s.Wave?.After.Audio?.Warp != null) == true))
+                throw new InvalidDataException("Audio time and pitch changes require history version 20.");
             if ((doc?.Version ?? 0) < 19 && inactive?.Any(t => t.Routing != null) == true)
                 throw new InvalidDataException("Archived channel routing requires history version 19.");
             if ((doc?.Version ?? 0) < 18 && inactive?.Any(t => t.Automation != null) == true)
