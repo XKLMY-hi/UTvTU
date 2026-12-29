@@ -255,7 +255,7 @@
   <system:String x:Key="menu.file.utvcopy">另存独立 UTV 工程副本…</system:String>
     <system:String x:Key="menu.file.utvconvert">迁移旧版 USTXP 到 UTV…</system:String>
     <system:String x:Key="utv.migration.result">UTV 副本已创建，内含旧工程原始数据。原文件未改动。现在打开新工程吗？</system:String>
-    <system:String x:Key="utv.copy.created">打开新目录中的 project.utv 后可原位保存。</system:String>
+    <system:String x:Key="utv.copy.created">已保存独立 UTV 副本，当前工程保持打开。移动副本时请带上同级 media 文件夹。</system:String>
     <system:String x:Key="menu.file.saveas">另存为...</system:String>
   <system:String x:Key="menu.file.savetemplate">保存模板...</system:String>
   <system:String x:Key="menu.help">帮助</system:String>

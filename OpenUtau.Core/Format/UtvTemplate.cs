@@ -52,12 +52,20 @@ public static partial class UtvProject {
         return project;
     }
 
-    static string WriteDetached(string path, UProject project, System.Text.Json.Nodes.JsonNode? migration, bool overwrite) {
+    // Save a separate file at the selected path, without changing the active
+    // document, its saved point, the recovery log, or the media it references.
+    public static string SaveCopy(string path, UProject project, bool allowPartialHistory = false) =>
+        WriteDetached(path, project, null, false, allowPartialHistory);
+
+    static string WriteDetached(string path, UProject project, System.Text.Json.Nodes.JsonNode? migration,
+            bool overwrite, bool allowPartialHistory = false) {
         path = Path.GetFullPath(path);
         if (!IsProject(path) || (File.Exists(path) && !overwrite) || Directory.Exists(path) ||
             HasSidecar(path))
             throw new IOException("Choose an available UTV project file.");
-        var (body, audio) = NewSnapshot(project, migration, false);
+        var (body, audio) = files.TryGetValue(project, out var previous)
+            ? Snapshot(previous, project, allowPartialHistory, newIdentity: true)
+            : NewSnapshot(project, migration, allowPartialHistory);
         string folder = Path.GetDirectoryName(path)!;
         Directory.CreateDirectory(folder);
         audio.Publish(folder);

@@ -74,6 +74,52 @@ public class UtvNativeOnlyTests {
         }
     }
 
+    [Fact]
+    public void NamedCopyDoesNotAdoptTheFileOrMoveTheCursor() {
+        using var dispatcher = DocManagerTestSetup.EnterScopedDispatcher(nullChannel:true, installScheduler:false);
+        var folder = Directory.CreateTempSubdirectory("native-copy-");
+        var manager = DocManager.Inst;
+        var previous = manager.Project;
+        try {
+            manager.ExecuteCmd(new LoadProjectNotification(OpenUtau.Core.Format.Ustx.Create()));
+            var source = Path.Combine(folder.FullName, "source.utv");
+            var target = Path.Combine(folder.FullName, "edition", "alternate.utv");
+            var project = manager.Project;
+            manager.ExecuteCmd(new SaveProjectNotification(source));
+            var before = File.ReadAllBytes(source);
+            foreach (var level in new[] { -4, -12 }) {
+                manager.StartUndoGroup();
+                manager.ExecuteCmd(TrackMixCommands.Volume(project.tracks[0], level));
+                manager.EndUndoGroup();
+            }
+            manager.Undo();
+            Assert.Equal(target, UtvProject.SaveCopy(target, project));
+            Assert.True(File.Exists(target));
+            Assert.Equal(before, File.ReadAllBytes(source));
+            Assert.Equal(source, project.FilePath);
+            Assert.Same(project, manager.Project);
+            Assert.False(manager.ChangesSaved);
+            Assert.True(manager.GetRedoState(out _));
+            Assert.Throws<IOException>(() => UtvProject.SaveCopy(target, project));
+            Assert.Throws<IOException>(() => UtvProject.SaveCopy(source, project));
+            static string ReadId(string file) {
+                using var db = new UtvProject.Database(file, 1);
+                return (string)JsonNode.Parse(db.Read("SELECT body FROM revision"))!["id"]!;
+            }
+            Assert.NotEqual(ReadId(source), ReadId(target));
+            Formats.LoadProject([target]);
+            Assert.Equal(-4, manager.Project.tracks[0].Volume);
+            manager.Redo();
+            Assert.Equal(-12, manager.Project.tracks[0].Volume);
+            manager.Undo();
+            manager.Undo();
+            Assert.Equal(0, manager.Project.tracks[0].Volume);
+        } finally {
+            manager.ExecuteCmd(new LoadProjectNotification(previous));
+            folder.Delete(true);
+        }
+    }
+
     [Theory]
     [InlineData("-journal")]
     [InlineData("-wal")]
@@ -84,6 +130,7 @@ public class UtvNativeOnlyTests {
             var target = Path.Combine(folder.FullName, "unfinished.utv");
             File.WriteAllText(target + suffix, "keep");
             Assert.Throws<IOException>(() => UtvProject.SaveAs(target, OpenUtau.Core.Format.Ustx.Create(), false, true));
+            Assert.Throws<IOException>(() => UtvProject.SaveCopy(target, OpenUtau.Core.Format.Ustx.Create()));
             Assert.Throws<IOException>(() => UtvProject.SaveTemplate(target, OpenUtau.Core.Format.Ustx.Create(), true));
             Assert.False(File.Exists(target));
             Assert.Equal("keep", File.ReadAllText(target + suffix));

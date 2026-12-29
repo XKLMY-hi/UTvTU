@@ -340,7 +340,7 @@ Do you want to continue by splitting at the nearest position after current playh
   <system:String x:Key="menu.file.utvcopy">Save a separate UTV project copy…</system:String>
     <system:String x:Key="menu.file.utvconvert">Migrate USTXP to UTV…</system:String>
     <system:String x:Key="utv.migration.result">Created a UTV copy. The original file is unchanged and archived inside the copy. Open the new project now?</system:String>
-    <system:String x:Key="utv.copy.created">Open project.utv in the new directory. Save updates the opened project.</system:String>
+    <system:String x:Key="utv.copy.created">Saved a separate UTV file. When moving it, include its media folder. Your current project is still open.</system:String>
     <system:String x:Key="menu.file.saveas">Save As...</system:String>
   <system:String x:Key="menu.file.savetemplate">Save Template...</system:String>
   <system:String x:Key="menu.help">Help</system:String>

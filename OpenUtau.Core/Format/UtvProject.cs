@@ -461,12 +461,14 @@ namespace OpenUtau.Core.Format {
             project.Saved = true;
         }
 
-        static (string, AudioPlan) Snapshot(EditingFile file,UProject project,bool allowPartialHistory = false,bool recovery = false) {
+        static (string, AudioPlan) Snapshot(EditingFile file,UProject project,bool allowPartialHistory = false,
+                bool recovery = false, bool newIdentity = false) {
             var session = UtvHistory.For(project)!;
             var history = DocManager.Inst.CaptureUtvHistory(project,session,allowPartialHistory);
             var body = JsonNode.Parse(file.Body)!.AsObject();
             var extension = body[ExtensionKey]!.AsObject();
             body.Remove(ExtensionKey);
+            if (newIdentity) body["id"] = Id();
             ReconcileVoiceProjection(body,extension,history,project.tracks.Select(t => session.TrackId(t).ToString()).ToArray(),session);
             foreach (var part in history.Parts) {
                 var source = body["sources"]![part.Id.ToString()]!;

@@ -593,7 +593,7 @@ namespace OpenUtau.App.Views {
                     if (await MessageBox.Show(this, warning, "UTV", MessageBox.MessageBoxButtons.YesNo) != MessageBox.MessageBoxResult.Yes ||
                             manager.Project != project || manager.GetUtvCopyCounts() != counts) return;
                 }
-                string file = UtvProject.CreateCopy(path, project, partial);
+                string file = UtvProject.SaveCopy(FilePicker.ProjectPath(path), project, partial);
                 string summary = string.Format(ThemeManager.GetString("utv.copy.history"), counts.Undo, counts.Redo);
                 await MessageBox.Show(this, ThemeManager.GetString("utv.copy.created") + "\n" + summary + "\n" + file,
                     "UTV", MessageBox.MessageBoxButtons.Ok);
