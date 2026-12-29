@@ -835,6 +835,7 @@ function sources(s,i,t){
     t.cl.some(p=>p.kind==='v')?b('choose-voice:'+i,'为本轨歌声更换歌手','raised wide small'):'',
     b('addpart:'+i,'选择新片段类型','raised wide small'))+channel(s,t,i);
 }
+function tensionReadout(s,v){return plus(v)+' − 4 = '+plus(fit(v-4,-100,100))}
 function vocalAttrs(s,i,t,p){
   const lyric=s.note<0?'整段':Array.from(p.words)[s.note]||'—';
   const n=s.note<0?p.words.length:1;
@@ -852,7 +853,7 @@ function vocalAttrs(s,i,t,p){
       const v=a[k]??[12,6,0,0,8][k];
       return `<label class="param">${span(txt,'quiet')}<input type="range" data-attr="${k}" ${label(txt)} value="${v}" min="-100" max="100" style="--value:${50+v*.5}%"><output>${plus(v)}</output></label>`;
     }),
-    field('张力 · 当前音符',span(plus(a[0]??12)+' − 4 = '+plus(fit((a[0]??12)-4,-100,100)),'small mono total')),
+    field('张力 · 当前音符',span(tensionReadout(s,a[0]??12),'small mono total')),
     help('合计随下方张力曲线变化。'))+
   section(subhead('音高'),b('pitch','生成可编辑音高','wide raised small'),help('先检查涉及的合成乐句。保留已手绘的区间。'))+
   section(b('track:'+i,'查看整轨歌手与通道','wide small quiet'));
@@ -1000,9 +1001,12 @@ function notes(s,p,v,notes){
   const path=contourPath(notes);
   return grid+(v&&path?svg('0 0 1000 120',`<path d="${path}" fill="none" stroke="var(--cursor)" stroke-width="1.6" vector-effect="non-scaling-stroke"/>`,'pitch'):'');
 }
+function automationPlot(s,notes){
+  return svg('0 0 1000 72',`<path d="M0 44Q25 46 50 29T150 28C180 37 205 43 240 28S300 44 385 29S460 17 510 42S603 30 660 33S708 27 776 17S820 28 869 39S937 24 1000 28" stroke="currentColor" stroke-width="2" fill="none" vector-effect="non-scaling-stroke"/>`,'curve');
+}
 function lane(s,p,v,notes){
   const c=v?s.curve:'力度';
-  const paths= v?svg('0 0 1000 72',`<path d="M0 44Q25 46 50 29T150 28C180 37 205 43 240 28S300 44 385 29S460 17 510 42S603 30 660 33S708 27 776 17S820 28 869 39S937 24 1000 28" stroke="currentColor" stroke-width="2" fill="none" vector-effect="non-scaling-stroke"/>`,'curve'):
+  const paths= v?automationPlot(s,notes):
     notes.map(({k,start})=>`<i class="velo" style="left:${start}%;height:${45+30*spark(k,4)}%"></i>`).join('');
   return `<div class="param-title">${v?sel('curve',opt(['张力','动态','音高','性别','气声']),c,'参数曲线'):c}</div>
     <div class="param-lane">${p.words||!v?paths:''}</div>`;
@@ -1719,7 +1723,7 @@ function hookEvents(){
     if(el.matches('[data-attr]')){
       el.style.setProperty('--value',50+el.valueAsNumber/2+'%');
       el.nextElementSibling.textContent=plus(el.valueAsNumber);
-      if(d.attr==='0')$('.total').textContent=plus(el.valueAsNumber)+' − 4 = '+plus(fit(el.valueAsNumber-4,-100,100));
+      if(d.attr==='0')$('.total').textContent=tensionReadout(s,el.valueAsNumber);
     }
     if(el.matches('[type=search]')){s.search=el.value;$('.lib-list').innerHTML=libItems(s)}
     if(el.id==='words'){

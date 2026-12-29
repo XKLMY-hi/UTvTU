@@ -1,7 +1,7 @@
 // 精修与原稿共用工程状态。切换只改变绘制，不重新载入示例。
 (()=>{
 'use strict';
-const original={panel,chrome,head,pencilName,wave,sequence,notes,previewNotes,contourPath,clipBox,roll,vocalAttrs,strip,meter,seek};
+const original={panel,chrome,head,pencilName,wave,sequence,notes,previewNotes,contourPath,clipBox,roll,vocalAttrs,strip,meter,seek,sync,tensionReadout,automationPlot};
 let refined=query.get('finish')!=='0';
 const dec=x=>+x.toFixed(2);
 const modes=['原稿','精修'];
@@ -18,6 +18,18 @@ preview=s=>`<div class="preview proofbar">
 panel=s=>{
   const ui=original.panel(s);
   return refined?ui.replace('class="ui ','class="ui fine '):ui;
+};
+// 仅在自动分屏时按整轨分配上栏。用户拖动分隔条后完全沿用设定值。
+sync=(s=state,ui=$('.ui'))=>{
+  original.sync(s,ui);
+  if(!refined||!ui||!s.tab||s.size||s.full)return;
+  const split=$('.separator.h',ui);
+  if(!split)return;
+  const room=$('.workspace',ui).clientHeight-split.offsetHeight;
+  const ruler=$('.ruler-row',ui).offsetHeight;
+  const fraction=s.tab==='mix' ? .42 : .45;
+  const count=Math.min(s.tracks.length,Math.floor((room*fraction-ruler)/s.row));
+  if(count>=1)ui.style.setProperty('--lower',(room-ruler-count*s.row)+'px');
 };
 function choose(n){
   if(refined===!!n)return;
@@ -132,6 +144,37 @@ previewNotes=(s,p,t,i)=>{
   const voice=p.kind==='v';
   const nn=sequence(p,t,voice,s.target[0]===i&&target(s)===p?s.draft:null);
   return voice?vocalPreview(nn,p,t,s.tab==='edit'&&target(s)===p?s.note:-1):midiPreview(nn);
+};
+
+// 参数样例在音符中心采样，同一数值用于曲线与右侧张力合计。
+const curves={
+  张力:[-18,31,12,23,-4,-19,35,-12],
+  动态:[-29,15,20,42,18,12,-8,-35],
+  气声:[40,18,-5,-20,-8,4,28,45],
+  性别:[2,2,-4,-8,-2,4,8,4],
+  音高:[-8,10,6,2,-13,12,7,-9]
+};
+const pointValue=(curve,k)=>curves[curve][k%curves[curve].length];
+tensionReadout=(s,v)=>{
+  if(!refined)return original.tensionReadout(s,v);
+  if(s.note<0)return '逐音计算';
+  const d=pointValue('张力',s.note);
+  return plus(v)+(d<0?' − ':' + ')+Math.abs(d)+' = '+plus(fit(v+d,-100,100));
+};
+automationPlot=(s,nn)=>{
+  if(!refined||!nn.length)return original.automationPlot(s,nn);
+  const dots=nn.map(n=>[dec((n.start+n.wid/2)*10),dec(50-pointValue(s.curve,n.k)/2)]);
+  const pts=[[0,54],...dots,[1000,55]];
+  let path='M0 54';
+  for(let i=1;i<pts.length;i++){
+    const [x,y]=pts[i],[px,py]=pts[i-1],dx=dec((x-px)*.42);
+    path+=` C${dec(px+dx)} ${py} ${dec(x-dx)} ${y} ${x} ${y}`;
+  }
+  const shade=`<path d="${path} L1000 50 H0 Z" fill="currentColor" opacity=".14"/>`;
+  const stroke=`<path d="${path}" stroke="currentColor" stroke-width="1.5" fill="none" vector-effect="non-scaling-stroke"/>`;
+  return svg('0 0 1000 100',shade+stroke,'curve')+dots.map(([x,y],k)=>
+    `<i aria-hidden="true" class="parameter-knot ${k===s.note?'current':''}" style="left:${x/10}%;top:${y}%"></i>`
+  ).join('');
 };
 
 // 仅存储少量可复用的无声示意波形。总览与双声道详图取同一时间包络。

@@ -198,7 +198,8 @@
 .fine .pitch{filter:drop-shadow(0 .6px .65px #141414b5)}
 .fine.light .pitch{filter:none}
 .fine .pitch path{stroke-width:1.55px;stroke-linecap:round;stroke-linejoin:round}
-.fine .curve path{stroke-width:1.5px}
+.fine .parameter-knot{position:absolute;width:4px;height:4px;border-radius:50%;background:var(--track-ink);z-index:3;transform:translate(-50%,-50%);pointer-events:none}
+.fine .parameter-knot.current{background:var(--txt);width:6px;height:6px;box-shadow:0 0 0 1px var(--bed)}
 .fine .phonemes span{font:12px Consolas,monospace}
 .fine .lyric-ribbon button{border-radius:3px}
 .fine .stereo .wave{opacity:.88}
