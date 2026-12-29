@@ -396,7 +396,7 @@ namespace OpenUtau.App.ViewModels {
                     .Subscribe(showGhostNotes => {
                         Preferences.Default.ShowGhostNotes = showGhostNotes;
                         Preferences.Save();
-                        MessageBus.Current.SendMessage(new PianorollRefreshEvent("Part"));
+                        MessageBus.Current.SendMessage(new PianorollRefreshEvent("References"));
                     }).DisposeWith(subscriptions);
                 this.WhenAnyValue(vm => vm.NoteHoverGlow)
                     .Skip(1)

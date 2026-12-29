@@ -133,7 +133,10 @@ namespace OpenUtau.App.ViewModels {
         private int userSnapDiv = -2;
         private int userKey => Project.key;
 
+        public VocalReference Reference { get; }
+
         public NotesViewModel() {
+            Reference = new VocalReference(this);
             try {
             SnapDivs = new List<MenuItemViewModel>();
             SetSnapUnitCommand = ReactiveCommand.Create<int>(div => {
@@ -312,17 +315,25 @@ namespace OpenUtau.App.ViewModels {
 
             this.WhenAnyValue(x => x.Part)
                 .Subscribe(p => {
+                    Reference.Refresh();
                     MessageBus.Current.SendMessage(new PianoRollOpenPartChangedEvent(p));
                     PublishPianoRollViewport();
                 }).DisposeWith(subscriptions);
 
             this.WhenAnyValue(x => x.TickOffset, x => x.ViewportTicks, x => x.Bounds)
-                .Subscribe(_ => PublishPianoRollViewport()).DisposeWith(subscriptions);
+                .Subscribe(_ => {
+                    Reference.UpdateViewport();
+                    PublishPianoRollViewport();
+                }).DisposeWith(subscriptions);
 
             MessageBus.Current.Listen<PianorollRefreshEvent>()
                 .Subscribe(e => {
                     if (disposed) return;
                     switch (e.refreshItem) {
+                        case "References":
+                            Reference.Choose(Preferences.Default.ShowGhostNotes
+                                ? VocalReferenceMode.All : VocalReferenceMode.Off);
+                            break;
                         case "Part":
                             if (Part == null || Project == null) {
                                 UnloadPart();
@@ -396,6 +407,12 @@ namespace OpenUtau.App.ViewModels {
                     ? center - position.X * ViewportTicks
                     : TickOffset;
             TickOffset = ClampTickOffset(tickOffset);
+            Notify();
+        }
+
+        internal void SetPitchViewport(double height, double offset) {
+            TrackHeight = Math.Max(Math.Clamp(height, TrackHeightMin, TrackHeightMax), Bounds.Height / TrackCount);
+            TrackOffset = Math.Clamp(offset, 0, VScrollBarMax);
             Notify();
         }
 
@@ -1229,6 +1246,7 @@ namespace OpenUtau.App.ViewModels {
             SetSnapUnitCommand?.Dispose();
             SetKeyCommand?.Dispose();
             lock (portraitLock) ClearPortraitImages();
+            Reference.Clear();
             Part = null;
             playbackNotes = Array.Empty<PlaybackNote>();
             Selection.SelectNone();
@@ -1249,6 +1267,7 @@ namespace OpenUtau.App.ViewModels {
         }
 
         void OnNextCore(UCommand cmd, bool isUndo) {
+            Reference.ProjectEdited(cmd);
             if (cmd is UNotification notif) {
                 if (cmd is LoadPartNotification loadPart) {
                     LoadPart(loadPart.part, loadPart.project);
@@ -1261,6 +1280,7 @@ namespace OpenUtau.App.ViewModels {
                     PrimaryKeyNotSupported = !IsExpSupported(PrimaryKey);
                 } else if (cmd is LoadProjectNotification) {
                     UnloadPart();
+                    Reference.Reset();
                     LoadPortrait(null, null);
                     PrimaryKeyNotSupported = !IsExpSupported(PrimaryKey);
                 } else if (cmd is SelectExpressionNotification selectExp) {
@@ -1296,12 +1316,14 @@ namespace OpenUtau.App.ViewModels {
                     MessageBus.Current.SendMessage(new WaveformRefreshEvent());
                 }
             } else if (cmd is PartCommand partCommand) {
-                if (cmd is ReplacePartCommand replacePart) {
-                    if (!isUndo) {
-                        LoadPart(replacePart.newPart, replacePart.project);
-                    } else {
-                        LoadPart(replacePart.part, replacePart.project);
-                    }
+                // Replacing a reference or an unrelated clip must not steal
+                // the active editor or change its selection on undo.
+                if (cmd is ReplacePartCommand replacePart &&
+                    ReferenceEquals(Part, isUndo ? replacePart.newPart : replacePart.part)) {
+                    var target = isUndo ? replacePart.part : replacePart.newPart;
+                    if (target is UVoicePart) LoadPart(target, replacePart.project);
+                    else UnloadPart();
+                    return;
                 }
                 if (partCommand.part != Part) {
                     // Other parts on the track show in the piano roll, and set how far it scrolls.

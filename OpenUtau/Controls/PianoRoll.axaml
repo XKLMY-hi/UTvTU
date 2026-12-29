@@ -207,7 +207,7 @@
                   </MenuItem>
                   <MenuItem Header="{DynamicResource prefs.appearance.showghostnotes}" Click="OnMenuShowGhostNotes">
                     <MenuItem.Icon>
-                      <CheckBox IsChecked="{Binding ShowGhostNotes}"/>
+                      <CheckBox IsChecked="{Binding NotesViewModel.Reference.Enabled, Mode=OneWay}"/>
                     </MenuItem.Icon>
                   </MenuItem>
                   <MenuItem Header="{DynamicResource prefs.appearance.detachpianoroll}" Click="OnMenuDetachPianoRoll">
@@ -292,6 +292,21 @@
                 <TextBlock Name="VoiceName" MaxWidth="110" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                            Foreground="{Binding $parent[Button].Foreground}"/>
                 <c:DawIcon Data="{StaticResource icon-chevron-down}" Width="10" Height="10" Fill="{Binding $parent[Button].Foreground}"/>
+              </StackPanel>
+            </Button>
+            <Button Name="ReferenceButton" Classes="nextAction compact" Click="OnReferenceClicked"
+                    Height="28" MinHeight="0" Padding="7,0" Margin="0,2,6,2"
+                    IsVisible="{Binding NotesViewModel.Part, Converter={x:Static ObjectConverters.IsNotNull}}"
+                    ToolTip.Tip="{DynamicResource vocal.ref.hint}">
+              <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
+                <TextBlock Text="{DynamicResource vocal.ref.title}" Foreground="{DynamicResource Next.StudioMuted}" FontSize="12"/>
+                <TextBlock Name="ReferenceName" Text="{Binding NotesViewModel.Reference.Name}" FontWeight="SemiBold"
+                           MaxWidth="92" TextTrimming="CharacterEllipsis" Foreground="{Binding $parent[Button].Foreground}" FontSize="12"/>
+                <TextBlock Name="ReferenceEmpty" Text="{DynamicResource vocal.ref.empty}" FontSize="11" VerticalAlignment="Center"
+                           IsVisible="{Binding NotesViewModel.Reference.Empty}" Foreground="{DynamicResource Next.StudioMuted}"/>
+                <Canvas Width="13" Height="13" VerticalAlignment="Center">
+                  <Path Data="M3.107 4.354q-.235 .08-.352 .286-.038 .079-.038 .235 0 .156 .044 .241 .048 .083 1.73 1.768 1.685 1.682 1.768 1.73 .086 .044 .241 .044 .156 0 .238-.044 .086-.048 1.768-1.73 1.685-1.685 1.73-1.768 .047-.085 .047-.241 0-.156-.038-.235-.092-.155-.26-.247-.054-.026-.092-.039-.038-.012-.143-.012-.105 0-.143 .012-.038 .013-.105 .039-.092 .054-1.545 1.51l-1.457 1.454-2.625-2.612q-.289-.273-.39-.352-.079-.051-.184-.051h-.026q-.13 0-.168 .012z" Fill="{Binding $parent[Button].Foreground}"/>
+                </Canvas>
               </StackPanel>
             </Button>
             <TextBlock Name="VocalPreparing" Text="{DynamicResource studio.voice.preparing}" IsVisible="False"

@@ -2182,6 +2182,12 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="studio.dock.drop">放弃草稿</system:String>
   <system:String x:Key="studio.dock.fixFirst">请先检查片段、来源或乐器状态。</system:String>
   <system:String x:Key="studio.dock.also">还会修改另外 {0} 个片段的音色</system:String>
+  <system:String x:Key="vocal.ref.title">参照</system:String>
+  <system:String x:Key="vocal.ref.all">全部声部</system:String>
+  <system:String x:Key="vocal.ref.off">关</system:String>
+  <system:String x:Key="vocal.ref.empty">无重叠</system:String>
+  <system:String x:Key="vocal.ref.fit">重新适配可见声部音域</system:String>
+  <system:String x:Key="vocal.ref.hint">按工程时间对照其他声部。空心音符只读，菜单可重新适配音域。</system:String>
   <system:String x:Key="instrument.panel.ready">按琴键试听。拖动绘制或移动，拖住音符右端调整时长，右键删除。</system:String>
   <system:String x:Key="instrument.panel.loading">正在加载乐器…</system:String>
   <system:String x:Key="instrument.panel.monitor">正在通过乐器试听 MIDI。</system:String>

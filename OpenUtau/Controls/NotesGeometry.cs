@@ -32,6 +32,12 @@ namespace OpenUtau.App.Controls {
             return new Rect(lt, new Point(lt.X + sz.Width, lt.Y + sz.Height));
         }
 
+        // The 1px outline lies just outside the solid note. A unison still
+        // shows the reference along both edges without covering its lyric.
+        public static Rect ReferenceRect(Point leftTop, Size size) =>
+            new Rect(leftTop.X + .5, System.Math.Round(leftTop.Y) + .5,
+                System.Math.Max(1, size.Width), System.Math.Max(1, System.Math.Floor(size.Height) - 1));
+
         /// <summary>
         /// 波形取样的纵坐标口径 —— 复用 <see cref="WaveformImage"/> 的同一个静态函数
         /// （0.5 为中线、峰值 ±0.5 满幅），保证欢迎页与卷帘的波形"同一把尺"。

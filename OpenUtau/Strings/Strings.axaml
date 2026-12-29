@@ -2054,6 +2054,12 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="studio.dock.drop">Discard draft</system:String>
   <system:String x:Key="studio.dock.fixFirst">Check the clip, its source and its instrument before applying.</system:String>
   <system:String x:Key="studio.dock.also">Also changes the sound of {0} other clips</system:String>
+  <system:String x:Key="vocal.ref.title">Reference</system:String>
+  <system:String x:Key="vocal.ref.all">All voices</system:String>
+  <system:String x:Key="vocal.ref.off">Off</system:String>
+  <system:String x:Key="vocal.ref.empty">No overlap</system:String>
+  <system:String x:Key="vocal.ref.fit">Fit both voices in view</system:String>
+  <system:String x:Key="vocal.ref.hint">Compare tracks at the same project time. Outlined notes are read-only.</system:String>
   <system:String x:Key="instrument.panel.ready">Press the keys to audition. Drag to draw, move or resize. Right-click to erase.</system:String>
   <system:String x:Key="instrument.panel.loading">Starting the instrument…</system:String>
   <system:String x:Key="instrument.panel.monitor">Playing MIDI through the instrument.</system:String>

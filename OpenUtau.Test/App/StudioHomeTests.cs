@@ -26,7 +26,7 @@ using Xunit;
 namespace OpenUtau.Test.App;
 
 [Collection("WorkspaceSession")]
-public sealed class StudioHomeTests : IDisposable {
+public sealed partial class StudioHomeTests : IDisposable {
     readonly DocManagerTestSetup.ScopedDispatcher dispatcher =
         DocManagerTestSetup.EnterScopedDispatcher(nullChannel: true, installScheduler: false);
     readonly UProject previous = DocManager.Inst.Project;

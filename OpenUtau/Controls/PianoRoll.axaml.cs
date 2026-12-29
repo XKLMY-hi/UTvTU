@@ -555,12 +555,52 @@ namespace OpenUtau.App.Controls {
             MessageBus.Current.SendMessage(new PianorollRefreshEvent("Portrait"));
         }
         void OnMenuShowGhostNotes(object sender, RoutedEventArgs args) {
-            Preferences.Default.ShowGhostNotes = !Preferences.Default.ShowGhostNotes;
-            Preferences.Save();
-            ViewModel.RaisePropertyChanged(nameof(ViewModel.ShowGhostNotes));
-            MessageBus.Current.SendMessage(new PianorollRefreshEvent("Part"));
-
+            SetReference(ViewModel.NotesViewModel.Reference.Enabled ? VocalReferenceMode.Off : VocalReferenceMode.All);
         }
+
+        void SetReference(VocalReferenceMode mode, UTrack? track = null) {
+            if (mode == VocalReferenceMode.Track) {
+                ViewModel.NotesViewModel.Reference.Choose(mode, track);
+            } else {
+                Preferences.Default.ShowGhostNotes = mode == VocalReferenceMode.All;
+                Preferences.Save();
+                MessageBus.Current.SendMessage(new PianorollRefreshEvent("References"));
+            }
+        }
+
+        internal MenuFlyout CreateReferenceMenu() {
+            var reference = ViewModel.NotesViewModel.Reference;
+            var menu = new MenuFlyout();
+            void Add(string title, VocalReferenceMode mode, UTrack? track = null) {
+                var row = new MenuItem {
+                    Header = title,
+                    ToggleType = MenuItemToggleType.Radio,
+                    IsChecked = reference.Mode == mode && reference.Selected == track,
+                    MaxWidth = 420,
+                };
+                row.Click += (_, _) => SetReference(mode, track);
+                menu.Items.Add(row);
+            }
+            Add(ThemeManager.GetString("vocal.ref.off"), VocalReferenceMode.Off);
+            Add(ThemeManager.GetString("vocal.ref.all"), VocalReferenceMode.All);
+            foreach (var track in reference.Candidates()) {
+                Add($"{track.TrackNo + 1}   {track.TrackName}", VocalReferenceMode.Track, track);
+            }
+            menu.Items.Add(new Separator());
+            var fit = new MenuItem {
+                Header = ThemeManager.GetString("vocal.ref.fit"),
+                IsEnabled = reference.HasVisibleNotes,
+            };
+            fit.Click += (_, _) => reference.Fit();
+            menu.Items.Add(fit);
+            return menu;
+        }
+
+        void OnReferenceClicked(object? sender, RoutedEventArgs args) {
+            if (ViewModel.NotesViewModel.Part != null) CreateReferenceMenu().ShowAt(ReferenceButton);
+            args.Handled = true;
+        }
+
         void OnMenuUseTrackColor(object sender, RoutedEventArgs args) {
             Preferences.Default.UseTrackColor = !Preferences.Default.UseTrackColor;
             Preferences.Save();

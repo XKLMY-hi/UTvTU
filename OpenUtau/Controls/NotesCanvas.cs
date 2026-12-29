@@ -185,8 +185,8 @@ namespace OpenUtau.App.Controls {
         private HashSet<UNote> selectedNotes = new HashSet<UNote>();
         private Geometry pointGeometry;
 
-        private bool showGhostNotes = true;
-        private List<UPart> otherPartsInView = new List<UPart>();
+        private readonly List<UPart> otherPartsInView = new();
+        private readonly Dictionary<UPart, (ImmutableSolidColorBrush Body, ImmutablePen Edge)> referenceInk = new();
 
         public NotesCanvas() {
             ClipToBounds = true;
@@ -221,6 +221,12 @@ namespace OpenUtau.App.Controls {
                         selectedNotes.UnionWith(e.tempSelectedNotes);
                         InvalidateVisual();
                     })).DisposeWith(lifetime);
+                MessageBus.Current.Listen<ThemeChangedEvent>()
+                    .Subscribe(_ => RunForAttachment(lifetime, RefreshGhostNotes)).DisposeWith(lifetime);
+                MessageBus.Current.Listen<VocalReferenceChanged>()
+                    .Subscribe(e => RunForAttachment(lifetime, () => {
+                        if (DataContext is PianoRollViewModel vm && e.Owner == vm.NotesViewModel) RefreshGhostNotes();
+                    })).DisposeWith(lifetime);
                 MessageBus.Current.Listen<PartRefreshEvent>()
                     .Subscribe(_ => RunForAttachment(lifetime, RefreshGhostNotes)).DisposeWith(lifetime);
                 RestoreSelection();
@@ -237,6 +243,7 @@ namespace OpenUtau.App.Controls {
         protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs attachment) {
             StopListening();
             otherPartsInView.Clear();
+            referenceInk.Clear();
             base.OnDetachedFromVisualTree(attachment);
         }
 
@@ -282,15 +289,12 @@ namespace OpenUtau.App.Controls {
         }
 
         void RefreshGhostNotes() {
-            showGhostNotes = Convert.ToBoolean(Preferences.Default.ShowGhostNotes);
             otherPartsInView.Clear();
-            if (Part == null || !showGhostNotes) {
-                return;
+            referenceInk.Clear();
+            if (DataContext is PianoRollViewModel vm && Part != null && Part == vm.NotesViewModel.Part) {
+                otherPartsInView.AddRange(vm.NotesViewModel.Reference.Parts);
             }
-            // The piano roll scrolls over the whole track, so any part on another track can come into view.
-            otherPartsInView = DocManager.Inst.Project.parts
-                .Where(other => other.trackNo != Part.trackNo)
-                .ToList();
+            InvalidateVisual();
         }
 
         protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change) {
@@ -307,9 +311,13 @@ namespace OpenUtau.App.Controls {
                     RestoreSelection();
                     RefreshGhostNotes();
                     UpdatePlaybackHighlight(true);
-                } else otherPartsInView.Clear();
+                } else {
+                    otherPartsInView.Clear();
+                    referenceInk.Clear();
+                }
             } else if (change.Property == DataContextProperty && subscriptions != null) {
                 RestoreSelection();
+                RefreshGhostNotes();
             }
             if (change.Property == PlayPosTickProperty) {
                 if (!ShowPlaybackNoteHighlight && !ShowPlaybackNoteBounce) {
@@ -488,29 +496,7 @@ namespace OpenUtau.App.Controls {
                 playbackSeekPending = false;
                 UpdatePlaybackHighlight(seek);
 
-                if (showGhostNotes) {
-                    foreach (UPart otherPart in otherPartsInView) {
-                        if (otherPart is UVoicePart otherVoicePart) {
-                            var xOffset = otherVoicePart.position - Part.position;
-                            // Skip whole parts out of view rather than each of their notes.
-                            if (xOffset + otherVoicePart.Duration <= leftTick || rightTick <= xOffset) {
-                                continue;
-                            }
-                            var brush = ThemeManager.NeutralAccentBrushSemi;
-                            if ((uint)otherVoicePart.trackNo < (uint)DocManager.Inst.Project.tracks.Count) {
-                                var track = DocManager.Inst.Project.tracks[otherVoicePart.trackNo];
-                                brush = ThemeManager.GetTrackColor(track.TrackColor).AccentColorLightSemi;
-                            }
-
-                            foreach (var note in otherVoicePart.notes) {
-                                if (note.LeftBound + xOffset >= rightTick || note.RightBound + xOffset <= leftTick) {
-                                    continue;
-                                }
-                                RenderGhostNote(note, viewModel, context, xOffset, brush);
-                            }
-                        }
-                    }
-                }
+                RenderReferences(viewModel, context);
 
                 RenderOutsideOpenPart(viewModel, context);
                 RenderOtherPartsOnTrack(viewModel, context, leftTick, rightTick);
@@ -839,22 +825,30 @@ namespace OpenUtau.App.Controls {
             }
         }
 
-        private void RenderGhostNote(UNote note, NotesViewModel viewModel, DrawingContext context, int partOffset, IBrush brush) {
-            // REVIEW should ghost note be smaller?
-            double relativeSize = 0.5d;
-            double height = TrackHeight * relativeSize;
-            double yOffset = Math.Floor(height * 0.5f);
-            Point leftTop = viewModel.TickToneToPoint(partOffset + note.position, note.AdjustedTone);
-            Rect ghostRect = NotesGeometry.NoteBodyRect(
-                viewModel.TickToneToPoint(partOffset + note.position, note.AdjustedTone),
-                viewModel.TickToneToSize(note.duration, relativeSize),
-                yOffset);
-            leftTop = ghostRect.TopLeft;
-            Size size = ghostRect.Size;
-
-            Point rightBottom = new Point(leftTop.X + size.Width, leftTop.Y + size.Height);
-
-            context.DrawRectangle(brush, null, new Rect(leftTop, rightBottom), NotesGeometry.NoteBodyCornerRadius, NotesGeometry.NoteBodyCornerRadius);
+        private void RenderReferences(NotesViewModel viewModel, DrawingContext context) {
+            if (otherPartsInView.Count == 0 || TickWidth <= 0) return;
+            double right = TickOffset + Bounds.Width / TickWidth;
+            foreach (var part in otherPartsInView) {
+                var guide = viewModel.Reference.For(part);
+                if (guide == null) continue;
+                var window = guide.Window(TickOffset, right);
+                if (window.IsEmpty) continue;
+                if (!referenceInk.TryGetValue(part, out var ink)) {
+                    var palette = ThemeManager.GetTrackColor(guide.Track.TrackColor);
+                    var color = (ThemeManager.IsDarkMode ? palette.AccentColorLight : palette.AccentColorDark).Color;
+                    // studio-workbench/visual/finish.css .fine .n.ghost
+                    ink = (new ImmutableSolidColorBrush(color, .74 * .06),
+                        new ImmutablePen(new ImmutableSolidColorBrush(color, .74), 1));
+                    referenceInk.Add(part, ink);
+                }
+                foreach (var note in window) {
+                    if (note.End <= TickOffset) continue;
+                    var point = viewModel.TickToneToPoint(note.Start, note.Tone);
+                    if (point.Y + TrackHeight < 0 || point.Y >= Bounds.Height) continue;
+                    var rect = NotesGeometry.ReferenceRect(point, viewModel.TickToneToSize(note.End - note.Start, 1));
+                    context.DrawRectangle(ink.Body, ink.Edge, rect, NotesGeometry.NoteBodyCornerRadius, NotesGeometry.NoteBodyCornerRadius);
+                }
+            }
         }
 
         private void RenderPitchBend(UNote note, NotesViewModel viewModel, DrawingContext context) {
