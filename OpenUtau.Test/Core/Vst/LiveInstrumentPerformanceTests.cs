@@ -176,8 +176,13 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
     }
 
     [Fact]
-    public async Task PacedMasterMixWithConcurrentNativeInstruments() {
-        using var synth = new LocalSynth();
+    public Task PacedMasterMixWithConcurrentNativeInstruments() => PacedMaster(false);
+
+    [Fact]
+    public Task PacedMasterMixWithConcurrentBuiltinInstruments() => PacedMaster(true);
+
+    async Task PacedMaster(bool builtin) {
+        using var synth = builtin ? null : new LocalSynth();
         using var dispatcher = DocManagerTestSetup.EnterScopedDispatcher(installScheduler: false);
         int Setting(string name, int fallback, int min, int max) =>
             int.TryParse(Environment.GetEnvironmentVariable("UTVTU_PERF_" + name), out int v) ?
@@ -193,7 +198,7 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
         for (int i = 0; i < voices; i++) {
             if (i > 0) project.tracks.Add(new UTrack(project) { TrackNo = i });
             project.tracks[i].Volume = fader;
-            var part = LocalSynth.Clip(project, uid: synth.Entry.Uid);
+            var part = LocalSynth.Clip(project, uid: synth?.Entry.Uid ?? BuiltinInstruments.Pad);
             part.trackNo = i;
             // A sustained cluster stresses the synth independently of the
             // number of isolated instances. This is MIDI load, not proof of
@@ -223,25 +228,27 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
             var cold = Prepare(0);
             var workers = keys.Select(key => Process.GetProcessById(rack.Status(key).Pid)).ToArray();
             try {
-                Assert.Equal(voices, workers.Select(worker => worker.Id).Distinct().Count());
+                Assert.Equal(builtin ? 1 : voices, workers.Select(worker => worker.Id).Distinct().Count());
+                if (builtin) Assert.All(workers, worker => Assert.Equal(Environment.ProcessId, worker.Id));
+                var processes = workers.DistinctBy(worker => worker.Id).ToArray();
                 var preview = new float[1024];
                 cold.Master.Read(preview, 0, preview.Length);
                 var warm = Prepare(120);
                 var device = new ClockedOutput(warm.Master, frames, blocks);
-                double cpu = workers.Sum(p => p.TotalProcessorTime.TotalSeconds);
+                double cpu = processes.Sum(p => p.TotalProcessorTime.TotalSeconds);
                 var wall = Stopwatch.StartNew();
                 device.Run();
                 wall.Stop();
                 foreach (var w in workers) w.Refresh();
-                double cores = (workers.Sum(p => p.TotalProcessorTime.TotalSeconds) - cpu) / wall.Elapsed.TotalSeconds;
-                long memory = workers.Sum(p => p.PrivateMemorySize64);
+                double cores = (processes.Sum(p => p.TotalProcessorTime.TotalSeconds) - cpu) / wall.Elapsed.TotalSeconds;
+                long memory = processes.Sum(p => p.PrivateMemorySize64);
                 var costs = device.Microseconds;
                 var status = keys.Select(key => rack.Status(key)).ToArray();
                 int drops = status.Sum(s => s.Drops);
-                log.WriteLine($"Live perf tracks={voices} frames={frames} blocks={blocks} cold={cold.Ms:F1}ms warm={warm.Ms:F1}ms " +
+                log.WriteLine($"Live perf builtin={builtin} tracks={voices} frames={frames} blocks={blocks} cold={cold.Ms:F1}ms warm={warm.Ms:F1}ms " +
                     $"p50={costs[blocks / 2]:F1}us p95={costs[(int)Math.Ceiling(blocks * .95) - 1]:F1}us max={costs[^1]:F1}us " +
                     $"alloc={device.Allocated}B late={device.Late} drops={drops} short={device.Short} peak={device.Peak:F5} " +
-                    $"skew={device.SkewMs:F1}ms resyncs={device.Resyncs} pluginCores={cores:F2} private={memory / 1048576}MiB " +
+                    $"skew={device.SkewMs:F1}ms resyncs={device.Resyncs} processCores={cores:F2} private={memory / 1048576}MiB " +
                     $"slowestIndex={device.SlowestIndex} gen0={device.Collections} notesPerTrack={notesPerTrack} fader={fader} gain={gain:F6}");
                 Assert.Equal(0, device.Short);
                 Assert.True(device.Peak > .0001f && float.IsFinite(device.Peak));
