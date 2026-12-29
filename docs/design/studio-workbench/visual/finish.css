@@ -1,0 +1,234 @@
+/* 评审条在窗口外。原稿与精修共用操作和色板，只有 .fine 影响窗口。 */
+.proofbar{gap:10px;--active:#464646;--txt:#fff}
+.proofbar .grades{gap:1px}
+.grades button{color:#bdbdbd;padding:0 10px;border-radius:4px}
+.grades kbd{font:11px/14px Consolas,monospace;color:#c1c1c1}
+.grades [aria-pressed=true] kbd{color:#fff}
+.proofbar a{color:#ccc;text-decoration:none}
+.proofbar a:hover{text-decoration:underline}
+@media(max-width:1000px){.proofbar .prior{display:none}}
+
+/* 保留原稿的灰阶、图标、强调色与三档轨高。小圆角用在容器与主要操作。 */
+.ui.fine{
+  --pad:13px;--gap:6px;--title:39px;--toolbar:54px;--tab:35px;
+  --edge:#474747;--grid:#ffffff19;--gridfine:#ffffff09;--btn:#414141;--active:#505050;
+  --slot:#1e1e1e;--lim:#d68272;--rule:#ffffff12;
+}
+.ui.fine.light{--edge:#cecece;--grid:#0000001a;--gridfine:#0000000b;--btn:#e1e1e1;--active:#cacaca;--slot:#d2d2d2;--lim:#b42e1d;--rule:#00000014}
+.fine :where(button,select,input:not([type=range])){border-radius:4px}
+.fine :is(.transport,.arrange,.side,.dock){border-radius:6px}
+.fine .transport{margin-bottom:7px;gap:5px;padding:0 10px}
+.fine .transport .ib{height:32px;width:33px;border-radius:5px}
+.fine .transport .ib.raised:not(:hover){background:transparent}
+.fine .transport .play,.fine .transport .render{border-radius:7px}
+.fine .transport .render{height:34px;gap:8px;padding:0 18px}
+.fine .transport .line{margin:0 10px;height:26px}
+.fine .time{min-width:112px;line-height:1.15}
+.fine .time .position{letter-spacing:.25px;font-size:19px}
+.fine .time .stamp{font-size:11px;letter-spacing:.85px;margin-top:2px}
+.fine .tempo{font:600 16px Consolas,monospace}
+.fine .tempo small{font:11px Harmony,sans-serif;margin-left:6px}
+.fine .output{display:grid;grid-template-columns:clamp(130px,13cqw,212px) 40px;grid-template-rows:14px 11px;align-items:end;column-gap:8px;row-gap:2px;color:var(--sub)}
+.fine .bus-scale{grid-row:1;display:flex;justify-content:space-between;font-size:10px;line-height:1;color:var(--sub)}
+.fine .output .meter{grid-row:2;grid-column:1;flex-direction:column;width:auto;height:10px;gap:2px}
+.fine .output .meter i:after{clip-path:inset(0 calc(100% - var(--p)) 0 0);mask:none;background:linear-gradient(to right,var(--meter) 0 87.5%,var(--warn) 87.5% 98%,var(--lim) 98%)}
+.fine .bus-peak{color:var(--txt);font-size:12px}
+.fine .output .bus-peak{grid-area:1/2;text-align:right;line-height:1}
+.fine .output .unit{grid-area:2/2;font-size:10px;text-align:right;line-height:1}
+.fine .bus-peak.over{color:var(--lim)}
+@container window (max-width:1160px){
+  .fine .output,.fine .output+.line{display:none}
+}
+@container window (max-width:950px){
+  .fine .transport{gap:3px;padding:0 7px}
+  .fine .transport .ib{width:29px;height:30px}
+  .fine .transport .line{margin:0 4px}
+  .fine .time{min-width:100px}
+  .fine .transport .render{padding:0 10px;height:31px}
+}
+
+/* 同列对齐轨道编号、读数与通道开关。保留原稿点击区域。 */
+.fine .super{padding:0 9px;gap:4px}
+.fine .super select:not(:hover){background:var(--input)}
+.fine .head{padding:4px 19px 5px 12px;justify-content:center;gap:7px;box-shadow:inset 0 -1px var(--grid),inset -1px 0 var(--slot)}
+.fine .head:before{border-radius:0;top:0;bottom:1px}
+.fine .h-main{height:26px;gap:3px}
+.fine .head .id{width:17px;font-size:11px}
+.fine .head .symbol{margin-right:2px}
+.fine .head button{border-radius:3px}
+.fine .h-main .t-name{letter-spacing:.12px}
+.fine .h-main .readout{justify-content:flex-end;margin-right:5px;font-size:12px;width:39px;letter-spacing:-.3px}
+.fine .head .ms,.fine .ms{border-radius:3px 0 0 3px;height:24px;font-size:11px;letter-spacing:.15px}
+.fine .head .ms.s,.fine .ms.s{border-radius:0 3px 3px 0;margin-left:-2px}
+.fine .strip-ms{gap:3px}
+.fine .h-main .ib{width:21px}
+.fine .h-sub{gap:8px}
+.fine .head:not(.by-artist) .source{padding-left:0;flex:0 1 85px;font-size:12px}
+.fine .fx-link{width:43px;font-size:11px;gap:5px;letter-spacing:0;border-radius:3px}
+.fine .fx-link .mono{font-weight:400;font-size:12px}
+.fine .fx-link.has:not(:hover){background:transparent}
+.fine .fx-link.has .mono{color:var(--track-ink)}
+.fine .head .meter{right:5px;top:11px;bottom:12px;width:7px}
+.fine .compact .meter{top:7px;bottom:8px}
+.fine .meter i{background:var(--slot);border-radius:0}
+.fine .meter i:after{background:linear-gradient(to top,var(--meter) 0 87.5%,var(--warn) 87.5% 98%,var(--lim) 98%);mask:none}
+.fine .meter i.over:after{background-color:var(--lim)}
+.fine .head.by-artist{column-gap:8px}
+.fine .by-artist .face{border-radius:4px}
+.fine .by-artist .fx-link{min-width:35px;width:35px;padding:0}
+.fine.thin-head .head{padding-left:9px;padding-right:15px}
+.fine.thin-head .head .meter{right:4px;width:6px}
+.fine.thin-head .head.by-artist{grid-template-columns:34px minmax(0,1fr);column-gap:6px}
+.fine.thin-head .artist .h-main{gap:2px}
+.fine.thin-head .head .h-main .t-name{font-size:12px;letter-spacing:0;padding:0}
+.fine.thin-head .head .h-main .readout{margin-right:1px;width:32px}
+.fine.thin-head .head .h-sub .source .ico{display:none}
+.fine.thin-head .head .h-sub .source{padding:0;font-size:11px}
+.fine.thin-head .head .h-sub .fx-link{min-width:33px;width:33px;padding:0}
+@container header (min-width:215px) and (max-width:224px){
+  .fine .h-main .readout{margin-right:2px;width:36px}
+  .fine .h-main .t-name{padding:0 1px}
+}
+@container header (max-width:230px){
+  .fine .artist .source.long .ico{display:none}
+}
+@container header (max-width:218px){
+  .fine .artist .source.long{font-size:11px;letter-spacing:-.15px}
+}
+@container header (max-width:215px){
+  .fine .artist .source.long .preset{display:none}
+}
+.fine input[type=range]:not(.vertical)::-webkit-slider-runnable-track{
+  height:2px;background:linear-gradient(to right,var(--rail) var(--value),color-mix(in srgb,var(--sub) 35%,transparent) var(--value))
+}
+.fine input[type=range]:not(.vertical)::-webkit-slider-thumb{margin-top:-5px;height:12px;width:6px;border-radius:1px;box-shadow:0 0 0 1px var(--panel)}
+.fine input[type=range][data-mix]:not(.vertical){
+  --zero:calc(66.6667% - 1px);
+  background:linear-gradient(var(--sub),var(--sub)) var(--zero) center/1px 8px no-repeat;
+}
+.fine input[type=range][data-mix][data-key=pan]{--zero:50%}
+@container header (max-width:205px){
+  .fine .h-main{gap:2px}.fine .ms.s{margin-left:-1px}
+  .fine .head .id{width:14px}.fine .h-main .readout{width:34px;margin-right:3px;font-size:11px}
+  .fine .h-main .ib{width:19px}.fine .h-sub{gap:5px}
+  .fine .head:not(.by-artist) .source{flex-basis:69px}
+}
+
+/* 每个片段边缘各让出 1 px。画布把这 2 px 补回，拍线、波峰与播放针共用时间坐标。 */
+.fine .parts button{border-radius:0;padding-left:7px;font-weight:500}
+.fine .parts button:nth-child(odd){background:var(--grid)}
+.fine .numbers span{text-indent:6px;font-size:12px;line-height:24px}
+.fine .song{box-shadow:inset 0 -1px var(--rule)}
+.fine .clip{
+  --beat-line:#15212b0c;--bar-line:#15212b17;
+  left:calc(var(--x)*6.25% + 1px);width:calc(var(--len)*6.25% - 2px);
+  top:3px;bottom:4px;border-radius:2px;
+}
+.fine .clip-title{padding:0 7px;gap:7px;height:21px;background:#ffffff22;box-shadow:inset 0 -1px #17202b0f}
+.fine .clip-title b{font-size:12px;letter-spacing:.12px}
+.fine .clip .words{font-size:11.5px;letter-spacing:.1px;border-color:#14212d4a}
+.fine .clip .words em{font-style:normal;background:var(--ink);color:white;padding:0 1px}
+.fine .clip .content{
+  margin:0 -1px;width:calc(100% + 2px);position:relative;
+  background-image:linear-gradient(to right,var(--bar-line) 1px,transparent 1px),linear-gradient(to right,var(--beat-line) 1px,transparent 1px);
+  background-size:calc(100% / var(--len)) 100%,calc(25% / var(--len)) 100%;
+  padding:2px 0 3px;
+}
+.fine .clip .content svg{color:var(--ink)}
+.fine .clip.i .content{padding:4px 0 3px;opacity:.9}
+.fine .clip.a .content{opacity:.94;padding:2px 0 3px}
+.fine .clip.a .content:after{top:50%}
+.fine .clip.frozen:not(:hover){background:var(--clip)}
+.fine .clip.frozen .clip-title{background:repeating-linear-gradient(120deg,#ffffff1f 0 4px,#ffffff36 4px 6px)}
+.fine .clip.selected{outline:0}
+.fine .clip.selected:after,.fine .clip:focus-visible:after{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1.5px var(--txt),inset 0 0 0 2.5px #1717176b;
+}
+.fine .clip:focus-visible:after{box-shadow:inset 0 0 0 2px var(--focus),inset 0 0 0 3px #1717176b}
+.fine .suppressed .clip{--beat-line:transparent;--bar-line:var(--gridfine)}
+.fine .suppressed .clip .content svg{color:var(--sub)}
+.fine .suppressed .clip.frozen:not(:hover){background:color-mix(in srgb,var(--bed) 84%,var(--clip))}
+.fine .suppressed .clip-title{background:none}
+.fine .play-line{box-shadow:1px 0 #17171755}
+.fine .play-line.cap:before{height:9px;width:9px;left:-4px}
+.fine .smallrows .clip{flex-direction:column;align-items:stretch;gap:0;top:2px;bottom:3px}
+.fine .smallrows .clip-title{height:17px;padding:0 6px;max-width:100%;box-shadow:none}
+.fine .smallrows .clip-title b,.fine .smallrows .clip .words{font-size:11px}
+.fine .smallrows .clip .content{height:auto;flex:1;padding:0 0 1px;display:block}
+.fine .smallrows .intonation{stroke-width:1.15}
+.fine .smallrows .clip.i rect{height:7px}
+.fine .bigrows .clip-title{height:24px}
+.fine .bigrows .clip .content{padding:5px 0 8px}
+@container part (max-width:148px){
+  .fine .clip-title{padding:0 5px;gap:3px}
+  .fine .clip .words em{font-style:normal;background:var(--ink);color:white;padding:0 1px}
+.fine .clip .content{--beat-line:transparent}
+}
+
+/* 属性 / 资源面板 */
+.fine .side-tabs{gap:10px;padding:0 12px;height:40px}
+.fine .side-tabs button:not(.ib){padding:0 5px;color:var(--sub);border-radius:0;height:100%}
+.fine .side-tabs button.active:not(.ib){color:var(--txt);background:none;box-shadow:inset 0 -2px var(--primary)}
+.fine .object-head{padding:14px 0}
+.fine .object-head h2{font-size:19px;margin:6px 0 2px}
+.fine .track-object{display:flex;flex-direction:column-reverse;gap:4px}
+.fine .track-object h2{margin:0}
+.fine .block{padding:13px 0;gap:7px}
+.fine .subhead{font-size:13px}
+.fine .fxlist{border-radius:4px}
+.fine .effect{height:34px}
+.fine .effect+.effect{border-color:var(--rule)}
+.fine .field select{border-radius:3px}
+.fine .param output{font-family:Consolas,Harmony,monospace}
+
+/* 卷帘、歌词、参数共用小节线。选中音用明暗两层分隔，音高在浅色音符上仍清楚。 */
+.fine .dock-tabs .active{background:var(--btn)}
+.fine .ed-bar{background:color-mix(in srgb,var(--panel) 60%,var(--bar))}
+.fine .notes,.fine .param-lane{--grid:color-mix(in srgb,var(--txt) 14%,transparent);--gridfine:color-mix(in srgb,var(--txt) 5%,transparent)}
+.fine .keyroll.with-selection:after{
+  content:"";position:absolute;grid-column:2;grid-row:1/-1;left:var(--onset);width:var(--duration);
+  top:0;bottom:0;background:color-mix(in srgb,var(--track-ink) 7%,transparent);pointer-events:none;
+  box-shadow:inset 0 2px var(--track-ink),inset 1px 0 var(--rule),inset -1px 0 var(--rule);z-index:2;
+}
+.fine .voice .n.marked,.fine .voice .n.marked .kana{background:color-mix(in srgb,var(--track) 77%,white)}
+.fine .voice .n.marked:hover,.fine .voice .n.marked:hover .kana{color:var(--ink)}
+.fine .n{border-radius:2px;box-shadow:inset 0 -1px #1112}
+.fine .n.ghost{border-width:1px;opacity:.74;box-shadow:none;background:color-mix(in srgb,var(--track-ink) 6%,transparent)}
+.fine .n.marked{box-shadow:0 0 0 1.5px var(--txt),inset 0 0 0 1px #1a252c91}
+.fine .pitch{filter:drop-shadow(0 .6px .65px #141414b5)}
+.fine.light .pitch{filter:none}
+.fine .pitch path{stroke-width:1.55px;stroke-linecap:round;stroke-linejoin:round}
+.fine .curve path{stroke-width:1.5px}
+.fine .phonemes span{font:12px Consolas,monospace}
+.fine .lyric-ribbon button{border-radius:3px}
+.fine .stereo .wave{opacity:.88}
+
+/* 单通道与总线共用电平。刻度对齐滑块中心，0 dB 对应滑轨自上而下的 1/3。 */
+.fine .strip{width:clamp(100px,calc((100cqw - 130px)/8),140px);padding:9px 8px 0;gap:4px}
+.fine .strip.master{width:130px}
+.fine .strip:before{height:3px;border-radius:0}
+.fine .strip .strip-title{font-size:13px;gap:6px}
+.fine .strip .mix-fx{height:27px;border-radius:3px}
+.fine .strip .fader{padding:9px 0;border-radius:3px}
+.fine .fader .meter{width:13px;gap:1px;margin:6.5px 0}
+.fine .fader .meter i{background:var(--btn)}
+.fine .scale{margin:6.5px 0;width:25px}
+.fine .scale i{left:auto;right:0;text-align:right;line-height:1.1;width:100%}
+.fine .scale i:before{position:absolute;left:0;top:50%;width:4px;background:var(--sub)}
+.fine .scale i:nth-child(3){color:var(--txt);font-weight:700}
+.fine .scale i:nth-child(3):before{width:10px;background:var(--txt)}
+.fine .scale:before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:linear-gradient(to bottom,var(--well) 1px,transparent 1px) 0 0/100% calc(100% / 36)}
+.fine .vertical::-webkit-slider-thumb{border-radius:1px!important}
+.fine .strip .val .readout{font-size:13px;letter-spacing:0;width:48px}
+@container dock (max-height:355px){
+  .fine .strip{gap:2px;padding-top:5px}
+  .fine .strip .mix-fx{height:22px}
+  .fine .strip .fader{padding:3px 0}
+  .fine .scale:before{display:none}
+}
+@container dock (max-height:330px){.fine .scale i:nth-child(even){display:none}}
+
+@page{size:1440px 920px;margin:0}
+body.print.proof-pages{width:1440px}
+.proof-pages #demo>.ui{width:1440px;height:920px;break-after:page}
+.proof-pages #demo>.ui:last-child{break-after:auto}
