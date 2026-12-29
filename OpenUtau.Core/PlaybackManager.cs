@@ -333,24 +333,10 @@ namespace OpenUtau.Core {
             }
         }
 
-        // 混音台主推子（masterMix 创建前暂存，StartPlayback 时应用）
-        private double masterVolumeDb = 0;
-        public double ExportMasterGain => MasterMuted ? 0 : DecibelToVolume(masterVolumeDb);
-        public bool MasterMuted { get; private set; }
-
-        public void ApplyMasterVolume(double db) {
-            masterVolumeDb = db;
-            if (masterMix != null) {
-                masterMix.Scale = MasterMuted ? 0 : DecibelToVolume(db);
-            }
-        }
-
-        public void SetMasterMuted(bool muted) {
-            MasterMuted = muted;
-            if (masterMix != null) {
-                masterMix.Scale = muted ? 0 : DecibelToVolume(masterVolumeDb);
-            }
-        }
+        // The open document owns both the level and mute. A new project must
+        // never inherit the output state of the preceding session.
+        public double ExportMasterGain => DocManager.Inst.Project.Master.Gain;
+        public bool MasterMuted => DocManager.Inst.Project.Master.Muted;
 
         /// <summary>主输出峰值 dB（-60..0，主推子后实际输出），混音台主电平表用。</summary>
         public float ReadMasterLevelDb() {
@@ -611,7 +597,7 @@ namespace OpenUtau.Core {
             var start = TimeSpan.FromMilliseconds(startMs);
             Log.Information($"StartPlayback at {start}");
             masterMix = masterAdapter;
-            masterMix.Scale = MasterMuted ? 0 : DecibelToVolume(masterVolumeDb);
+            masterMix.Scale = ExportMasterGain;
             AudioOutput.Stop();
             // 换源前确认旧回调线程已退出（B1 竞态屏障——旧链上的 VST handle 可安全延迟销毁）
             WaitForCallbackDrain();
@@ -706,7 +692,7 @@ namespace OpenUtau.Core {
                 var options = new Export.ExportAudioOptions {
                     Format = Export.ExportWaveFormat.Float32,
                     SampleRate = SignalChain.AudioSettings.SampleRate,
-                    MasterGain = ExportMasterGain,
+                    MasterGain = project.Master.Gain,
                 };
                 var plan = new Export.ExportDeliveryPlan(project, exportPath, false, options, project.tracks);
                 await new Export.ConfiguredExportSession(plan).RunAsync(new Progress<Export.ExportDeliveryProgress>());
@@ -764,7 +750,7 @@ namespace OpenUtau.Core {
                     faders = result.Item2;
                     StartingToPlay = false;
                     var master = result.Item1;
-                    master.Scale = MasterMuted ? 0 : DecibelToVolume(masterVolumeDb);
+                    master.Scale = project.Master.Gain;
 
                     // 录制时长（endTick=-1 → 全曲）
                     int realEnd = endTick == -1 ? project.EndTick : endTick;
@@ -1002,8 +988,8 @@ namespace OpenUtau.Core {
                 if (faders != null && faders.Count > _cmd!.TrackNo) {
                     faders[_cmd.TrackNo].Pan = (float)_cmd.Pan;
                 }
-            } else if (cmd is MasterVolumeChangeNotification masterVol) {
-                ApplyMasterVolume(masterVol.Volume);
+            } else if (cmd is SetMasterOutputCommand output && ReferenceEquals(output.Project, DocManager.Inst.Project)) {
+                if (masterMix is { } master) master.Scale = output.Project.Master.Gain;
             } else if (cmd is ProjectCommand { ChangesTiming: true }) {
                 if (faders != null)
                     foreach (var fader in faders)
@@ -1014,6 +1000,7 @@ namespace OpenUtau.Core {
                 }
             } else if (cmd is LoadProjectNotification) {
                 StopPlayback();
+                masterMix = null;
                 // 工程切换：合成层短语缓存整体失效（hash 含 Timestamp 已兜底，这里显式清空防膨胀）
                 RenderEngine.InvalidatePhraseCache();
                 // 工程切换卸载全部槽位实例（延迟销毁：无 UI 线程原生 Dispose——

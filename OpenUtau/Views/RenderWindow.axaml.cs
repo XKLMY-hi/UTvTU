@@ -169,7 +169,7 @@ namespace OpenUtau.App.Views {
                     SampleRate = int.Parse(rate, CultureInfo.InvariantCulture), StartTick = start, EndTick = end, TailSeconds = tail,
                     VstEffects = OS.IsWindows() && ChkVst.IsChecked == true, BuiltInEffects = ChkBuiltinFx.IsChecked == true,
                     TrackVolumeAndPan = ChkVolume.IsChecked == true,
-                    MasterGain = RadioMixdown.IsChecked == true && ChkMaster.IsChecked == true ? PlaybackManager.Inst.ExportMasterGain : 1,
+                    MasterGain = RadioMixdown.IsChecked == true && ChkMaster.IsChecked == true ? project.Master.Gain : 1,
                 };
                 plan = new ExportDeliveryPlan(project, OutputPathBox.Text!, RadioPerTrack.IsChecked == true, audio, selected);
                 if (audio.VstEffects && plan.Targets.FirstOrDefault(target => target.Track.VstSlots?.Any(

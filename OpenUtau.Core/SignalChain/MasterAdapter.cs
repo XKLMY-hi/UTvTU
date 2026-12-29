@@ -1,6 +1,7 @@
 ﻿using System;
 using NAudio.Wave;
 using System.Runtime.CompilerServices;
+using System.Threading;
 
 namespace OpenUtau.Core.SignalChain {
     public class MasterAdapter : ISampleProvider {
@@ -15,7 +16,11 @@ namespace OpenUtau.Core.SignalChain {
         public int Waited { get; private set; }
         public bool IsWaiting { get; private set; }
         /// <summary>主音量增益（混音台主推子，1.0 = 原声）。</summary>
-        public double Scale { get; set; } = 1.0;
+        public double Scale {
+            get => Volatile.Read(ref scale);
+            set => Volatile.Write(ref scale, value);
+        }
+        double scale = 1;
 
         readonly StereoPeaks peaks = new();
         public MasterAdapter(ISignalSource source) {

@@ -134,7 +134,7 @@ public partial class PlaybackManager {
             token.ThrowIfCancellationRequested();
             if (result == null || !IsCurrent()) return;
             var mix = result.Item1;
-            mix.Scale = MasterMuted ? 0 : DecibelToVolume(masterVolumeDb);
+            mix.Scale = project.Master.Gain;
             double start = project.timeAxis.TickPosToMsPos(startTick);
             double duration = project.timeAxis.TickPosToMsPos(end) - start;
             var provider = new TakeRange(mix, duration, backing);

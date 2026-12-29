@@ -16,7 +16,6 @@ namespace OpenUtau.App.ViewModels {
         bool disposed;
         public ObservableCollection<UTrack> Tracks { get; } = new();
 
-        [Reactive] public double MasterVolume { get; set; } = 0;
         [Reactive] public bool HasProject { get; set; }
 
         /// <summary>

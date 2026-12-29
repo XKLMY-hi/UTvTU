@@ -2233,6 +2233,7 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="utv.upgrade.location">Save a new project alongside the original and continue editing it</system:String>
   <system:String x:Key="utv.upgrade.keep">Save new version</system:String>
   <system:String x:Key="utv.upgrade.overwrite">Upgrade original</system:String>
+  <system:String x:Key="command.mix.master">Adjust master output</system:String>
   <system:String x:Key="instrument.panel.ready">Press the keys to audition. Drag to draw, move or resize. Right-click to erase.</system:String>
   <system:String x:Key="instrument.panel.loading">Starting the instrument…</system:String>
   <system:String x:Key="instrument.panel.monitor">Playing MIDI through the instrument.</system:String>

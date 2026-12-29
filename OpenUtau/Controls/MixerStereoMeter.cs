@@ -21,6 +21,12 @@ public sealed class MixerStereoMeter : StereoMeterControl {
         return new Rect(well.X, well.Bottom - height, well.Width, height);
     }
 
+    internal void Reset() {
+        Left.Reset();
+        Right.Reset();
+        InvalidateVisual();
+    }
+
     internal void Push((float Left, float Right) db) {
         bool changed = Update(Left, db.Left);
         changed |= Update(Right, db.Right);

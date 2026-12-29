@@ -2361,6 +2361,7 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="utv.upgrade.location">另存新版后将继续编辑同一目录下的新工程</system:String>
   <system:String x:Key="utv.upgrade.keep">另存新版</system:String>
   <system:String x:Key="utv.upgrade.overwrite">升级原文件</system:String>
+  <system:String x:Key="command.mix.master">调整主输出</system:String>
   <system:String x:Key="instrument.panel.ready">按琴键试听。拖动绘制或移动，拖住音符右端调整时长，右键删除。</system:String>
   <system:String x:Key="instrument.panel.loading">正在加载乐器…</system:String>
   <system:String x:Key="instrument.panel.monitor">正在通过乐器试听 MIDI。</system:String>

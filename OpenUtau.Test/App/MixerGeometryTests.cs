@@ -392,14 +392,14 @@ namespace OpenUtau.Test.App {
                 }
 
                 // 735：峰值读数 13 semibold
-                Assert.Equal(BusPeakSize, master.MasterPeakLabel.FontSize);
-                Assert.Equal(FontWeight.SemiBold, master.MasterPeakLabel.FontWeight);
+                Assert.Equal(BusPeakSize, master.VolumeField.Readout.FontSize);
+                Assert.Equal(FontWeight.SemiBold, master.VolumeField.Readout.FontWeight);
             });
         }
 
         /// <summary>
         /// spec-digest §8 第 23 条：主输出没有插入区 / EQ 屏 / 声像 / 独奏 / 录音。
-        /// **唯一有意偏离（W1b / task-17）**：加回主输出静音键——否则 `SetMasterMuted` 没有 UI 入口。
+        /// 主输出保留可撤销的静音键。
         /// </summary>
         [AvaloniaFact]
         public void MasterStrip_HasNoChannelOnlyPartsExceptMute() {
@@ -411,15 +411,18 @@ namespace OpenUtau.Test.App {
         }
 
         /// <summary>
-        /// Master mute follows the channel button geometry.
-        /// 行为与既有 <see cref="PlaybackManager.SetMasterMuted"/> 一致：点击即切换、即时作用于 masterMix。
+        /// Master mute uses the document command path, including undo and redo.
         /// </summary>
         [AvaloniaFact]
         public void MasterStrip_MuteKeyTogglesPlaybackMute() {
-            var master = new MasterStrip();
-            InWindow(master, 200, 900, () => {
-                bool original = PlaybackManager.Inst.MasterMuted;
-                try {
+            using var dispatcher = DocManagerTestSetup.EnterScopedDispatcher(nullChannel: true, installScheduler: false);
+            var doc = DocManager.Inst;
+            var previous = (doc.Project, doc.EnableUtvRecovery, doc.Recovered);
+            try {
+                doc.EnableUtvRecovery = false;
+                doc.ExecuteCmd(new LoadProjectNotification(new UProject { Saved = true }));
+                var master = new MasterStrip();
+                InWindow(master, 200, 900, () => {
                     Assert.Equal(ButtonHeight, master.MuteBtn.Height);
                     Assert.Equal(new CornerRadius(ButtonRadius), master.MuteBtn.CornerRadius);
                     Assert.Equal(ButtonFontSize, master.MuteBtn.FontSize);
@@ -434,10 +437,17 @@ namespace OpenUtau.Test.App {
                     master.MuteBtn.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                     Assert.False(PlaybackManager.Inst.MasterMuted);
                     Assert.False(master.MuteBtn.Classes.Contains("muteOn"));
-                } finally {
-                    PlaybackManager.Inst.SetMasterMuted(original);
-                }
-            });
+                    doc.Undo();
+                    Assert.True(PlaybackManager.Inst.MasterMuted);
+                    Assert.True(master.MuteBtn.Classes.Contains("muteOn"));
+                    doc.Redo();
+                    Assert.False(PlaybackManager.Inst.MasterMuted);
+                });
+            } finally {
+                doc.ExecuteCmd(new LoadProjectNotification(previous.Project));
+                doc.EnableUtvRecovery = previous.EnableUtvRecovery;
+                doc.Recovered = previous.Recovered;
+            }
         }
 
         /// <summary>
@@ -506,7 +516,7 @@ namespace OpenUtau.Test.App {
                 Assert.False(string.IsNullOrWhiteSpace(ToolTip.GetTip(master.TruePeakValue) as string));
 
                 master.UpdateLevel((-6, -30));
-                Assert.Equal("-6.0 dB", master.MasterPeakLabel.Text);
+                Assert.Equal(MixerViewModel.FormatVolume(master.FaderBox.Value), master.VolumeField.Readout.Text);
                 Assert.Equal("-6.0 dBFS", master.TruePeakValue.Text);
                 Assert.DoesNotContain("dB dBFS", master.TruePeakValue.Text);
                 Assert.DoesNotContain("dBTP", master.TruePeakValue.Text);   // 没过采样，不冒充真峰值计

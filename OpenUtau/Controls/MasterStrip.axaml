@@ -81,7 +81,8 @@
         </controls:DawFader>
       </Border>
       <Border Name="ReadoutWell" CornerRadius="6" Background="{DynamicResource Next.Insert}" Grid.Row="2">
-        <TextBlock Name="MasterPeakLabel" FontSize="{DynamicResource Md3TypeBodyMedium}" FontWeight="SemiBold" Foreground="{DynamicResource Next.StudioText}" Text="-∞ dB" HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="{DynamicResource PlusFontFamilyMono}"/>
+        <controls:DawValueField Name="VolumeField" HorizontalAlignment="Stretch" Height="20" VerticalAlignment="Center"
+                                AutomationProperties.Name="{DynamicResource mixer.master}" ToolTip.Tip="{DynamicResource controls.value.tip}"/>
       </Border>
       <TextBlock Grid.Row="3" Text="STEREO OUT" FontSize="10" Foreground="{DynamicResource Next.StudioMuted}" HorizontalAlignment="Center"/>
     </Grid>
