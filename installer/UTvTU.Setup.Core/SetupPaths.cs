@@ -26,7 +26,16 @@ public static class SetupPaths {
         var parts = relative.Replace('\\', '/').Split('/');
         if (parts.Any(part => DataFolders.Contains(part, StringComparer.OrdinalIgnoreCase))) return true;
         if (DataFiles.Contains(parts[^1], StringComparer.OrdinalIgnoreCase)) return true;
-        return Path.GetExtension(relative).ToLowerInvariant() is ".ustxp" or ".ustx" or ".ust" or ".wav" or ".flac" or ".mp3";
+        return IsUtvContent(relative) || Path.GetExtension(relative).ToLowerInvariant() is ".ustxp" or ".ustx" or ".ust" or ".wav" or ".flac" or ".mp3";
+    }
+
+    // UTV manifests, SQLite recovery sidecars and content-addressed audio
+    // belong to a project, never to an installer receipt or program payload.
+    public static bool IsUtvContent(string relative) {
+        string file = Path.GetFileName(relative);
+        if (Path.GetExtension(file).ToLowerInvariant() is ".utv" or ".utv-wal" or ".utv-shm" or ".utv-journal") return true;
+        return file.Length == 64 && file.All(Uri.IsHexDigit) &&
+            string.Equals(Path.GetFileName(Path.GetDirectoryName(relative)), "media", StringComparison.OrdinalIgnoreCase);
     }
 
     public static string Resolve(string root, string relative) {

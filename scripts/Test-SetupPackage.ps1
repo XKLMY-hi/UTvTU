@@ -46,7 +46,9 @@ try {
     if ($receipt.Product -ne 'UTvTU' -or $receipt.Directory -ne $target -or $receipt.DataDirectory -ne $data -or -not (Test-Path -LiteralPath (Join-Path $target 'installed.txt'))) { throw '实际安装记录/数据模式不一致。' }
     $uninstaller=Join-Path $tools 'UTvTU-Uninstall.exe'
     Copy-Item -LiteralPath (Join-Path $target 'UTvTU-Uninstall.exe') -Destination $uninstaller
-    foreach ($relative in @('Backups/song.ustxp','Singers/test/character.txt','prefs.json','user-song.ustxp','unknown.txt')) {
+    $userFiles=@('Backups/song.ustxp','Singers/test/character.txt','prefs.json','user-song.ustxp','unknown.txt',
+        'user-song.utv','user-song.utv-wal','user-song.utv-shm','user-song.utv-journal',('media/'+('a'*64)))
+    foreach ($relative in $userFiles) {
         $path=Join-Path $target $relative
         New-Item -ItemType Directory -Path (Split-Path $path) -Force | Out-Null
         Set-Content -LiteralPath $path -Value 'synthetic user content'
@@ -54,7 +56,7 @@ try {
     New-Item -ItemType Directory -Path $data -Force | Out-Null
     Set-Content -LiteralPath (Join-Path $data 'prefs.json') -Value 'synthetic settings'
     Invoke-Worker $uninstaller $true
-    foreach ($relative in @('Backups/song.ustxp','Singers/test/character.txt','prefs.json','user-song.ustxp','unknown.txt')) { if (-not (Test-Path -LiteralPath (Join-Path $target $relative))) { throw "用户合成文件误删：$relative" } }
+    foreach ($relative in $userFiles) { if (-not (Test-Path -LiteralPath (Join-Path $target $relative))) { throw "用户合成文件误删：$relative" } }
     if (Test-Path -LiteralPath (Join-Path $target 'OpenUtau.exe')) { throw '程序文件未移除。' }
     if (-not (Test-Path -LiteralPath (Join-Path $data 'prefs.json'))) { throw '用户数据未保留。' }
     [ordered]@{Success=$true;Installer=$installerPath;InstallerSha256=(Get-FileHash -LiteralPath $installerPath).Hash;Version=$receipt.Version;SourceCommit=$receipt.SourceCommit;Scratch=$scratch;Runs=$runs;RegistryTouched=$false;ShortcutsTouched=$false;RealProjects=$false} | ConvertTo-Json -Depth 7 | Tee-Object -FilePath (Join-Path $results ([Guid]::NewGuid().ToString('N')+'.json'))

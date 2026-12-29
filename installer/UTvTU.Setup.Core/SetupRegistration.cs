@@ -11,7 +11,8 @@ public interface IRegistrationStore {
 public sealed class SetupRegistration(IRegistrationStore store) {
     public const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\UTvTU";
     public const string LegacyKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\OpenUtau";
-    public const string ProgId = "UTvTU.UstxFile";
+    public const string ProgId = "UTvTU.UtvFile";
+    const string LegacyProgId = "UTvTU.UstxFile";
     const string Classes = @"Software\Classes\";
     public void Install(InstallReceipt receipt, bool associations, string? uninstallerPath = null) {
         string exe = Path.Combine(receipt.Directory, "OpenUtau.exe"), uninstaller = uninstallerPath ?? Path.Combine(receipt.Directory, "UTvTU-Uninstall.exe");
@@ -28,17 +29,30 @@ public sealed class SetupRegistration(IRegistrationStore store) {
             changes.Add((Classes + ProgId, "", "UTvTU 工程"));
             changes.Add((Classes + ProgId + @"\DefaultIcon", "", $"\"{exe}\",0"));
             changes.Add((Classes + ProgId + @"\shell\open\command", "", $"\"{exe}\" \"%1\""));
-            foreach (string extension in new[] { ".ustx", ".ustxp" }) {
-                changes.Add((Classes + extension + @"\OpenWithProgids", ProgId, ""));
-                // Respect an existing handler and Windows UserChoice. New extensions can
-                // use this ProgID; other applications remain available in Open With.
-                if (store.Read(Classes + extension, "") is not string current || current.Length == 0)
-                    changes.Add((Classes + extension, "", ProgId));
-            }
+            changes.Add((Classes + @".utv\OpenWithProgids", ProgId, ""));
+            // Do not change UserChoice or take an existing default from another editor.
+            if (store.Read(Classes + ".utv", "") is not string current || current.Length == 0)
+                changes.Add((Classes + ".utv", "", ProgId));
         }
+        bool upgrade = OwnsRegistration(receipt.Directory, receipt.UserSid) &&
+            store.Read(Classes + LegacyProgId + @"\shell\open\command", "") as string == $"\"{exe}\" \"%1\"";
         var original = new List<(string Key, string Name, object? Value)>();
         try {
             foreach (var change in changes) { original.Add((change.Key, change.Name, store.Read(change.Key, change.Name))); store.Write(change.Key, change.Name, change.Value); }
+            if (upgrade) {
+                // Only retire values owned by this installation. Leave user metadata
+                // and other applications' handlers intact, even on an upgrade.
+                foreach (string extension in new[] { ".ustx", ".ustxp" }) {
+                    string key = Classes + extension;
+                    if (store.Read(key, "") as string == LegacyProgId) Remove(key, "");
+                    Remove(key + @"\OpenWithProgids", LegacyProgId);
+                }
+                void Remove(string key, string name) {
+                    if (store.Read(key, name) is not { } value) return;
+                    original.Add((key, name, value));
+                    store.DeleteValue(key, name);
+                }
+            }
         } catch {
             foreach (var item in original.AsEnumerable().Reverse()) {
                 if (item.Value == null) store.DeleteValue(item.Key, item.Name); else store.Write(item.Key, item.Name, item.Value);
@@ -50,10 +64,8 @@ public sealed class SetupRegistration(IRegistrationStore store) {
         && (version == null || store.Read(UninstallKey, "DisplayVersion") as string == version) && (commit == null || store.Read(UninstallKey, "SourceCommit") as string == commit);
     public void Uninstall(string directory, string sid, string? version = null, string? commit = null) {
         if (!OwnsRegistration(directory, sid, version, commit)) return;
-        foreach (string extension in new[] { ".ustx", ".ustxp" }) {
-            store.DeleteValue(Classes + extension + @"\OpenWithProgids", ProgId);
-            if (store.Read(Classes + extension, "") as string == ProgId) store.DeleteValue(Classes + extension, "");
-        }
+        store.DeleteValue(Classes + @".utv\OpenWithProgids", ProgId);
+        if (store.Read(Classes + ".utv", "") as string == ProgId) store.DeleteValue(Classes + ".utv", "");
         if (store.Read(Classes + ProgId + @"\shell\open\command", "") as string == $"\"{Path.Combine(directory, "OpenUtau.exe")}\" \"%1\"") store.DeleteTree(Classes + ProgId);
         // Keep the uninstall entry if any previous integration cleanup failed.
         store.DeleteTree(UninstallKey);

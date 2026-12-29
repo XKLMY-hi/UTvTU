@@ -11,11 +11,38 @@ public class SetupRegistrationTests {
         public void DeleteTree(string key) { foreach (var value in Values.Keys.Where(item => item.Item1 == key || item.Item1.StartsWith(key + "\\")).ToArray()) Values.Remove(value); }
     }
     static InstallReceipt Receipt(string name = "UTvTU") => new() { Directory = Path.Combine(Path.GetTempPath(), name), UserSid = "user", Version = "UTvTU-test" };
-    [Fact] public void RegistersBothExtensionsAndPreservesOtherDefaultApplications() {
-        var store = new Store(); store.Write(@"Software\Classes\.ustx", "", "OtherDAW"); new SetupRegistration(store).Install(Receipt(), true);
+    [Fact] public void RegistersOnlyUtvAndPreservesOtherDefaultApplications() {
+        var store = new Store();
+        store.Write(@"Software\Classes\.ustx", "", "OtherDAW");
+        var registration = new SetupRegistration(store);
+        registration.Install(Receipt(), true);
         Assert.Equal("OtherDAW", store.Read(@"Software\Classes\.ustx", ""));
-        Assert.Equal(SetupRegistration.ProgId, store.Read(@"Software\Classes\.ustxp", ""));
-        Assert.NotNull(store.Read(@"Software\Classes\.ustx\OpenWithProgids", SetupRegistration.ProgId));
+        Assert.Null(store.Read(@"Software\Classes\.ustxp", ""));
+        Assert.Null(store.Read(@"Software\Classes\.ustx\OpenWithProgids", SetupRegistration.ProgId));
+        Assert.Equal(SetupRegistration.ProgId, store.Read(@"Software\Classes\.utv", ""));
+        Assert.NotNull(store.Read(@"Software\Classes\.utv\OpenWithProgids", SetupRegistration.ProgId));
+        store.Write(@"Software\Classes\.utv", "", "OtherDAW");
+        registration.Install(Receipt(), true);
+        registration.Uninstall(Receipt().Directory, Receipt().UserSid);
+        Assert.Equal("OtherDAW", store.Read(@"Software\Classes\.utv", ""));
+        Assert.Null(store.Read(@"Software\Classes\.utv\OpenWithProgids", SetupRegistration.ProgId));
+    }
+    [Fact] public void UpgradeOnlyRetiresLegacyAssociationsOwnedByThisInstall() {
+        var store = new Store();
+        var registration = new SetupRegistration(store);
+        registration.Install(Receipt(), false);
+        const string previous = "UTvTU.UstxFile";
+        string exe = Path.Combine(Receipt().Directory, "OpenUtau.exe");
+        store.Write(@"Software\Classes\UTvTU.UstxFile\shell\open\command", "", $"\"{exe}\" \"%1\"");
+        store.Write(@"Software\Classes\.ustxp", "", previous);
+        store.Write(@"Software\Classes\.ustx", "", "OtherDAW");
+        store.Write(@"Software\Classes\.ustxp\OpenWithProgids", previous, "");
+        store.Write(@"Software\Classes\.ustxp\OpenWithProgids", "OtherDAW", "");
+        registration.Install(Receipt(), true);
+        Assert.Null(store.Read(@"Software\Classes\.ustxp", ""));
+        Assert.Null(store.Read(@"Software\Classes\.ustxp\OpenWithProgids", previous));
+        Assert.Equal("", store.Read(@"Software\Classes\.ustxp\OpenWithProgids", "OtherDAW"));
+        Assert.Equal("OtherDAW", store.Read(@"Software\Classes\.ustx", ""));
     }
     [Fact] public void OldUninstallerCannotRemoveNewInstallationsRegistration() {
         var store = new Store(); var registration = new SetupRegistration(store); registration.Install(Receipt("new-install"), true);

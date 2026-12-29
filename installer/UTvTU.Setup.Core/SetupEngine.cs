@@ -122,7 +122,7 @@ public sealed class SetupEngine {
             Directory.Delete(path, true);
         }
         foreach (string path in Directory.EnumerateFiles(expected)) {
-            if (SetupPaths.IsUserData(Path.GetFileName(path))) { SetupPaths.RejectLinks(path); File.Delete(path); }
+            if (!SetupPaths.IsUtvContent(path) && SetupPaths.IsUserData(Path.GetFileName(path))) { SetupPaths.RejectLinks(path); File.Delete(path); }
         }
         TryDeleteEmpty(expected);
     }

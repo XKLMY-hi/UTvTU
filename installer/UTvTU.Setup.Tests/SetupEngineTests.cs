@@ -41,7 +41,7 @@ public sealed class SetupEngineTests : IDisposable {
         Assert.All(receipt.Files, file => Assert.True(SetupPackage.Matches(SetupPaths.Resolve(Target, file.Path), file)));
     }
     [Fact] public void UninstallPreservesUnknownProjectsBackupsSingersAndPreferences() {
-        Install(); var names = new[] { "Backups/song.ustxp", "Singers/demo/character.txt", "prefs.json", "song.ustxp", "unknown.txt" };
+        Install(); var names = new[] { "Backups/song.ustxp", "mix.utv", "Singers/demo/character.txt", "prefs.json", "song.ustxp", "unknown.txt" };
         foreach (string name in names) { string path = Path.Combine(Target, name); Directory.CreateDirectory(Path.GetDirectoryName(path)!); File.WriteAllText(path, "user"); }
         var result = engine.Uninstall(Options, null, CancellationToken.None);
         Assert.True(result.Success); Assert.All(names, name => Assert.Equal("user", File.ReadAllText(Path.Combine(Target, name))));
@@ -58,6 +58,8 @@ public sealed class SetupEngineTests : IDisposable {
         Assert.False(Directory.Exists(Target));
     }
     [Theory] [InlineData("prefs.json")] [InlineData("Singers/test/character.txt")] [InlineData("Backups/song.ustxp")]
+    [InlineData("mix.utv")] [InlineData("song.MIX.UTV-WAL")] [InlineData("sessions/song.utv-journal")]
+    [InlineData("media/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")]
     public void UserDataCannotBeShippedAsProgramFiles(string path) => Assert.Throws<InvalidDataException>(() => new SetupPackage(Package("test", (path, "bad"))));
     [Fact] public void LockedLibraryPreventsAnyReplacement() {
         engine.Install(Package("old", ("library.dll", "old")), Options, null, CancellationToken.None);
