@@ -31,6 +31,7 @@
 .fine .output{display:grid;grid-template-columns:clamp(130px,13cqw,212px) 40px;grid-template-rows:14px 11px;align-items:end;column-gap:8px;row-gap:2px;color:var(--sub)}
 .fine .bus-scale{grid-row:1;display:flex;justify-content:space-between;font-size:10px;line-height:1;color:var(--sub)}
 .fine .output .meter{grid-row:2;grid-column:1;flex-direction:column;width:auto;height:10px;gap:2px}
+.fine .output .meter i{background-image:linear-gradient(to right,var(--rule) 1px,transparent 1px);background-size:12.5% 100%}
 .fine .output .meter i:after{clip-path:inset(0 calc(100% - var(--p)) 0 0);mask:none;background:linear-gradient(to right,var(--meter) 0 87.5%,var(--warn) 87.5% 98%,var(--lim) 98%)}
 .fine .bus-peak{color:var(--txt);font-size:12px}
 .fine .output .bus-peak{grid-area:1/2;text-align:right;line-height:1}
@@ -180,6 +181,12 @@
 .fine .effect+.effect{border-color:var(--rule)}
 .fine .field select{border-radius:3px}
 .fine .param output{font-family:Consolas,Harmony,monospace}
+@container window (max-height:830px){
+  .fine .object-head{padding:9px 0}
+  .fine .block{gap:4px;padding:9px 0}
+  .fine .param{min-height:24px}
+  .fine .subhead{margin-bottom:0}
+}
 
 /* 卷帘、歌词、参数共用小节线。选中音用明暗两层分隔，音高在浅色音符上仍清楚。 */
 .fine .dock-tabs .active{background:var(--btn)}

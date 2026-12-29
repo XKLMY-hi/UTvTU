@@ -1,8 +1,10 @@
 # UTvTU NEXT 工作区改造提案
 
-**设计评审稿 01　｜　Windows 桌面　｜　基线 `0bd60422`　｜　待确认**
+**功能稿 01　｜　Windows 桌面　｜　基线 `0bd60422`**
 
-[打开交互稿](index.html)　·　[查看编曲总览](preview.png)　·　[查看 15 张画板](../../../output/pdf/utvtu-workspace-review.pdf)
+当前视觉评审使用[原稿精修版](visual/index.html)。按 `0` 查看原稿，按 `1` 查看精修。另有[三张整窗图与评审说明](visual/README.md)。
+
+[打开原稿](index.html)　·　[查看编曲总览](preview.png)　·　[查看 15 张画板](../../../output/pdf/utvtu-workspace-review.pdf)
 
 ## 先用一首歌判断方向
 
