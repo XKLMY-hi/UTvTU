@@ -43,12 +43,14 @@ namespace OpenUtau.Core.Format {
             }
         }
         // Serialized numerically. Keep existing IDs stable.
-        internal enum ParameterKind { Curve, Masked, Pitch, Effects, Vocal }
+        internal enum ParameterKind { Curve, Masked, Pitch, Effects, Vocal, Tuning, Phonemizer, Vibrato, Phonemes }
         sealed record Points(int[] X, int[] Y);
         sealed record Effects(UMixFx? Mix, List<UTrackEffect>? Rack);
         static readonly JsonSerializerOptions parameterJson = new() { IncludeFields = true, IgnoreReadOnlyProperties = true };
 
         internal sealed record ParameterTarget(ParameterKind Kind, Guid Owner, string Key, Guid? Note = null) {
+            [JsonIgnore] internal bool IsSetting => Kind is ParameterKind.Tuning or ParameterKind.Phonemizer
+                or ParameterKind.Vibrato or ParameterKind.Phonemes;
             [JsonIgnore] internal bool IsEffect => Kind == ParameterKind.Effects;
             internal string Read(Dictionary<Guid,UVoicePart> parts, Dictionary<Guid,UNote> notes, Dictionary<UTrack,Guid> tracks) =>
                 IsEffect ? ReadTrack(tracks.Single(t => t.Value == Owner).Key) :
@@ -58,6 +60,7 @@ namespace OpenUtau.Core.Format {
                 JsonSerializer.Serialize(new Effects(track.MixFx,track.EffectRack));
 
             internal string ReadPart(UVoicePart part, UNote? note) {
+                if (IsSetting && note != null) return ReadSetting(Kind, note);
                 if (Kind == ParameterKind.Curve) {
                     var curve = part.curves.FirstOrDefault(c => c.abbr == Key);
                     return JsonSerializer.Serialize(new Points(curve?.xs.ToArray() ?? Array.Empty<int>(),
@@ -79,6 +82,13 @@ namespace OpenUtau.Core.Format {
             }
 
             internal void Validate(string value) {
+                if (IsSetting) {
+                    if (Key != "" || Note == null) throw new InvalidDataException("Invalid UTV note setting target.");
+                    var probe = new UNote();
+                    DecodeSetting(Kind, value)(probe);
+                    if (ReadSetting(Kind, probe) != value) throw new InvalidDataException("Noncanonical UTV note setting.");
+                    return;
+                }
                 if ((Kind is ParameterKind.Pitch or ParameterKind.Vocal) != Note.HasValue)
                     throw new InvalidDataException("Invalid UTV note target.");
                 switch (Kind) {
@@ -201,6 +211,7 @@ namespace OpenUtau.Core.Format {
                 return new ExpressionReplay(part,() => Apply(edit.After),() => Apply(edit.Before));
             }
             var affected = edits.Select(e => notes[e.Target.Note!.Value]).ToArray();
+            if (target.IsSetting) return new SettingReplay(part, affected, edits);
             if (target.Kind == ParameterKind.Vocal) {
                 if (edits.Any(e => e.Target.Key != target.Key) ||
                         !UTVControls.TryStorageDescriptor(target.Key, out var descriptor))
@@ -230,7 +241,8 @@ namespace OpenUtau.Core.Format {
             return new ExpressionReplay(part,() => Swap(true),() => Swap(false));
         }
 
-        sealed class ExpressionReplay : ExpCommand {
+        sealed class ExpressionReplay : ExpCommand, IRestoredNoteEdit {
+            public UVoicePart AffectedPart => Part;
             readonly Action apply, revert;
             internal ExpressionReplay(UVoicePart part,Action apply,Action revert) : base(part) {
                 this.apply = apply;

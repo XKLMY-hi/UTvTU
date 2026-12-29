@@ -4,12 +4,13 @@ using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Nodes;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using OpenUtau.Core.Ustx;
 
 namespace OpenUtau.Core.Format {
     internal sealed partial class UtvHistory {
-        const int MaxHistoryVersion = 24;
+        const int MaxHistoryVersion = 25;
         internal sealed record AutomationEdit(Guid Id, UTrackAutomation Before, UTrackAutomation After);
         internal sealed record SectionEdit(USection[] Before, USection[] After);
         internal sealed record Value(int Tick, int Pitch, string Lyric) {
@@ -116,7 +117,7 @@ namespace OpenUtau.Core.Format {
                 steps.Add(cmd, new Step(Guid.Empty, 0, 0, Array.Empty<Change>(), Import: change));
                 return;
             }
-            if (ExecuteParameters(cmd) || ExecuteVoiceMembership(cmd) || ExecuteArrangement(cmd)) return;
+            if (ExecuteNoteSetting(cmd) || ExecuteParameters(cmd) || ExecuteVoiceMembership(cmd) || ExecuteArrangement(cmd)) return;
             if (cmd is not (MoveNoteCommand or ChangeNoteLyricCommand or AddNoteCommand or RemoveNoteCommand or ResizeNoteCommand or RemapNotesCommand or VibratoLengthCommand)) {
                 cmd.Execute();
                 return;
@@ -189,6 +190,8 @@ namespace OpenUtau.Core.Format {
             if (!p.Harmony.IsEmpty || recorded.Any(s => s.Harmony != null)) doc = doc with { Version = 22 };
             if (recorded.Any(s => s.Info != null)) doc = doc with { Version = 23 };
             if (ArchiveTakes(p, doc, groups) is { } takes) doc = doc with { Version = 24, Takes = takes };
+            if (recorded.Any(s => s.Parameters?.Any(e => e.Target.IsSetting) == true))
+                doc = doc with { Version = 25 };
             Bind(p,doc,this); // Check identity and both replay directions before publishing a new copy.
             return doc;
         }
@@ -426,6 +429,11 @@ namespace OpenUtau.Core.Format {
                                 throw new InvalidDataException("Invalid UTV parameter step.");
                             foreach (var edit in edits) {
                                 var target = edit.Target;
+                                if (target.IsSetting) {
+                                    if (doc.Version < 25 || s.Part != target.Owner)
+                                        throw new InvalidDataException("Invalid UTV note setting version or owner.");
+                                    target.Validate(forward ? edit.Before : edit.After);
+                                }
                                 if (target.Kind == ParameterKind.Vocal) {
                                     if (doc.Version < 14 || s.Part != target.Owner)
                                         throw new InvalidDataException("Invalid UTVocal history target.");
@@ -459,6 +467,11 @@ namespace OpenUtau.Core.Format {
                                 }
                                 var current = parameters.TryGetValue(target,out var prior) ? prior :
                                     target.Read(byPart,byNote,ids.trackIds);
+                                if (target.Kind == ParameterKind.Vibrato && target.Note is Guid noteId) {
+                                    var stateAtStep = VibratoState.Read(current) with { Length = vibrato[noteId] };
+                                    current = JsonSerializer.Serialize(stateAtStep);
+                                    vibrato[noteId] = VibratoState.Read(forward ? edit.After : edit.Before).Length;
+                                }
                                 if (current != (forward ? edit.Before : edit.After))
                                     throw new InvalidDataException($"UTV {target.Kind} history differs from the project ({target.Key}).");
                                 var next = forward ? edit.After : edit.Before;
@@ -573,7 +586,9 @@ namespace OpenUtau.Core.Format {
             history.Cursor = doc.Cursor;
             return history;
         }
-        sealed class Replay : NoteCommand {
+        sealed class Replay : NoteCommand, IRestoredNoteEdit {
+            public UVoicePart AffectedPart => Part;
+            public override bool RemovesNotes => step.Insert == false;
             readonly Step step;
             internal Replay(UVoicePart part,IEnumerable<UNote> notes,Step step) : base(part,notes) { this.step=step; }
             void Apply(bool forward) {

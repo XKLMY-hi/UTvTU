@@ -1369,7 +1369,7 @@ namespace OpenUtau.App.ViewModels {
                     RebuildPlaybackNoteIndex();
                     MessageBus.Current.SendMessage(new NotesRefreshEvent());
 
-                    if (noteCommand is RemoveNoteCommand && isUndo) {
+                    if (noteCommand.RemovesNotes && isUndo) {
                         if (Selection.Select(noteCommand.Notes)) {
                             MessageBus.Current.SendMessage(new NotesSelectionEvent(Selection));
                         }

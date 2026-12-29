@@ -429,6 +429,10 @@ namespace OpenUtau.App.ViewModels {
             }
             if (note == null) { return; }
 
+            if (cmd is IRestoredNoteEdit restored && restored.AffectedPart == Part) {
+                RefreshInputs();
+                return;
+            }
             if (cmd is NoteCommand) {
                 if (cmd is ChangeNoteLyricCommand) {
                     Lyric = note.lyric;
@@ -452,11 +456,9 @@ namespace OpenUtau.App.ViewModels {
                         this.RaisePropertyChanged(nameof(VibratoEnable));
                         this.RaisePropertyChanged(nameof(VibratoLength));
                     }
-                    if (cmd is VibratoFadeInCommand || cmd is SetVibratoCommand) {
+                    if (cmd is VibratoFadeInCommand or VibratoFadeOutCommand or SetVibratoCommand) {
                         VibratoIn = note.vibrato.@in;
                         this.RaisePropertyChanged(nameof(VibratoIn));
-                    }
-                    if (cmd is VibratoFadeOutCommand || cmd is SetVibratoCommand) {
                         VibratoOut = note.vibrato.@out;
                         this.RaisePropertyChanged(nameof(VibratoOut));
                     }

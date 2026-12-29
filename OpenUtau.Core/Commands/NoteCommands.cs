@@ -4,7 +4,14 @@ using System.Linq;
 using OpenUtau.Core.Ustx;
 
 namespace OpenUtau.Core {
+    /// <summary>After reopening, one command can represent the edits of an entire gesture.
+    /// Inspectors must reread the affected note instead of guessing from a live command type.</summary>
+    public interface IRestoredNoteEdit {
+        UVoicePart AffectedPart { get; }
+    }
+
     public abstract class NoteCommand : UCommand {
+        public virtual bool RemovesNotes => false;
         public readonly UNote[] Notes;
         public readonly UVoicePart Part;
         public override ValidateOptions ValidateOptions => new ValidateOptions {
@@ -69,6 +76,7 @@ namespace OpenUtau.Core {
     }
 
     public class RemoveNoteCommand : NoteCommand {
+        public override bool RemovesNotes => true;
         public RemoveNoteCommand(UVoicePart part, UNote note) : base(part, note) { }
         public RemoveNoteCommand(UVoicePart part, List<UNote> notes) : base(part, notes) { }
         public override string ToString() { return "Remove note"; }
@@ -315,12 +323,12 @@ namespace OpenUtau.Core {
     public class VibratoFadeInCommand : VibratoCommand {
         readonly UNote note;
         readonly float newFadeIn;
-        readonly float oldFadeIn;
+        readonly float oldFadeIn, oldFadeOut;
         public VibratoFadeInCommand(UVoicePart part, UNote note, float fadeIn) : base(part, note) {
             this.note = note;
             newFadeIn = fadeIn;
             oldFadeIn = note.vibrato.@in;
-
+            oldFadeOut = note.vibrato.@out;
         }
         public override string ToString() {
             return "Change vibrato fade in";
@@ -333,6 +341,7 @@ namespace OpenUtau.Core {
         public override void Unexecute() {
             lock (Part) {
                 note.vibrato.@in = oldFadeIn;
+                note.vibrato.@out = oldFadeOut;
             }
         }
     }
@@ -340,10 +349,11 @@ namespace OpenUtau.Core {
     public class VibratoFadeOutCommand : VibratoCommand {
         readonly UNote note;
         readonly float newFadeOut;
-        readonly float oldFadeOut;
+        readonly float oldFadeOut, oldFadeIn;
         public VibratoFadeOutCommand(UVoicePart part, UNote note, float fadeOut) : base(part, note) {
             this.note = note;
             newFadeOut = fadeOut;
+            oldFadeIn = note.vibrato.@in;
             oldFadeOut = note.vibrato.@out;
         }
         public override string ToString() {
@@ -357,6 +367,7 @@ namespace OpenUtau.Core {
         public override void Unexecute() {
             lock (Part) {
                 note.vibrato.@out = oldFadeOut;
+                note.vibrato.@in = oldFadeIn;
             }
         }
     }
