@@ -92,7 +92,8 @@ namespace OpenUtau.Core.Render {
 
     // Exists only for one playback graph. Never insert a draft into the live project, its
     // recovery log, pre-render requests, or a concurrent file export.
-    internal sealed record InstrumentMixDraft(UWavePart? Previous, UWavePart Audio, InstrumentAudition? Session = null);
+    internal sealed record InstrumentMixDraft(UWavePart? Previous, UWavePart Audio, InstrumentAudition? Session = null,
+        bool DryTake = false);
 
     public class RenderEngine {
         readonly UProject project;
@@ -246,7 +247,8 @@ namespace OpenUtau.Core.Render {
                 var candidates = project.parts.OfType<UWavePart>();
                 if (draft != null) {
                     if (draft.Audio.trackNo < 0 || draft.Audio.trackNo > project.tracks.Count ||
-                        draft.Audio.instrument == null || project.parts.Contains(draft.Audio) ||
+                        (draft.Audio.instrument == null) != draft.DryTake || project.parts.Contains(draft.Audio) ||
+                        draft.DryTake && (draft.Previous != null || draft.Session != null) ||
                         draft.Previous != null && (!project.parts.Contains(draft.Previous) ||
                             draft.Previous.trackNo != draft.Audio.trackNo || draft.Previous.instrument == null))
                         throw new InvalidOperationException("The instrument draft target has changed.");

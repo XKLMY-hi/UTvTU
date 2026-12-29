@@ -698,7 +698,7 @@ namespace OpenUtau.Core {
             }
         }
 
-        /// <summary>导出录制中（禁止播放操作，防止打断录制通道）。</summary>
+        /// <summary>混音导出或麦克风录音占用传输时，禁止其他播放操作。</summary>
         int recordingSession;
         public bool IsRecording => Volatile.Read(ref recordingSession) != 0;
 

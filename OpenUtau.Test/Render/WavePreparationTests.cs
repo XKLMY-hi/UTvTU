@@ -259,6 +259,82 @@ public sealed class WavePreparationTests : IDisposable {
         public List<AudioOutputDevice> GetOutputDevices() => new();
     }
 
+    [Fact]
+    public async Task DryTakePreviewPlaysAnUncommittedNewTrackWithoutTouchingTheSession() {
+        var doc = DocManager.Inst;
+        var player = PlaybackManager.Inst;
+        var previous = (player.AudioOutput, doc.Project, doc.playPosTick, doc.Recovered);
+        var empty = OpenUtau.Core.Format.Ustx.Create();
+        var draft = new UWavePart { FilePath = WriteWave("test-take.wav", .24f),
+            position = 480, trackNo = empty.tracks.Count };
+        await draft.LoadForAuditionAsync(empty);
+        using var ui = DocManagerTestSetup.EnterScopedDispatcher(installScheduler: false);
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+        try {
+            var output = new ProbeOutput();
+            player.AudioOutput = output;
+            doc.ExecuteCmd(new LoadProjectNotification(empty));
+            var counts = doc.GetUtvCopyCounts();
+            await player.AuditionTakeAsync(empty, draft, _ => { }, stop.Token);
+            Assert.Equal(1, output.Starts);
+            Assert.InRange(output.Peak, .01f, .25f);
+            Assert.Empty(empty.parts);
+            Assert.Single(empty.tracks);
+            Assert.Equal(counts, doc.GetUtvCopyCounts());
+        } finally {
+            player.StopPlayback();
+            player.AudioOutput = previous.AudioOutput;
+            using var restore = DocManagerTestSetup.EnterScopedDispatcher(installScheduler: false);
+            doc.ExecuteCmd(new LoadProjectNotification(previous.Project));
+            doc.ExecuteCmd(new SetPlayPosTickNotification(previous.playPosTick));
+            doc.Recovered = previous.Recovered;
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EmptyBackingKeepsTimeAndReleasesExclusiveTransport(bool cancel) {
+        var player = PlaybackManager.Inst;
+        var doc = DocManager.Inst;
+        var previous = (player.AudioOutput, doc.Project, doc.playPosTick, doc.Recovered);
+        var empty = OpenUtau.Core.Format.Ustx.Create();
+        var output = new ProbeOutput { Hold = cancel };
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        try {
+            player.AudioOutput = output;
+            doc.ExecuteCmd(new LoadProjectNotification(empty));
+            doc.ExecuteCmd(new SetPlayPosTickNotification(73));
+            var counts = doc.GetUtvCopyCounts();
+            var clock = new RecordClock(empty, 480, false, false);
+            var task = player.RecordBackingAsync(empty, clock, 960, _ => { }, stop.Token);
+            await Task.WhenAny(output.Started.Task, task).WaitAsync(TimeSpan.FromSeconds(10));
+            if (cancel) {
+                Assert.True(player.IsRecording);
+                await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                    player.RecordBackingAsync(empty, clock, 960, _ => { }, stop.Token));
+                stop.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
+            } else {
+                await task;
+                Assert.Equal(44100, output.Samples);
+                Assert.Equal(0, output.Peak);
+            }
+            Assert.Equal(1, output.Starts);
+            Assert.False(player.IsRecording || player.PlayingMaster || player.OutputActive || player.StartingToPlay);
+            Assert.Empty(empty.parts);
+            Assert.Equal(73, doc.playPosTick);
+            Assert.Equal(counts, doc.GetUtvCopyCounts());
+        } finally {
+            player.StopPlayback();
+            player.AudioOutput = previous.AudioOutput;
+            using var ui = DocManagerTestSetup.EnterScopedDispatcher(installScheduler: false);
+            doc.ExecuteCmd(new LoadProjectNotification(previous.Project));
+            doc.ExecuteCmd(new SetPlayPosTickNotification(previous.playPosTick));
+            doc.Recovered = previous.Recovered;
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

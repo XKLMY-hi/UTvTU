@@ -65,13 +65,46 @@ public partial class PlaybackManager {
                 throw new ArgumentException(nameof(recording));
             // Stream lazily. This upper bound keeps stereo sample positions representable
             // and does not insert a dummy note or pad a saved clip to the recording length.
-            var axis = project.timeAxis;
-            double limit = Math.Min(axis.TickPosToMsPos(draft.position) + 3600000,
-                (int.MaxValue / recording.Channels - recording.LeadFrames - recording.Rate) * 1000d / recording.Rate);
-            draft = draft.ForRecording(axis.MsPosToTickPos(limit));
+            draft = draft.ForRecording(recording.LimitTick);
         }
         if (IsRecording || draft.Duration <= 0 || !ReferenceEquals(project, DocManager.Inst.Project))
             throw new InvalidOperationException("The project is not available for audition.");
+        int end = repeat && !wholeRange && draft.IsLiveInstrument ? RepeatEnd(project, draft) : draft.End;
+        await PlayRangeAsync(project, draft.position, end, reportTick, cancellation,
+            new InstrumentMixDraft(previous, draft, session), repeat, recording);
+    }
+
+    /// <summary>Audition a recorded take with its backing before committing it.</summary>
+    public Task AuditionTakeAsync(UProject project, UWavePart take, Action<double> reportTick, CancellationToken cancellation) {
+        cancellation.ThrowIfCancellationRequested();
+        if (IsRecording || take.instrument != null || take.Duration <= 0 ||
+                project.parts.Contains(take) || !ReferenceEquals(project, DocManager.Inst.Project))
+            throw new InvalidOperationException("This take is not available for audition.");
+        return PlayRangeAsync(project, take.position, take.End, reportTick, cancellation,
+            new InstrumentMixDraft(null, take, DryTake: true), false, null);
+    }
+
+    /// <summary>Play the current backing for a dry microphone take. The recording
+    /// is never mixed into the speakers. Empty bars keep the same sample clock.</summary>
+    public async Task RecordBackingAsync(UProject project, RecordClock clock, int endTick,
+            Action<double> reportTick, CancellationToken cancellation) {
+        cancellation.ThrowIfCancellationRequested();
+        int end = endTick < 0 ? clock.LimitTick : Math.Min(endTick, clock.LimitTick);
+        if (clock.Axis != project.timeAxis || end <= clock.Start || !ReferenceEquals(project, DocManager.Inst.Project))
+            throw new ArgumentException(nameof(clock));
+        if (Interlocked.CompareExchange(ref recordingSession, 2, 0) != 0)
+            throw new InvalidOperationException("Another recording is active.");
+        try {
+            await PlayRangeAsync(project, clock.Start, end, reportTick, cancellation, null, false, clock);
+        } finally {
+            Volatile.Write(ref recordingSession, 0);
+        }
+    }
+
+    async Task PlayRangeAsync(UProject project, int startTick, int end,
+            Action<double> reportTick, CancellationToken cancellation, InstrumentMixDraft? draft,
+            bool repeat, RecordClock? recording) {
+        bool backing = draft == null;
         var revision = DocManager.Inst.Revision;
         using var hold = HoldPreRender();
         StopPreview();
@@ -80,22 +113,19 @@ public partial class PlaybackManager {
         using var lifetime = RenderCancellationLease.Replace(ref renderCancellation, cancellation);
         var token = lifetime.Source.Token;
         bool OwnsOutput() => epoch == Volatile.Read(ref renderEpoch);
-        bool IsCurrent() => OwnsOutput() && !IsRecording && revision == DocManager.Inst.Revision &&
+        bool IsCurrent() => OwnsOutput() && (backing || !IsRecording) && revision == DocManager.Inst.Revision &&
             ReferenceEquals(project, DocManager.Inst.Project);
         try {
-            int end = draft.End;
-            if (repeat && !wholeRange && draft.IsLiveInstrument) end = RepeatEnd(project, draft);
-            var result = await Task.Run(() => RenderEngine.RenderPlayback(project, lifetime, draft.position,
+            var result = await Task.Run(() => RenderEngine.RenderPlayback(project, lifetime, startTick,
                 end, -1, error => RenderNotificationPublisher.Queue(project, token, new ErrorMessageNotification(error)),
-                new InstrumentMixDraft(previous, draft, session), LiveInstruments,
-                repeat ? draft.position : null), token);
+                draft, LiveInstruments, repeat ? startTick : null), token);
             token.ThrowIfCancellationRequested();
             if (result == null || !IsCurrent()) return;
             var mix = result.Item1;
             mix.Scale = MasterMuted ? 0 : DecibelToVolume(masterVolumeDb);
-            double start = project.timeAxis.TickPosToMsPos(draft.position);
+            double start = project.timeAxis.TickPosToMsPos(startTick);
             double duration = project.timeAxis.TickPosToMsPos(end) - start;
-            var provider = new InstrumentRange(mix, duration);
+            var provider = new TakeRange(mix, duration, backing);
             toneGenerator.EndAllTones();
             masterMix = mix;
             faders = result.Item2;
@@ -105,7 +135,7 @@ public partial class PlaybackManager {
             AudioOutput.Play();
             while (IsCurrent()) {
                 token.ThrowIfCancellationRequested();
-                if (draft.IsLiveInstrument && session is not { IsAlive: true })
+                if (draft?.Audio.IsLiveInstrument == true && draft.Session is not { IsAlive: true })
                     throw new InvalidOperationException("Instrument worker disconnected.");
                 // Some backends observe end-of-stream only when the position is polled.
                 if (AudioOutput.TryGetPlaybackPosition(out var state, out var position)) {
@@ -137,16 +167,22 @@ public partial class PlaybackManager {
 
     // Count rendered frames, not callback time. Silence inserted while the singer is
     // rendering must not consume the user's audition interval.
-    sealed class InstrumentRange : ISampleProvider {
+    internal sealed class TakeRange : ISampleProvider {
         readonly MasterAdapter master;
         readonly int length;
         int played;
         public WaveFormat WaveFormat => master.WaveFormat;
         public double ElapsedMs => Volatile.Read(ref played) * 1000d / (WaveFormat.SampleRate * WaveFormat.Channels);
 
-        public InstrumentRange(MasterAdapter master, double milliseconds) {
+        readonly bool extendSilence;
+        bool tail;
+        public TakeRange(MasterAdapter master, double milliseconds, bool extendSilence) {
+            this.extendSilence = extendSilence;
             this.master = master;
-            length = checked((int)Math.Ceiling(milliseconds * WaveFormat.SampleRate / 1000) * WaveFormat.Channels);
+            // A punch range must round to the same frame as the input writer.
+            // TimeAxis can return 500.00000000000006 ms for a single beat.
+            double frames = milliseconds * WaveFormat.SampleRate / 1000;
+            length = checked((int)(extendSilence ? Math.Round(frames) : Math.Ceiling(frames)) * WaveFormat.Channels);
         }
 
         public int Read(float[] buffer, int offset, int count) {
@@ -156,7 +192,20 @@ public partial class PlaybackManager {
                 return n;
             }
             if (played >= length) return 0;
-            int samples = master.Read(buffer, offset, Math.Min(count, length - played));
+            int request = Math.Min(count, length - played);
+            int samples;
+            if (tail) {
+                Array.Clear(buffer, offset, request);
+                samples = request;
+            } else {
+                samples = master.Read(buffer, offset, request);
+                // A recording continues after the last backing sample. Never ask an
+                // exhausted source to restart at position zero for the next block.
+                if (extendSilence && samples < request && !master.IsWaiting) {
+                    tail = true;
+                    samples = request;
+                }
+            }
             if (!master.IsWaiting) Volatile.Write(ref played, played + samples);
             return samples;
         }

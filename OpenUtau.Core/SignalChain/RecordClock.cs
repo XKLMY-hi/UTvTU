@@ -17,9 +17,10 @@ public sealed class RecordClock {
     internal readonly bool Click;
     internal readonly TimeAxis Axis;
     internal readonly int Start;
-    long anchor;
-    double ms;
-    bool waiting = true;
+    // The transport polls on the editor thread while the capture driver reads
+    // on a worker. Publish time and position together, outside the audio callback.
+    sealed record Sync(long Timestamp, double Milliseconds);
+    volatile Sync? sync;
     int rendered;
 
     public RecordClock(UProject project, int start, bool countIn, bool click) {
@@ -31,22 +32,24 @@ public sealed class RecordClock {
         BeatFrames = Rate * 60d * 4 / (Axis.GetBpmAtTick(start) * signature.beatUnit);
         if (!double.IsFinite(BeatFrames) || BeatFrames < 1) throw new ArgumentException(nameof(project));
         LeadFrames = countIn ? checked((int)Math.Round(signature.beatPerBar * BeatFrames)) : 0;
-        ms = -LeadFrames * 1000d / Rate;
     }
+
+    internal int LimitTick => Axis.MsPosToTickPos(Math.Min(Axis.TickPosToMsPos(Start) + 3600000,
+        (int.MaxValue / Channels - LeadFrames - Rate) * 1000d / Rate));
 
     internal void Produced(int frames) => Volatile.Write(ref rendered, frames);
     internal void Synchronize(long bytes, int waitingSamples, bool isWaiting) {
         double position = Math.Max(0, bytes / sizeof(float) - waitingSamples / Channels);
-        ms = (position - LeadFrames) * 1000d / Rate;
-        anchor = Stopwatch.GetTimestamp();
-        waiting = isWaiting;
+        sync = isWaiting ? null :
+            new Sync(Stopwatch.GetTimestamp(), (position - LeadFrames) * 1000d / Rate);
     }
 
-    // Called on the editor thread with the timestamp taken on the input thread.
+    // Use the timestamp from the input callback, independent of dispatcher latency.
     public double? At(long timestamp) {
-        if (waiting || anchor == 0) return null;
+        var current = sync;
+        if (current == null) return null;
         double limit = (Volatile.Read(ref rendered) - LeadFrames) * 1000d / Rate;
-        return Math.Min(limit, ms + Stopwatch.GetElapsedTime(anchor, timestamp).TotalMilliseconds);
+        return Math.Min(limit, current.Milliseconds + Stopwatch.GetElapsedTime(current.Timestamp, timestamp).TotalMilliseconds);
     }
 
     public double? Now => At(Stopwatch.GetTimestamp());
