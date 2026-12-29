@@ -70,6 +70,7 @@ namespace OpenUtau.Core {
             if (!FromStart) return;
             // The left edge changes the origin. All musical events stay at their project ticks.
             part.position -= delta;
+            part.VocalTakes = VocalTake.Shift(part.VocalTakes, delta);
             foreach (var note in part.notes) note.position += delta;
             foreach (var curve in part.curves) {
                 for (int i = 0; i < curve.xs.Count; i++) curve.xs[i] += delta;

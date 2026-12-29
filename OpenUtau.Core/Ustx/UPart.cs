@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -51,6 +52,7 @@ namespace OpenUtau.Core.Ustx {
         [YamlMember(Order = 101)]
         public List<UCurve> curves = new List<UCurve>();
         [YamlMember(Order = 102)] public List<UMaskedCurve> maskedCurves = new();
+        [YamlIgnore] public ImmutableArray<VocalTake> VocalTakes { get; internal set; } = [];
         [YamlIgnore] internal long phraseGeneration;
         [YamlIgnore] internal long phraseAppliedGeneration;
         [YamlIgnore] internal readonly Pipeline.PhraseBuildGate phraseGate = new();
@@ -428,6 +430,7 @@ namespace OpenUtau.Core.Ustx {
                 notes = new SortedSet<UNote>(notes.Select(note => note.Clone())),
                 curves = curves.Select(c => c.Clone()).ToList(),
                 maskedCurves = maskedCurves.Select(c => c.Clone()).ToList(),
+                VocalTakes = VocalTakes,
                 Duration = Duration,
             };
         }

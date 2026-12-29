@@ -9,7 +9,7 @@ using OpenUtau.Core.Ustx;
 
 namespace OpenUtau.Core.Format {
     internal sealed partial class UtvHistory {
-        const int MaxHistoryVersion = 23;
+        const int MaxHistoryVersion = 24;
         internal sealed record AutomationEdit(Guid Id, UTrackAutomation Before, UTrackAutomation After);
         internal sealed record SectionEdit(USection[] Before, USection[] After);
         internal sealed record Value(int Tick, int Pitch, string Lyric) {
@@ -25,9 +25,11 @@ namespace OpenUtau.Core.Format {
             [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RoutingEdit? Routing = null,
             [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LabelEdit? Label = null,
             [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] HarmonyEdit? Harmony = null,
-            [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] InfoEdit? Info = null);
+            [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] InfoEdit? Info = null,
+            [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TakeEdit? Takes = null);
         internal sealed record Gesture(string? Name, Step[] Steps);
-        internal sealed record Document(int Version, PartBinding[] Parts, Gesture[] Groups, int Cursor, SavedVoice[]? Inactive = null, DetachedNote[]? Detached = null);
+        internal sealed record Document(int Version, PartBinding[] Parts, Gesture[] Groups, int Cursor, SavedVoice[]? Inactive = null, DetachedNote[]? Detached = null,
+            [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TakeArchive? Takes = null);
 
         static readonly ConditionalWeakTable<UProject, UtvHistory> sessions = new();
         readonly Dictionary<UVoicePart, Guid> parts = new();
@@ -52,6 +54,12 @@ namespace OpenUtau.Core.Format {
         internal Guid NoteId(UNote note) => Identity(notes, note);
 
         internal void Execute(UCommand cmd) {
+            if (cmd is SetVocalTakesCommand versions) {
+                var editTakes = new TakeEdit(PartId(versions.Part), References(versions.Before), References(versions.After));
+                cmd.Execute();
+                steps.Add(cmd, new Step(Guid.Empty, 0, 0, [], Takes: editTakes));
+                return;
+            }
             if (cmd is SetProjectInfoCommand details) {
                 cmd.Execute();
                 steps.Add(cmd, new Step(Guid.Empty, 0, 0, Array.Empty<Change>(),
@@ -180,6 +188,7 @@ namespace OpenUtau.Core.Format {
             if (recorded.Any(s => s.Label != null)) doc = doc with { Version = 21 };
             if (!p.Harmony.IsEmpty || recorded.Any(s => s.Harmony != null)) doc = doc with { Version = 22 };
             if (recorded.Any(s => s.Info != null)) doc = doc with { Version = 23 };
+            if (ArchiveTakes(p, doc, groups) is { } takes) doc = doc with { Version = 24, Takes = takes };
             Bind(p,doc,this); // Check identity and both replay directions before publishing a new copy.
             return doc;
         }
@@ -277,6 +286,7 @@ namespace OpenUtau.Core.Format {
                 }
             }
             if (history.parts.Count != p.parts.OfType<UVoicePart>().Count() + archived.Count) throw new InvalidDataException("Incomplete part map.");
+            var takeImages = BindTakes(doc, byPart);
             var presentNotes = byNote.Keys.ToHashSet();
             foreach (var entry in doc.Detached ?? Array.Empty<DetachedNote>()) {
                 if (doc.Version < 7) throw new InvalidDataException("Unexpected detached note.");
@@ -307,6 +317,8 @@ namespace OpenUtau.Core.Format {
                 int projectKey = p.key;
                 var chart = p.Harmony;
                 var details = ProjectInfo.From(p);
+                var versions = doc.Takes == null ? null :
+                    byPart.ToDictionary(pair => pair.Key, pair => References(pair.Value.VocalTakes));
                 string artwork = p.album?.coverJpeg ?? "";
                 var sections = p.sections;
                 USection.Validate(sections);
@@ -319,6 +331,13 @@ namespace OpenUtau.Core.Format {
                 foreach (var group in groups) {
                     if (group.Steps.Length == 0) throw new InvalidDataException("Empty history gesture.");
                     foreach (var s in forward ? group.Steps.AsEnumerable() : group.Steps.Reverse()) {
+                        if (s.Takes is { } takes) {
+                            if (doc.Version < 24 || versions == null || s.Notes.Length != 0 ||
+                                    s != new Step(Guid.Empty, 0, 0, s.Notes, Takes: takes))
+                                throw new InvalidDataException("Unexpected vocal version operation.");
+                            takes.Verify(versions, activeVoices, forward);
+                            continue;
+                        }
                         if (s.Info is { } info) {
                             if (doc.Version < 23 || s.Notes.Length != 0 ||
                                     s != new Step(Guid.Empty, 0, 0, s.Notes, Info: info))
@@ -528,7 +547,8 @@ namespace OpenUtau.Core.Format {
             history.Groups = doc.Groups.Select(g => {
                 var group = new UCommandGroup(g.Name,true);
                 foreach (var step in g.Steps) {
-                    UCommand cmd = step.Info is { } info ?
+                    UCommand cmd = step.Takes is { } takes ? takes.Restore(byPart, takeImages) :
+                        step.Info is { } info ?
                         new SetProjectInfoCommand(p, info.Before, info.After, info.Cover) :
                         step.Harmony is { } harmony ?
                         new SetHarmonyCommand(p, harmony.BeforeKey, harmony.AfterKey, harmony.Before, harmony.After) :

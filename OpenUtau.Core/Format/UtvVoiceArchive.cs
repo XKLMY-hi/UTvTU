@@ -102,13 +102,13 @@ namespace OpenUtau.Core.Format {
             }
         }
 
-        static YamlMappingNode NoteTree(UNote note) {
+        internal static YamlMappingNode NoteTree(UNote note) {
             var node = UstxYaml.ParseTree(Yaml.DefaultSerializer.Serialize(note));
             UstxYaml.MergeInto(node,note);
             return node;
         }
 
-        static UNote ReadDetachedNote(string yaml,UProject project,UTrack track,UVoicePart part) {
+        internal static UNote ReadDetachedNote(string yaml,UProject project,UTrack track,UVoicePart part) {
             var node = UstxYaml.ParseTree(yaml);
             var note = Yaml.DefaultDeserializer.Deserialize<UNote>(yaml);
             UstxYaml.CaptureUnknown(node,note);

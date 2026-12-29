@@ -31,8 +31,14 @@ namespace OpenUtau.Core {
                 NewPartDuration = minDurTick;
             }
         }
-        public AddNoteCommand(UVoicePart part, List<UNote> notes) : base(part, notes) {
+        public AddNoteCommand(UVoicePart part, List<UNote> notes) : this(part, notes, false) { }
+        internal AddNoteCommand(UVoicePart part, List<UNote> notes, bool preserveBounds) : base(part, notes) {
             OldPartDuration = part.Duration;
+            if (preserveBounds) {
+                if (notes.Any(n => n.position < 0 || n.End > part.Duration))
+                    throw new System.ArgumentOutOfRangeException(nameof(notes));
+                return;
+            }
             var note = notes.LastOrDefault();
             if (note != null) {
                 int minDurTick = part.GetMinDurTickForNoteEdit(DocManager.Inst.Project, note.End);

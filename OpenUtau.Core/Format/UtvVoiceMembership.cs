@@ -49,6 +49,11 @@ namespace OpenUtau.Core.Format {
                         return new Change(NoteId(note), after with { Tick = after.Tick - delta }, after);
                     }).ToArray()));
 
+                if (!part.VocalTakes.IsEmpty) {
+                    result.Add(new Step(Guid.Empty, 0, 0, [], Takes: new TakeEdit(id,
+                        References(VocalTake.Shift(part.VocalTakes, -delta)), References(part.VocalTakes))));
+                }
+
                 void RecordCurve(ParameterKind kind, string key, string before) {
                     var target = new ParameterTarget(kind, id, key);
                     result.Add(new Step(id, 0, 0, [], Parameters:
