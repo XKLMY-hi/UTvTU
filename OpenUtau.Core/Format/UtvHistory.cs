@@ -10,7 +10,7 @@ using OpenUtau.Core.Ustx;
 
 namespace OpenUtau.Core.Format {
     internal sealed partial class UtvHistory {
-        const int MaxHistoryVersion = 26;
+        const int MaxHistoryVersion = 27;
         internal sealed record AutomationEdit(Guid Id, UTrackAutomation Before, UTrackAutomation After);
         internal sealed record SectionEdit(USection[] Before, USection[] After);
         internal sealed record Value(int Tick, int Pitch, string Lyric) {
@@ -27,7 +27,8 @@ namespace OpenUtau.Core.Format {
             [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] LabelEdit? Label = null,
             [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] HarmonyEdit? Harmony = null,
             [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] InfoEdit? Info = null,
-            [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TakeEdit? Takes = null);
+            [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TakeEdit? Takes = null,
+            [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] GraphEdit? Graph = null);
         internal sealed record Gesture(string? Name, Step[] Steps);
         internal sealed record Document(int Version, PartBinding[] Parts, Gesture[] Groups, int Cursor, SavedVoice[]? Inactive = null, DetachedNote[]? Detached = null,
             [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TakeArchive? Takes = null);
@@ -55,6 +56,12 @@ namespace OpenUtau.Core.Format {
         internal Guid NoteId(UNote note) => Identity(notes, note);
 
         internal void Execute(UCommand cmd) {
+            if (cmd is ExpressionGraph.SetExpressionGraphsCommand graph) {
+                var editGraph = GraphEdit.Capture(this, graph);
+                cmd.Execute();
+                steps.Add(cmd, new Step(Guid.Empty, 0, 0, [], Graph: editGraph));
+                return;
+            }
             if (cmd is SetVocalTakesCommand versions) {
                 var editTakes = new TakeEdit(PartId(versions.Part), References(versions.Before), References(versions.After));
                 cmd.Execute();
@@ -194,6 +201,7 @@ namespace OpenUtau.Core.Format {
                 doc = doc with { Version = 25 };
             if (recorded.Any(s => s.Parameters?.Any(e => e.Target.Kind == ParameterKind.Expressions) == true))
                 doc = doc with { Version = 26 };
+            if (recorded.Any(s => s.Graph != null)) doc = doc with { Version = 27 };
             Bind(p,doc,this); // Check identity and both replay directions before publishing a new copy.
             return doc;
         }
@@ -319,6 +327,7 @@ namespace OpenUtau.Core.Format {
                 var automation = ids.trackIds.ToDictionary(k => k.Value,k => k.Key.Automation);
                 var sources = new Dictionary<Guid, TrackSourceState>();
                 LabelState? labels = null;
+                GraphVerifier? graphs = null;
                 int projectKey = p.key;
                 var chart = p.Harmony;
                 var details = ProjectInfo.From(p);
@@ -336,6 +345,14 @@ namespace OpenUtau.Core.Format {
                 foreach (var group in groups) {
                     if (group.Steps.Length == 0) throw new InvalidDataException("Empty history gesture.");
                     foreach (var s in forward ? group.Steps.AsEnumerable() : group.Steps.Reverse()) {
+                        if (s.Graph is { } graph) {
+                            if (doc.Version < 27 || s.Notes.Length != 0 ||
+                                    s != new Step(Guid.Empty, 0, 0, s.Notes, Graph: graph))
+                                throw new InvalidDataException("Unexpected expression graph operation.");
+                            graphs ??= new GraphVerifier(p, ids);
+                            graphs.Verify(graph, order, forward);
+                            continue;
+                        }
                         if (s.Takes is { } takes) {
                             if (doc.Version < 24 || versions == null || s.Notes.Length != 0 ||
                                     s != new Step(Guid.Empty, 0, 0, s.Notes, Takes: takes))
@@ -571,7 +588,8 @@ namespace OpenUtau.Core.Format {
             history.Groups = doc.Groups.Select(g => {
                 var group = new UCommandGroup(g.Name,true);
                 foreach (var step in g.Steps) {
-                    UCommand cmd = step.Takes is { } takes ? takes.Restore(byPart, takeImages) :
+                    UCommand cmd = step.Graph is { } graph ? graph.Restore(p) :
+                        step.Takes is { } takes ? takes.Restore(byPart, takeImages) :
                         step.Info is { } info ?
                         new SetProjectInfoCommand(p, info.Before, info.After, info.Cover) :
                         step.Harmony is { } harmony ?

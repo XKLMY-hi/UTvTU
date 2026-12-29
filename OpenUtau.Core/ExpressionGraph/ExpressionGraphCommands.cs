@@ -54,15 +54,18 @@ namespace OpenUtau.Core.ExpressionGraph {
     /// the editor builds the new state from a copy and executes this.
     /// </summary>
     public class SetExpressionGraphsCommand : UCommand {
-        readonly UProject project;
-        readonly ExpressionGraphState before;
-        readonly ExpressionGraphState after;
+        internal UProject Project { get; }
+        internal ExpressionGraphState Before { get; }
+        internal ExpressionGraphState After { get; }
         readonly bool layoutOnly;
 
-        public SetExpressionGraphsCommand(UProject project, ExpressionGraphState after) {
-            this.project = project;
-            before = ExpressionGraphState.Capture(project);
-            this.after = after;
+        public SetExpressionGraphsCommand(UProject project, ExpressionGraphState after)
+            : this(project, ExpressionGraphState.Capture(project), after) { }
+
+        internal SetExpressionGraphsCommand(UProject project, ExpressionGraphState before, ExpressionGraphState after) {
+            Project = project;
+            Before = before;
+            After = after;
             layoutOnly = before.SameExceptLayout(after);
         }
 
@@ -75,8 +78,8 @@ namespace OpenUtau.Core.ExpressionGraph {
         public override bool AffectsSynthesis => !layoutOnly;
         public override Pipeline.ImpactSet Impact => layoutOnly ? Pipeline.ImpactSet.None : Pipeline.ImpactSet.All;
         public override string ToString() => "Edit expression graphs";
-        public override void Execute() => after.ApplyTo(project);
-        public override void Unexecute() => before.ApplyTo(project);
+        public override void Execute() => After.ApplyTo(Project);
+        public override void Unexecute() => Before.ApplyTo(Project);
     }
 
     /// <summary>Edits that build a new state from the project's current one.</summary>
