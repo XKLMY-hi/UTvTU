@@ -6,6 +6,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using OpenUtau.App.Controls;
 using OpenUtau.Core;
+using OpenUtau.Core.SignalChain;
 using OpenUtau.Core.Ustx;
 
 namespace OpenUtau.App.Views;
@@ -44,7 +45,7 @@ internal sealed class AudioClipDialog : WorkspaceToolView {
         Width = 452;
         var warp = part.audio?.Warp;
         initialDuration = warp == null ? 100 : Math.Clamp(100m * warp.OutputFrames / warp.InputFrames, 50, 200);
-        double ms = part.audio is { } edit ? edit.Frames * (1000d / 44100) :
+        double ms = part.audio is { } edit ? edit.Frames * (1000d / AudioSettings.SampleRate) :
             Math.Max(0, part.fileDurationMs - part.GetSkipMs(project) - part.GetTrimMs(project));
         rawMs = ms * 100 / (double)initialDuration;
         decimal value = (decimal)(part.audio?.GainDb ?? 0);
@@ -101,7 +102,7 @@ internal sealed class AudioClipDialog : WorkspaceToolView {
                 Spacing = 10,
                 Children = {
                     fields, info,
-                    new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, Reset, Listen, Apply } },
+                    new WrapPanel { ItemSpacing = 8, LineSpacing = 6, HorizontalAlignment = HorizontalAlignment.Right, Children = { cancel, Reset, Listen, Apply } },
                 },
             },
         };

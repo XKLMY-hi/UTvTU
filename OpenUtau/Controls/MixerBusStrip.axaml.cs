@@ -81,7 +81,7 @@ public partial class MixerBusStrip : UserControl {
         Solo.Classes.Set("on", bus.Solo);
         PanLabel.Text = $"{bus.Pan:0R;0L;C}";
         PanPointer.RenderTransform = new RotateTransform(bus.Pan * 1.35);
-        if (drag == null && typed == null) SetDb(bus.GainDb);
+        if (drag == null && !VolumeField.IsEditing) SetDb(bus.GainDb);
     }
 
     internal void UpdateLevel() {
