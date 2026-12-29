@@ -235,6 +235,7 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
         int frames = Setting("FRAMES", 512, 64, 2048);
         int outputRate = Setting("RATE", 44100, 44100, 96000);
         bool click = Setting("METRONOME", 0, 0, 1) != 0;
+        bool firstPlay = Setting("COLD", 0, 0, 1) != 0;
         int blocks = Setting("BLOCKS", 128, 64, 2000);
         var project = OpenUtau.Core.Format.Ustx.Create();
         for (int i = 0; i < voices; i++) {
@@ -288,14 +289,21 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
                 if (builtin) Assert.All(workers, worker => Assert.Equal(Environment.ProcessId, worker.Id));
                 var processes = workers.DistinctBy(worker => worker.Id).ToArray();
                 var preview = new float[1024];
-                cold.Master.Read(preview, 0, preview.Length);
-                var warm = Prepare(120);
+                // A seek exercises the retained rack. Measure first play in a
+                // fresh process without first warming the mix on this thread.
+                int startTick = firstPlay ? 0 : 120;
+                var mix = cold.Master;
+                double seekMs = 0;
+                if (!firstPlay) {
+                    Assert.Equal(preview.Length, mix.Read(preview, 0, preview.Length));
+                    (mix, seekMs) = Prepare(startTick);
+                }
                 var metronome = new MetronomeEngine();
                 metronome.SetEnabled(click);
-                metronome.StartPlayback(project.timeAxis, 120);
+                metronome.StartPlayback(project.timeAxis, startTick);
                 long prepare = Stopwatch.GetTimestamp();
-                var device = new ClockedOutput(warm.Master, frames, blocks, outputRate, metronome,
-                    project.timeAxis.TickPosToMsPos(120));
+                var device = new ClockedOutput(mix, frames, blocks, outputRate, metronome,
+                    project.timeAxis.TickPosToMsPos(startTick));
                 double setupMs = Stopwatch.GetElapsedTime(prepare).TotalMilliseconds;
                 double cpu = processes.Sum(p => p.TotalProcessorTime.TotalSeconds);
                 var wall = Stopwatch.StartNew();
@@ -304,12 +312,12 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
                 foreach (var w in workers) w.Refresh();
                 double cores = (processes.Sum(p => p.TotalProcessorTime.TotalSeconds) - cpu) / wall.Elapsed.TotalSeconds;
                 long memory = processes.Sum(p => p.PrivateMemorySize64);
-                warm.Master.EndMetering();
-                var levels = warm.Master.Levels;
+                mix.EndMetering();
+                var levels = mix.Levels;
                 var costs = device.Microseconds;
                 var status = keys.Select(key => rack.Status(key)).ToArray();
                 int drops = status.Sum(s => s.Drops);
-                log.WriteLine($"Live perf builtin={builtin} tracks={voices} frames={frames} blocks={blocks} cold={cold.Ms:F1}ms warm={warm.Ms:F1}ms " +
+                log.WriteLine($"Live perf builtin={builtin} tracks={voices} frames={frames} blocks={blocks} cold={cold.Ms:F1}ms warm={seekMs:F1}ms firstPlay={firstPlay} " +
                     $"p50={costs[blocks / 2]:F1}us p95={costs[(int)Math.Ceiling(blocks * .95) - 1]:F1}us max={costs[^1]:F1}us " +
                     $"alloc={device.Allocated}B late={device.Late} drops={drops} short={device.Short} peak={device.Peak:F5} " +
                     $"skew={device.SkewMs:F1}ms resyncs={device.Resyncs} processCores={cores:F2} private={memory / 1048576}MiB " +
