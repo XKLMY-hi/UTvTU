@@ -8,6 +8,10 @@ namespace OpenUtau.App.ViewModels;
 internal enum TrackSourceKind { Empty, Voice, Audio, Instrument, Mixed }
 
 internal readonly record struct TrackSourceInfo(TrackSourceKind Kind, string? Label, int Count, int Sounds, bool HasVoice) {
+    // Drawing with the pencil on a blank or mixed track still creates a
+    // vocal part. Only a dedicated wave/instrument track redirects the gesture.
+    public bool RedirectPencil => Kind is TrackSourceKind.Audio or TrackSourceKind.Instrument;
+
     public static TrackSourceInfo Read(UProject project, UTrack track) {
         int index = track.TrackNo;
         if ((uint)index >= (uint)project.tracks.Count || project.tracks[index] != track) return default;

@@ -26,7 +26,22 @@ internal sealed class AudioClipDialog : WorkspaceToolView {
 
     readonly UWavePart source;
     readonly UProject project;
-    readonly OpenUtau.Core.Pipeline.DocRevision revision;
+    readonly UAudioEdit? baseline;
+    readonly (int Position, int Skip, int Trim, int FadeIn, int FadeOut, string? File) origin;
+    internal UWavePart SourceClip => source;
+    internal bool Docked { get; set; }
+    internal bool HasPendingEdits => operation != null || Gain.Value != (decimal)(baseline?.GainDb ?? 0) ||
+        Duration.Value != initialDuration || Pitch.Value != (decimal)(baseline?.Warp?.Semitones ?? 0) ||
+        Reverse.IsChecked != (baseline?.Reverse ?? false);
+    internal bool StillValid => ReferenceEquals(project, DocManager.Inst.Project) && project.parts.Contains(source) &&
+        !DocManager.Inst.HasOpenUndoGroup && baseline == source.audio && !source.Missing &&
+        origin == (source.position, source.skip, source.trim, source.fadein, source.fadeout, source.FilePath);
+    bool confirming;
+    internal void StopAudition() {
+        if (auditioning) operation?.Cancel();
+    }
+    bool auditioning;
+
     readonly decimal initialDuration;
     readonly double rawMs;
     readonly TextBlock info = new() { TextWrapping = TextWrapping.Wrap, Opacity = .78 };
@@ -40,7 +55,8 @@ internal sealed class AudioClipDialog : WorkspaceToolView {
         source = part;
         var doc = DocManager.Inst;
         project = doc.Project;
-        revision = doc.Revision;
+        baseline = source.audio;
+        origin = (source.position, source.skip, source.trim, source.fadein, source.fadeout, source.FilePath);
         Title = Text("studio.audio.edit");
         Width = 452;
         var warp = part.audio?.Warp;
@@ -76,7 +92,7 @@ internal sealed class AudioClipDialog : WorkspaceToolView {
         Duration.ValueChanged += (_, _) => Refresh();
         Pitch.ValueChanged += (_, _) => Refresh();
         fader.ValueChanged += (_, _) => Gain.Value = (decimal)Math.Round(fader.Value, 1);
-        cancel.Click += (_, _) => Close();
+        cancel.Click += (_, _) => RequestClose();
         Reset.Click += (_, _) => {
             Gain.Value = Pitch.Value = 0;
             Duration.Value = 100;
@@ -117,8 +133,24 @@ internal sealed class AudioClipDialog : WorkspaceToolView {
         return new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Children = { title, field } };
     }
 
-    bool Current => !IsClosed && ReferenceEquals(project, DocManager.Inst.Project) &&
-        revision == DocManager.Inst.Revision && project.parts.Contains(source) && !DocManager.Inst.HasOpenUndoGroup;
+    internal override async void RequestClose() {
+        if (confirming || IsClosed) return;
+        if (operation != null) {
+            operation.Cancel();
+            return;
+        }
+        if (!Docked || !HasPendingEdits) {
+            Close();
+            return;
+        }
+        confirming = true;
+        try {
+            if (await MessageBox.Show(WindowHost, Text("studio.dock.discard"), Title ?? "",
+                    MessageBox.MessageBoxButtons.YesNo) == MessageBox.MessageBoxResult.Yes && !IsClosed) Close();
+        } finally {
+            confirming = false;
+        }
+    }
 
     void Refresh(string? message = null) {
         bool ready = Gain.Value.HasValue && Duration.Value.HasValue && Pitch.Value.HasValue;
@@ -135,15 +167,18 @@ internal sealed class AudioClipDialog : WorkspaceToolView {
                 db < Gain.Minimum || db > Gain.Maximum || length is < 50 or > 200 || pitch is < -12 or > 12) return;
         var settings = ((double)db, Reverse.IsChecked == true, length, pitch);
         bool timing = length != initialDuration || pitch != (decimal)(source.audio?.Warp?.Semitones ?? 0);
+        if (Docked && !StillValid) { Refresh(Text("studio.audio.changed")); return; }
         if (!audition && !timing) {
             Result = (settings.Item1, settings.Item2);
             Close();
             return;
         }
-        if (!Current) { Refresh(Text("studio.audio.changed")); return; }
+        if (IsClosed || !StillValid) { Refresh(Text("studio.audio.changed")); return; }
+        var revision = DocManager.Inst.Revision;
         if (PlaybackManager.Inst.IsRecording) { Refresh(Text("studio.audio.busy")); return; }
         using var request = new CancellationTokenSource();
         operation = request;
+        auditioning = audition;
         Refresh(Text("studio.audio.processing"));
         string? error = null;
         try {
@@ -153,7 +188,11 @@ internal sealed class AudioClipDialog : WorkspaceToolView {
                 lastSettings = settings;
             }
             request.Token.ThrowIfCancellationRequested();
-            if (!Current) { error = Text("studio.audio.changed"); return; }
+            if (IsClosed || !StillValid || revision != DocManager.Inst.Revision) {
+                error = Text("studio.audio.changed");
+                lastDraft = null;
+                return;
+            }
             if (audition) {
                 info.Text = Text("voice.record.listening");
                 await PlaybackManager.Inst.AuditionAudioEditAsync(project, source, lastDraft, request.Token);
@@ -167,6 +206,7 @@ internal sealed class AudioClipDialog : WorkspaceToolView {
             error = ex.Message;
         } finally {
             operation = null;
+            auditioning = false;
             if (!IsClosed) Refresh(error);
         }
     }

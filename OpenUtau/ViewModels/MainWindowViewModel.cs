@@ -242,7 +242,7 @@ namespace OpenUtau.App.ViewModels {
         private ObservableCollectionExtended<MenuItemViewModel> openTemplatesMenuItems
             = new ObservableCollectionExtended<MenuItemViewModel>();
 
-        // view will set this to the real AskIfSaveAndContinue implementation
+        // The host also checks uncommitted editor drafts on otherwise clean projects.
         public Func<Task<bool>>? AskIfSaveAndContinue { get; set; }
 
         public MainWindowViewModel() : this(readLegacyRecents: true) { }
@@ -271,14 +271,14 @@ namespace OpenUtau.App.ViewModels {
 
             // create async commands that consult the view's save prompt
             OpenRecentCommand = ReactiveCommand.CreateFromTask<string>(async file => {
-                if (!DocManager.Inst.ChangesSaved && AskIfSaveAndContinue != null) {
+                if (AskIfSaveAndContinue != null) {
                     if (!await AskIfSaveAndContinue()) return;
                 }
                 OpenRecent(file);
             });
 
             OpenTemplateCommand = ReactiveCommand.CreateFromTask<string>(async file => {
-                if (!DocManager.Inst.ChangesSaved && AskIfSaveAndContinue != null) {
+                if (AskIfSaveAndContinue != null) {
                     if (!await AskIfSaveAndContinue()) return;
                 }
                 OpenTemplate(file);

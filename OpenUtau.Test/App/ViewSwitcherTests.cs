@@ -59,8 +59,8 @@ namespace OpenUtau.Test.App {
             Assert.Equal("4", (string?)splitter.Attribute("PanelRow"));
             Assert.Equal("3", (string?)splitter.Attribute("Grid.Row"));
             var panel = dock.Descendants().Single(e => e.Name.LocalName == "Panel");
-            Assert.Equal(3, panel.Elements().Count());
-            foreach (string view in new[] { "PianoRoll", "Mixer", "Context" })
+            Assert.Equal(4, panel.Elements().Count());
+            foreach (string view in new[] { "PianoRoll", "Mixer", "Context", "Clip" })
                 Assert.Contains(panel.Elements(), child => (string?)child.Attribute("IsVisible") == "{Binding ViewSwitcher.Show" + view + "}");
             Assert.Contains("IsVisible=\"{Binding ViewSwitcher.ShowTimeline}\"", Xaml());
             Assert.Contains("IsVisible=\"{Binding ViewSwitcher.ShowLibrary}\"", Xaml());
@@ -171,7 +171,7 @@ namespace OpenUtau.Test.App {
             Assert.Contains("TransportGroup.IsVisible = !home && (page || chrome.ShowTransport);", code);
             Assert.Contains("TopRightCluster.IsVisible = !home && (page || chrome.ShowRightCluster);", code);
             Assert.Contains("ViewSwitcher.IsVisible = editing && chrome.ShowViewSwitcher;", code);
-            Assert.Contains("DetachViewButton.IsVisible = editing && !viewModel.ViewSwitcher.ShowContext && chrome.ShowDetachButton;", code);
+            Assert.Contains("DetachViewButton.IsVisible = editing && !viewModel.ViewSwitcher.ShowContext && !viewModel.ViewSwitcher.ShowClip && chrome.ShowDetachButton;", code);
         }
 
         // ── 6. 既有语义之一：Ctrl+M 开混音台 ───────────────────────────────

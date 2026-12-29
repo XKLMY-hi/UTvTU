@@ -81,7 +81,7 @@ namespace OpenUtau.Test.App {
             var project = Load();
             using var nav = new PianoRollNavigationViewModel();
             var instrument = new UWavePart { instrument = new UInstrumentClip() };
-            var audio = new UWavePart();
+            var audio = new UWavePart { fileDurationMs = 1000 };
             project.parts.AddRange(new UPart[] { instrument, audio });
             Doc.ExecuteCmd(new LoadPartNotification(project.parts[0], project, 0));
             Select(instrument);
@@ -89,7 +89,9 @@ namespace OpenUtau.Test.App {
             Assert.Same(instrument, nav.TargetInstrument);
             Assert.Null(nav.TargetPart);
             Select(audio);
-            Assert.False(nav.CanOpen);
+            Assert.True(nav.CanOpen);
+            Assert.Same(audio, nav.TargetAudio);
+            Assert.Null(nav.TargetPart);
             Assert.Null(nav.TargetInstrument);
             Select();
             Assert.Same(project.parts[0], nav.TargetPart);

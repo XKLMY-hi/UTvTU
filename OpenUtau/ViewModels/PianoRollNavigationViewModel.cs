@@ -18,10 +18,11 @@ namespace OpenUtau.App.ViewModels {
 
         public UVoicePart? CurrentPart => current != null && doc.Project.parts.Contains(current) ? current : null;
         public UVoicePart? TargetPart => target as UVoicePart;
-        public UWavePart? TargetInstrument => target as UWavePart;
+        public UWavePart? TargetInstrument => target is UWavePart { instrument: not null } synth ? synth : null;
+        public UWavePart? TargetAudio => target is UWavePart { instrument: null } wave ? wave : null;
         public bool CanOpen => target != null;
         public string Hint => ThemeManager.GetString(TargetInstrument != null ? "studio.instrument.edit" :
-            CanOpen ? "view.pianoroll.openpart" : "view.pianoroll.selectpart");
+            TargetAudio != null ? "studio.audio.edit" : CanOpen ? "view.pianoroll.openpart" : "view.pianoroll.selectpart");
 
         public PianoRollNavigationViewModel() {
             MessageBus.Current.Listen<PartsSelectionEvent>().Subscribe(e => {
@@ -37,7 +38,9 @@ namespace OpenUtau.App.ViewModels {
             target = disposed ? null :
                 selected != null && doc.Project.parts.Contains(selected) ? selected :
                 current != null && doc.Project.parts.Contains(current) ? current : null;
-            if (target is not (UVoicePart or UWavePart { instrument: not null })) target = null;
+            if (target is not (UVoicePart or UWavePart { instrument: not null } or
+                    UWavePart { Missing: false, fileDurationMs: > 0 })) target = null;
+            this.RaisePropertyChanged(nameof(TargetAudio));
             this.RaisePropertyChanged(nameof(TargetInstrument));
             this.RaisePropertyChanged(nameof(CurrentPart));
             this.RaisePropertyChanged(nameof(TargetPart));

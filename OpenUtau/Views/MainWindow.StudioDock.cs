@@ -22,6 +22,7 @@ public partial class MainWindow {
 
     void SetupStudioDock() {
         MainLayout.SizeChanged += (_, _) => ArrangeStudioDock();
+        ClipPane.SizeChanged += (_, _) => FitClipEditor();
         StudioDockSplitter.PropertyChanged += (_, change) => {
             if (change.Property == PanelSplitter.PanelHeightProperty && StudioDockSplitter.IsVisible)
                 SetDockHeight(StudioDockSplitter.PanelHeight);
@@ -34,6 +35,7 @@ public partial class MainWindow {
         };
         var views = viewModel.ViewSwitcher;
         views.PropertyChanged += (_, e) => {
+            if (e.PropertyName == nameof(ViewSwitcherState.ShowClip) && !views.ShowClip) PauseClipInput();
             if (e.PropertyName == nameof(ViewSwitcherState.ShowContext)) {
                 ArrangeStudioDock();
                 UpdateDockTitle();
@@ -76,7 +78,7 @@ public partial class MainWindow {
             rows[1].Height = full ? new GridLength(0) : GridLength.Star;
             StudioDockActions.IsVisible = open;
             StudioFocusButton.IsVisible = !narrow;
-            DetachViewButton.IsVisible = !views.ShowContext && views.Chrome.ShowDetachButton;
+            DetachViewButton.IsVisible = !views.ShowContext && !views.ShowClip && views.Chrome.ShowDetachButton;
             split.IsVisible = open && !full;
             if (split.IsVisible) {
                 double saved = Preferences.Default.PanelLayout.EditorDockHeight;
@@ -104,12 +106,15 @@ public partial class MainWindow {
         if (shellDisposed) return;
         var views = viewModel.ViewSwitcher;
         var project = DocManager.Inst.Project;
-        var part = viewModel.PianoRollNavigation.CurrentPart;
-        bool hasPart = views.ShowPianoRoll && part != null && (uint)part.trackNo < (uint)project.tracks.Count;
+        var part = views.ShowClip ? (OpenUtau.Core.Ustx.UPart?)ClipTarget : viewModel.PianoRollNavigation.CurrentPart;
+        bool hasPart = (views.ShowPianoRoll || views.ShowClip) && part != null && project.parts.Contains(part) &&
+            (uint)part.trackNo < (uint)project.tracks.Count;
         StudioDockCrumb.IsEnabled = hasPart;
         if (hasPart) {
             var track = project.tracks[part!.trackNo];
             StudioDockText.Text = $"{track.TrackNo + 1:00}   {track.TrackName}   /   {part.DisplayName}";
+        } else if (views.ShowClip) {
+            StudioDockText.Text = ThemeManager.GetString(ClipTarget == null ? "studio.dock.newMidi" : "studio.dock.detached");
         } else if (views.ShowMixer) {
             StudioDockText.Text = string.Format(ThemeManager.GetString("studio.dock.trackcount"), project.tracks.Count);
         } else {
@@ -123,8 +128,9 @@ public partial class MainWindow {
     }
 
     void OnDockLocate(object? sender, RoutedEventArgs e) {
-        var part = viewModel.PianoRollNavigation.CurrentPart;
-        if (part == null || !viewModel.ViewSwitcher.ShowPianoRoll) return;
+        var views = viewModel.ViewSwitcher;
+        var part = views.ShowClip ? (OpenUtau.Core.Ustx.UPart?)ClipTarget : viewModel.PianoRollNavigation.CurrentPart;
+        if (part == null || (!views.ShowPianoRoll && !views.ShowClip)) return;
         dockFocusRequested = false;
         ArrangeStudioDock();
         if (!viewModel.ViewSwitcher.ShowTimeline) SwitchToView(AppSurface.Workspace);
@@ -145,10 +151,18 @@ public partial class MainWindow {
             contextTool?.RequestClose();
             return;
         }
+        // Collapse is navigation. The editor's Cancel/Escape and replacement
+        // paths own draft disposal and ask before dropping pending edits.
         SwitchToView(AppSurface.Workspace);
     }
 
     void ReturnFromMixer() {
+        if (resumeClipAfterMixer && clipEditor != null) {
+            resumeClipAfterMixer = false;
+            SwitchToView(beforeClipMixer);
+            RevealClipEditor();
+            return;
+        }
         bool resume = restorePianoAfterMixer && pianoRoll != null && pianoRollWindow == null &&
             viewModel.PianoRollNavigation.CurrentPart != null;
         SwitchToView(resume ? AppSurface.PianoRoll : AppSurface.Workspace);

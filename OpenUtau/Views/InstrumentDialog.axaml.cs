@@ -610,13 +610,30 @@ public partial class InstrumentDialog : WorkspaceToolView {
         Actions.IsVisible = EditorBody.IsEnabled = true;
     }
 
+    internal UWavePart? SourceClip => previous;
+    internal bool HasPendingEdits {
+        get {
+            if (busy || Recording || Confirmation.IsVisible) return true;
+            if (Notes.IsVisible && !Notes.CommitEdit()) return true;
+            return HasChanges;
+        }
+    }
+    bool HasChanges => draft.HasChanges || soundChanged ||
+        previous?.instrument is { } old && plugin != null && old.PluginUid != plugin.Uid;
+
+    internal void PauseInput() {
+        // Release typing-keyboard notes on focus changes. Project playback
+        // and an external MIDI recording keep running while viewing the mixer.
+        Piano.ReleaseKeys();
+    }
+
     internal override void RequestClose() {
         if (Recording) { EndTake(); return; }
         if (busy) { rendering?.Cancel(); return; }
         if (Confirmation.IsVisible) { ContinueEditing(); return; }
         mixCancellation?.Cancel();
         if (Notes.IsVisible) Notes.CommitEdit();
-        if (draft.HasChanges || soundChanged || previous?.instrument is { } old && plugin != null && old.PluginUid != plugin.Uid)
+        if (HasChanges)
             Confirm(Text("discard"), Text("discardbutton"), () => Close());
         else Close();
     }

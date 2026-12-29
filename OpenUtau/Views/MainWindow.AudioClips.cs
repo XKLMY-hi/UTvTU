@@ -24,12 +24,12 @@ public partial class MainWindow {
 
     async Task EditAudioClip(UPart part) {
         if (part is not UWavePart wave || !CanEditAudio(wave)) return;
+        if (!CanOpenClip(wave)) return;
         var doc = DocManager.Inst;
-        var revision = doc.Revision;
         try {
             var dialog = new AudioClipDialog(wave);
             await dialog.ShowDialog(this);
-            if (dialog.Result is not { } result || !CanEditAudio(wave) || revision != doc.Revision) return;
+            if (dialog.Result is not { } result || !CanEditAudio(wave) || !dialog.StillValid) return;
             if (dialog.Prepared is { } prepared) {
                 ApplyAudioCommands("studio.audio.edit", [new ReplacePartCommand(doc.Project, wave, prepared)]);
                 var tracks = viewModel.TracksViewModel;

@@ -60,6 +60,22 @@ namespace OpenUtau.Test.App {
         }
 
         [AvaloniaFact]
+        public void EmptyAndMixedTracksKeepPencilEntryForVocals() {
+            var project = Load();
+            var track = project.tracks[0];
+            Assert.False(TrackSourceInfo.Read(project, track).RedirectPencil);
+            var audio = new UWavePart();
+            project.parts.Add(audio);
+            Assert.True(TrackSourceInfo.Read(project, track).RedirectPencil);
+            audio.instrument = new UInstrumentClip();
+            Assert.True(TrackSourceInfo.Read(project, track).RedirectPencil);
+            project.parts.Add(new UVoicePart());
+            Assert.False(TrackSourceInfo.Read(project, track).RedirectPencil);
+            audio.instrument = null;
+            Assert.False(TrackSourceInfo.Read(project, track).RedirectPencil);
+        }
+
+        [AvaloniaFact]
         public void SoundCountUsesSavedStateAndPluginNotInstanceOrFrozenAudio() {
             var project = Load();
             var track = project.tracks[0];

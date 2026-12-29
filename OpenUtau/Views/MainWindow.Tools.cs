@@ -108,6 +108,9 @@ public partial class MainWindow : IWorkspaceToolHost {
         tool.Closed -= OnToolClosed;
         tool.Closed += OnToolClosed;
         switch (tool) {
+            case InstrumentDialog or AudioClipDialog when Home == null && !ToolDialogHost.HasDialogs:
+                MountClipEditor(tool);
+                break;
             case RenderWindow: EnsureToolPages(); toolPages!.SetContent("render", tool); EnterToolWorkspace("render"); break;
             case SingersDialog: EnsureToolPages(); toolPages!.SetContent("singers", tool); EnterToolWorkspace("singers"); break;
             case PackageManagerDialog: EnsureToolPages(); toolPages!.SetContent("packages", tool); EnterToolWorkspace("packages"); break;
@@ -209,6 +212,7 @@ public partial class MainWindow : IWorkspaceToolHost {
     }
 
     void ResetProjectTools() {
+        clipEditor?.Close();
         contextTool?.Close();
         renderTool?.Close();
         renderTool = null;

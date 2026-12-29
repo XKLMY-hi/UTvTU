@@ -24,6 +24,7 @@ public partial class MainWindow {
                 renderTool?.IsRendering == true || Home != null) return;
         if (PreferencesHost.IsVisible && !PreferencesHost.TryLeavePage()) return;
         if (ToolWorkspaceHost.IsVisible) HideToolWorkspace();
+        PauseClipInput();
         FinishPartEdit();
         pianoRoll?.CancelActiveInput();
         ++pianoRollOpenGeneration;
@@ -171,7 +172,7 @@ public partial class MainWindow {
     }
 
     async Task<bool> CanReplaceSession() {
-        if (shellDisposed) return false;
+        if (shellDisposed || DeferForClip()) return false;
         var manager = DocManager.Inst;
         var project = manager.Project;
         if (Home is not { HasSession: false } && !manager.ChangesSaved && !await AskIfSaveAndContinue()) return false;

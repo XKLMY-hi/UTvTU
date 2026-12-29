@@ -685,6 +685,10 @@
                               <TextBlock Text="{DynamicResource view.mixer}" MaxWidth="86" VerticalAlignment="Center"/>
                             </StackPanel>
                           </Button>
+                          <Button Name="ClipTab" Classes="viewTab" IsVisible="False" Click="OnReturnToClip"
+                                  Classes.selected="{Binding ViewSwitcher.ShowClip}" ToolTip.Tip="{DynamicResource studio.dock.draftHint}">
+                            <TextBlock Name="ClipTabTitle" MaxWidth="126" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                          </Button>
                           <Button Name="ContextToolTab" Classes="viewTab" IsVisible="False" Click="OnToggleContextTool" Classes.selected="{Binding ViewSwitcher.ShowContext}">
                             <TextBlock Name="ContextToolTitle" MaxWidth="122" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
                           </Button>
@@ -711,6 +715,11 @@
                   <Panel Grid.Row="1" ClipToBounds="True">
                     <ContentControl x:Name="PianoRollContainer" IsVisible="{Binding ViewSwitcher.ShowPianoRoll}"/>
                     <ContentControl x:Name="MixerContainer" IsVisible="{Binding ViewSwitcher.ShowMixer}"/>
+                    <Border Name="ClipPane" IsVisible="{Binding ViewSwitcher.ShowClip}" Padding="12,8" ClipToBounds="True">
+                      <ScrollViewer Name="ClipScroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                        <ContentControl Name="ClipEditorHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+                      </ScrollViewer>
+                    </Border>
                     <Border Name="ContextToolPanel" IsVisible="{Binding ViewSwitcher.ShowContext}">
                       <ContentControl Name="ContextToolHost"/>
                     </Border>

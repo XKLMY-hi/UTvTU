@@ -92,13 +92,22 @@ namespace OpenUtau.App.ViewModels {
     public sealed class ViewSwitcherState : ViewModelBase {
         private AppSurface currentView = ViewSwitcherPolicy.BaseView;
         bool contextActive;
+        bool clipActive;
         bool maximized;
 
         public AppSurface CurrentView => currentView;
-        public bool ShowWorkspace => !contextActive && currentView == AppSurface.Workspace;
-        public bool ShowPianoRoll => !contextActive && currentView == AppSurface.PianoRoll;
-        public bool ShowMixer => !contextActive && currentView == AppSurface.Mixer;
+        public bool ShowWorkspace => !contextActive && !clipActive && currentView == AppSurface.Workspace;
+        public bool ShowPianoRoll => !contextActive && !clipActive && currentView == AppSurface.PianoRoll;
+        public bool ShowMixer => !contextActive && !clipActive && currentView == AppSurface.Mixer;
         public bool ShowContext => contextActive;
+        public bool ShowClip => clipActive && !contextActive;
+
+        internal void ShowClipEditor(bool active) {
+            if (clipActive == active && !(active && contextActive)) return;
+            clipActive = active;
+            if (active) contextActive = false;
+            NotifySelection();
+        }
         public bool ShowTimeline => !maximized;
         public bool ShowLibrary => ShowTimeline || !ShowPianoRoll;
 
@@ -120,6 +129,7 @@ namespace OpenUtau.App.ViewModels {
             this.RaisePropertyChanged(nameof(ShowWorkspace));
             this.RaisePropertyChanged(nameof(ShowPianoRoll));
             this.RaisePropertyChanged(nameof(ShowMixer));
+            this.RaisePropertyChanged(nameof(ShowClip));
             this.RaisePropertyChanged(nameof(ShowContext));
             this.RaisePropertyChanged(nameof(ShowLibrary));
             this.RaisePropertyChanged(nameof(Chrome));
@@ -134,7 +144,8 @@ namespace OpenUtau.App.ViewModels {
                 throw new ArgumentOutOfRangeException(nameof(view), view, "视图胶囊只覆盖工作台 / 钢琴卷帘 / 混音台");
             }
             bool changed = currentView != view;
-            if (!changed && !contextActive) return;
+            if (!changed && !contextActive && !clipActive) return;
+            clipActive = false;
             currentView = view;
             contextActive = false;
             if (changed) this.RaisePropertyChanged(nameof(CurrentView));

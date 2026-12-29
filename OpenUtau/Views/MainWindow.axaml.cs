@@ -118,7 +118,7 @@ namespace OpenUtau.App.Views {
             Closed += OnShellClosed;
             DataContext = viewModel = new MainWindowViewModel(readLegacyRecents: !skipWelcome) {
                 // give the viewmodel a way to prompt/save using the view's existing method
-                AskIfSaveAndContinue = AskIfSaveAndContinue
+                AskIfSaveAndContinue = CanReplaceSession
             };
             commandContext = new WorkspaceCommandContext(viewModel, this);
             viewModel.PluginBrowser.PropertyChanged += OnHomePluginCountChanged;
@@ -488,6 +488,7 @@ namespace OpenUtau.App.Views {
             if (!IsUtv(path)) {
                 await SaveAs();
             } else {
+                if (!await ConfirmSaveWithClip()) return;
                 if (!await SaveTo(project,path) || !DocManager.Inst.ChangesSaved) return;
                 string message = ThemeManager.GetString("progress.saved");
                 message = string.Format(message, DateTime.Now);
@@ -542,6 +543,7 @@ namespace OpenUtau.App.Views {
             if (shellDisposed || ToolDialogHost.HasDialogs || renderTool?.IsRendering == true ||
                 (destination != null && !project.tracks.Contains(destination)) ||
                 (existing != null && (existing.instrument == null || !project.parts.Contains(existing)))) return null;
+            if (!CanOpenClip(existing)) return null;
             FinishPartEdit();
             pianoRoll?.CancelActiveInput();
             ++pianoRollOpenGeneration;
@@ -591,6 +593,7 @@ namespace OpenUtau.App.Views {
         }
 
         async void OnMenuUtvCopy(object sender, RoutedEventArgs args) {
+            if (!await ConfirmSaveWithClip()) return;
             var project = DocManager.Inst.Project;
             try {
                 var path = await FilePicker.SaveFile(this, "menu.file.utvcopy", FilePicker.UTV);
@@ -614,6 +617,7 @@ namespace OpenUtau.App.Views {
 
         async void OnMenuSaveAs(object sender, RoutedEventArgs args) => await SaveAs();
         internal async Task SaveAs() {
+            if (!await ConfirmSaveWithClip()) return;
             var project = DocManager.Inst.Project;
             var file = await FilePicker.SaveProjectAs(this);
             if (!shellDisposed && ReferenceEquals(project,DocManager.Inst.Project) && !string.IsNullOrEmpty(file) &&
@@ -1044,7 +1048,7 @@ namespace OpenUtau.App.Views {
             WorkspaceUtilities.IsVisible = editing && chrome.ShowRightCluster;
             TransportSurface.IsVisible = !home && (page || chrome.ShowTransport || chrome.ShowRightCluster);
             ViewSwitcher.IsVisible = editing && chrome.ShowViewSwitcher;
-            DetachViewButton.IsVisible = editing && !viewModel.ViewSwitcher.ShowContext && chrome.ShowDetachButton;
+            DetachViewButton.IsVisible = editing && !viewModel.ViewSwitcher.ShowContext && !viewModel.ViewSwitcher.ShowClip && chrome.ShowDetachButton;
             RefreshDetachedEditing();
         }
 
@@ -1069,9 +1073,12 @@ namespace OpenUtau.App.Views {
             if (view != AppSurface.PianoRoll) pianoRoll?.CancelActiveInput();
             if (view != AppSurface.PianoRoll) ++pianoRollOpenGeneration;
             var views = viewModel.ViewSwitcher;
-            if (view == AppSurface.Mixer && views.CurrentView != AppSurface.Mixer)
+            if (view == AppSurface.Mixer && !views.ShowMixer) {
+                resumeClipAfterMixer = views.ShowClip;
+                beforeClipMixer = views.CurrentView;
                 restorePianoAfterMixer = views.CurrentView == AppSurface.PianoRoll;
-            if (view == AppSurface.Workspace) dockFocusRequested = restorePianoAfterMixer = false;
+            }
+            if (view == AppSurface.Workspace) dockFocusRequested = restorePianoAfterMixer = resumeClipAfterMixer = false;
             views.SwitchTo(view);
         }
 
@@ -1134,7 +1141,8 @@ namespace OpenUtau.App.Views {
             else if (view == AppSurface.Mixer && viewModel.ViewSwitcher.ShowMixer) ReturnFromMixer();
             else if (view == AppSurface.PianoRoll && viewModel.ViewSwitcher.ShowPianoRoll &&
                      viewModel.PianoRollNavigation.TargetPart == viewModel.PianoRollNavigation.CurrentPart &&
-                     viewModel.PianoRollNavigation.TargetInstrument == null) CloseStudioDock();
+                     viewModel.PianoRollNavigation.TargetInstrument == null &&
+                     viewModel.PianoRollNavigation.TargetAudio == null) CloseStudioDock();
             else RequestView(view);
         }
 
@@ -1148,6 +1156,7 @@ namespace OpenUtau.App.Views {
                 case AppSurface.PianoRoll:
                     var navigation = viewModel.PianoRollNavigation;
                     if (navigation.TargetInstrument is { } instrument) await EditInstrumentAsync(instrument);
+                    else if (navigation.TargetAudio is { } audio) await EditAudioClip(audio);
                     else if (navigation.TargetPart is { } part) {
                         if (navigation.CurrentPart == part && pianoRoll != null && pianoRollWindow == null)
                             SwitchToView(AppSurface.PianoRoll);
@@ -1840,6 +1849,7 @@ namespace OpenUtau.App.Views {
         private void HandleGlobalShortcut(KeyEventArgs args) {
             if (Home != null) return;
             if (ToolDialogHost.IsBlocking || ToolWorkspaceHost.IsVisible || ContextToolHost.IsKeyboardFocusWithin || renderTool?.IsRendering == true) return;
+            if (ClipEditorHost.IsKeyboardFocusWithin && args.Key is not (Key.M or Key.S or Key.D1 or Key.D2 or Key.D3)) return;
             // W47：隧道路径同样先做焦点让位判定（对 Ctrl 组合是空操作，纯为把规则收在一处）
             if (ShouldYieldShortcutToFocus(FocusManager?.GetFocusedElement(), args.Key, args.KeyModifiers)) {
                 return;
@@ -1890,6 +1900,7 @@ namespace OpenUtau.App.Views {
                 if (!PreferencesHost.IsVisible && !args.Handled) HandleHomeKey(args);
                 return;
             }
+            if (ClipOwnsKey(args)) return;
             // W47 焦点让位（可访问性）：焦点在文本输入上时不吞任何按键；在 Button/ToggleButton/
             // CheckBox/RadioButton/MenuItem/ComboBox 上时不吞 Space/Enter ⇒ 激活键语义还给控件。
             // 不置 Handled：让焦点控件继续处理（窗口级命令本轮完全不参与）。
@@ -2245,7 +2256,7 @@ namespace OpenUtau.App.Views {
                     if (index >= 0 && index < project.tracks.Count) {
                         var track = project.tracks[index];
                         var source = TrackSourceInfo.Read(project, track);
-                        if (source.Kind != TrackSourceKind.Voice) {
+                        if (source.RedirectPencil) {
                             tracks.PointToLineTick(point.Position, out int origin, out _);
                             args.Handled = true;
                             if (source.Kind == TrackSourceKind.Instrument) await AddInstrumentOnTrackAsync(track, origin);
@@ -2404,6 +2415,9 @@ namespace OpenUtau.App.Views {
             } else if (hit.part is UWavePart { instrument: not null } wave) {
                 args.Handled = true;
                 await EditInstrumentAsync(wave);
+            } else if (hit.part is UWavePart audio && CanEditAudio(audio)) {
+                args.Handled = true;
+                await EditAudioClip(audio);
             }
         }
 
@@ -3020,6 +3034,10 @@ namespace OpenUtau.App.Views {
             if (!forceClose && (exitPending || ToolDialogHost.HasDialogs)) {
                 e.Cancel = true;
                 if (!exitPending) ToolDialogHost.CloseTop();
+                return;
+            }
+            if (!forceClose && DeferForClip()) {
+                e.Cancel = true;
                 return;
             }
             if (forceClose || DocManager.Inst.ChangesSaved) {

@@ -77,6 +77,142 @@ public sealed class StudioHomeTests : IDisposable {
     static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
     [AvaloniaFact]
+    public async Task DockAudioDraftSurvivesMixerEditAndAppliesAsOneUndoableChange() {
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 1366, Height = 768 };
+        void Layout() { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
+        try {
+            window.Show();
+            var project = Doc.Project;
+            var vm = window.ViewModel;
+            var track = project.tracks[0];
+            vm.ImportAudioFiles([AudioFile("drums.wav")], destination: track, tick: 240);
+            var wave = Assert.IsType<UWavePart>(Assert.Single(project.parts));
+            await wave.Peaks;
+            vm.TracksViewModel.DeselectParts();
+            vm.TracksViewModel.SelectPart(wave);
+            Layout();
+            Assert.Same(wave, vm.PianoRollNavigation.TargetAudio);
+            Assert.Null(vm.PianoRollNavigation.TargetInstrument);
+            Click(window.FindControl<Button>("ViewTabPianoRoll")!);
+            Layout();
+            var dialog = Assert.Single(window.GetVisualDescendants().OfType<AudioClipDialog>());
+            Assert.True(dialog.Docked && dialog.IsEffectivelyVisible);
+            Assert.Same(wave, dialog.SourceClip);
+            Assert.True(vm.ViewSwitcher.ShowTimeline && vm.ViewSwitcher.ShowClip);
+            Assert.True(window.FindControl<Grid>("ArrangementArea")!.IsEffectivelyVisible);
+            Assert.False(window.FindControl<Button>("DetachViewButton")!.IsEffectivelyVisible);
+            var original = wave.audio;
+            dialog.Gain.Value = -3;
+            dialog.Reverse.IsChecked = true;
+            Assert.True(dialog.HasPendingEdits);
+            window.OnMenuMixer(window, new RoutedEventArgs());
+            Layout();
+            Assert.True(vm.ViewSwitcher.ShowMixer && !dialog.IsEffectivelyVisible);
+            using (var edit = new OpenUtau.App.Editing.TrackMixEditSession(track)) Assert.True(edit.SetVolume(-4));
+            window.OnMenuMixer(window, new RoutedEventArgs());
+            Layout();
+            Assert.True(vm.ViewSwitcher.ShowClip && dialog.IsEffectivelyVisible);
+            Assert.Equal(-3m, dialog.Gain.Value);
+            Assert.Equal(original, wave.audio);
+            Assert.True(dialog.StillValid);
+            Click(window.FindControl<Button>("ViewTabWorkspace")!);
+            Layout();
+            Assert.False(dialog.IsEffectivelyVisible);
+            Assert.False(window.FindControl<WorkspaceDialogHost>("ToolDialogHost")!.HasDialogs);
+            Assert.True(vm.ViewSwitcher.ShowWorkspace && !dialog.IsClosed);
+            Click(window.FindControl<Button>("ClipTab")!);
+            Layout();
+            Assert.True(dialog.IsEffectivelyVisible);
+            Click(dialog.Apply);
+            await dialog.Pending;
+            for (int i = 0; i < 60 && original == wave.audio; ++i) await Task.Delay(8);
+            Layout();
+            Assert.True(dialog.IsClosed);
+            Assert.False(window.FindControl<Button>("ClipTab")!.IsVisible);
+            Assert.Equal(-3, wave.audio!.GainDb);
+            Assert.True(wave.audio.Reverse);
+            Assert.Equal(-4, track.Volume);
+            Doc.Undo();
+            Assert.Equal(original, wave.audio);
+            Assert.Equal(-4, track.Volume);
+            Doc.Undo();
+            Assert.Equal(0, track.Volume);
+        } finally {
+            window.FindControl<WorkspaceDialogHost>("ToolDialogHost")!.Shutdown();
+            CloseTestShell(window);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task DockInstrumentDraftSurvivesViewChangesAndProtectsUnsavedNotes() {
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 1440, Height = 900 };
+        void Layout() { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
+        try {
+            window.Show();
+            var project = Doc.Project;
+            var vm = window.ViewModel;
+            var track = project.tracks[0];
+            var create = window.AddInstrumentOnTrackAsync(track, 480);
+            Layout();
+            var editor = Assert.Single(window.GetVisualDescendants().OfType<InstrumentDialog>());
+            Assert.True(editor.IsEffectivelyVisible && vm.ViewSwitcher.ShowClip);
+            Assert.True(vm.ViewSwitcher.ShowTimeline);
+            Assert.True(window.FindControl<ContentControl>("ClipEditorHost")!.IsEffectivelyVisible);
+            Assert.True(editor.FindControl<InstrumentPianoRoll>("Piano")!.Bounds.Height >= 96);
+            var revision = Doc.Revision;
+            Click(editor.FindControl<Button>("ListView")!);
+            Click(editor.FindControl<Button>("Add")!);
+            Layout();
+            Assert.True(editor.HasPendingEdits);
+            Assert.Single(editor.NewClip().Notes);
+            window.OnMenuMixer(window, new RoutedEventArgs());
+            Layout();
+            Assert.True(vm.ViewSwitcher.ShowMixer);
+            window.OnMenuMixer(window, new RoutedEventArgs());
+            Layout();
+            Assert.True(vm.ViewSwitcher.ShowClip);
+            Assert.Same(editor, Assert.Single(window.GetVisualDescendants().OfType<InstrumentDialog>()));
+            Assert.Single(editor.NewClip().Notes);
+            Assert.Equal(revision, Doc.Revision);
+            window.Close();
+            Layout();
+            Assert.True(window.IsVisible);
+            Assert.True(editor.FindControl<Grid>("Confirmation")!.IsEffectivelyVisible);
+            Click(editor.FindControl<Button>("KeepButton")!);
+            await window.AddInstrumentOnTrackAsync(track, 1920).WaitAsync(TimeSpan.FromSeconds(5));
+            Layout();
+            Assert.True(editor.FindControl<Grid>("Confirmation")!.IsEffectivelyVisible);
+            Click(editor.FindControl<Button>("KeepButton")!);
+            Assert.Single(editor.NewClip().Notes);
+            Click(editor.FindControl<Button>("ApplyLive")!);
+            await create.WaitAsync(TimeSpan.FromSeconds(10));
+            Layout();
+            var clip = Assert.IsType<UWavePart>(Assert.Single(project.parts));
+            Assert.Equal(480, clip.position);
+            Assert.Equal(BuiltinInstruments.Piano, clip.instrument!.PluginUid);
+            Assert.Single(clip.instrument.Notes);
+            Assert.False(vm.ViewSwitcher.ShowClip);
+            vm.TracksViewModel.DeselectParts();
+            vm.TracksViewModel.SelectPart(clip);
+            Click(window.FindControl<Button>("ViewTabPianoRoll")!);
+            Layout();
+            var reopened = Assert.Single(window.GetVisualDescendants().OfType<InstrumentDialog>());
+            Assert.Same(clip, reopened.SourceClip);
+            Assert.False(reopened.HasPendingEdits);
+            Click(window.FindControl<Button>("ViewTabPianoRoll")!);
+            Layout();
+            Assert.Same(reopened, Assert.Single(window.GetVisualDescendants().OfType<InstrumentDialog>()));
+            Click(reopened.FindControl<Button>("CancelButton")!);
+            Layout();
+            Doc.Undo();
+            Assert.Empty(project.parts);
+        } finally {
+            CloseTestShell(window);
+            await PlaybackManager.Inst.ReleaseInstrumentsAsync();
+        }
+    }
+
+    [AvaloniaFact]
     public void EightyTracksDensityRetainsSelectionAndRespectsNarrowHeaderWidth() {
         Preferences.Default.PanelLayout.TrackHeaderWidth = 200;
         var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 1280, Height = 800 };
