@@ -643,6 +643,11 @@ namespace OpenUtau.App.Controls {
             return menu;
         }
 
+        async void OnVocalVersionsClick(object? sender, RoutedEventArgs args) {
+            args.Handled = true;
+            if (MainWindow != null) await MainWindow.EditVocalVersionsAsync(this);
+        }
+
         async void OnHarmonyClick(object? sender, RoutedEventArgs args) {
             args.Handled = true;
             if (MainWindow != null) await MainWindow.CreateHarmonyAsync(this);

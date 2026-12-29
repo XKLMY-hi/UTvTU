@@ -1,0 +1,54 @@
+<controls:WorkspaceToolView xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:OpenUtau.App.Controls" x:Class="OpenUtau.App.Views.VocalVersionsDialog"
+    Title="{DynamicResource takes.title}" Width="620" Height="420" Classes="refinedTool">
+  <Grid RowDefinitions="*,Auto" RowSpacing="12">
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="9">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+          <TextBlock Name="PartLabel" Classes="nextHeading" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+          <TextBlock Name="Scope" Grid.Column="1" Classes="nextHint" VerticalAlignment="Center"/>
+        </Grid>
+        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+          <TextBox Name="VersionTitle" MaxLength="80" Height="34" MinHeight="0"
+                   AutomationProperties.Name="{DynamicResource takes.name}"/>
+          <Button Name="SaveVersion" Grid.Column="1" Classes="nextAction" Click="OnStore" Height="34"
+                  Content="{DynamicResource takes.store}"/>
+          <Button Name="ResetTitle" Grid.Column="2" Classes="nextAction" Click="OnCancelRename" IsVisible="False"
+                  Content="{DynamicResource button.cancel}" Height="34"/>
+        </Grid>
+        <TextBlock Name="EmptyHint" Text="{DynamicResource takes.none}" Classes="nextHint" TextWrapping="Wrap"/>
+        <StackPanel Name="SavedPanel" Spacing="9">
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+            <ComboBox Name="Versions" HorizontalAlignment="Stretch" MinHeight="32" Height="34"
+                      AutomationProperties.Name="{DynamicResource takes.select}"/>
+            <Button Name="RenameVersion" Grid.Column="1" Classes="nextAction" Click="OnRename" Height="34"
+                    Content="{DynamicResource takes.rename}"/>
+            <Button Name="RemoveVersion" Grid.Column="2" Classes="nextAction" Click="OnRemove" Height="34"
+                    Content="{DynamicResource button.remove}" ToolTip.Tip="{DynamicResource takes.remove.hint}"/>
+          </Grid>
+          <Border Background="{DynamicResource Next.StudioCanvas}" CornerRadius="5" Padding="10,8" ClipToBounds="True">
+            <Grid RowDefinitions="Auto,74,Auto" RowSpacing="5" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+              <TextBlock Name="CurrentLabel" Text="{DynamicResource takes.a}" Classes="nextHint" VerticalAlignment="Center"/>
+              <TextBlock Name="CurrentWords" Grid.Column="1" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+              <Button Name="PlayCurrent" Grid.Column="2" Classes="nextAction compact" Height="27" MinHeight="0"
+                      Click="OnPlayCurrent" Content="{DynamicResource takes.listenA}"/>
+              <controls:VocalVersionPreview Name="Preview" Grid.Row="1" Grid.ColumnSpan="3"
+                        AutomationProperties.Name="{DynamicResource takes.preview}"/>
+              <TextBlock Grid.Row="2" Text="{DynamicResource takes.b}" Foreground="{DynamicResource Next.StudioAction}"
+                         FontSize="12" VerticalAlignment="Center"/>
+              <TextBlock Name="SavedWords" Grid.Row="2" Grid.Column="1" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+              <Button Name="PlaySaved" Grid.Row="2" Grid.Column="2" Classes="nextAction compact" Height="27" MinHeight="0"
+                      Click="OnPlaySaved" Content="{DynamicResource takes.listenB}"/>
+            </Grid>
+          </Border>
+        </StackPanel>
+        <TextBlock Name="Status" Classes="nextHint" TextWrapping="Wrap" Text="{DynamicResource takes.hint}"/>
+      </StackPanel>
+    </ScrollViewer>
+    <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+      <TextBlock Name="PositionLabel" Classes="nextHint" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+      <Button Name="Dismiss" Grid.Column="1" Classes="dialogAction text" Click="OnClose" Content="{DynamicResource takes.close}"/>
+      <Button Name="UseVersion" Grid.Column="2" Classes="dialogAction primary" Click="OnApply" Content="{DynamicResource takes.use}"/>
+    </Grid>
+  </Grid>
+</controls:WorkspaceToolView>
