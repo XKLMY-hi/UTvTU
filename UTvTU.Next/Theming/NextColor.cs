@@ -59,7 +59,9 @@ public enum NextColor {
     Hover,
     Down,
     Paper,
-    Back
+    Back,
+    MeterWarn,
+    MeterClip
 }
 
 public static class NextPalette {

@@ -163,6 +163,7 @@ namespace OpenUtau.App.Views {
                     PlaybackManager.Inst.UpdatePlayPos(publish: visible);
                     if (!visible) return;
                     UpdateInstrumentReadout();
+                    ArrangementHeaders.UpdateMeters(Environment.TickCount64);
                     var pvm = viewModel.PlaybackViewModel;
                     pvm.RaisePropertyChanged(nameof(pvm.IsPlaying));
                     pvm.RaisePropertyChanged(nameof(pvm.ShowPlayPosHighlight));

@@ -170,6 +170,9 @@
             </ContextMenu>
           </Grid.ContextMenu>
         </Grid>
+        <c:TrackHeaderMeter Name="PeakMeter" Width="7" Margin="0,11,5,11" HorizontalAlignment="Right"
+                           IsHitTestVisible="False" Well="{DynamicResource Next.MeterWell}" Signal="{DynamicResource Next.MeterLevel}"
+                           Warning="{DynamicResource Next.MeterWarn}" Limit="{DynamicResource Next.MeterClip}"/>
         <Border Name="TrackColorBar" Width="4" Background="{Binding TrackAccentColor}" HorizontalAlignment="Left" IsHitTestVisible="False"/>
       </Grid>
     </Border>

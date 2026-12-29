@@ -131,7 +131,9 @@ namespace OpenUtau.App.Controls {
                 ViewModel.IsRendererInline = compact;
                 bool shortRow = trackHeight < 105;
                 HeaderContent.Margin = new Thickness(compact ? 8 : tightWidth ? 9 : 13, shortRow ? 2 : 5,
-                    compact ? 4 : tightWidth ? 6 : 10, shortRow ? 2 : 5);
+                    tightWidth ? 15 : 19, shortRow ? 2 : 5);
+                PeakMeter.Width = tightWidth ? 6 : 7;
+                PeakMeter.Margin = new Thickness(0, trackHeight <= 42 ? 7 : 11, tightWidth ? 4 : 5, trackHeight <= 42 ? 7 : 11);
                 ContentRows.RowDefinitions = new RowDefinitions(compact
                     ? (ViewModel.IsSingerVisible ? "18,18,0,18" : "18,0,0,18")
                     : shortRow ? "20,18,20,20" : "24,20,26,22");

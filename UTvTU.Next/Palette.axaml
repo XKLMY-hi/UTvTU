@@ -42,8 +42,10 @@
       <SolidColorBrush x:Key="Next.Insert" Color="#FAFAFA"/>
       <SolidColorBrush x:Key="Next.MixButton" Color="#CDCDCD"/>
       <SolidColorBrush x:Key="Next.PanDial" Color="#EEEEEE"/>
-      <SolidColorBrush x:Key="Next.MeterWell" Color="#D4D4D4"/>
-      <SolidColorBrush x:Key="Next.MeterLevel" Color="#4F7656"/>
+      <SolidColorBrush x:Key="Next.MeterWell" Color="#D2D2D2"/>
+      <SolidColorBrush x:Key="Next.MeterLevel" Color="#588364"/>
+      <SolidColorBrush x:Key="Next.MeterWarn" Color="#8C4816"/>
+      <SolidColorBrush x:Key="Next.MeterClip" Color="#B42E1D"/>
       <SolidColorBrush x:Key="Next.Fader" Color="#D0D0D0"/>
       <SolidColorBrush x:Key="Next.FaderSlot" Color="#B6B6B6"/>
       <SolidColorBrush x:Key="Next.FaderGrip" Color="#414141"/>
@@ -97,8 +99,10 @@
       <SolidColorBrush x:Key="Next.Insert" Color="#252525"/>
       <SolidColorBrush x:Key="Next.MixButton" Color="#494949"/>
       <SolidColorBrush x:Key="Next.PanDial" Color="#414141"/>
-      <SolidColorBrush x:Key="Next.MeterWell" Color="#202020"/>
-      <SolidColorBrush x:Key="Next.MeterLevel" Color="#9FAF9E"/>
+      <SolidColorBrush x:Key="Next.MeterWell" Color="#1E1E1E"/>
+      <SolidColorBrush x:Key="Next.MeterLevel" Color="#A6C0A9"/>
+      <SolidColorBrush x:Key="Next.MeterWarn" Color="#E8BD80"/>
+      <SolidColorBrush x:Key="Next.MeterClip" Color="#D68272"/>
       <SolidColorBrush x:Key="Next.Fader" Color="#CDCDCD"/>
       <SolidColorBrush x:Key="Next.FaderSlot" Color="#171717"/>
       <SolidColorBrush x:Key="Next.FaderGrip" Color="#333333"/>

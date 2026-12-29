@@ -2145,6 +2145,8 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="studio.dock.resize">拖动调整高度，双击恢复自动高度。</system:String>
   <system:String x:Key="studio.dock.hint">双击片段，打开编辑器</system:String>
   <system:String x:Key="studio.dock.locate">在编曲中定位当前片段</system:String>
+  <system:String x:Key="themeeditor.MeterWarn">电平预警</system:String>
+  <system:String x:Key="themeeditor.MeterClip">电平削波</system:String>
   <system:String x:Key="instrument.panel.ready">按琴键试听。拖动绘制或移动，拖住音符右端调整时长，右键删除。</system:String>
   <system:String x:Key="instrument.panel.loading">正在加载乐器…</system:String>
   <system:String x:Key="instrument.panel.monitor">正在通过乐器试听 MIDI。</system:String>

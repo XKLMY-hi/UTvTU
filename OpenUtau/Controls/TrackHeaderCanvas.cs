@@ -52,6 +52,22 @@ namespace OpenUtau.App.Controls {
         private ObservableCollection<UTrack>? observedItems;
         private readonly HashSet<UTrack> selectedTracks = new();
 
+        long lastMeterSample;
+
+        internal void UpdateMeters(long now) {
+            if (!IsEffectivelyVisible || now - lastMeterSample < 29) return;
+            float decay = Math.Min(96, (now - lastMeterSample) * .042f);
+            lastMeterSample = now;
+            // Read even the off-screen rows, so scrolling never replays an old peak.
+            double last = trackHeight <= 0 ? 0 : trackOffset + Bounds.Height / trackHeight;
+            foreach (var (track, row) in trackHeaders) {
+                int index = track.TrackNo;
+                var levels = Core.Render.TrackLevels.ReadHeader(index);
+                if (index + 1 <= trackOffset || index >= last) row.PeakMeter.Update(-60, -60, 96);
+                else row.PeakMeter.Update(levels.Left, levels.Right, decay);
+            }
+        }
+
         protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs attachment) {
             base.OnAttachedToVisualTree(attachment);
             if (subscriptions != null) return;
