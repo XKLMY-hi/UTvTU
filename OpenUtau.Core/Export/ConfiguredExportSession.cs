@@ -14,7 +14,14 @@ namespace OpenUtau.Core.Export {
         readonly ExportDeliveryPlan plan;
         public ConfiguredExportSession(ExportDeliveryPlan plan) => this.plan = plan;
 
-        public async Task RunAsync(IProgress<ExportDeliveryProgress> progress, CancellationToken ct = default) {
+        public Task RunAsync(IProgress<ExportDeliveryProgress> progress, CancellationToken ct = default) =>
+            DeliverAsync(progress, false, ct);
+
+        // A set of stems has no joint loudness. Measure only a single finished mix.
+        public Task<MixdownReport?> RunMeasuredAsync(IProgress<ExportDeliveryProgress> progress, CancellationToken ct = default) =>
+            DeliverAsync(progress, !plan.PerTrack, ct);
+
+        async Task<MixdownReport?> DeliverAsync(IProgress<ExportDeliveryProgress> progress, bool measure, CancellationToken ct) {
             ct.ThrowIfCancellationRequested();
             plan.ValidateTargets();
             // Capture live editor parameters once, before yielding from the start action.
@@ -22,7 +29,8 @@ namespace OpenUtau.Core.Export {
             var clock = plan.Project.timeAxis.Clone();
             int resolution = plan.Project.resolution;
             var bridge = VstPluginManager.Inst.Bridge;
-            await Task.Run(async () => {
+            return await Task.Run(async () => {
+                MixdownReport? result = null;
                 int count = plan.PerTrack ? plan.Targets.Count : 1;
                 if (count > 1) RenderEngine.ValidateExportWaves(plan.Project, plan.Audio, ct);
                 for (int i = 0; i < count; i++) {
@@ -46,15 +54,15 @@ namespace OpenUtau.Core.Export {
                             ct.ThrowIfCancellationRequested();
                             plan.ValidateTargets();
                             using var input = new WaveFileReader(floatPath);
-                            ExportWaveWriter.Write(target.Path, input.ToSampleProvider(), options, ct,
-                                p => Report(.9 + .1 * p, "writing"), duration);
+                            result = ExportWaveWriter.Write(target.Path, input.ToSampleProvider(), options, ct,
+                                p => Report(.9 + .1 * p, "writing"), duration, measure);
                         } else {
                             using var gate = RenderGate.Enter();
                             var mix = RenderEngine.RenderExport(plan.Project, DocManager.Inst.MainScheduler, ref cancellation, options, ct);
                             plan.ValidateTargets();
                             Report(.2, "writing");
                             var source = new ExportRangeProvider(mix, plan.StartSeconds, duration, options.MasterGain, ct);
-                            ExportWaveWriter.Write(target.Path, source, options, ct, p => Report(.2 + .8 * p, "writing"), duration);
+                            result = ExportWaveWriter.Write(target.Path, source, options, ct, p => Report(.2 + .8 * p, "writing"), duration, measure);
                         }
                         Report(1, "done");
                     } finally {
@@ -66,6 +74,7 @@ namespace OpenUtau.Core.Export {
                         VstPluginManager.Inst.TryFlushAllPendingDispose();
                     }
                 }
+                return result;
             }, ct).ConfigureAwait(false);
         }
 

@@ -74,8 +74,12 @@ namespace OpenUtau.Test.Render {
             var audio = new ExportAudioOptions { Format = format, SampleRate = rate, StartTick = 24, EndTick = 72,
                 TailSeconds = .025, VstEffects = false, BuiltInEffects = false, TrackVolumeAndPan = false };
             var plan = new ExportDeliveryPlan(project, Destination, false, audio, project.tracks);
-            await new ConfiguredExportSession(plan).RunAsync(new Reports());
+            var report = await new ConfiguredExportSession(plan).RunMeasuredAsync(new Reports());
+            Assert.NotNull(report);
+            Assert.False(report.Silent);
+            Assert.Null(report.Levels.Integrated); // Only 75 ms.
             using var reader = new WaveFileReader(Destination);
+            Assert.Equal(reader.SampleCount, report.Frames);
             Assert.Equal(rate, reader.WaveFormat.SampleRate);
             Assert.Equal(bits, reader.WaveFormat.BitsPerSample);
             Assert.Equal(format == ExportWaveFormat.Float32 ? WaveFormatEncoding.IeeeFloat : WaveFormatEncoding.Pcm, reader.WaveFormat.Encoding);
@@ -102,7 +106,7 @@ namespace OpenUtau.Test.Render {
                 BuiltInEffects = false, TrackVolumeAndPan = false, MasterGain = 0 }, project.tracks);
             Assert.Equal(1, plan.Audio.MasterGain);
             Assert.NotEqual(plan.Targets[0].Path, plan.Targets[1].Path);
-            await new ConfiguredExportSession(plan).RunAsync(new Reports());
+            Assert.Null(await new ConfiguredExportSession(plan).RunMeasuredAsync(new Reports()));
             foreach (var target in plan.Targets) {
                 using var reader = new WaveFileReader(target.Path);
                 var sample = new float[2];
@@ -149,6 +153,64 @@ namespace OpenUtau.Test.Render {
             Assert.Equal(4, inner.Count);
             Assert.Equal(0, source.Read(samples, 0, 8));
         }
+        sealed class Signal(float[] samples) : ISampleProvider {
+            public WaveFormat WaveFormat { get; } = WaveFormat.CreateIeeeFloatWaveFormat(44100, 2);
+            int position;
+            public int Read(float[] buffer, int offset, int count) {
+                int take = Math.Min(count, samples.Length - position);
+                Array.Copy(samples, position, buffer, offset, take);
+                position += take;
+                return take;
+            }
+        }
+
+        [Theory]
+        [InlineData(ExportWaveFormat.Pcm16, 44100)]
+        [InlineData(ExportWaveFormat.Pcm24, 48000)]
+        [InlineData(ExportWaveFormat.Float32, 96000)]
+        public void DeliveryLevelsMatchTheEncodedFileWithoutChangingItsBytes(ExportWaveFormat format, int rate) {
+            var samples = new float[44100 * 2];
+            for (int i = 0; i < samples.Length; i += 2) {
+                samples[i] = 1.1f * (float)Math.Sin(i * Math.PI * 433 / 44100);
+                samples[i + 1] = .2f * (float)Math.Cos(i * Math.PI * 731 / 44100);
+            }
+            var settings = new ExportAudioOptions { Format = format, SampleRate = rate };
+            Assert.Null(ExportWaveWriter.Write(Destination, new Signal(samples), settings, default));
+            var original = File.ReadAllBytes(Destination);
+            var report = ExportWaveWriter.Write(Destination, new Signal(samples), settings, default, measure: true);
+            Assert.NotNull(report);
+            Assert.Equal(original, File.ReadAllBytes(Destination));
+            Assert.Equal(0, report.ReplacedSamples);
+            Assert.Equal(format != ExportWaveFormat.Float32, report.ClippedSamples > 0);
+            Assert.NotNull(report.Levels.Integrated);
+            using var reader = new WaveFileReader(Destination);
+            var input = reader.ToSampleProvider();
+            var actual = new ProgramMeter(rate);
+            var block = new float[514];
+            int count, offset = 0;
+            while ((count = input.Read(block, 0, block.Length)) > 0) {
+                actual.Add(block, 0, count, offset);
+                offset += count;
+            }
+            actual.Finish();
+            Assert.Equal(offset / 2, report.Frames);
+            Assert.Equal(actual.Reading, report.Levels);
+        }
+
+        [Theory]
+        [InlineData(ExportWaveFormat.Pcm16)]
+        [InlineData(ExportWaveFormat.Pcm24)]
+        [InlineData(ExportWaveFormat.Float32)]
+        public void SilentDeliveryDistinguishesInvalidSamplesFromClipping(ExportWaveFormat format) {
+            var signal = new Signal([float.NaN, 0, float.NegativeInfinity, float.PositiveInfinity]);
+            var report = ExportWaveWriter.Write(Destination, signal, new ExportAudioOptions { Format = format }, default, measure: true);
+            Assert.NotNull(report);
+            Assert.True(report.Silent);
+            Assert.Equal(3, report.ReplacedSamples);
+            Assert.Equal(0, report.ClippedSamples);
+            Assert.Equal(2, report.Frames);
+        }
+
         [Fact]
         public void PcmSaturatesAndFloatPreservesHeadroom() {
             foreach (var format in new[] { ExportWaveFormat.Pcm16, ExportWaveFormat.Pcm24, ExportWaveFormat.Float32 }) {
