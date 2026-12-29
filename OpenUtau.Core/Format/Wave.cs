@@ -13,20 +13,25 @@ namespace OpenUtau.Core.Format {
     public static class Wave {
         public static Func<string, WaveStream> OverrideMp3Reader;
 
-        public static WaveStream OpenFile(string filepath) {
-            var ext = Path.GetExtension(filepath);
+        public static WaveStream OpenFile(string filepath) => OpenFile(filepath, Path.GetExtension(filepath).ToLowerInvariant());
+
+        internal static WaveStream OpenEmbedded(string filepath) => OpenFile(filepath, string.Empty);
+
+        static WaveStream OpenFile(string filepath, string ext) {
+            // UTV stores original audio bytes as media/<sha256>. Decoders must
+            // recognise these files without relying on a filename extension.
             byte[] buffer = new byte[128];
-            string tag = "";
-            using (var stream = File.Open(filepath, FileMode.Open, FileAccess.Read, FileShare.Read)) {
-                if (stream.CanSeek) {
-                    stream.Read(buffer, 0, 128);
-                    tag = System.Text.Encoding.UTF8.GetString(buffer.AsSpan(0, 4));
-                }
+            using (var stream = File.OpenRead(filepath)) {
+                stream.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
             }
+            string tag = System.Text.Encoding.ASCII.GetString(buffer, 0, 4);
             if (tag == "RIFF") {
                 return new WaveFileReader(filepath);
             }
-            if (ext == ".mp3") {
+            bool mp3 = buffer.AsSpan(0, 3).SequenceEqual("ID3"u8) ||
+                (buffer[0] == 0xff && (buffer[1] & 0xe6) == 0xe2 &&
+                 (buffer[1] & 0x18) != 0x08 && (buffer[2] & 0x0c) != 0x0c && (buffer[2] & 0xf0) != 0xf0);
+            if (ext == ".mp3" || (ext.Length == 0 && mp3)) {
                 if (OverrideMp3Reader != null) {
                     return OverrideMp3Reader(filepath);
                 }
@@ -44,7 +49,8 @@ namespace OpenUtau.Core.Format {
             if (tag == "fLaC") {
                 return new FlacReader(filepath);
             }
-            if (ext == ".aiff" || ext == ".aif" || ext == ".aifc") {
+            if (ext is ".aiff" or ".aif" or ".aifc" ||
+                (tag == "FORM" && System.Text.Encoding.ASCII.GetString(buffer, 8, 4) is "AIFF" or "AIFC")) {
                 return new AiffFileReader(filepath);
             }
             throw new Exception("Unsupported audio file format.");

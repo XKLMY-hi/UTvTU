@@ -231,6 +231,8 @@ namespace OpenUtau.Core.Format {
                 foreach (var pair in Files) {
                     var destination = Path.Combine(media,pair.Key);
                     if (File.Exists(destination)) {
+                        // The source was just verified under this same content key.
+                        if (string.Equals(destination, pair.Value, StringComparison.OrdinalIgnoreCase)) continue;
                         using var existing = File.OpenRead(destination);
                         if (Hash(existing) != pair.Key) throw new InvalidDataException("Embedded media checksum mismatch.");
                         continue;
@@ -247,13 +249,20 @@ namespace OpenUtau.Core.Format {
         }
         static string Hash(Stream stream) => Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
 
-        static string ReadWaveHash(string path) {
+        static string ReadMediaHash(string path) {
             using var stream = File.OpenRead(path);
-            using var reader = new BinaryReader(stream,Encoding.UTF8,true);
-            if (stream.Length < 12 || Encoding.ASCII.GetString(reader.ReadBytes(4)) != "RIFF")
-                throw new NotSupportedException("Embedding currently requires RIFF/WAVE media.");
-            stream.Position = 8;
-            if (Encoding.ASCII.GetString(reader.ReadBytes(4)) != "WAVE") throw new InvalidDataException("Not WAVE audio.");
+            Span<byte> header = stackalloc byte[12];
+            if (stream.ReadAtLeast(header, 12, throwOnEndOfStream: false) < 12)
+                throw new InvalidDataException("Incomplete audio header.");
+            if (header[..4].SequenceEqual("RIFF"u8)) {
+                if (!header[8..].SequenceEqual("WAVE"u8)) throw new InvalidDataException("Not WAVE audio.");
+            } else {
+                // Require the same extension-free detection as a relocated project.
+                // The original bytes are embedded, never re-encoded to another codec.
+                using var probe = Wave.OpenEmbedded(path);
+                if (probe.WaveFormat.Channels < 1 || probe.TotalTime <= TimeSpan.Zero)
+                    throw new InvalidDataException("Empty audio stream.");
+            }
             stream.Position = 0;
             return Hash(stream);
         }
@@ -312,7 +321,7 @@ namespace OpenUtau.Core.Format {
                     bool managed = mediaDirectory != null && name.Length == 64 && name.All(Uri.IsHexDigit) &&
                         string.Equals(Path.GetDirectoryName(path),mediaDirectory,StringComparison.OrdinalIgnoreCase);
                     if (File.Exists(path)) {
-                        hash = ReadWaveHash(path);
+                        hash = ReadMediaHash(path);
                         if (managed && name != hash) throw new InvalidDataException("Embedded media changed.");
                         plan.Files.TryAdd(hash,path);
                     } else {
@@ -325,9 +334,6 @@ namespace OpenUtau.Core.Format {
                     hashByPath.Add(path,hash);
                 }
                 string relative = "media/" + hash;
-                if (Path.GetFileName(wave.FilePath).Length == 64 && files.TryGetValue(project,out var attached) &&
-                    Path.GetFullPath(wave.FilePath).Equals(Path.Combine(Path.GetDirectoryName(attached.Path)!,"media",Path.GetFileName(wave.FilePath)),StringComparison.OrdinalIgnoreCase) &&
-                    hash != Path.GetFileName(wave.FilePath)) throw new InvalidDataException("Embedded media changed.");
                 plan.Paths.Add(wave,relative);
                 if (!sourceIds.TryGetValue(hash,out var source)) {
                     string resource = Id();
