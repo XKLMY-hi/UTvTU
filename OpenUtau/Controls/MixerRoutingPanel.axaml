@@ -1,0 +1,94 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:OpenUtau.App.Controls" x:Class="OpenUtau.App.Controls.MixerRoutingPanel"
+             Background="{DynamicResource Next.StudioPanel}">
+  <UserControl.Styles>
+    <Style Selector="Button.route">
+      <Setter Property="Theme" Value="{StaticResource DawTextButtonTheme}"/>
+      <Setter Property="Padding" Value="10,0"/>
+      <Setter Property="Margin" Value="0"/>
+      <Setter Property="MinWidth" Value="0"/>
+      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="Height" Value="28"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="CornerRadius" Value="5"/>
+    </Style>
+    <Style Selector="TextBlock.title">
+      <Setter Property="FontSize" Value="13"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="ComboBox.route">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="Height" Value="32"/>
+      <Setter Property="MinHeight" Value="0"/>
+    </Style>
+    <Style Selector="NumericUpDown">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="MinHeight" Value="0"/>
+      <Setter Property="Height" Value="30"/>
+      <Setter Property="FontSize" Value="12"/>
+      <Setter Property="FormatString" Value="0.#"/>
+    </Style>
+  </UserControl.Styles>
+  <Grid Margin="12" RowDefinitions="Auto,Auto,*" RowSpacing="10">
+    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+      <TextBlock Classes="title" Text="{DynamicResource routing.title}"/>
+      <Button Name="Add" Grid.Column="1" Classes="route" Content="{DynamicResource routing.add}" ToolTip.Tip="{DynamicResource routing.add.hint}">
+        <Button.Flyout>
+          <MenuFlyout Placement="BottomEdgeAlignedRight">
+            <MenuItem Header="{DynamicResource routing.new.group}" Tag="Group" Click="OnAdd"/>
+            <MenuItem Header="{DynamicResource routing.new.reverb}" Tag="Reverb" Click="OnAdd"/>
+            <MenuItem Header="{DynamicResource routing.new.delay}" Tag="Delay" Click="OnAdd"/>
+          </MenuFlyout>
+        </Button.Flyout>
+      </Button>
+      <Button Name="Close" Grid.Column="2" Width="28" Classes="route" Click="OnClose" Padding="0"
+              ToolTip.Tip="{DynamicResource routing.close}" AutomationProperties.Name="{DynamicResource routing.close}">
+        <Path Width="15" Height="15" Stretch="None" Data="{StaticResource next-icon-library-close}" Fill="{Binding $parent[Button].Foreground}"/>
+      </Button>
+    </Grid>
+    <ComboBox Grid.Row="1" Classes="route" Name="Channel" SelectionChanged="OnChannel"
+              AutomationProperties.Name="{DynamicResource routing.track}"/>
+    <ScrollViewer Grid.Row="2" Name="Body" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <StackPanel Spacing="10">
+        <StackPanel Name="TrackProperties" Spacing="6">
+          <TextBlock Classes="title" Text="{DynamicResource routing.output}"/>
+          <ComboBox Name="Output" Classes="route" SelectionChanged="OnOutput"
+                    AutomationProperties.Name="{DynamicResource routing.output}"/>
+        </StackPanel>
+        <StackPanel Name="BusProperties" Spacing="8" IsVisible="False">
+          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+            <TextBox Name="BusName" Classes="studioSearch" Height="32" MaxLength="96" KeyDown="OnNameKey"
+                     AutomationProperties.Name="{DynamicResource routing.name}"/>
+            <Button Classes="route" Grid.Column="1" Content="{DynamicResource routing.rename}" Click="Rename"/>
+          </Grid>
+          <Grid ColumnDefinitions="*,120">
+            <TextBlock Classes="nextHint" VerticalAlignment="Center" Text="{DynamicResource routing.pan}"/>
+            <NumericUpDown Name="Balance" Grid.Column="1" Minimum="-100" Maximum="100" Increment="1"
+                           ValueChanged="OnSetting" AutomationProperties.Name="{DynamicResource routing.pan}"/>
+          </Grid>
+          <Grid Name="RoomControls" ColumnDefinitions="*,120">
+            <TextBlock Classes="nextHint" VerticalAlignment="Center" Text="{DynamicResource routing.room}"/>
+            <NumericUpDown Name="Room" Grid.Column="1" Minimum="0" Maximum="100" Increment="1"
+                           ValueChanged="OnSetting" AutomationProperties.Name="{DynamicResource routing.room}"/>
+          </Grid>
+          <Grid Name="DelayControls" ColumnDefinitions="*,120" RowDefinitions="Auto,Auto" RowSpacing="6">
+            <TextBlock Classes="nextHint" VerticalAlignment="Center" Text="{DynamicResource routing.delay.time}"/>
+            <NumericUpDown Name="Time" Grid.Column="1" Minimum="10" Maximum="1500" Increment="10"
+                           ValueChanged="OnSetting" AutomationProperties.Name="{DynamicResource routing.delay.time}"/>
+            <TextBlock Grid.Row="1" Classes="nextHint" VerticalAlignment="Center" Text="{DynamicResource routing.feedback}"/>
+            <NumericUpDown Name="Feedback" Grid.Column="1" Grid.Row="1" Minimum="0" Maximum="90" Increment="1"
+                           ValueChanged="OnSetting" AutomationProperties.Name="{DynamicResource routing.feedback}"/>
+          </Grid>
+        </StackPanel>
+        <TextBlock Name="FeedTitle" Classes="title"/>
+        <StackPanel Name="Feeds" Spacing="4"/>
+        <TextBlock Name="Empty" Classes="nextHint" TextWrapping="Wrap" Margin="0,4"/>
+        <Button Name="Remove" Classes="route" HorizontalAlignment="Left" IsVisible="False" Click="RemoveBus"
+                ToolTip.Tip="{DynamicResource routing.remove.help}" Content="{DynamicResource routing.remove}"/>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

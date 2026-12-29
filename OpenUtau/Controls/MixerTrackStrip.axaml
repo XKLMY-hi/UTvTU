@@ -137,7 +137,10 @@
           <c:DawValueField Name="VolumeField" HorizontalAlignment="Stretch" AutomationProperties.Name="{DynamicResource controls.volume}" ToolTip.Tip="{DynamicResource controls.value.tip}" Width="64" Height="16"/>
         </Viewbox>
       </Border>
-      <TextBlock Grid.Row="3" Text="→  MASTER" HorizontalAlignment="Center" FontSize="10" Foreground="{DynamicResource Next.StudioMuted}"/>
+      <Button Name="RouteButton" Grid.Row="3" Classes="mixerBtn" Height="16" MinHeight="0" Padding="2,0" Background="Transparent"
+              ToolTip.Tip="{DynamicResource routing.help}" Click="OnRouting" AutomationProperties.Name="{DynamicResource routing.title}">
+        <TextBlock Name="RouteLabel" FontSize="10" MaxWidth="76" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Next.StudioMuted}"/>
+      </Button>
     </Grid>
   </Border>
 </UserControl>

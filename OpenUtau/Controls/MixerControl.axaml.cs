@@ -53,6 +53,7 @@ public partial class MixerControl : UserControl
         InitializeComponent();
         InitChainPanelLayout();
         DataContext = ViewModel = new MixerViewModel();
+        SetupRouting();
         MixerRackPanel.UseMixerLayout();
         MixerRackPanel.BindSelection(ViewModel.WhenAnyValue(x => x.SelectedTrack));
         SizeChanged += (_, _) => UpdateRackLayout();
@@ -118,6 +119,10 @@ public partial class MixerControl : UserControl
     /// <summary>折叠键（工具行 chevron；折叠后仍常驻 ⇒ 一定能展开回来）。</summary>
     private void OnToggleChainPanel(object? sender, Avalonia.Interactivity.RoutedEventArgs e) {
         var track = ViewModel.SelectedTrack;
+        if (RouteHost.IsVisible) {
+            CloseRouting();
+            if (RackHost.IsVisible) return;
+        }
         if (Bounds.Width < 600) {
             if (track != null) ViewModel.OpenMixFxCommand.Execute(track).Subscribe();
             return;
@@ -128,12 +133,17 @@ public partial class MixerControl : UserControl
     }
 
     private void UpdateRackLayout() {
-        RackHost.IsVisible = Bounds.Width >= 600 && !ChainPanel.IsCollapsed;
+        bool compact = Bounds.Width < 650;
+        Grid.SetColumn(RouteHost, compact ? 0 : 1);
+        Grid.SetColumnSpan(RouteHost, compact ? 2 : 1);
+        RouteHost.Width = Math.Clamp(Bounds.Width - 8, 0, 336);
+        RackHost.IsVisible = !RouteHost.IsVisible && Bounds.Width >= 600 && !ChainPanel.IsCollapsed;
         RackHost.Width = Math.Clamp(Bounds.Width * .32, 360, 384);
         ChainToggleBtn.Content = ThemeManager.GetString(RackHost.IsVisible ? "panel.collapse.fxchain" : "rack.open");
     }
 
     private void OnSlotClicked(int index) {
+        if (RouteHost.IsVisible) CloseRouting();
         if (Bounds.Width < 600) {
             if (ViewModel.SelectedTrack is { } track) ViewModel.OpenMixFxCommand.Execute(track).Subscribe();
             return;
@@ -208,7 +218,7 @@ public partial class MixerControl : UserControl
             {
                 strip.UpdateLevel(TrackLevels.ReadAndReset(strip.Track.TrackNo));
                 strip.RefreshEq();
-            }
+            } else if (child is MixerBusStrip bus) bus.UpdateLevel();
         }
         // 主输出电平（E5 主推子条）
         MasterStripControl.UpdateLevel(TrackLevels.ReadMasterAndReset());
@@ -222,6 +232,7 @@ public partial class MixerControl : UserControl
     private void OnStripSelected(object? sender, EventArgs e) {
         if (sender is MixerTrackStrip strip) {
             ViewModel.SelectTrack(strip.Track);
+            if (RouteHost.IsVisible && routing != null) RoutingPanel.ShowChannel(routing, strip.Track, null);
         }
     }
 
@@ -249,10 +260,13 @@ public partial class MixerControl : UserControl
             if (child is MixerTrackStrip strip) {
                 strip.Selected -= OnStripSelected;
                 strip.SlotClicked -= OnSlotClicked;
+                strip.RoutingRequested -= ShowRouting;
                 strip.DisposeSubscriptions();
             }
+        DetachRouting();
         TrackStripsPanel.Children.Clear();
         if (ViewModel.Tracks.Count == 0) {
+            RefreshRouting();
             StatusText.Text = string.Format(ThemeManager.GetString("mixer.tracks"), 0);
             return;
         }
@@ -261,9 +275,11 @@ public partial class MixerControl : UserControl
             var strip = new MixerTrackStrip(ViewModel.Tracks[i]) { TrackIndex = i };
             strip.Selected += OnStripSelected;
             strip.SlotClicked += OnSlotClicked;
+            strip.RoutingRequested += ShowRouting;
             TrackStripsPanel.Children.Add(strip);
         }
         SyncStripSelection();
+        RefreshRouting();
         StatusText.Text = string.Format(ThemeManager.GetString("mixer.tracks"), ViewModel.Tracks.Count);
     }
 
@@ -277,13 +293,16 @@ public partial class MixerControl : UserControl
         _visibilitySubscription?.Dispose();
         _visibilitySubscription = null;
         ViewModel.Tracks.CollectionChanged -= OnTracksChanged;
+        ViewModel.RoutingChanged -= RefreshRouting;
         foreach (var child in TrackStripsPanel.Children) {
             if (child is MixerTrackStrip strip) {
                 strip.Selected -= OnStripSelected;
                 strip.SlotClicked -= OnSlotClicked;
+                strip.RoutingRequested -= ShowRouting;
                 strip.DisposeSubscriptions();
             }
         }
+        DetachRouting();
         TrackStripsPanel.Children.Clear();
 
         MixerRackPanel.Shutdown();

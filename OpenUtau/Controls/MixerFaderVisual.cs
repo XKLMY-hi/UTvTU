@@ -5,7 +5,7 @@ namespace OpenUtau.App.Controls;
 
 /// <summary>Positions mixer scale marks in the same coordinates as the existing fader handle.</summary>
 internal static class MixerFaderVisual {
-    private static readonly double[] TickDb = { 12, 6, 0, -6, -12, -18, -24, 3, -15 };
+    private static readonly double[] TickDb = { 12, 6, 0, -6, -12, -18, -24, 3, -15, -36, -48, -60 };
 
     internal static void Arrange(DawFader fader) {
         double height = fader.Bounds.Height;

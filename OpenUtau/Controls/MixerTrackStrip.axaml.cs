@@ -232,6 +232,7 @@ namespace OpenUtau.App.Controls {
                 return;
             }
             _vm.Refresh();
+            RefreshRouting();
             var effects = TrackEffectRack.Read(track);
             Button[] slots = { EffectsButton, Insert2, Insert3 };
             for (int i = 0; i < slots.Length; i++) {
@@ -266,6 +267,19 @@ namespace OpenUtau.App.Controls {
         public void RefreshEq() => UpdateFxCurve();
 
         internal event Action<int>? SlotClicked;
+        internal event Action<UTrack>? RoutingRequested;
+        void OnRouting(object? sender, RoutedEventArgs e) {
+            if (track != null) RoutingRequested?.Invoke(track);
+        }
+
+        internal void RefreshRouting() {
+            if (track == null) return;
+            string? name = track.Routing.Group is { } id ? DocManager.Inst.Project?.MixBuses.Find(id)?.Name : null;
+            string output = name ?? ThemeManager.GetString("routing.master");
+            int count = track.Routing.Sends.Count;
+            RouteLabel.Text = "→ " + output + (count == 0 ? "" : $"  +{count}");
+            ToolTip.SetTip(RouteButton, $"{ThemeManager.GetString("routing.output")} · {output}   {ThemeManager.GetString("routing.sends")} · {count}");
+        }
 
         void OnOpenEffects(object? sender, RoutedEventArgs e) {
             if (track == null) return;

@@ -51,7 +51,13 @@ namespace OpenUtau.App.ViewModels {
             DocManager.Inst.AddSubscriber(this);
         }
 
+        internal event Action? RoutingChanged;
+
         public void OnNext(UCommand cmd, bool isUndo) {
+            if (!disposed && cmd is SetMixRoutingCommand) {
+                affinity.Post(() => { if (!disposed) RoutingChanged?.Invoke(); });
+                return;
+            }
             if (disposed) return;
             if (cmd is LoadProjectNotification || cmd is WillRemoveTrackNotification || cmd is TrackCommand) {
                 // TrackCommand 覆盖新建/删除/移动/重命名轨道（含撤销重做）

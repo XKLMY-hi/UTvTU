@@ -1,0 +1,17 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:c="using:OpenUtau.App.Controls" x:Class="OpenUtau.App.Controls.MixerFeedRow">
+  <Border Background="{DynamicResource Next.Insert}" Padding="8,4" CornerRadius="5">
+    <Grid RowDefinitions="Auto,Auto">
+      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+        <CheckBox Name="Connected" MinHeight="26" FontSize="12" HorizontalAlignment="Stretch"
+                  HorizontalContentAlignment="Stretch" Click="Toggle">
+          <TextBlock Name="Caption" TextTrimming="CharacterEllipsis" FontSize="12"/>
+        </CheckBox>
+        <c:DawValueField Name="Amount" Grid.Column="1" Minimum="-60" Maximum="12" Width="74" Height="22"
+                         AutomationProperties.Name="{DynamicResource routing.level}"/>
+      </Grid>
+      <Slider Name="Level" Grid.Row="1" MinHeight="0" Height="21" Minimum="-60" Maximum="12"
+              IsSnapToTickEnabled="True" TickFrequency="0.5" AutomationProperties.Name="{DynamicResource routing.level}"/>
+    </Grid>
+  </Border>
+</UserControl>
