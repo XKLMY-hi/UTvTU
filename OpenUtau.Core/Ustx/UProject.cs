@@ -71,6 +71,10 @@ namespace OpenUtau.Core.Ustx {
         public List<UTempo> tempos;
         [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitEmptyCollections)]
         public USection[] sections = Array.Empty<USection>();
+        // Older USTXP files expect a spare beat after the final note. Only emit
+        // this opt-in when a cut deliberately ends before that legacy boundary.
+        [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitDefaults)]
+        public bool exactVoiceLengths;
         public List<UTrack> tracks;
         [YamlIgnore] public List<UPart> parts;
         [YamlIgnore] public bool SoloTrackExist { get => tracks.Any(t => t.Solo); }
@@ -174,6 +178,8 @@ namespace OpenUtau.Core.Ustx {
                 .OrderBy(part => part.trackNo)
                 .ThenBy(part => part.position)
                 .ToList();
+            exactVoiceLengths = ustxpVersion != null && voiceParts.Any(
+                part => part.Duration > 0 && part.Duration < part.GetMinDurTick(this));
             waveParts = parts
                 .Where(part => part is UWavePart)
                 .OfType<UWavePart>()

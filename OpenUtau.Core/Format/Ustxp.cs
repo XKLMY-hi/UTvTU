@@ -189,6 +189,9 @@ namespace OpenUtau.Core.Format {
             project.FilePath = filePath;
             project.Saved = true;
             if (desktopCopy) UtvHistory.RestoreTwinNotes(project,history,tree);
+            // The UTV archive can contain exact cuts in redo even when the
+            // current timeline has no short clips. USTXP needs an explicit flag.
+            project.exactVoiceLengths = desktopCopy || (project.ustxpVersion != null && project.exactVoiceLengths);
             project.PreserveMissingRendererSettings = desktopCopy;
             var waveNames = desktopCopy ? project.waveParts?.Select(w => (w,w.name)).ToArray() : null;
             project.AfterLoad();

@@ -104,6 +104,27 @@ public class SectionTransferTests {
     }
 
     [Fact]
+    public void ADeliberateCutKeepsItsEndWhenSavedAsUstxpWithoutSections() {
+        var folder = Directory.CreateTempSubdirectory("studio-cut-");
+        try {
+            var project = OpenUtau.Core.Format.Ustx.Create();
+            var original = new UVoicePart { duration = 1920 };
+            original.notes.Add(project.CreateNote(60, 0, 1440));
+            project.parts.Add(PartRegion.Copy(project, original, 0, 960, 480));
+            project.ustxpVersion = Ustxp.kUstxpVersion;
+            var path = Path.Combine(folder.FullName, "cut.ustxp");
+            project.BeforeSave();
+            try { File.WriteAllText(path, Ustxp.SerializeForSave(project)); }
+            finally { project.AfterSave(); }
+            var cut = Assert.IsType<UVoicePart>(Assert.Single(Ustxp.Load(path).parts));
+            Assert.Equal(960, cut.Duration);
+            Assert.Equal(960, Assert.Single(cut.notes).End);
+        } finally {
+            folder.Delete(true);
+        }
+    }
+
+    [Fact]
     public void TargetConflictsAndTooShortRemaindersNeverChangeTheSource() {
         var project = OpenUtau.Core.Format.Ustx.Create();
         var original = new UVoicePart { duration = 1920 };

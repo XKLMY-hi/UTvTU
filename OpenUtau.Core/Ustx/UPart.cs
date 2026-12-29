@@ -128,9 +128,8 @@ namespace OpenUtau.Core.Ustx {
             foreach (var note in notes) {
                 note.AfterLoad(project, track, this);
             }
-            // UTV and USTXP store an explicit boundary. Adding an extra beat when a
-            // note ends exactly there changes the clip identity on history replay.
-            if (project.ustxpVersion == null || Duration <= 0 || notes.Any(n => n.End > Duration))
+            // An explicit clip boundary is also part of the UTV history identity.
+            if (!project.exactVoiceLengths || Duration <= 0 || notes.Any(n => n.End > Duration))
                 Duration = Math.Max(Duration, GetMinDurTick(project));
             foreach (var curve in curves) {
                 // Curves may belong to track expressions, so resolve through the track.
