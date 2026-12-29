@@ -29,6 +29,8 @@ public partial class ChordDialog : WorkspaceToolView {
     internal bool SendToMidi { get; private set; }
     internal UChordChart Result { get; private set; }
     internal int KeyIndex => Tonic.SelectedIndex;
+    internal bool StillCurrent => DocManager.Inst.Project == project && project.Harmony == source &&
+        project.key == initialKey && !DocManager.Inst.HasOpenUndoGroup;
     internal bool Changed => KeyIndex != initialKey || !Result.Same(source);
 
     public ChordDialog() : this(DocManager.Inst.Project, new ChordRange(0, 1920)) { }
@@ -88,12 +90,19 @@ public partial class ChordDialog : WorkspaceToolView {
 
     void Insert(string symbol) {
         var text = Entry.Text ?? "";
-        string input = Entry.SelectionStart != Entry.SelectionEnd || text.Trim() == "-"
-            ? symbol : (text.TrimEnd() + " " + symbol).TrimStart();
+        int from = Math.Min(Entry.SelectionStart, Entry.SelectionEnd);
+        int to = Math.Max(Entry.SelectionStart, Entry.SelectionEnd);
+        // A selected symbol is a replacement target. With no selection the
+        // palette appends, so repeated clicks build a multi-slot selection.
+        string head = (from == to ? text : text[..from]).TrimEnd();
+        string tail = from == to ? "" : text[to..].TrimStart();
+        if (text.Trim() == "-") head = tail = "";
+        string prefix = head.Length == 0 ? symbol : head + " " + symbol;
+        string input = tail.Length == 0 ? prefix : prefix + " " + tail;
         if (input.Length > Entry.MaxLength) return;
         Entry.Text = input;
         Entry.Focus();
-        Entry.SelectionStart = Entry.SelectionEnd = Entry.CaretIndex = input.Length;
+        Entry.SelectionStart = Entry.SelectionEnd = Entry.CaretIndex = prefix.Length;
     }
 
     void UpdateScale() {
@@ -136,8 +145,7 @@ public partial class ChordDialog : WorkspaceToolView {
     void Finish(bool send) {
         Preview();
         if (!(send ? Midi : Apply).IsEnabled) return;
-        if (DocManager.Inst.Project != project || project.Harmony != source || project.key != initialKey ||
-                DocManager.Inst.HasOpenUndoGroup) {
+        if (!StillCurrent) {
             Status.Text = Text("stale");
             Midi.IsEnabled = Apply.IsEnabled = false;
             return;

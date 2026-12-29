@@ -59,7 +59,7 @@ public partial class MainWindow {
             var dialog = new ChordDialog(project, range);
             await dialog.ShowDialog(this);
             if (!dialog.Accepted || shellDisposed || project != doc.Project) return;
-            if (revision != doc.Revision || doc.HasOpenUndoGroup || PlaybackManager.Inst.IsRecording) {
+            if (revision != doc.Revision || !dialog.StillCurrent || PlaybackManager.Inst.IsRecording) {
                 await MessageBox.Show(this, ChordDialog.Text("stale"), dialog.Title!, MessageBox.MessageBoxButtons.Ok);
                 return;
             }

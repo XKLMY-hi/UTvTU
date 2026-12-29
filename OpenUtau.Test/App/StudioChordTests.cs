@@ -146,4 +146,68 @@ public sealed partial class StudioHomeTests {
             CloseTestShell(window);
         }
     }
+
+    [AvaloniaFact]
+    public async Task ChordTransferRespectsPendingMidiAndRejectsStaleCharts() {
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 1152, Height = 736 };
+        void Layout() { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
+        T Tool<T>() where T : Control {
+            Layout();
+            return Assert.Single(window.GetVisualDescendants().OfType<T>());
+        }
+        try {
+            window.Show();
+            Layout();
+            var project = Doc.Project;
+            var create = window.AddInstrumentOnTrackAsync(project.tracks[0], 480);
+            var instrument = Tool<InstrumentDialog>();
+            Click(instrument.FindControl<Button>("ListView")!);
+            Click(instrument.FindControl<Button>("Add")!);
+            Layout();
+            Assert.True(instrument.HasPendingEdits);
+            var open = window.EditChordsAsync(40, false);
+            var editor = Tool<ChordDialog>();
+            var text = editor.FindControl<TextBox>("Entry")!;
+            text.Text = "Cm - Cm";
+            text.SelectionStart = 3;
+            text.SelectionEnd = 4;
+            Click(editor.FindControl<Panel>("Triads")!.Children.OfType<Button>().First());
+            Assert.Equal("Cm C Cm", text.Text);
+            Click(editor.FindControl<Button>("Midi")!);
+            for (int i = 0; i < 200 && !window.GetVisualDescendants().OfType<ClipDecisionDialog>().Any(); i++) {
+                await Task.Delay(8);
+                Layout();
+            }
+            var prompt = Tool<ClipDecisionDialog>();
+            Assert.Equal(3, project.Harmony.Events.Count);
+            Click(prompt.Back);
+            await open.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.Same(instrument, Tool<InstrumentDialog>());
+            Assert.Single(instrument.NewClip().Notes);
+            Assert.Empty(project.parts);
+
+            open = window.EditChordsAsync(20, false);
+            editor = Tool<ChordDialog>();
+            editor.FindControl<TextBox>("Entry")!.Text = "D";
+            var current = Doc.Revision;
+            History(new SetHarmonyCommand(project, 2, UChordChart.Empty));
+            Assert.Equal(current, Doc.Revision); // guidance edits do not restart synthesis
+            Click(editor.FindControl<Button>("Apply")!);
+            Layout();
+            Assert.False(editor.IsClosed);
+            Assert.False(editor.FindControl<Button>("Apply")!.IsEnabled);
+            Assert.True(project.Harmony.IsEmpty);
+            Click(editor.FindControl<Button>("CancelButton")!);
+            await open.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.True(await instrument.ApplyDraft());
+            await create.WaitAsync(TimeSpan.FromSeconds(8));
+            var result = Assert.IsType<UWavePart>(Assert.Single(project.parts));
+            Assert.Equal(480, result.position);
+            Assert.Single(result.instrument!.Notes);
+        } finally {
+            foreach (var dialog in window.GetVisualDescendants().OfType<WorkspaceToolView>().Where(
+                         v => v is ChordDialog or InstrumentDialog or ClipDecisionDialog).ToArray()) dialog.Close();
+            CloseTestShell(window);
+        }
+    }
 }
