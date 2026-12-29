@@ -86,7 +86,9 @@ namespace OpenUtau.Core.Format {
 
         internal sealed record SavedTrack(Guid Id,int Index,string Yaml,
             [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-            UTrackAutomation? Automation = null);
+            UTrackAutomation? Automation = null,
+            [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+            TrackRouting? Routing = null);
         internal SavedTrack[] InactiveTracks(UProject p,Document doc) {
             var mentioned = doc.Groups.SelectMany(group => group.Steps).Where(step => step.Track != null)
                 .Select(step => step.Track!.Id).ToHashSet();
@@ -103,7 +105,8 @@ namespace OpenUtau.Core.Format {
                     foreach (var entry in track.Unknown.Entries)
                         if (!node.Children.ContainsKey(entry.Key)) node.Add(entry.Key,entry.Value);
                 return new SavedTrack(pair.Value,track.TrackNo,UstxYaml.SerializeTree(node),
-                    track.Automation.IsEmpty ? null : track.Automation);
+                    track.Automation.IsEmpty ? null : track.Automation,
+                    track.Routing.IsDirect ? null : track.Routing);
             }).ToArray();
         }
         void RestoreTracks(UProject p,SavedTrack[]? inactive) {
@@ -121,6 +124,7 @@ namespace OpenUtau.Core.Format {
                 }
                 track.AfterLoad(p);
                 track.Automation = saved.Automation ?? UTrackAutomation.Empty;
+                track.Routing = saved.Routing ?? TrackRouting.Direct;
                 track.TrackNo = saved.Index;
                 trackIds.Add(track,saved.Id);
             }

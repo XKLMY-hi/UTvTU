@@ -153,6 +153,7 @@ namespace OpenUtau.Core.Format {
                 tracks, clips, sources, order, resources = new JsonObject(), automation = new JsonObject(),
                 mixer = new { master = root, channels, routes, devices = new JsonObject() } })!.AsObject();
             WriteAutomation(project,body);
+            WriteBuses(project, body);
             var audio = ProjectAudio(project,session!,history,body);
             string yaml = DesktopYaml(project,audio.Paths,recovery);
             body[ExtensionKey] = new JsonObject { ["projection"] = Digest(body), ["yaml"] = yaml, ["wave_ids"] = WaveIds(project,session!), ["retained_waves"] = JsonSerializer.SerializeToNode(audio.Dormant), ["retained_tracks"] = JsonSerializer.SerializeToNode(session!.InactiveTracks(project,history)), ["migration"] = provenance, ["history"] = JsonSerializer.SerializeToNode(history) };
@@ -502,6 +503,7 @@ namespace OpenUtau.Core.Format {
                 body["meters"] = JsonSerializer.SerializeToNode(project.timeSignatures.Select(m =>
                     new[] { project.timeAxis.BarBeatToTickPos(m.barPosition, 0), m.beatPerBar, m.beatUnit }));
             }
+            var previousBuses = DetachBuses(body);
             var order = UpdateTrackOrder(project,session,body,extension);
             for (int i = 0; i < order.Count; i++) {
                 var track = project.tracks[i];
@@ -514,6 +516,7 @@ namespace OpenUtau.Core.Format {
                 channel["solo"] = track.Solo;
             }
             WriteAutomation(project,body);
+            WriteBuses(project, body, previousBuses);
             var audio = ProjectAudio(project,session,history,body);
             UtvHistory.ValidateProjection(history,body);
             extension["projection"] = Digest(body);
@@ -583,6 +586,7 @@ namespace OpenUtau.Core.Format {
                 ?? throw new InvalidDataException("Missing UTV history.");
             var p = UstxCompatibility.DeserializeDesktopCopy((string?)ext["yaml"] ?? throw new InvalidDataException("Missing desktop data."),Path.GetFullPath(file),body["resources"]!.AsObject().Select(r => (string)r.Value!["sha256"]!).ToHashSet(),history);
             ReadAutomation(p, body, history?.Version ?? 0);
+            ReadBuses(p, body, history?.Version ?? 0);
             if (history != null) UtvHistory.ValidateProjection(history, body);
             UtvHistory.Attach(p, history, body, ext["wave_ids"]?.Deserialize<Guid[]>(), ext["retained_waves"]?.Deserialize<UtvHistory.Dormant[]>(),ext["retained_tracks"]?.Deserialize<UtvHistory.SavedTrack[]>());
             if (key == ExtensionKey) {

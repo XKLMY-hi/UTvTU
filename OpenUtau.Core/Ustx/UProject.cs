@@ -71,6 +71,7 @@ namespace OpenUtau.Core.Ustx {
         public List<UTempo> tempos;
         [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitEmptyCollections)]
         public USection[] sections = Array.Empty<USection>();
+        [YamlIgnore] public MixBusBank MixBuses { get; internal set; } = MixBusBank.Empty;
         // Older USTXP files expect a spare beat after the final note. Only emit
         // this opt-in when a cut deliberately ends before that legacy boundary.
         [YamlMember(DefaultValuesHandling = DefaultValuesHandling.OmitDefaults)]

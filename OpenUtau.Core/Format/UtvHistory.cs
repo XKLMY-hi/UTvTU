@@ -9,7 +9,7 @@ using OpenUtau.Core.Ustx;
 
 namespace OpenUtau.Core.Format {
     internal sealed partial class UtvHistory {
-        const int MaxHistoryVersion = 18;
+        const int MaxHistoryVersion = 19;
         internal sealed record AutomationEdit(Guid Id, UTrackAutomation Before, UTrackAutomation After);
         internal sealed record SectionEdit(USection[] Before, USection[] After);
         internal sealed record Value(int Tick, int Pitch, string Lyric) {
@@ -21,7 +21,8 @@ namespace OpenUtau.Core.Format {
         internal sealed record Step(Guid Part, int BeforeLength, int AfterLength, Change[] Notes, WaveEdit? Wave = null, MixEdit[]? Mix = null, TrackMixProperty? Property = null, Membership? Membership = null, TrackEdit? Track = null, bool? Insert = null, VoiceMembership? Voice = null, ParameterEdit[]? Parameters = null, ImportEdit? Import = null, VoiceMove? Move = null,
             [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] TrackSourceEdit? Source = null,
             [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] SectionEdit? Sections = null,
-            [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AutomationEdit? Automation = null);
+            [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AutomationEdit? Automation = null,
+            [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] RoutingEdit? Routing = null);
         internal sealed record Gesture(string? Name, Step[] Steps);
         internal sealed record Document(int Version, PartBinding[] Parts, Gesture[] Groups, int Cursor, SavedVoice[]? Inactive = null, DetachedNote[]? Detached = null);
 
@@ -48,6 +49,12 @@ namespace OpenUtau.Core.Format {
         internal Guid NoteId(UNote note) => Identity(notes, note);
 
         internal void Execute(UCommand cmd) {
+            if (cmd is SetMixRoutingCommand routing) {
+                var busEdit = RoutingEdit.Capture(routing, this);
+                cmd.Execute();
+                steps.Add(cmd, new Step(Guid.Empty, 0, 0, Array.Empty<Change>(), Routing: busEdit));
+                return;
+            }
             if (cmd is SetTrackAutomationCommand automation) {
                 cmd.Execute();
                 steps.Add(cmd, new Step(Guid.Empty, 0, 0, Array.Empty<Change>(),
@@ -146,11 +153,16 @@ namespace OpenUtau.Core.Format {
             if (recorded.Any(s => s.Automation != null) || p.tracks.Any(t => !t.Automation.IsEmpty) ||
                     recorded.Any(s => s.Track != null && trackIds.Any(t => t.Value == s.Track.Id && !t.Key.Automation.IsEmpty)))
                 doc = doc with { Version = 18 };
+            if (recorded.Any(s => s.Routing != null) || p.MixBuses.Buses.Count > 0 ||
+                    recorded.Any(s => s.Track != null && trackIds.Any(t => t.Value == s.Track.Id && !t.Key.Routing.IsDirect)))
+                doc = doc with { Version = 19 };
             Bind(p,doc,this); // Check identity and both replay directions before publishing a new copy.
             return doc;
         }
 
         internal static void Attach(UProject p, Document? doc, JsonObject body, Guid[]? waveIds, Dormant[]? dormant, SavedTrack[]? inactive) {
+            if ((doc?.Version ?? 0) < 19 && inactive?.Any(t => t.Routing != null) == true)
+                throw new InvalidDataException("Archived channel routing requires history version 19.");
             if ((doc?.Version ?? 0) < 18 && inactive?.Any(t => t.Automation != null) == true)
                 throw new InvalidDataException("Archived channel automation requires history version 18.");
             if ((doc?.Version ?? 0) < 17 && (p.parts.OfType<UWavePart>().Any(w => w.audio != null) ||
@@ -266,10 +278,20 @@ namespace OpenUtau.Core.Format {
                 USection.Validate(sections);
                 var present = p.parts.OfType<UWavePart>().Where(ids.waveIds.ContainsKey).Select(w => ids.waveIds[w]).ToHashSet();
                 var order = p.tracks.Select(t => ids.trackIds[t]).ToList();
+                var bank = p.MixBuses;
+                var routing = ids.trackIds.ToDictionary(k => k.Value, k => k.Key.Routing);
+                foreach (var id in order) bank.Validate(routing[id]);
                 var activeVoices = doc.Parts.ToDictionary(v => v.Id,v => order[v.Track]);
                 foreach (var group in groups) {
                     if (group.Steps.Length == 0) throw new InvalidDataException("Empty history gesture.");
                     foreach (var s in forward ? group.Steps.AsEnumerable() : group.Steps.Reverse()) {
+                        if (s.Routing is { } route) {
+                            if (doc.Version < 19 || s.Notes.Length != 0 ||
+                                    s != new Step(Guid.Empty, 0, 0, s.Notes, Routing: route))
+                                throw new InvalidDataException("Unexpected mix routing operation.");
+                            route.Verify(order, ref bank, routing, forward);
+                            continue;
+                        }
                         if (s.Automation is { } trim) {
                             if (doc.Version < 18 || !order.Contains(trim.Id) || trim.Before == null || trim.After == null ||
                                 s.Notes.Length != 0 || s != new Step(Guid.Empty, 0, 0, s.Notes, Automation: trim) ||
@@ -398,6 +420,7 @@ namespace OpenUtau.Core.Format {
                                 }
                             }
                             trackEdit.Verify(order,present,waveState,forward);
+                            if (order.Contains(trackEdit.Id)) bank.Validate(routing[trackEdit.Id]);
                             continue;
                         }
                         if (s.Mix != null && s.Mix.Any(m => !order.Contains(m.Track)))
@@ -449,7 +472,8 @@ namespace OpenUtau.Core.Format {
             history.Groups = doc.Groups.Select(g => {
                 var group = new UCommandGroup(g.Name,true);
                 foreach (var step in g.Steps) {
-                    UCommand cmd = step.Automation is { } trim ?
+                    UCommand cmd = step.Routing is { } route ? route.Restore(p, ids.trackIds) :
+                        step.Automation is { } trim ?
                         new SetTrackAutomationCommand(ids.trackIds.Single(t => t.Value == trim.Id).Key, trim.Before, trim.After) :
                         step.Sections is { } sections ? new SetSectionsCommand(p, sections.Before, sections.After) :
                         step.Import is { } import ? new ImportSettingsCommand(p,import) :

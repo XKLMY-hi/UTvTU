@@ -117,6 +117,7 @@ namespace OpenUtau.Core.Ustx {
         }
         public double Volume { set; get; }
         public double Pan { set; get; }
+        [YamlIgnore] public TrackRouting Routing { get; internal set; } = TrackRouting.Direct;
         private volatile UTrackAutomation automation = UTrackAutomation.Empty;
         // Native UTV channel lanes never enter OpenUtau exchange files.
         [YamlIgnore] public UTrackAutomation Automation {

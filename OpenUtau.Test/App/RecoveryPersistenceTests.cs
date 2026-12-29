@@ -35,6 +35,38 @@ namespace OpenUtau.Test.App {
         }
 
         [Fact]
+        public void GroupAndSendSurviveRecoveryDeltasAndRollback() {
+            var manager = DocManager.Inst;
+            var p = Project();
+            manager.ExecuteCmd(new LoadProjectNotification(p));
+            bool prior = manager.EnableUtvRecovery;
+            manager.EnableUtvRecovery = true;
+            try {
+                var track = p.tracks[0];
+                var bus = UMixBus.Create("Room", MixBusKind.Reverb);
+                var group = UMixBus.Create("Lead", MixBusKind.Group);
+                var bank = new MixBusBank([group, bus]);
+                var route = TrackRouting.Direct.Output(group.Id).Send(bus.Id, -9);
+                manager.StartUndoGroup();
+                manager.ExecuteCmd(new SetMixRoutingCommand(p, bank));
+                manager.EndUndoGroup();
+                string log = Preferences.Default.RecoveryPath;
+                manager.StartUndoGroup();
+                manager.ExecuteCmd(new SetMixRoutingCommand(p, bank,
+                    new System.Collections.Generic.Dictionary<UTrack, TrackRouting> { [track] = route }));
+                manager.EndUndoGroup();
+                Assert.True(UtvProject.OpenCopy(log).tracks[0].Routing.Same(route));
+                manager.Undo();
+                Assert.True(UtvProject.OpenCopy(log).tracks[0].Routing.IsDirect);
+                manager.Redo();
+                Assert.True(UtvProject.OpenCopy(log).tracks[0].Routing.Same(route));
+            } finally {
+                UtvProject.CloseRecovery(p);
+                manager.EnableUtvRecovery = prior;
+            }
+        }
+
+        [Fact]
         public void AutomationChangesAndBothCursorDirectionsRecoverOnTopOfAnEmptyLane() {
             var manager = DocManager.Inst;
             var p = Project();
