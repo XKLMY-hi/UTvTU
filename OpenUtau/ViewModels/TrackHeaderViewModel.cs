@@ -40,6 +40,7 @@ namespace OpenUtau.App.ViewModels {
         public string VolumeLabel => Volume == 0 ? Volume.ToString("0.0") :
             MixerViewModel.GainNumber(Volume).Replace('-', '−');
         [Reactive] public double Pan { get; set; }
+        public string PanLabel => MixerTrackStripViewModel.FormatPan(Pan);
         [Reactive] public bool Mute { get; set; }
         [Reactive] public bool Muted { get; set; }
         [Reactive] public bool Solo { get; set; }
@@ -211,6 +212,7 @@ namespace OpenUtau.App.ViewModels {
             this.WhenAnyValue(x => x.Pan)
                 .Skip(1)
                 .Subscribe(pan => {
+                    this.RaisePropertyChanged(nameof(PanLabel));
                     if (_syncing) return;
                     if (!mixEdits.SetPan(pan) && track.Pan * 100 != pan) {
                         _syncing = true;

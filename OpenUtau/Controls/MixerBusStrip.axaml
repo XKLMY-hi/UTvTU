@@ -14,9 +14,13 @@
       <Setter Property="Background" Value="{DynamicResource Next.MixButton}"/>
       <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
     </Style>
-    <Style Selector="Button.bus.on">
-      <Setter Property="Background" Value="{DynamicResource Next.Primary}"/>
-      <Setter Property="Foreground" Value="{DynamicResource Next.OnPrimary}"/>
+    <Style Selector="Button.bus#Mute.on">
+      <Setter Property="Background" Value="{DynamicResource Next.MuteActive}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.OnMixActive}"/>
+    </Style>
+    <Style Selector="Button.bus#Solo.on">
+      <Setter Property="Background" Value="{DynamicResource Next.SoloActive}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.OnMixActive}"/>
     </Style>
     <Style Selector="TextBlock.meta">
       <Setter Property="FontSize" Value="10"/>

@@ -163,7 +163,7 @@ namespace OpenUtau.Test.App {
         }
 
         [AvaloniaFact]
-        public void MixerAndTrackHeader_MuteLabelsShareTypographyAndStateColors() {
+        public void MixerAndTrackHeader_UseChannelTypographyAndShareMuteAndSoloColors() {
             var (window, _, header, items) = TrackHeaderLayoutTests.Setup(105, 240);
             var strip = new MixerTrackStrip(items[0]);
             try {
@@ -178,15 +178,29 @@ namespace OpenUtau.Test.App {
                 foreach (var button in new[] { header.MuteButton, mute }) {
                     var label = button.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Name == "PART_Label");
                     Center(label, button);
-                    Assert.Equal(11, label.FontSize);
-                    Assert.Equal(FontWeight.Bold, label.FontWeight);
+                    Assert.Equal(button == mute ? 11 : 12, label.FontSize);
+                    Assert.Equal(button == mute ? FontWeight.Bold : FontWeight.SemiBold, label.FontWeight);
                     Assert.Equal(button.Foreground, label.Foreground);
                 }
                 header.MuteButton.IsChecked = true;
                 mute.Classes.Add("muteOn");
-                Settle(window);
-                Assert.Equal(mute.Background, header.MuteButton.Background);
-                Assert.Equal(mute.Foreground, header.MuteButton.Foreground);
+                header.SoloButton.IsChecked = true;
+                var solo = strip.GetVisualDescendants().OfType<Button>().Single(b => b.Name == "SoloBtn");
+                solo.Classes.Add("soloOn");
+                static Color Rgb(IBrush brush) => Assert.IsAssignableFrom<ISolidColorBrush>(brush).Color;
+                foreach (bool dark in new[] { false, true }) {
+                    window.RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
+                    Settle(window);
+                    Assert.Equal(Color.Parse(dark ? "#efb486" : "#e39c78"), Rgb(header.MuteButton.Background));
+                    Assert.Equal(Color.Parse(dark ? "#ecd194" : "#eac780"), Rgb(header.SoloButton.Background));
+                    Assert.Equal(Color.Parse(dark ? "#1d252a" : "#202b30"), Rgb(header.MuteButton.Foreground));
+                    Assert.Equal(mute.Background, header.MuteButton.Background);
+                    Assert.Equal(mute.Foreground, header.MuteButton.Foreground);
+                    Assert.Equal(solo.Background, header.SoloButton.Background);
+                    Assert.Equal(solo.Foreground, header.SoloButton.Foreground);
+                    Assert.Equal(Color.Parse(dark ? "#303030" : "#f9f9f9"), Rgb(header.MainCard.Background));
+                    Assert.Equal(Color.Parse(dark ? "#a7cbaa" : "#427656"), Rgb(header.PeakMeter.Signal));
+                }
             } finally { strip.DisposeSubscriptions(); items.Clear(); window.Close(); }
         }
 

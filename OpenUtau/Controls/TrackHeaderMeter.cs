@@ -65,5 +65,10 @@ public sealed class TrackHeaderMeter : Control {
         }
         Channel(0, Left);
         Channel(width + 1, Right);
+        // One gap across both channels, anchored to the bottom. Leave the clip
+        // cap untouched even when the track height is a multiple of five.
+        double lit = HeightFor(Math.Max(Left, Right), h);
+        for (double dip = 5; dip <= Math.Min(lit, clip); dip += 5)
+            context.DrawRectangle(Well, null, new Rect(0, h - dip, Bounds.Width, 1));
     }
 }

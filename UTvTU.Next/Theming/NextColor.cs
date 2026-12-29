@@ -61,7 +61,15 @@ public enum NextColor {
     Paper,
     Back,
     MeterWarn,
-    MeterClip
+    MeterClip,
+    TrackSecondary,
+    TrackSeparator,
+    TrackMeter,
+    TrackSignal,
+    TrackFx,
+    MuteActive,
+    SoloActive,
+    OnMixActive
 }
 
 public static class NextPalette {

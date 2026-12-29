@@ -69,7 +69,28 @@ namespace OpenUtau.Test.App {
                 Assert.Equal(height > 84, header.PhonemizerButton.IsEffectivelyVisible);
                 if (height > 84) Assert.True(header.RendererButton.Bounds.Width > 0);
                 Assert.Equal(width > 214, header.SourceSymbol.IsEffectivelyVisible);
-                if (width > 214) Assert.NotNull(header.SymbolImage.Data);
+                if (width > 214) {
+                    Assert.NotNull(header.SymbolImage.Data);
+                    var icon = Box(header.SourceSymbol);
+                    var name = Box(header.TrackNameButton);
+                    var level = Box(header.PeakMeter);
+                    Assert.Equal(4, header.TrackColorBar.Width);
+                    Assert.Equal(7, level.Width);
+                    Assert.Equal(6, header.Bounds.Width - level.Right, 1);
+                    Assert.Equal(new Size(26, 25), header.MuteButton.Bounds.Size);
+                    Assert.Equal(6, Box(header.SoloButton).Left - Box(header.MuteButton).Right, 1);
+                    Assert.Equal(new CornerRadius(5), header.MuteButton.CornerRadius);
+                    if (height < 63) {
+                        Assert.True(icon.Left >= Box(header.TrackNumber).Right && icon.Right <= name.Left);
+                    } else {
+                        Assert.True(icon.Top >= name.Bottom + 6);
+                        Assert.True(icon.Right <= Box(header.SingerButton).Left);
+                        Assert.Equal(9, level.Top, 1);
+                        var thumb = header.VolumeSlider.GetVisualDescendants().OfType<Thumb>().Single();
+                        Assert.Equal(new Size(7, 13), thumb.Bounds.Size);
+                        Assert.True(Box(header.VolumeSlider).Left >= Box(header.SingerButton).Right + 9);
+                    }
+                }
                 Assert.Null(header.HeaderContent.ContextMenu);
                 header.OverflowButton.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
                 var more = Assert.IsType<ContextMenu>(header.HeaderContent.ContextMenu);

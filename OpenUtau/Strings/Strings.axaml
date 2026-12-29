@@ -876,6 +876,14 @@ The voicebank may not work on another OS.</system:String>
   <system:String x:Key="themeeditor.OnSelection">Selected text</system:String>
   <system:String x:Key="themeeditor.TrackHeader">Track header</system:String>
   <system:String x:Key="themeeditor.TrackSelected">Selected track</system:String>
+  <system:String x:Key="themeeditor.TrackSecondary">Track numbers and sources</system:String>
+  <system:String x:Key="themeeditor.TrackSeparator">Track dividers</system:String>
+  <system:String x:Key="themeeditor.TrackMeter">Track header meter background</system:String>
+  <system:String x:Key="themeeditor.TrackSignal">Track header signal level</system:String>
+  <system:String x:Key="themeeditor.TrackFx">Track effects button</system:String>
+  <system:String x:Key="themeeditor.MuteActive">Mute on</system:String>
+  <system:String x:Key="themeeditor.SoloActive">Solo on</system:String>
+  <system:String x:Key="themeeditor.OnMixActive">Active mute and solo labels</system:String>
   <system:String x:Key="themeeditor.TrackButton">Track button</system:String>
   <system:String x:Key="themeeditor.LibrarySelected">Selected library item</system:String>
   <system:String x:Key="themeeditor.Insert">Insert effect</system:String>

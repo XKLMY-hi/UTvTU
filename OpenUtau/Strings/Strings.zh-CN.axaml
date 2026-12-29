@@ -1157,6 +1157,14 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="themeeditor.OnSelection">选中文字</system:String>
   <system:String x:Key="themeeditor.TrackHeader">轨道头</system:String>
   <system:String x:Key="themeeditor.TrackSelected">选中轨道</system:String>
+  <system:String x:Key="themeeditor.TrackSecondary">轨号和声源文字</system:String>
+  <system:String x:Key="themeeditor.TrackSeparator">轨道分隔线</system:String>
+  <system:String x:Key="themeeditor.TrackMeter">轨道头电平槽</system:String>
+  <system:String x:Key="themeeditor.TrackSignal">轨道头电平信号</system:String>
+  <system:String x:Key="themeeditor.TrackFx">轨道效果器按钮</system:String>
+  <system:String x:Key="themeeditor.MuteActive">静音已开启</system:String>
+  <system:String x:Key="themeeditor.SoloActive">独奏已开启</system:String>
+  <system:String x:Key="themeeditor.OnMixActive">静音和独奏开启时的文字</system:String>
   <system:String x:Key="themeeditor.TrackButton">轨道按钮</system:String>
   <system:String x:Key="themeeditor.LibrarySelected">资源库选中项</system:String>
   <system:String x:Key="themeeditor.Insert">插入效果</system:String>

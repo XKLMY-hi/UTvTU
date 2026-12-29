@@ -21,9 +21,13 @@
       <Setter Property="Background" Value="{DynamicResource Next.MixButton}"/>
       <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
     </Style>
-    <Style Selector="Button.mixerBtn.muteOn,Button.mixerBtn.soloOn">
-      <Setter Property="Background" Value="{DynamicResource Next.Primary}"/>
-      <Setter Property="Foreground" Value="{DynamicResource Next.OnPrimary}"/>
+    <Style Selector="Button.mixerBtn.muteOn">
+      <Setter Property="Background" Value="{DynamicResource Next.MuteActive}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.OnMixActive}"/>
+    </Style>
+    <Style Selector="Button.mixerBtn.soloOn">
+      <Setter Property="Background" Value="{DynamicResource Next.SoloActive}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.OnMixActive}"/>
     </Style>
     <Style Selector="TextBlock#TrackNameLabel">
       <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>

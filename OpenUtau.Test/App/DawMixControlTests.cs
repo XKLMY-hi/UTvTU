@@ -181,6 +181,13 @@ namespace OpenUtau.Test.App {
                     manager.EndUndoGroup();
                     ReactiveUI.MessageBus.Current.SendMessage(new VolumeChangeNotification(track.TrackNo, -24));
                     Check(-23.95, "-31.9");
+                    Assert.True(header.VolumeSlider.IsEnabled);
+                    Assert.True(track.Muted);
+                    header.VolumeSlider.Value = -19;
+                    Check(-19, "-22.0");
+                    Assert.True(track.Muted);
+                    manager.Undo();
+                    Check(-23.95, "-31.9");
                     manager.Undo();
                     Check(-23.95, "-31.9");
                     string path = System.IO.Path.Combine(folder.FullName, "channel.utv");

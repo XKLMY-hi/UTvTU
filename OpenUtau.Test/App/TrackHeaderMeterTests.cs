@@ -20,13 +20,17 @@ public class TrackHeaderMeterTests {
 
     [AvaloniaTheory]
     [InlineData(42, 192, 27)]
-    [InlineData(63, 264, 40)]
-    [InlineData(105, 320, 82)]
+    // The full strip has a one-DIP separator and nine DIPs at each end.
+    [InlineData(63, 264, 44)]
+    [InlineData(84, 264, 65)]
+    [InlineData(105, 320, 86)]
     public void StereoPeaksDecayWithoutChangingLayoutOrStealingMixerPeaks(int height, int width, int expected) {
         var (win, canvas, row, items) = TrackHeaderLayoutTests.Setup(height, width);
         try {
             var meter = row.PeakMeter;
             Assert.Equal(expected, meter.Bounds.Height);
+            Assert.Equal(row.Brush(NextColor.TrackSignal), meter.Signal);
+            Assert.Equal(row.Brush(NextColor.TrackMeter), meter.Well);
             Assert.Equal(row.Brush(NextColor.MeterClip), meter.Limit);
             Assert.Equal(row.Brush(NextColor.MeterWarn), meter.Warning);
             var tracker = new LevelTracker(new Stereo());

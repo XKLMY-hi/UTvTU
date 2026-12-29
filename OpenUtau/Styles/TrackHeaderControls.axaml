@@ -8,30 +8,34 @@
       <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
       <Setter Property="HorizontalContentAlignment" Value="Left"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
-      <Setter Property="CornerRadius" Value="3"/>
+      <Setter Property="CornerRadius" Value="5"/>
     </ControlTheme>
     <ControlTheme x:Key="TrackHeaderActionTheme" TargetType="Button" BasedOn="{StaticResource DawButtonTheme}">
       <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="Foreground" Value="{DynamicResource Next.StudioMuted}"/>
-      <Setter Property="CornerRadius" Value="3"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.TrackSecondary}"/>
+      <Setter Property="CornerRadius" Value="5"/>
     </ControlTheme>
     <ControlTheme x:Key="TrackHeaderEffectsTheme" TargetType="Button" BasedOn="{StaticResource DawTextButtonTheme}">
-      <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="Foreground" Value="{DynamicResource Next.StudioMuted}"/>
-      <Setter Property="CornerRadius" Value="3"/>
+      <Setter Property="Background" Value="{DynamicResource Next.TrackFx}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
+      <Setter Property="CornerRadius" Value="5"/>
       <Style Selector="^.fxOn">
-        <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
         <Setter Property="Background" Value="{DynamicResource Next.TrackButton}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
       </Style>
     </ControlTheme>
     <ControlTheme x:Key="TrackHeaderToggleTheme" TargetType="ToggleButton" BasedOn="{StaticResource DawMixToggleTheme}">
-      <Setter Property="CornerRadius" Value="3"/>
+      <Setter Property="CornerRadius" Value="5"/>
       <Setter Property="BorderThickness" Value="0"/>
       <Setter Property="Background" Value="{DynamicResource Next.TrackButton}"/>
-      <Setter Property="Foreground" Value="{DynamicResource Next.Ink}"/>
-      <Style Selector="^:checked">
-        <Setter Property="Background" Value="{DynamicResource Next.Primary}"/>
-        <Setter Property="Foreground" Value="{DynamicResource Next.OnPrimary}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
+      <Style Selector="^.mute:checked">
+        <Setter Property="Background" Value="{DynamicResource Next.MuteActive}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Next.OnMixActive}"/>
+      </Style>
+      <Style Selector="^.solo:checked">
+        <Setter Property="Background" Value="{DynamicResource Next.SoloActive}"/>
+        <Setter Property="Foreground" Value="{DynamicResource Next.OnMixActive}"/>
       </Style>
     </ControlTheme>
 
@@ -39,7 +43,8 @@
       <Setter Property="Focusable" Value="True"/>
       <Setter Property="MinHeight" Value="0"/>
       <Setter Property="MinWidth" Value="0"/>
-      <Setter Property="Background" Value="{DynamicResource Next.Line}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
+      <Setter Property="Background" Value="{DynamicResource Next.TrackButton}"/>
       <Setter Property="Template">
         <ControlTemplate>
           <DataValidationErrors>
@@ -52,7 +57,7 @@
                                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Padding="0" Margin="0" Background="{TemplateBinding Foreground}">
                     <RepeatButton.Template>
                       <ControlTemplate>
-                        <Border Height="4" VerticalAlignment="Center" Background="{TemplateBinding Background}" CornerRadius="2"/>
+                        <Border Height="3" VerticalAlignment="Center" Background="{TemplateBinding Background}" CornerRadius="2"/>
                       </ControlTemplate>
                     </RepeatButton.Template>
                   </RepeatButton>
@@ -62,16 +67,16 @@
                                 HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Padding="0" Margin="0" Background="{TemplateBinding Background}">
                     <RepeatButton.Template>
                       <ControlTemplate>
-                        <Border Height="4" VerticalAlignment="Center" Background="{TemplateBinding Background}" CornerRadius="2"/>
+                        <Border Height="3" VerticalAlignment="Center" Background="{TemplateBinding Background}" CornerRadius="2"/>
                       </ControlTemplate>
                     </RepeatButton.Template>
                   </RepeatButton>
                 </Track.IncreaseButton>
-                <Thumb Name="thumb" Width="6" Height="12" MinWidth="0" MinHeight="0" Margin="0" Padding="0"
+                <Thumb Name="thumb" Width="7" Height="13" MinWidth="0" MinHeight="0" Margin="0" Padding="0"
                        Background="{TemplateBinding Foreground}" BorderThickness="0">
                   <Thumb.Template>
                     <ControlTemplate>
-                      <Border Background="{TemplateBinding Background}" CornerRadius="2"/>
+                      <Border Background="{TemplateBinding Background}" CornerRadius="3"/>
                     </ControlTemplate>
                   </Thumb.Template>
                 </Thumb>
@@ -97,6 +102,12 @@
       </Style>
     </ControlTheme>
   </Styles.Resources>
+  <Style Selector="c|TrackHeader Button.source">
+    <Setter Property="Foreground" Value="{DynamicResource Next.TrackSecondary}"/>
+  </Style>
+  <Style Selector="c|TrackHeader Button#TrackNameButton:pointerover /template/ TextBlock#PART_Label">
+    <Setter Property="TextDecorations" Value="Underline"/>
+  </Style>
   <Style Selector="Button.trackMissing">
     <Setter Property="Foreground" Value="{DynamicResource Next.MeterWarn}"/>
   </Style>

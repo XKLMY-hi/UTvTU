@@ -165,7 +165,7 @@ namespace OpenUtau.App.Controls {
             Canvas.SetTop(this, Offset.Y + (track?.TrackNo ?? 0) * trackHeight);
             if (ViewModel != null) {
                 double widthTier = Width < 186 ? 1 : Width <= 214 ? 2 : 3;
-                double heightTier = trackHeight < 63 ? 1 : trackHeight < 65 ? 2 : trackHeight < 96 ? 3 : 4;
+                double heightTier = trackHeight < 63 ? 1 : trackHeight < 65 ? 2 : trackHeight < 96 ? 3 : trackHeight < 100 ? 4 : 5;
                 if (layoutHeight == heightTier && layoutWidth == widthTier) return;
                 layoutHeight = heightTier;
                 layoutWidth = widthTier;
@@ -173,27 +173,34 @@ namespace OpenUtau.App.Controls {
                 bool detailed = trackHeight >= 96;
                 bool narrow = Width <= 214;
                 bool small = Width < 186;
-                HeaderContent.Margin = new Thickness(narrow ? 9 : 12, 4, narrow ? 15 : 19, 4);
+                HeaderContent.Margin = new Thickness(narrow ? 9 : 14, 4, narrow ? 15 : 20, 4);
                 PeakMeter.Width = narrow ? 6 : 7;
-                PeakMeter.Margin = new Thickness(0, compact ? 7 : 11, narrow ? 4 : 5, compact ? 7 : 11);
-                // The same controls stay in the same parents. Dragging row height
-                // must not tear down a slider's capture, menu or keyboard focus.
+                PeakMeter.Margin = new Thickness(0, compact ? 7 : 9, narrow ? 4 : 6, compact ? 7 : 9);
+                // Keep one copy of each control. Density changes must preserve
+                // keyboard focus, pointer captures and open source menus.
                 RoutingRow.IsVisible = !compact;
                 DetailRow.IsVisible = detailed;
-                ContentRows.Spacing = trackHeight < 65 ? 5 : 7;
-                TitleRow.ColumnSpacing = narrow ? 2 : 3;
-                SourceSymbol.IsVisible = !narrow;
+                ContentRows.Spacing = trackHeight < 65 ? 4 : heightTier == 4 ? 6 : 7;
+                MainRows.RowSpacing = compact ? 0 : ContentRows.Spacing;
+                TitleRow.ColumnSpacing = narrow ? 2 : 4;
+                SourceSymbol.IsVisible = !narrow && (!compact || originalName == null);
+                Grid.SetRow(SourceSymbol, compact ? 0 : 1);
+                SourceSymbol.Margin = compact ? new Thickness(21, 0, 0, 0) : default;
                 TitleRow.ColumnDefinitions[0].Width = new GridLength(narrow ? 14 : 17);
-                TitleRow.ColumnDefinitions[1].Width = new GridLength(narrow ? 0 : 17);
+                TitleRow.ColumnDefinitions[1].Width = new GridLength(!narrow && compact ? 17 : 0);
                 TitleRow.ColumnDefinitions[3].Width = new GridLength(narrow ? 35 : 44);
-                TitleRow.ColumnDefinitions[4].Width = new GridLength(small ? 39 : 49);
                 TitleRow.ColumnDefinitions[5].Width = new GridLength(narrow ? 19 : 21);
+                TrackNumber.FontSize = narrow ? 11 : 12;
                 TrackNameButton.FontSize = narrow ? 12 : 13;
                 VolumeReadout.FontSize = narrow ? 11 : 12;
-                MuteButton.Width = SoloButton.Width = small ? 19 : 24;
-                RoutingRow.ColumnSpacing = narrow ? 5 : 8;
+                VolumeReadout.Padding = new Thickness(0, 4, narrow ? 1 : 3, 4);
+                MuteButton.Width = SoloButton.Width = small ? 19 : narrow ? 24 : 26;
+                ActionRail.Spacing = narrow ? 1 : 6;
+                TitleRow.ColumnDefinitions[4].Width = new GridLength(2 * MuteButton.Width + ActionRail.Spacing);
+                RoutingRow.ColumnSpacing = narrow ? 5 : 10;
                 RoutingRow.ColumnDefinitions[0].Width = new GridLength(small ? 53 : narrow ? 69 : 85);
                 RoutingRow.ColumnDefinitions[2].Width = new GridLength(narrow ? 35 : 43);
+                SingerButton.Margin = ClipSourceButton.Margin = narrow ? default : new Thickness(21, 0, 0, 0);
                 SingerButton.FontSize = ClipSourceButton.FontSize = narrow ? 11 : 12;
                 DetailRow.ColumnSpacing = narrow ? 2 : 5;
                 PanReadout.FontSize = narrow ? 11 : 12;
@@ -299,6 +306,7 @@ namespace OpenUtau.App.Controls {
             originalName = track.TrackName;
             TrackNameEditor.Text = originalName;
             TitleRow.IsVisible = false;
+            if (!RoutingRow.IsVisible) SourceSymbol.IsVisible = false;
             TrackNameEditor.IsVisible = true;
             if (TrackNameEditor.Focus()) TrackNameEditor.SelectAll();
             else FinishRename(false);
@@ -319,6 +327,7 @@ namespace OpenUtau.App.Controls {
             string name = TrackNameEditor.Text?.Trim() ?? string.Empty;
             TrackNameEditor.IsVisible = false;
             TitleRow.IsVisible = true;
+            SourceSymbol.IsVisible = Width > 214;
             if (commit && track?.TrackName == previous) ViewModel?.RenameTo(name);
         }
 
