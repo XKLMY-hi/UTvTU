@@ -16,6 +16,46 @@ public sealed class LiveMixerTests(ITestOutputHelper log) {
         }
     }
 
+    sealed class Alternating : ISignalSource {
+        internal int Resets { get; private set; }
+        public bool IsReady(int position, int count) => true;
+        public void Reset() => Resets++;
+        public int Mix(int position, float[] buffer, int index, int count) {
+            for (int i = 0; i < count; ++i)
+                buffer[index + i] += ((position + i) & 1) == 0 ? -.25f : 1.25f;
+            return position + count;
+        }
+    }
+
+    [Theory]
+    [InlineData(1, 255)]
+    [InlineData(0, 2)]
+    [InlineData(23, 3)]
+    [InlineData(4, 8196)]
+    public void StereoHeaderMetersAndMixerReadTheSameTransientIndependently(int start, int count) {
+        var signal = new Alternating();
+        var meter = new LevelTracker(signal);
+        var output = Enumerable.Repeat(.25f, count + 8).ToArray();
+        meter.Mix(start, output, 3, count);
+        Assert.Equal(0f, meter.ReadAndResetPeakDb());
+        Assert.Equal(-60f, meter.ReadAndResetPeakDb());
+        var peaks = meter.ReadAndResetChannels();
+        Assert.Equal(20 * Math.Log10(.25), peaks.Left, 4);
+        Assert.Equal(20 * Math.Log10(1.25), peaks.Right, 4);
+        Assert.Equal((-60f, -60f), meter.ReadAndResetChannels());
+        Assert.Equal(.25f, output[2]);
+        for (int i = 0; i < count; ++i)
+            Assert.Equal(((start + i) & 1) == 0 ? 0 : 1.5f, output[i + 3]);
+        meter.Mix(0, output, 0, 1);
+        Assert.Equal(-60, meter.ReadAndResetChannels().Right);
+        Assert.Equal(20 * Math.Log10(.25), meter.ReadAndResetPeakDb(), 4);
+        meter.Mix(1, output, 1, 1);
+        meter.Reset();
+        Assert.Equal(1, signal.Resets);
+        Assert.Equal((-60f, -60f), meter.ReadAndResetChannels());
+        Assert.Equal(-60f, meter.ReadAndResetPeakDb());
+    }
+
     [Fact]
     public void EachPostFxMeterIgnoresOtherTracksAndTheExistingDestination() {
         var loud = new LevelTracker(new Constant(.75f));

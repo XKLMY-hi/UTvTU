@@ -41,8 +41,16 @@ internal static class MixBuffer {
     // accumulated mix. Compare before selecting to ignore NaN like the scalar loop.
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     internal static float Peak(float[] input, int start, int count, float[]? output = null, int dest = 0) {
+        var (even, odd) = StereoPeak(input, start, count, output, dest);
+        return Math.Max(even, odd);
+    }
+
+    // Relative to the beginning of this block. The caller knows whether the
+    // first source sample is left or right, independently of output offset.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    internal static (float Even, float Odd) StereoPeak(float[] input, int start, int count, float[]? output, int dest) {
         int i = 0;
-        float peak = 0;
+        float even = 0, odd = 0;
         if (Vector.IsHardwareAccelerated && count >= Vector<float>.Count) {
             var largest = Vector<float>.Zero;
             for (; i <= count - Vector<float>.Count; i += Vector<float>.Count) {
@@ -51,15 +59,19 @@ internal static class MixBuffer {
                 largest = Vector.ConditionalSelect(Vector.GreaterThan(mag, largest), mag, largest);
                 if (output != null) (samples + new Vector<float>(output, dest + i)).CopyTo(output, dest + i);
             }
-            for (int lane = 0; lane < Vector<float>.Count; ++lane)
-                if (largest[lane] > peak) peak = largest[lane];
+            for (int lane = 0; lane < Vector<float>.Count; lane += 2) {
+                if (largest[lane] > even) even = largest[lane];
+                if (largest[lane + 1] > odd) odd = largest[lane + 1];
+            }
         }
         for (; i < count; ++i) {
             float sample = input[start + i];
             float mag = MathF.Abs(sample);
-            if (mag > peak) peak = mag;
+            if ((i & 1) == 0) {
+                if (mag > even) even = mag;
+            } else if (mag > odd) odd = mag;
             if (output != null) output[dest + i] += sample;
         }
-        return peak;
+        return (even, odd);
     }
 }

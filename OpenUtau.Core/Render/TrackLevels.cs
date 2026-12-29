@@ -25,6 +25,10 @@ namespace OpenUtau.Core.Render {
             return -60f;
         }
 
+        /// <summary>Independent stereo peaks for the arrangement, after inserts.</summary>
+        public static (float Left, float Right) ReadHeader(int trackNo) =>
+            _trackers.TryGetValue(trackNo, out var tracker) ? tracker.ReadAndResetChannels() : (-60f, -60f);
+
         /// <summary>Read master bus peak dB (-60..0), then reset.
         /// 峰值由 MasterAdapter.Read 统计（主推子 Scale 之后 = 实际输出）。</summary>
         public static float ReadMasterAndReset() {
