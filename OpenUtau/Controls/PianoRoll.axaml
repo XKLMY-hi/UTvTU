@@ -8,7 +8,7 @@
     <Grid PointerMoved="BackgroundPointerMoved" SizeChanged="EditorSizeChanged">
       <Grid.RowDefinitions>
         <RowDefinition Height="Auto"/>
-        <RowDefinition Height="6"/>
+        <RowDefinition Height="Auto" MinHeight="6"/>
         <RowDefinition Height="24"/>
         <RowDefinition Height="*"/>
         <RowDefinition Height="Auto"/>
@@ -24,10 +24,22 @@
         <ColumnDefinition Width="48"/>
         <ColumnDefinition Width="Auto"/>
       </Grid.ColumnDefinitions>
-      <Grid Grid.Column="1" Grid.Row="1" Grid.RowSpan="2">
+      <Grid Grid.Column="1" Grid.ColumnSpan="4" Grid.Row="1" Name="LyricRibbon" IsVisible="False" ClipToBounds="True"
+            ColumnDefinitions="64,*,Auto" Margin="0,0,12,0" ColumnSpacing="4">
+        <Button Name="LyricEditButton" Height="24" Margin="0" Padding="4,0" CornerRadius="3" MinHeight="0"
+                Theme="{StaticResource DawButtonTheme}" Click="OnMenuEditLyrics" FontSize="12"
+                Content="{DynamicResource pianoroll.menu.lyrics}" ToolTip.Tip="{DynamicResource lyrics.caption}"
+                Foreground="{DynamicResource Next.StudioMuted}" HorizontalAlignment="Stretch"/>
+        <StackPanel Name="LyricWords" Grid.Column="1" Spacing="4" Background="Transparent" ClipToBounds="True"
+                    VerticalAlignment="Center" Orientation="Horizontal" Height="24"/>
+        <TextBlock Name="WordCount" Grid.Column="2" Foreground="{DynamicResource Next.StudioMuted}"
+                   FontSize="11" MinWidth="46" Margin="6,0,0,0" VerticalAlignment="Center" TextAlignment="Right"
+                   ToolTip.Tip="{DynamicResource vocal.words.hint}"/>
+      </Grid>
+      <Grid Grid.Column="1" Grid.Row="2">
         <Rectangle HorizontalAlignment="Left" VerticalAlignment="Stretch" Width="4" Fill="{Binding NotesViewModel.TrackAccentColor}"/>
-        <Border Margin="4,0,0,0" Width="30" Height="30" ClipToBounds="True">
-          <Image HorizontalAlignment="Center" VerticalAlignment="Center" Width="30" Height="30" Stretch="UniformToFill" Source="{Binding NotesViewModel.Avatar}"/>
+        <Border Margin="4,0,0,0" Width="24" Height="24" ClipToBounds="True">
+          <Image HorizontalAlignment="Center" VerticalAlignment="Center" Width="24" Height="24" Stretch="UniformToFill" Source="{Binding NotesViewModel.Avatar}"/>
         </Border>
       </Grid>
       <ScrollBar Name="HScrollBar" Classes="music" Grid.Row="6" Grid.Column="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="0,2" Orientation="Horizontal" AllowAutoHide="False" DataContext="{Binding NotesViewModel}" Minimum="{Binding HScrollBarMin, Mode=OneWay}" Maximum="{Binding HScrollBarMax, Mode=OneWay}" Value="{Binding TickOffset}" ViewportSize="{Binding ViewportTicks}" LargeChange="{Binding ViewportTicks}" SmallChange="{Binding SmallChangeX}" PointerWheelChanged="HScrollPointerWheelChanged"/>
@@ -64,8 +76,8 @@
       <c:TickBackground Grid.Row="2" Grid.RowSpan="2" Grid.Column="2" IsHitTestVisible="False" Foreground="{DynamicResource Next.GridMajor}" Background="{DynamicResource Next.GridMinor}" Resolution="{Binding PlaybackViewModel.Resolution}" TickWidth="{Binding NotesViewModel.TickWidth}" TickOrigin="{Binding NotesViewModel.TickOrigin}" TickOffset="{Binding NotesViewModel.TickOffset}" SnapDiv="{Binding NotesViewModel.SnapDiv, Mode=OneWay}" SnapTicks="{Binding NotesViewModel.SnapTicks}" ShowBar="True"/>
       <!-- Notes backgrounds end -->
       <!-- Expression backgrounds (to rendered below portrait) -->
-      <c:TrackBackground Grid.Row="5" Grid.Column="2" IsHitTestVisible="False" IsVisible="{Binding NotesViewModel.ShowExpressions}" Foreground="{DynamicResource Next.GridAlt}" Background="{DynamicResource Next.ExpressionBase}" TrackHeight="{Binding NotesViewModel.ExpTrackHeight}"/>
-      <c:TickBackground Grid.Row="5" Grid.Column="2" IsHitTestVisible="False" IsVisible="{Binding NotesViewModel.ShowExpressions}" Foreground="{DynamicResource Next.GridMajor}" Background="{DynamicResource Next.GridMinor}" Resolution="{Binding PlaybackViewModel.Resolution}" TickWidth="{Binding NotesViewModel.TickWidth}" TickOrigin="{Binding NotesViewModel.TickOrigin}" TickOffset="{Binding NotesViewModel.TickOffset}" SnapDiv="{Binding NotesViewModel.SnapDiv, Mode=OneWay}" ShowBar="False"/>
+      <c:TrackBackground Grid.Row="5" Grid.Column="2" IsHitTestVisible="False" IsVisible="{Binding #ExpPanelSplitter.PanelShown}" Foreground="{DynamicResource Next.GridAlt}" Background="{DynamicResource Next.ExpressionBase}" TrackHeight="{Binding NotesViewModel.ExpTrackHeight}"/>
+      <c:TickBackground Grid.Row="5" Grid.Column="2" IsHitTestVisible="False" IsVisible="{Binding #ExpPanelSplitter.PanelShown}" Foreground="{DynamicResource Next.GridMajor}" Background="{DynamicResource Next.GridMinor}" Resolution="{Binding PlaybackViewModel.Resolution}" TickWidth="{Binding NotesViewModel.TickWidth}" TickOrigin="{Binding NotesViewModel.TickOrigin}" TickOffset="{Binding NotesViewModel.TickOffset}" SnapDiv="{Binding NotesViewModel.SnapDiv, Mode=OneWay}" ShowBar="False"/>
       <!-- Expression backgrounds end -->
       <Canvas Name="PortraitCanvas" Grid.Row="3" Grid.Column="2" HorizontalAlignment="Stretch" IsHitTestVisible="False">
         <Image Name="PortraitImage" Source="{Binding NotesViewModel.Portrait}" OpacityMask="{Binding NotesViewModel.PortraitMask}" Stretch="None"/>
@@ -140,9 +152,20 @@
         <Polyline Name="PitchPreviewLine" StrokeThickness="2" Stroke="{DynamicResource Next.ChannelAccent}" StrokeDashArray="4,2" IsHitTestVisible="False" IsVisible="False" ZIndex="999"/>
       </Canvas>
       <Border Name="EditorToolbar" Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="6" Background="{DynamicResource Next.StudioPanel}" BorderBrush="{DynamicResource Next.Line}" BorderThickness="0,0,0,1" Padding="8,4">
-        <Grid ColumnDefinitions="*,Auto">
-          <Border Grid.Column="0" Background="Transparent" DoubleTapped="OnHidePianoRoll"/>
-          <WrapPanel Name="EditorGroups" Orientation="Horizontal" VerticalAlignment="Center">
+        <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+          <Grid.Resources>
+            <StreamGeometry x:Key="EditorNextArrow">M5.46 3.149q-.271 .092-.406 .33-.044 .092-.044 .271 0 .179 .044 .271 .047 .088 1.739 1.783l1.696 1.696-1.696 1.696q-1.692 1.695-1.739 1.787-.044 .088-.044 .252 0 .165 .036 .257 .041 .088 .143 .194 .106 .102 .194 .143 .092 .036 .257 .036 .164 0 .26-.051 .099-.055 2.039-1.996 1.945-1.944 1.996-2.04 .055-.099 .055-.278 0-.179-.047-.267-.044-.092-1.993-2.044l-1.545-1.531q-.359-.358-.494-.446-.107-.077-.213-.077h-.044q-.15 0-.194 .014z</StreamGeometry>
+          </Grid.Resources>
+          <Button Name="EditorBack" Grid.Column="0" Theme="{StaticResource DawButtonTheme}" Padding="0" Height="28" Width="20"
+                  IsVisible="False" Click="PageToolbar" ToolTip.Tip="{DynamicResource vocal.tools.back}"
+                  AutomationProperties.Name="{DynamicResource vocal.tools.back}">
+            <Canvas Width="15" Height="15" RenderTransform="rotate(180deg)">
+              <Path Data="{StaticResource EditorNextArrow}" Fill="{Binding $parent[Button].Foreground}"/>
+            </Canvas>
+          </Button>
+          <ScrollViewer Name="EditorScroll" Grid.Column="1" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
+                        HorizontalContentAlignment="Left" ScrollChanged="ToolbarScrolled" PointerWheelChanged="ToolWheel">
+          <StackPanel Name="EditorGroups" Orientation="Horizontal" VerticalAlignment="Center">
             <Border Classes="editorGroup" Margin="0,2,6,2">
               <Menu Height="28" Background="Transparent" Closed="OnMenuClosed" PointerExited="OnMenuPointerLeave" Name="PianoMenu">
                 <Menu.Styles>
@@ -395,10 +418,18 @@
                 </Button>
               </StackPanel>
             </Border>
-          </WrapPanel>
-          <Border Grid.Column="1" Margin="4,4,0,4" VerticalAlignment="Top">
+          </StackPanel>
+          </ScrollViewer>
+          <Button Name="EditorNext" Grid.Column="2" Theme="{StaticResource DawButtonTheme}" Padding="0" Height="28" Width="20"
+                  IsVisible="False" Click="PageToolbar" ToolTip.Tip="{DynamicResource vocal.tools.next}"
+                  AutomationProperties.Name="{DynamicResource vocal.tools.next}">
+            <Canvas Width="15" Height="15">
+              <Path Data="{StaticResource EditorNextArrow}" Fill="{Binding $parent[Button].Foreground}"/>
+            </Canvas>
+          </Button>
+          <Border Grid.Column="3" Margin="4,0,0,0" VerticalAlignment="Center">
             <StackPanel Orientation="Horizontal">
-              <ToggleButton Classes="dawTool" Theme="{StaticResource DawToolToggleTheme}" Margin="0" Padding="0" Height="20" Width="20" IsChecked="{Binding NotesViewModel.ShowNoteParams}" ToolTip.Tip="{DynamicResource pianoroll.toggle.noteparams}">
+              <ToggleButton Classes="dawTool" Theme="{StaticResource DawToolToggleTheme}" Margin="0" Padding="0" Height="28" Width="28" Name="InspectorSwitch" Click="ToggleInspector" ToolTip.Tip="{DynamicResource pianoroll.toggle.noteparams}">
                 <c:DawIcon Width="14" Height="14" Fill="{Binding $parent[ToggleButton].Foreground}" Data="M3,17V19H9V17H3M3,5V7H13V5H3M13,21V19H21V17H13V15H11V21H13M7,9V11H3V13H7V15H9V9H7M21,13V11H11V13H21M15,9H17V7H21V5H17V3H15V9Z"/>
               </ToggleButton>
               <!-- 隐藏钢琴窗（仅内嵌模式可见；分离模式用窗口关闭键） -->
@@ -433,26 +464,29 @@
       <c:PanelSplitter Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="3" x:Name="ExpPanelSplitter" PanelRow="5" Invert="True" Min="{Binding NotesViewModel.ExpHeightMin}" Max="{Binding NotesViewModel.ExpHeightMax}" DefaultWidth="150" CenterMin="120" CollapseThreshold="80" DragCompleted="OnPanelSplitterDragCompleted"/>
       <c:ExpressionCanvas Grid.Row="5" Grid.Column="2" Opacity="{Binding NotesViewModel.ExpShadowOpacity}" Height="{Binding #ExpPanelSplitter.PanelHeight}" IsVisible="{Binding #ExpPanelSplitter.PanelShown}" TickWidth="{Binding NotesViewModel.TickWidth}" TickOffset="{Binding NotesViewModel.TickOffset}" Part="{Binding NotesViewModel.Part}" Key="{Binding NotesViewModel.SecondaryKey}" ShowRealCurve="False"/>
       <c:ExpressionCanvas Grid.Row="5" Grid.Column="2" Height="{Binding #ExpPanelSplitter.PanelHeight}" IsVisible="{Binding #ExpPanelSplitter.PanelShown}" Bounds="{Binding NotesViewModel.ExpBounds, Mode=OneWayToSource}" TickWidth="{Binding NotesViewModel.TickWidth}" TickOffset="{Binding NotesViewModel.TickOffset}" Part="{Binding NotesViewModel.Part}" Key="{Binding NotesViewModel.PrimaryKey}" ShowRealCurve="True" PointerPressed="ExpCanvasPointerPressed" PointerMoved="ExpCanvasPointerMoved" PointerReleased="ExpCanvasPointerReleased" PointerCaptureLost="InputCaptureLost"/>
-      <ListBox Grid.Row="5" Grid.Column="2" HorizontalAlignment="Left" VerticalAlignment="Top" Classes="toolbar" Padding="2" SelectedIndex="{Binding CurveViewModel.CurveToolIndex}" IsVisible="{Binding NotesViewModel.ShowCurveToolbar, Mode=OneWay}">
-        <ListBox.ItemsPanel>
-          <ItemsPanelTemplate>
-            <StackPanel Orientation="Horizontal"/>
-          </ItemsPanelTemplate>
-        </ListBox.ItemsPanel>
-        <ListBox.Items>
-          <ListBoxItem Classes="toolbar cursorTool" ToolTip.Tip="{DynamicResource pianoroll.tool.curve.cursor}"/>
-          <ListBoxItem Classes="toolbar penTool" ToolTip.Tip="{DynamicResource pianoroll.tool.curve.pen}"/>
-          <ListBoxItem Classes="toolbar pitchLineTool" ToolTip.Tip="{DynamicResource pianoroll.tool.curve.line}"/>
-          <ListBoxItem Classes="toolbar eraserTool" ToolTip.Tip="{DynamicResource pianoroll.tool.curve.eraser}"/>
-          <ListBoxItem Classes="toolbar verticalStretchTool" ToolTip.Tip="{DynamicResource pianoroll.tool.curve.verticalstretch}"/>
-          <ListBoxItem Classes="toolbar horizontalStretchTool" ToolTip.Tip="{DynamicResource pianoroll.tool.curve.horizontalstretch}"/>
-          <ListBoxItem Classes="toolbar verticalShiftTool" ToolTip.Tip="{DynamicResource pianoroll.tool.curve.verticalshift}"/>
-          <ListBoxItem Classes="toolbar horizontalShiftTool" ToolTip.Tip="{DynamicResource pianoroll.tool.curve.horizontalshift}"/>
-        </ListBox.Items>
-      </ListBox>
-      <TextBlock Classes="tips" Grid.Row="5" Grid.Column="2" IsHitTestVisible="False" VerticalAlignment="Bottom" Margin="10,5" IsVisible="{Binding NotesViewModel.PrimaryKeyNotSupported}" Text="{DynamicResource tip.exps.notsupported}"/>
+      <Grid Name="ExpressionTools" Grid.Row="5" Grid.Column="2" Height="{Binding #ExpPanelSplitter.PanelHeight}"
+            ClipToBounds="True" IsVisible="{Binding #ExpPanelSplitter.PanelShown}">
+        <ListBox HorizontalAlignment="Left" VerticalAlignment="Top" Classes="toolbar" Padding="2" SelectedIndex="{Binding CurveViewModel.CurveToolIndex}" IsVisible="{Binding NotesViewModel.ShowCurveToolbar, Mode=OneWay}">
+          <ListBox.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal"/>
+            </ItemsPanelTemplate>
+          </ListBox.ItemsPanel>
+          <ListBox.Items>
+            <ListBoxItem Classes="toolbar cursorTool" ToolTip.Tip="{DynamicResource pianoroll.tool.curve.cursor}"/>
+            <ListBoxItem Classes="toolbar penTool" ToolTip.Tip="{DynamicResource pianoroll.tool.curve.pen}"/>
+            <ListBoxItem Classes="toolbar pitchLineTool" ToolTip.Tip="{DynamicResource pianoroll.tool.curve.line}"/>
+            <ListBoxItem Classes="toolbar eraserTool" ToolTip.Tip="{DynamicResource pianoroll.tool.curve.eraser}"/>
+            <ListBoxItem Classes="toolbar verticalStretchTool" ToolTip.Tip="{DynamicResource pianoroll.tool.curve.verticalstretch}"/>
+            <ListBoxItem Classes="toolbar horizontalStretchTool" ToolTip.Tip="{DynamicResource pianoroll.tool.curve.horizontalstretch}"/>
+            <ListBoxItem Classes="toolbar verticalShiftTool" ToolTip.Tip="{DynamicResource pianoroll.tool.curve.verticalshift}"/>
+            <ListBoxItem Classes="toolbar horizontalShiftTool" ToolTip.Tip="{DynamicResource pianoroll.tool.curve.horizontalshift}"/>
+          </ListBox.Items>
+        </ListBox>
+        <TextBlock Classes="tips" IsHitTestVisible="False" VerticalAlignment="Bottom" Margin="10,5" IsVisible="{Binding NotesViewModel.PrimaryKeyNotSupported}" Text="{DynamicResource tip.exps.notsupported}"/>
+      </Grid>
       <Border Name="NoteInspector" Grid.Column="5" Grid.Row="1" Grid.RowSpan="6"
-              IsEnabled="{Binding NotesViewModel.ShowNoteParams}" IsVisible="{Binding NotesViewModel.ShowNoteParams}"
+              IsVisible="False"
               BorderBrush="{DynamicResource Next.Line}" BorderThickness="1,0,0,0" ClipToBounds="True">
         <c:NotePropertiesControl Name="InspectorContent" Width="300"/>
       </Border>
@@ -477,7 +511,7 @@
           <c:LyricBox Name="LyricBox" Width="360" LostFocus="LyricBoxLostFocus"/>
         </Border>
       </Grid>
-      <Border Grid.Row="5" Grid.Column="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" IsVisible="{Binding NotesViewModel.ShowExpressions}" BoxShadow="{DynamicResource Next.CanvasInset}" ClipToBounds="True" IsHitTestVisible="False">
+      <Border Grid.Row="5" Grid.Column="2" HorizontalAlignment="Stretch" Height="{Binding #ExpPanelSplitter.PanelHeight}" IsVisible="{Binding #ExpPanelSplitter.PanelShown}" BoxShadow="{DynamicResource Next.CanvasInset}" ClipToBounds="True" IsHitTestVisible="False">
         <Border Classes="tips" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding NotesViewModel.ShowTips}" BoxShadow="{DynamicResource Next.HintShadow}">
           <TextBlock Classes="tips" Grid.Column="0" Margin="10,5" Text="{DynamicResource tip.exps}"/>
         </Border>

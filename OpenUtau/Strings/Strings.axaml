@@ -2060,6 +2060,9 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="vocal.ref.empty">No overlap</system:String>
   <system:String x:Key="vocal.ref.fit">Fit both voices in view</system:String>
   <system:String x:Key="vocal.ref.hint">Compare tracks at the same project time. Outlined notes are read-only.</system:String>
+  <system:String x:Key="vocal.words.hint">Selected / total. Click a word to seek, drag to select, scroll to browse.</system:String>
+  <system:String x:Key="vocal.tools.back">Previous tools</system:String>
+  <system:String x:Key="vocal.tools.next">More tools</system:String>
   <system:String x:Key="instrument.panel.ready">Press the keys to audition. Drag to draw, move or resize. Right-click to erase.</system:String>
   <system:String x:Key="instrument.panel.loading">Starting the instrument…</system:String>
   <system:String x:Key="instrument.panel.monitor">Playing MIDI through the instrument.</system:String>

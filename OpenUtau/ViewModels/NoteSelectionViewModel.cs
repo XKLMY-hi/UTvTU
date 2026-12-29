@@ -99,9 +99,12 @@ namespace OpenUtau.App.ViewModels {
         public bool Select(UVoicePart part) {
             return Select(part.notes);
         }
-        public bool Select(IEnumerable<UNote> notes) {
+        public bool Select(IEnumerable<UNote> notes) => Select(notes, false);
+
+        internal bool Select(IEnumerable<UNote> notes, bool reversed) {
             lock (_notes) {
                 SelectNone();
+                IsReversed = reversed;
                 foreach (var note in notes) {
                     _notes.Add(note);
                 }

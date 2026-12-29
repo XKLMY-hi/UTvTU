@@ -98,16 +98,62 @@ namespace OpenUtau.App.Controls {
                 InspectorContent.Width = double.NaN;
                 target.Content = InspectorContent;
             }
+            compactInspector = false;
+            UpdateInspector(Bounds.Width);
+        }
+
+        bool compactInspector;
+        bool CompactLocal(double width) => inspectorHost == null && width > 0 && width < 700;
+        void UpdateInspector(double width) {
+            bool compact = CompactLocal(width);
+            if (!compact) compactInspector = false;
+            bool active = compact ? compactInspector : ViewModel.NotesViewModel.ShowNoteParams;
+            NoteInspector.IsVisible = inspectorHost == null && active;
+            InspectorSwitch.IsChecked = active;
+            if (inspectorHost == null) InspectorContent.Width = LocalInspectorWidth(width);
+        }
+
+        void ToggleInspector(object? sender, RoutedEventArgs args) {
+            if (CompactLocal(Bounds.Width)) {
+                compactInspector = !compactInspector;
+                UpdateInspector(Bounds.Width);
+            } else {
+                var notes = ViewModel.NotesViewModel;
+                notes.ShowNoteParams = !notes.ShowNoteParams;
+            }
+        }
+
+        void ToolbarScrolled(object? sender, ScrollChangedEventArgs args) {
+            double room = EditorScroll.Viewport.Width + (EditorBack.IsVisible ? 40 : 0);
+            bool overflow = EditorScroll.Extent.Width > room + .5 && room > 0;
+            EditorBack.IsVisible = EditorNext.IsVisible = overflow;
+            EditorBack.IsEnabled = EditorScroll.Offset.X > .5;
+            EditorNext.IsEnabled = EditorScroll.Offset.X + EditorScroll.Viewport.Width < EditorScroll.Extent.Width - .5;
+        }
+
+        void PageToolbar(object? sender, RoutedEventArgs args) {
+            double step = Math.Max(100, EditorScroll.Viewport.Width - 56);
+            EditorScroll.Offset += new Vector(sender == EditorBack ? -step : step, 0);
+        }
+
+        void ToolWheel(object? sender, PointerWheelEventArgs args) {
+            if (!EditorBack.IsVisible || args.Delta.Y == 0) return;
+            EditorScroll.Offset += new Vector(-96 * args.Delta.Y, 0);
+            args.Handled = true;
         }
 
         static double LocalInspectorWidth(double width) => Math.Clamp(Math.Round(width * .24), 272, 344);
         private void EditorSizeChanged(object? sender, SizeChangedEventArgs args) {
-            if (inspectorHost == null) InspectorContent.Width = LocalInspectorWidth(args.NewSize.Width);
+            UpdateInspector(args.NewSize.Width);
+            UpdateRibbonHeight(args.NewSize.Height);
         }
 
         public PianoRoll(PianoRollViewModel model) {
             InitializeComponent();
             DataContext = ViewModel = model;
+            SetupLyricRibbon();
+            messageSubs.Add(model.NotesViewModel.WhenAnyValue(vm => vm.ShowNoteParams)
+                .Subscribe(_ => UpdateInspector(Bounds.Width)));
             InspectorContent.VocalPitchRequested += GenerateVocalPitch;
             messageSubs.Add(model.NotesViewModel.WhenAnyValue(vm => vm.Part)
                 .Subscribe(_ => affinity.Post(RefreshVoice)));
@@ -169,6 +215,7 @@ namespace OpenUtau.App.Controls {
         }
 
         public void CancelActiveInput() {
+            EndWordDrag();
             FinishNoteEdit();
             FinishKeyboardPlay();
             ReleaseSplitKey();
@@ -2098,7 +2145,7 @@ namespace OpenUtau.App.Controls {
                     break;
                 case Key.OemPipe:
                     if (isNone) {
-                        notesVm.ShowNoteParams = !notesVm.ShowNoteParams;
+                        ToggleInspector(this, new RoutedEventArgs());
                         return true;
                     }
                     break;

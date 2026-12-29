@@ -2,7 +2,9 @@ using System;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using OpenUtau.App;
@@ -187,6 +189,124 @@ public sealed partial class StudioHomeTests {
             Layout();
             Assert.False(model.Reference.Enabled);
             Assert.Same(current, Assert.Single(model.Selection));
+        } finally {
+            window.Close();
+        }
+    }
+    [AvaloniaFact]
+    public void LyricRibbonSeeksToAbsoluteOnsetDragsBothWaysAndReusesItsButtons() {
+        var (project, harmony, lead, _) = Voices();
+        harmony.notes.Clear();
+        const int count = 2048;
+        harmony.Duration = 480 * count + 960;
+        for (int i = 0; i < count; ++i) {
+            var note = project.CreateNote(64 + i % 4, i * 480 + 130, 240);
+            note.lyric = i switch { 0 => "だ", 1 => "+", 2 => "ね", _ => i.ToString() };
+            harmony.notes.Add(note);
+        }
+        var notes = harmony.notes.ToArray();
+        using var player = new PlaybackViewModel();
+        using var piano = new PianoRoll(new PianoRollViewModel { PlaybackViewModel = player });
+        var window = new Window { Content = piano, Width = 1080, Height = 600 };
+        void Layout() {
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+        }
+        try {
+            window.Show();
+            piano.InitializePianoRollWindowAsync();
+            Doc.ExecuteCmd(new LoadPartNotification(harmony, project, harmony.position));
+            Layout();
+            var strip = piano.FindControl<StackPanel>("LyricWords")!;
+            var counter = piano.FindControl<TextBlock>("WordCount")!;
+            var model = piano.ViewModel.NotesViewModel;
+            var revision = Doc.Revision;
+            string Label(int slot) => ((TextBlock)((Button)strip.Children[slot]).Content!).Text!;
+            Point At(int slot) {
+                var word = strip.Children[slot];
+                return word.TranslatePoint(new Point(word.Bounds.Width / 2, word.Bounds.Height / 2), window)!.Value;
+            }
+            void Drag(int start, int end) {
+                window.MouseMove(At(start));
+                window.MouseDown(At(start), MouseButton.Left);
+                window.MouseMove(At(end));
+                window.MouseUp(At(end), MouseButton.Left);
+                Layout();
+            }
+            Assert.True(strip.IsEffectivelyVisible);
+            Assert.InRange(strip.Children.Count, 4, 36);
+            Assert.Equal("+", Label(1));
+            Drag(1, 1);
+            Assert.Same(notes[1], Assert.Single(model.Selection));
+            Assert.Equal(harmony.position + 480 + 130, Doc.playPosTick);
+            Drag(0, 3);
+            Assert.Equal(notes.Take(4), model.Selection.ToArray());
+            Assert.Same(notes[3], model.Selection.Head);
+            Assert.Equal("4 / 2048", counter.Text);
+            Assert.Equal(harmony.position + 130, Doc.playPosTick);
+            Drag(3, 1);
+            Assert.Equal(notes.Skip(1).Take(3), model.Selection.ToArray());
+            Assert.Same(notes[1], model.Selection.Head);
+            Assert.Equal("3 / 2048", counter.Text);
+            model.SelectNote(notes[^1]);
+            Layout();
+            Assert.Contains(strip.Children.OfType<Button>(), b => b.IsVisible &&
+                ((TextBlock)b.Content!).Text == "2047" && b.Classes.Contains("current"));
+            Assert.InRange(strip.Children.Count, 4, 36);
+            Assert.Equal(revision, Doc.Revision);
+            model.SelectNote(notes[0]);
+            Layout();
+            History(new ChangeNoteLyricCommand(harmony, notes[0], "changed"));
+            Layout();
+            Assert.Equal("changed", Label(0));
+            Doc.Undo();
+            Layout();
+            Assert.Equal("だ", Label(0));
+            window.Height = 270;
+            Layout();
+            Assert.False(strip.IsEffectivelyVisible);
+            window.Width = 510;
+            window.Height = 360;
+            Layout();
+            Assert.True(strip.IsEffectivelyVisible && strip.Bounds.Width > 0);
+            var button = piano.FindControl<Button>("ReferenceButton")!;
+            Assert.True(button.IsEffectivelyVisible);
+            log.WriteLine($"Narrow piano: toolbar={piano.FindControl<Border>("EditorToolbar")!.Bounds}, notes={model.Bounds}, ribbon={strip.Bounds}.");
+            var splitter = piano.FindControl<PanelSplitter>("ExpPanelSplitter")!;
+            var rows = (Grid)splitter.Parent!;
+            Assert.Equal(splitter.PanelHeight, rows.RowDefinitions[5].ActualHeight, 1);
+            Assert.InRange(splitter.MaxAllowed(), 100, 116);
+            Assert.True(model.Bounds.Height >= 90 && model.Bounds.Width >= 300);
+            var more = piano.FindControl<Button>("EditorNext")!;
+            var tools = piano.FindControl<ScrollViewer>("EditorScroll")!;
+            Assert.True(more.IsEffectivelyVisible && more.IsEnabled);
+            Click(more);
+            Layout();
+            Assert.True(tools.Offset.X > 0);
+            var inspector = piano.FindControl<Border>("NoteInspector")!;
+            Assert.False(inspector.IsVisible);
+            var show = piano.FindControl<Avalonia.Controls.Primitives.ToggleButton>("InspectorSwitch")!;
+            bool original = model.ShowNoteParams;
+            Click(show);
+            Layout();
+            Assert.True(inspector.IsVisible);
+            Click(show);
+            Layout();
+            Assert.False(inspector.IsVisible);
+            Assert.Equal(original, model.ShowNoteParams);
+            window.Width = 300;
+            window.Height = 200;
+            Layout();
+            Assert.True(model.Bounds.Width >= 145 && model.Bounds.Height >= 75, $"smallest: {model.Bounds}");
+            window.Width = 510;
+            window.Height = 360;
+            Layout();
+            Doc.ExecuteCmd(new LoadPartNotification(lead, project, lead.position));
+            Layout();
+            Assert.Equal("0 / 3", counter.Text);
+            Assert.Equal(3, strip.Children.Count(c => c.IsVisible));
         } finally {
             window.Close();
         }

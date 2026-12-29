@@ -2188,6 +2188,9 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="vocal.ref.empty">无重叠</system:String>
   <system:String x:Key="vocal.ref.fit">重新适配可见声部音域</system:String>
   <system:String x:Key="vocal.ref.hint">按工程时间对照其他声部。空心音符只读，菜单可重新适配音域。</system:String>
+  <system:String x:Key="vocal.words.hint">已选 / 总音符。点词定位，拖选一段，滚轮浏览。</system:String>
+  <system:String x:Key="vocal.tools.back">向前浏览工具</system:String>
+  <system:String x:Key="vocal.tools.next">向后浏览工具</system:String>
   <system:String x:Key="instrument.panel.ready">按琴键试听。拖动绘制或移动，拖住音符右端调整时长，右键删除。</system:String>
   <system:String x:Key="instrument.panel.loading">正在加载乐器…</system:String>
   <system:String x:Key="instrument.panel.monitor">正在通过乐器试听 MIDI。</system:String>

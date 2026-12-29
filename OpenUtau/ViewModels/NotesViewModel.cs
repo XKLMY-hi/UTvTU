@@ -1190,6 +1190,20 @@ namespace OpenUtau.App.ViewModels {
             }
         }
 
+        internal void SelectLyricRange(UNote[] words, int anchor, int end) {
+            if (Part == null || (uint)anchor >= (uint)words.Length || (uint)end >= (uint)words.Length ||
+                !Part.notes.TryGetValue(words[end], out var note) || note != words[end]) return;
+            var span = new ArraySegment<UNote>(words, Math.Min(anchor, end), Math.Abs(end - anchor) + 1);
+            if (Selection.Select(span, end < anchor)) MessageBus.Current.SendMessage(new NotesSelectionEvent(Selection));
+            if (note.position < TickOffset || note.position >= TickOffset + ViewportTicks) {
+                TickOffset = ClampTickOffset(note.position - ViewportTicks * .15);
+            }
+            var y = TickToneToPoint(note.position, note.AdjustedTone).Y;
+            if (y < 0 || y + TrackHeight > Bounds.Height) {
+                TrackOffset = Math.Clamp(ViewConstants.MaxTone - note.AdjustedTone - .5 - ViewportTracks * .5, 0, VScrollBarMax);
+            }
+        }
+
         internal (UNote[], UNote[]) PrepareInsertLyrics() {
             var first = Selection.FirstOrDefault();
             if (Part == null) {

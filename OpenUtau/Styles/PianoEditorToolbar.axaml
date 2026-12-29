@@ -15,4 +15,23 @@
     <Setter Property="MinHeight" Value="0"/>
     <Setter Property="CornerRadius" Value="{DynamicResource Next.ControlRadius}"/>
   </Style>
+  <Style Selector="Button.lyricWord">
+    <Setter Property="Theme" Value="{StaticResource DawButtonTheme}"/>
+    <Setter Property="Height" Value="24"/>
+    <Setter Property="MinHeight" Value="0"/>
+    <Setter Property="MinWidth" Value="30"/>
+    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="Padding" Value="7,0"/>
+    <Setter Property="Margin" Value="0"/>
+    <Setter Property="CornerRadius" Value="3"/>
+    <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
+    <Setter Property="Background" Value="{DynamicResource Next.StudioTool}"/>
+  </Style>
+  <Style Selector="Button.lyricWord.current">
+    <Setter Property="Background" Value="{DynamicResource Next.Primary}"/>
+    <Setter Property="Foreground" Value="{DynamicResource Next.OnPrimary}"/>
+  </Style>
+  <Style Selector="Button.lyricWord TextBlock">
+    <Setter Property="Foreground" Value="{Binding $parent[Button].Foreground}"/>
+  </Style>
 </Styles>

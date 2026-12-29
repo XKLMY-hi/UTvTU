@@ -347,22 +347,19 @@ public partial class PanelSplitter : UserControl {
     ///    保证 `CenterMin` = 中央行**净**高）；反向（列模式）兄弟分隔条沿 Y 的 Bounds 无意义 ⇒ 跳过；
     /// 2. 按 **PanelRow 升序**定优先级：更靠上的行面板用其**当前有效高**（<see cref="PanelHeight"/>）、
     ///    更靠下的只用其 `Min` ⇒ 依赖单向，天然无环（否则会报 `Infinite layout loop detected`）；
-    /// 3. 非面板的固定单行按其实际 `Bounds.Height` 计入；跨行覆盖层与星号行不计；
+    /// 3. 非面板的固定行按实际行高计入一次，省略跨行覆盖层与星号行；
     ///    被兄弟分隔条管理的面板行不重复计入。
     /// </summary>
     private double ReservedHeight() {
         if (Parent is not Grid grid) {
             return SelfReservedWidth;
         }
-        int starRow = -1;
-        for (int i = 0; i < grid.RowDefinitions.Count; i++) {
-            if (grid.RowDefinitions[i].Height.IsStar) {
-                starRow = i;
-                break;
-            }
-        }
+        // Read each fixed row once. A ruler, avatar and zoom control can
+        // share a row, and their bounds must not be added together.
         double sum = SelfReservedWidth;
-        var managedRows = new List<int>();
+        int count = grid.RowDefinitions.Count;
+        Span<bool> managedRows = count <= 128 ? stackalloc bool[count] : new bool[count];
+        managedRows.Clear();
         foreach (var child in grid.Children) {
             if (ReferenceEquals(child, this) || child is not PanelSplitter s || !s.IsVertical) {
                 continue;                                     // 反向分隔条不占"行"
@@ -371,7 +368,9 @@ public partial class PanelSplitter : UserControl {
             if (s.PanelRow < 0) {
                 continue;
             }
-            managedRows.Add(s.PanelRow);
+            if ((uint)s.PanelRow < (uint)count) managedRows[s.PanelRow] = true;
+            int bar = Grid.GetRow(s);
+            if ((uint)bar < (uint)count) managedRows[bar] = true;
             if (!s.IsVisible) {
                 continue;                                     // 宿主已折叠该面板 ⇒ 不占高
             }
@@ -379,21 +378,11 @@ public partial class PanelSplitter : UserControl {
                 ? s.PanelHeight                                // 2a：更靠上 ⇒ 用其当前有效高
                 : s.Min;                                       // 2b：更靠下 ⇒ 只按最小高预留
         }
-        foreach (var child in grid.Children) {
-            if (ReferenceEquals(child, this) || child is not Control c || !c.IsVisible) {
-                continue;
-            }
-            if (c is PanelSplitter) {
-                continue;                                     // 同向已在上面计入；反向不占行
-            }
-            int row = Grid.GetRow(c);
-            if (Grid.GetRowSpan(c) != 1 || row == starRow) {
-                continue;                                     // 跨行覆盖层 / 中央星号行
-            }
-            if (row == PanelRow || managedRows.Contains(row)) {
-                continue;                                     // 我的面板 / 兄弟面板（口径 1 + 去重）
-            }
-            sum += c.Bounds.Height;                           // 3：固定单行（细线等）
+        int own = Grid.GetRow(this);
+        for (int i = 0; i < count; i++) {
+            var row = grid.RowDefinitions[i];
+            if (i == own || i == PanelRow || managedRows[i] || row.Height.IsStar) continue;
+            sum += row.ActualHeight;
         }
         return sum;
     }
