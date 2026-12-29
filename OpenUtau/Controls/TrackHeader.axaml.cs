@@ -89,6 +89,7 @@ namespace OpenUtau.App.Controls {
 
         protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e) {
             singerFlyout?.Hide();
+            EndReadout();
             ViewModel?.EndMixGesture();
             base.OnDetachedFromVisualTree(e);
         }
@@ -324,20 +325,6 @@ namespace OpenUtau.App.Controls {
             return null;
         }
 
-        void VolumePointerPressed(object sender, PointerPressedEventArgs args) {
-            if (args.ClickCount == 2 && ViewModel != null) {
-                ActivateVolumeOrPanTextBox(
-                    VolumeTextBox, string.Format("{0:0.0}", ViewModel.Volume));
-                args.Handled = true;
-            }
-        }
-        void PanPointerPressed(object sender, PointerPressedEventArgs args) {
-            if (args.ClickCount == 2 && ViewModel != null) {
-                ActivateVolumeOrPanTextBox(
-                    PanTextBox, string.Format("{0:0}", ViewModel.Pan));
-                args.Handled = true;
-            }
-        }
         void VolumeOrPanTextBoxKeyDown(object sender, KeyEventArgs args) {
             if (args.Key == Key.Enter) {
                 FinishVolumeOrPanInput(sender, true);
@@ -366,28 +353,17 @@ namespace OpenUtau.App.Controls {
             textBox.SelectAll();
         }
         private void FinishVolumeOrPanInput(object sender, bool commit) {
-            if (sender == VolumeTextBox) {
-                if (!VolumeTextBox.IsVisible) {
-                    return; // Avoid double commit.
-                }
-                VolumeTextBox.IsVisible = false;
-                VolumeTextBox.IsEnabled = false;
-                if (commit && double.TryParse(VolumeTextBox.Text, out var volume) && ViewModel != null) {
-                    ViewModel.Volume = Math.Clamp(volume, VolumeSlider.Minimum, VolumeSlider.Maximum);
-                }
-            } else {
-                if (!PanTextBox.IsVisible) {
-                    return; // Avoid double commit.
-                }
-                PanTextBox.IsVisible = false;
-                PanTextBox.IsEnabled = false;
-                if (commit && double.TryParse(PanTextBox.Text, out var pan) && ViewModel != null) {
-                    ViewModel.Pan = Math.Clamp(pan, PanSlider.Minimum, PanSlider.Maximum);
-                }
-            }
+            if (sender is not TextBox { IsVisible: true } field) return;
+            // Disabling a focused field raises LostFocus synchronously. Mark
+            // the session closed first, so Escape cannot re-enter as a commit.
+            field.IsVisible = false;
+            field.IsEnabled = false;
+            if (commit && double.TryParse(field.Text, out var value))
+                SetReadout(field == VolumeTextBox ? VolumeReadout : PanReadout, value);
         }
 
         public void Dispose() {
+            EndReadout();
             singerFlyout?.Hide();
             foreach (var thumb in captureThumbs.Values) thumb.PointerCaptureLost -= FaderCaptureLost;
             captureThumbs.Clear();

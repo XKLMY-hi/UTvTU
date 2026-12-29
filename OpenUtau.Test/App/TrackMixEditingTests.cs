@@ -2,7 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
+using Avalonia;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Threading;
 using OpenUtau.App.Editing;
 using OpenUtau.App.ViewModels;
@@ -54,6 +57,62 @@ namespace OpenUtau.Test.App {
             Assert.True(Doc.ChangesSaved);
             Assert.True(File.Exists(path));
             return path;
+        }
+
+        [AvaloniaTheory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void HeaderReadoutsSupportOneDragOneUndoTypedInputAndReset(bool volume) {
+            var track = Load().tracks[0];
+            var (window, _, header, items) = TrackHeaderLayoutTests.Setup(105, 264, track);
+            var value = volume ? header.VolumeReadout : header.PanReadout;
+            var field = volume ? header.VolumeTextBox : header.PanTextBox;
+            double Read() => volume ? track.Volume : track.Pan * 100;
+            void KeyDown(Key key) => field.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = key });
+            void Settle() { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
+            try {
+                Settle();
+                var start = value.TranslatePoint(new Point(value.Bounds.Width / 2, value.Bounds.Height / 2), window)!.Value;
+                window.MouseMove(start);
+                window.MouseDown(start, MouseButton.Left);
+                for (int i = 1; i <= 25; i++) window.MouseMove(start - new Vector(i, 0));
+                window.MouseUp(start - new Vector(25, 0), MouseButton.Left);
+                Settle();
+                Assert.False(field.IsVisible);
+                Assert.Null(Doc.ActiveUndoGroup);
+                Assert.Equal(volume ? -2.5 : -25, Read(), 4);
+                Doc.Undo();
+                Settle();
+                Assert.Equal(0, Read(), 4);
+                Assert.True(Doc.ChangesSaved);
+                void Click(MouseButton button) {
+                    window.MouseMove(start);
+                    window.MouseDown(start, button);
+                    window.MouseUp(start, button);
+                    Settle();
+                }
+                Click(MouseButton.Left);
+                Assert.True(field.IsVisible && field.IsFocused);
+                field.Text = "6";
+                KeyDown(Key.Escape);
+                Assert.Equal(0, Read(), 4);
+                Click(MouseButton.Left);
+                field.Text = "NaN";
+                KeyDown(Key.Enter);
+                Assert.Equal(0, Read(), 4);
+                Click(MouseButton.Left);
+                field.Text = "6";
+                KeyDown(Key.Enter);
+                Settle();
+                Assert.Equal(6, Read(), 4);
+                Click(MouseButton.Right);
+                Assert.Equal(0, Read(), 4);
+                Doc.Undo();
+                Assert.Equal(6, Read(), 4);
+            } finally {
+                items.Clear();
+                window.Close();
+            }
         }
 
         [AvaloniaTheory]

@@ -2019,6 +2019,8 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="studio.dock.locate">Locate the current clip in the arrangement</system:String>
   <system:String x:Key="themeeditor.MeterWarn">Meter warning</system:String>
   <system:String x:Key="themeeditor.MeterClip">Meter clipping</system:String>
+  <system:String x:Key="track.level.volume">Volume (dB). Drag horizontally, click to type, right-click to reset.</system:String>
+  <system:String x:Key="track.level.pan">Pan. Drag horizontally, click to type, right-click to centre.</system:String>
   <system:String x:Key="instrument.panel.ready">Press the keys to audition. Drag to draw, move or resize. Right-click to erase.</system:String>
   <system:String x:Key="instrument.panel.loading">Starting the instrument…</system:String>
   <system:String x:Key="instrument.panel.monitor">Playing MIDI through the instrument.</system:String>
