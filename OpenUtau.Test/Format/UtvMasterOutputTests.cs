@@ -107,6 +107,59 @@ public class UtvMasterOutputTests {
     }
 
     [Fact]
+    public void PortableChannelCarriesActualGainAndDesktopRetainsPositionAndExplicitMute() {
+        using var dispatcher = DocManagerTestSetup.EnterScopedDispatcher(nullChannel: true, installScheduler: false);
+        var doc = DocManager.Inst;
+        var before = (doc.Project, doc.Recovered, doc.EnableUtvRecovery, doc.playPosTick);
+        var folder = Directory.CreateTempSubdirectory("utv-channel-");
+        try {
+            doc.EnableUtvRecovery = false;
+            var initial = OpenUtau.Core.Format.Ustx.Create();
+            initial.tracks[0].Volume = -20;
+            initial.tracks[0].Pan = -25;
+            var path = UtvProject.CreateCopy(Path.Combine(folder.FullName, "Channel"), initial);
+            void Verify(double db, bool muted) {
+                using var dbFile = new UtvProject.Database(path, 1);
+                var body = JsonNode.Parse(dbFile.Read("SELECT body FROM revision"))!;
+                string trackId = (string)body["order"]![0]!;
+                string channelId = (string)body["tracks"]![trackId]!["channel"]!;
+                var channel = body["mixer"]!["channels"]![channelId]!;
+                Assert.Equal(db, (double)channel["volume_db"]!);
+                Assert.Equal(-25, (double)channel["pan"]!);
+                Assert.Equal(muted, (bool)channel["mute"]!);
+            }
+            Verify(-24, false);
+            Formats.LoadProject([path]);
+            var track = doc.Project.tracks[0];
+            Assert.Equal(-20, track.Volume);
+            doc.StartUndoGroup();
+            doc.ExecuteCmd(TrackMixCommands.Volume(track, -24));
+            doc.EndUndoGroup();
+            UtvProject.SaveExisting(path, doc.Project);
+            Verify(-32, true);
+            Formats.LoadProject([path]);
+            track = doc.Project.tracks[0];
+            Assert.Equal(-24, track.Volume);
+            Assert.False(track.Mute);
+            doc.Undo();
+            Assert.Equal(-20, track.Volume);
+            doc.StartUndoGroup();
+            doc.ExecuteCmd(TrackMixCommands.MuteTracks([track], _ => true));
+            doc.EndUndoGroup();
+            UtvProject.SaveExisting(path, doc.Project);
+            Verify(-24, true);
+            Assert.True(UtvProject.OpenCopy(path).tracks[0].Mute);
+        } finally {
+            if (doc.HasOpenUndoGroup) doc.EndUndoGroup();
+            doc.ExecuteCmd(new LoadProjectNotification(before.Project));
+            doc.ExecuteCmd(new SetPlayPosTickNotification(before.playPosTick));
+            doc.EnableUtvRecovery = before.EnableUtvRecovery;
+            doc.Recovered = before.Recovered;
+            folder.Delete(true);
+        }
+    }
+
+    [Fact]
     public void SnapshotSurvivesWithoutHistoryAndRejectsInvalidLevels() {
         var project = OpenUtau.Core.Format.Ustx.Create();
         foreach (double db in new[] { -24.01, 12.01, double.NaN, double.PositiveInfinity })

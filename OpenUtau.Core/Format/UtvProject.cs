@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using OpenUtau.Core.SignalChain;
 using OpenUtau.Core.Ustx;
 
 namespace OpenUtau.Core.Format {
@@ -119,6 +120,15 @@ namespace OpenUtau.Core.Format {
             }
         }
 
+        // The desktop payload and undo steps preserve the fader position. Other
+        // UTV readers use the actual dB value, including the silent bottom stop.
+        static void WriteTrackMix(UTrack track, JsonObject channel) {
+            channel["volume_db"] = ChannelFader.EditDb(track.Volume);
+            channel["pan"] = track.Pan;
+            channel["mute"] = track.Mute || track.Volume <= ChannelFader.Minimum;
+            channel["solo"] = track.Solo;
+        }
+
         static (string, AudioPlan) NewSnapshot(UProject project, JsonNode? provenance, bool allowPartialHistory, bool recovery = false) {
             if (project.parts.Any(p => p is not (UVoicePart or UWavePart)))
                 throw new NotSupportedException("This part type cannot be saved as UTV.");
@@ -138,7 +148,9 @@ namespace OpenUtau.Core.Format {
                 var t = project.tracks[i];
                 string channel = Id();
                 tracks.Add(order[i], new { name = t.TrackName, channel });
-                channels.Add(channel, new { role = "track", volume_db = t.Volume, pan = t.Pan, mute = t.Mute, solo = t.Solo });
+                var row = new JsonObject { ["role"] = "track" };
+                WriteTrackMix(t, row);
+                channels.Add(channel, row);
                 routes.Add(Id(), new { source = channel, target = root, role = "output" });
             }
             foreach (var part in project.parts.OfType<UVoicePart>()) {
@@ -493,10 +505,7 @@ namespace OpenUtau.Core.Format {
                 var saved = body["tracks"]![(string)order[i]!]!;
                 var channel = body["mixer"]!["channels"]![(string)saved["channel"]!]!;
                 saved["name"] = track.TrackName;
-                channel["volume_db"] = track.Volume;
-                channel["pan"] = track.Pan;
-                channel["mute"] = track.Mute;
-                channel["solo"] = track.Solo;
+                WriteTrackMix(track, channel.AsObject());
             }
             WriteAutomation(project,body);
             WriteBuses(project, body, previousBuses);
