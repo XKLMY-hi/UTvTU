@@ -83,31 +83,33 @@ namespace OpenUtau.Core.Vst {
             VstEffect? fx = null;
             try {
                 if (ct.IsCancellationRequested) return null;
+                byte[]? state;
+                Dictionary<int, float>? overrides;
+                VstExportParameter[] parameters;
                 lock (_writeLock) {
                     if (_disposed || generations.GetValueOrDefault(index) != generation) return null;
                     if (!slot.IsLoaded || slot.Bypassed) {
                         UnloadAtLocked(index);
                         return null;
                     }
+                    // Replace and undo reuse the slot. Bind each native load to its
+                    // own state before releasing the lock, including during Setup.
+                    fx = new VstEffect(slot, Bridge);
+                    state = slot.StateData;
+                    overrides = slot.ParameterValues;
+                    parameters = slot.SnapshotParameters();
                 }
-
-                fx = new VstEffect(slot, Bridge);
-                // 捕获加载起始 uid——锁内复查一致性（undo Clear 与复查之间无同步，
-                // 不清 uid 可能把实例装上已清空的槽——幽灵实例）
-                string startUid = slot.PluginUid;
-                var overrides = slot.ParameterValues;
                 await Task.Run(() => {
                     fx.Load();
                     fx.Setup(AudioSettings.SampleRate, AudioSettings.BlockSize);
-                    if (slot.StateData != null)
-                        fx.RestoreState(slot.StateData);
-                    fx.ApplyParameters(slot.SnapshotParameters());
+                    if (state != null) fx.RestoreState(state);
+                    fx.ApplyParameters(parameters);
                 }, ct).ConfigureAwait(false);
 
                 lock (_writeLock) {
                     // 复查：加载期间可能被撤销/清空（uid 已空）/轨道已删除/uid 被替换——丢弃实例
                     if (ct.IsCancellationRequested || _disposed || generations.GetValueOrDefault(index) != generation ||
-                            !slot.IsLoaded || slot.Bypassed || slot.InstanceId != fx.InstanceId || slot.PluginUid != startUid) {
+                            !slot.IsLoaded || slot.Bypassed || slot.InstanceId != fx.InstanceId || slot.PluginUid != fx.Entry.Uid) {
                         fx.Dispose();
                         return null;
                     }

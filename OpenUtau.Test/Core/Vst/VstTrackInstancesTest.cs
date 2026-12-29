@@ -68,6 +68,34 @@ namespace OpenUtau.Core.Vst {
         }
 
         [Fact]
+        public async Task ALoadInProgressNeverRestoresBytesOrParametersFromTheReplacement() {
+            var slot = VstTestSetup.CreateSlot(TestUid);
+            slot.StateData = [3];
+            slot.ParameterValues = new() { [0] = .25f };
+            byte[]? restored = null;
+            float value = 0;
+            var bridge = new FakeVstBridge {
+                LoadCallback = () => {
+                    // A replacement can reuse even the same plugin UID.
+                    slot.InstanceId = Guid.NewGuid();
+                    slot.StateData = [7];
+                    slot.ParameterValues = new() { [0] = .75f };
+                },
+                RestoreCallback = bytes => restored = bytes,
+                ParameterCallback = (_, v) => value = v,
+            };
+            using var track = new VstTrackInstances(VstTestSetup.NextTrackNo()) { Bridge = bridge };
+            Assert.Null(await track.LoadAtAsync(0, slot));
+            Assert.Null(track[0]);
+            Assert.Equal(new byte[] { 3 }, restored);
+            Assert.Equal(.25f, value);
+            bridge.LoadCallback = null;
+            Assert.NotNull(await track.LoadAtAsync(0, slot));
+            Assert.Equal(new byte[] { 7 }, restored);
+            Assert.Equal(.75f, value);
+        }
+
+        [Fact]
         public async Task LoadAtAsync_LoadsAndPublishes() {
             var bridge = new FakeVstBridge();
             var ti = new VstTrackInstances(0) { Bridge = bridge };
