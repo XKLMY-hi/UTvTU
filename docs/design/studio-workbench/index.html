@@ -1,0 +1,1851 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>UTvTU NEXT · 编曲工作区设计评审</title>
+<style>
+@font-face{font-family:Harmony;src:url("../../../OpenUtau/Assets/Fonts/HarmonyOS_Sans_SC_Regular.ttf");font-weight:400}
+@font-face{font-family:Harmony;src:url("../../../OpenUtau/Assets/Fonts/HarmonyOS_Sans_SC_Medium.ttf");font-weight:500}
+@font-face{font-family:Harmony;src:url("../../../OpenUtau/Assets/Fonts/HarmonyOS_Sans_SC_Bold.ttf");font-weight:600 900}
+*{box-sizing:border-box}
+:root{font:13px/1.45 Harmony,"Microsoft YaHei UI","Microsoft YaHei",sans-serif;background:#171717}
+body,h1,h2,h3,p{margin:0}
+body{min-width:800px;min-height:480px}
+#demo{height:100dvh;min-height:480px;display:flex;flex-direction:column}
+button,select,input,textarea{font:inherit;color:inherit;letter-spacing:inherit;min-width:0}
+button,select{border:0;cursor:pointer;display:inline-flex;justify-content:center;align-items:center;gap:6px;padding:0 9px;white-space:nowrap;background:transparent;border-radius:6px;flex:none;line-height:1.25;height:28px}
+button:disabled{opacity:.45;cursor:default}
+button:hover:not(:disabled),select:hover{background:var(--hover)}
+button:active:not(:disabled){transform:translateY(1px)}
+:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+textarea,input:not([type=range]),select{border:1px solid transparent;border-radius:6px;background:var(--input);padding:4px 8px}
+select{padding-right:5px;font-size:12px}
+input[type=range]{--rail:var(--track-ink,var(--txt));--value:55%;appearance:none;margin:0;background:transparent;cursor:ew-resize;flex:1;min-width:28px;width:100%;height:22px}
+input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:linear-gradient(to right,var(--rail) var(--value),var(--well) var(--value))}
+input[type=range]::-webkit-slider-thumb{appearance:none;border:0;border-radius:3px;width:7px;height:13px;margin-top:-5px;background:var(--txt);box-shadow:0 0 0 1px #1113}
+input[type=range]::-moz-range-thumb{width:7px;height:13px;border:0;border-radius:3px;background:var(--txt)}
+input[type=range]::-moz-range-track{height:3px;background:linear-gradient(to right,var(--rail) var(--value),var(--well) var(--value))}
+*{scrollbar-width:thin;scrollbar-color:var(--scroll,#686868) transparent}
+[hidden]{display:none!important}
+.ico{flex:none;overflow:visible;display:block}
+.grow{flex:1;min-width:0}
+.line{height:20px;width:1px;background:var(--edge);margin:0 5px;flex:none}
+.flex,.pair,.bar,.inline{display:flex;align-items:center;min-width:0;gap:7px}
+.inline{display:inline-flex}
+.pair{justify-content:space-between}
+.col{min-width:0;display:flex;flex-direction:column;gap:8px}
+.cut{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.quiet{color:var(--sub)}
+.micro{font-size:11px;letter-spacing:.15px}
+.small{font-size:12px}
+.strong,b,strong{font-weight:700}
+.mono{font-variant-numeric:tabular-nums;font-family:"Consolas","Courier New",Harmony,monospace}
+.ib{width:28px;padding:0}
+.raised{background:var(--btn)}
+.tone,.on,button[aria-pressed=true]:not(.ms){background:var(--active);color:var(--txt)}
+.filled,.filled:hover:not(:disabled){background:var(--primary);color:var(--onprimary);font-weight:700}
+.filled:hover:not(:disabled){filter:brightness(1.08)}
+.wide{width:100%}
+.warning{color:var(--warn)}
+.ok{color:var(--ok)}
+.dot{width:6px;height:6px;border-radius:50%;background:currentColor;display:inline-block;flex:none}
+.link{padding:0 3px;font-weight:500;color:var(--txt)}
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:500;background:var(--btn);padding:3px 6px;border-radius:4px;white-space:nowrap}
+.ui{
+  --bg:#242424;--panel:#2d2d2d;--head:#303030;--sel:#404040;--txt:#eee;--sub:#b5b5b5;--dim:#a5a5a5;
+  --bed:#202020;--row:#232323;--bar:#292929;--edge:#454545;--well:#505050;--input:#242424;--scroll:#626262;
+  --btn:#414141;--active:#545454;--hover:#505050;--primary:#dcdcdc;--onprimary:#202020;--focus:#ffdf96;
+  --ok:#aed1b2;--warn:#e8bd80;--cursor:#f3d597;--ink:#1d252a;--ink-soft:#374046;
+  --grid:#ffffff14;--gridfine:#ffffff08;--clip-line:#14141424;--lite:#ffffff08;--key:#c8c8c8;--black:#262626;
+  --meter:#a6c0a9;--shadow:0 12px 36px #0004;--mute:#efb486;--solo:#ecd194;--paper:#f0efeb;
+  --pad:16px;--gap:7px;--tab:36px;--toolbar:58px;--title:42px;--rh:272px;--lh:264px;--run:16;
+  position:relative;min-height:0;min-width:0;container:window / size;isolation:isolate;
+  font:13px/1.4 Harmony,"Microsoft YaHei UI","Microsoft YaHei",sans-serif;color-scheme:dark;background:var(--bg);color:var(--txt);
+  overflow:hidden;text-align:left;flex:1;display:flex;flex-direction:column;font-variant-numeric:tabular-nums;
+}
+.ui.light{
+  --bg:#e7e7e7;--panel:#f5f5f5;--head:#f4f4f4;--sel:#dedede;--txt:#212121;--sub:#575757;--dim:#676767;--bed:#e3e3e3;
+  --row:#eaeaea;--bar:#efefef;--edge:#cecece;--well:#c7c7c7;--input:#e9e9e9;--scroll:#aeaeae;--btn:#e1e1e1;
+  --active:#cacaca;--hover:#d5d5d5;--primary:#282828;--onprimary:#f6f6f6;--focus:#855100;--ok:#326740;--warn:#8c4816;
+  --cursor:#935815;--grid:#0000001a;--gridfine:#0000000a;--lite:#00000007;--key:#fcfcfc;--black:#343434;
+  --meter:#588364;--shadow:0 10px 30px #0002;--mute:#995112;--solo:#875712;color-scheme:light;
+}
+.ui.light [style*="--track:"]{--track-ink:color-mix(in srgb,var(--track),#151515 35%)}
+.ui [style*="--track:"]{--track-ink:var(--track)}
+.ui.light .head button.ms[aria-pressed=true],.ui.light .ms[aria-pressed=true]{color:white}
+.app-title{height:var(--title);padding:0 var(--pad);flex:none;gap:0;white-space:nowrap}
+.brand{font-family:Harmony,"Arial",sans-serif;letter-spacing:-1.2px;font-weight:900;font-size:25px;margin-right:21px;padding:0;line-height:1}
+.brand small{font-size:9px;letter-spacing:.3px;align-self:flex-end;margin:0 0 4px 1px}
+.app-title .menu{font-size:13px;margin:0 2px;padding:0 8px}
+.project{color:var(--sub);font-size:12px;margin:0 20px}
+.win{width:36px;text-align:center;display:grid;place-items:center;height:28px;font:15px "Segoe UI"}
+.transport{height:var(--toolbar);margin:0 var(--pad) 10px;padding:0 12px;gap:8px;border-radius:12px;background:var(--panel);flex:none;white-space:nowrap}
+.transport .ib{width:34px;height:34px;border-radius:8px}
+.transport .play{background:var(--primary);color:var(--onprimary)}
+.transport .play:hover{color:var(--txt)}
+.transport .line{height:26px;margin:0 8px}
+.transport .time{min-width:103px;line-height:1.25;font-family:Consolas,monospace}
+.time b{font-size:19px;font-weight:600;letter-spacing:.2px}
+.tempo{font-weight:500;font-size:14px}
+.tempo small{color:var(--sub);font-weight:400;margin-left:4px}
+.render{height:34px;padding:0 16px;min-width:86px;border-radius:8px;font-size:14px}
+.slot-main{flex:1;min-height:0;display:flex;margin:0 var(--pad);position:relative}
+.workspace{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+.foot{flex:none;height:30px;padding:0 var(--pad);gap:14px;color:var(--sub);font-size:11px;white-space:nowrap}
+.foot button{height:22px;font-size:11px}
+.separator{width:var(--gap);flex:none;cursor:col-resize;display:flex;align-items:center;justify-content:center}
+.separator::after{content:"";border-radius:4px;background:var(--well);width:2px;height:28px}
+.separator:hover::after{background:var(--txt)}
+.separator.h{height:var(--gap);width:auto;cursor:row-resize}
+.separator.h::after{height:2px;width:32px}
+.preview{display:flex;align-items:center;background:#141414;color:#eee;flex:none;height:37px;padding:0 14px;gap:12px;font:12px/1.3 Harmony,sans-serif;--hover:#434343;--input:#313131;--sub:#aaa;--focus:#efca85;--edge:#3a3a3a;--btn:#303030;color-scheme:dark}
+.preview b{letter-spacing:.4px}
+.preview select,.preview button{height:25px}
+.preview .badge{color:#ccc}
+.preview .line{height:15px;margin:0}
+@media(max-width:1150px){.preview .tips{display:none}}
+@container window (max-width:1110px){
+  .transport{gap:5px}.transport .line{margin:0 4px}.t-wide{display:none!important}
+}
+@container window (max-width:950px){
+  .transport{padding:0 8px;gap:4px}.transport .line{margin:0 3px}.transport .time{min-width:98px}
+  .transport .ib{width:30px;height:30px}.app-title .menu{margin:0 1px;padding:0 6px}.brand{margin-right:12px}
+  .t-mid{display:none!important}.project{margin:0 10px}.foot{gap:8px}
+}
+@container window (max-height:675px){
+  .app-title{height:33px}.brand{font-size:22px}.transport{height:46px;margin-bottom:6px;border-radius:8px}
+  .foot{height:24px}.slot-main{--tab:32px}
+}
+
+.arrange{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;background:var(--bed);position:relative;border-radius:9px 9px 5px 5px;display:flex;flex-direction:column;container:table / inline-size}
+.row{display:grid;grid-template-columns:var(--lh) minmax(0,1fr);flex:none;position:relative}
+.ruler-row{position:sticky;top:0;z-index:7;height:52px;box-shadow:0 1px var(--edge)}
+.rail-split{position:absolute;width:7px;left:calc(var(--lh) - 4px);top:0;bottom:0;cursor:col-resize;z-index:3}
+.rail-split:hover{background:var(--scroll)}
+.super{background:var(--panel);border-right:1px solid var(--edge);padding:0 9px;gap:4px}
+.super .line{margin:0 3px}
+.super button,.super select{font-size:12px;height:26px}
+.super .ib{width:24px}
+.super .add{font-weight:500;padding:0 8px}
+.super select{padding:0 2px 0 5px;background:var(--btn)}
+.ruler{position:relative;background:var(--bar);display:grid;grid-template-rows:22px 30px;min-width:0}
+.parts,.numbers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.parts button{background:var(--lite);font-weight:500;border-radius:0;border-right:1px solid var(--edge);height:22px;font-size:11px;justify-content:flex-start;padding:0 9px;color:var(--sub)}
+.parts button:nth-child(odd){background:var(--grid)}
+.parts button.chosen{color:var(--cursor)}
+.numbers{grid-template-columns:repeat(16,minmax(0,1fr));cursor:crosshair;position:relative}
+.numbers span{display:block;font:12px/26px Consolas,monospace;text-indent:6px;color:var(--sub);background:linear-gradient(to right,var(--edge) 1px,transparent 1px) left bottom/100% 9px no-repeat,linear-gradient(to right,var(--edge) 1px,transparent 1px) left bottom/25% 4px repeat-x}
+.numbers span:nth-child(4n+1){color:var(--txt);font-weight:bold}
+.loop-zone{position:absolute;bottom:0;height:2px;background:var(--cursor)}
+.lane{min-width:0}
+.head{display:flex;flex-direction:column;position:relative;justify-content:space-evenly;background:var(--head);box-shadow:inset 0 -1px var(--grid);padding:4px 18px 5px 13px;container:header / inline-size;min-width:0;overflow:hidden}
+.head::before,.strip::before{content:"";position:absolute;left:0;width:4px;top:1px;bottom:2px;background:var(--track);border-radius:0 1px 1px 0}
+.head.selected{background:var(--sel)}
+.h-main,.h-sub,.h-detail{flex:none;height:26px;gap:4px}
+.head .id{font:11px/1.4 Consolas,monospace;color:var(--sub);width:16px}
+.head.selected .id{font-weight:bold;color:var(--txt)}
+.head .symbol{color:var(--track-ink);margin-right:1px}
+.head .symbol.warning{color:var(--warn)}
+.head button{border-radius:5px;height:24px;padding:0 4px}
+.h-main .t-name,.c-name{min-width:0;font-size:13px;text-align:left;justify-content:flex-start;font-weight:600;flex:1;padding:0 2px}
+.h-main .ib{width:22px;color:var(--sub)}
+.readout{font-size:12px;width:43px;letter-spacing:-.6px;padding:0 1px!important;cursor:ew-resize;color:var(--txt);touch-action:none}
+.ms{background:var(--btn);font:600 12px/1 Harmony,sans-serif;width:24px;height:24px;border-radius:5px;padding:0;color:var(--txt)}
+.selected .ms{background:var(--well)}
+.ms[aria-pressed=true],.ms[aria-pressed=true]:hover:not(:disabled){background:var(--mute);color:#262626}
+.s[aria-pressed=true],.s[aria-pressed=true]:hover:not(:disabled){background:var(--solo)}
+.ms.recall[aria-pressed=true]{background:var(--btn);color:var(--mute)!important;box-shadow:inset 0 0 0 1px var(--mute)}
+.h-sub{gap:11px;justify-content:space-between}
+.source{flex:0 1 91px;min-width:0;color:var(--sub);font-size:12px;justify-content:space-between;gap:3px}
+.fx-link{min-width:36px;letter-spacing:.3px;font-weight:500;color:var(--dim);font-size:11px}
+.fx-link.has{color:var(--txt);background:var(--lite)}
+.head .h-detail{font-size:11px;gap:10px;border-top:1px solid var(--grid);height:32px;padding-top:6px}
+.h-detail .pan{background:var(--btn);font-size:11px;min-width:62px}
+.meter{display:flex;align-items:stretch;justify-content:center;position:relative;width:9px;gap:1px}
+.head .meter{position:absolute;right:5px;top:9px;bottom:10px;width:6px}
+.meter i{flex:1;background:var(--bed);position:relative;overflow:hidden;border-radius:1px}
+.meter i:after{content:"";position:absolute;left:0;right:0;bottom:0;top:0;clip-path:inset(calc(100% - var(--p)) 0 0);background:linear-gradient(to top,var(--meter) 72%,var(--warn) 85%,#d97c70);mask:repeating-linear-gradient(to top,#000 0 4px,transparent 4px 5px)}
+.by-artist{display:grid;grid-template-columns:43px minmax(0,1fr);gap:0 10px;align-items:center}
+.face{border-radius:6px;background:color-mix(in srgb,var(--track) 22%,var(--btn));display:grid;justify-items:center;align-content:center;height:54px;color:var(--track-ink);gap:3px}
+.face small{font-size:10px;color:var(--txt)}
+.artist{display:flex;flex-direction:column;gap:3px}
+.face{font-weight:700;font-size:20px;line-height:1.2}
+.artist .source{flex:1;justify-content:flex-start;padding:0 2px;font-size:12px;color:var(--txt);font-weight:600}
+.artist .t-name{font-weight:400;color:var(--sub)}
+.artist .h-sub{gap:4px}
+.artist .source.long{font-size:11px;letter-spacing:-.18px}
+.artist .count{flex:none;font-size:11px;color:var(--sub);font-weight:500;margin-left:3px}
+@container header (max-width:192px){.artist .source .ico{display:none}.artist .source{font-size:11px}.artist .count{font-size:10px;margin:0}}
+.by-artist .h-detail{grid-column:1/-1}
+@container header (max-width:214px){.head .symbol{display:none}.h-main{gap:3px}.h-sub{gap:6px}.source{flex-basis:74px}.head .id{width:14px}.head .h-detail{gap:5px}}
+@container header (max-width:190px){.h-main .ib{width:20px}.h-main{gap:2px}.h-main .readout{width:36px;font-size:11px}.head .id{font-size:10px}.h-main .t-name{font-size:12px}.h-sub .source{flex-basis:68px}.h-detail .pan{min-width:56px}}
+.song{min-width:0;background-color:var(--bed);position:relative;background-image:linear-gradient(to right,var(--grid) 1px,transparent 1px),linear-gradient(to right,var(--gridfine) 1px,transparent 1px);background-size:6.25% 100%,1.5625% 100%;box-shadow:inset 0 -1px var(--grid)}
+.lane:nth-child(odd) .song{background-color:var(--row)}
+.lane.active .song{background-color:var(--bar)}
+.clip{position:absolute;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;text-align:left;top:5px;bottom:6px;height:auto;background:var(--clip);color:var(--ink);left:calc(var(--x)*6.25% + 2px);width:calc(var(--len)*6.25% - 4px);border-radius:5px;overflow:hidden;padding:0;container:part / inline-size;user-select:none}
+.clip:hover:not(:disabled){background:color-mix(in srgb,var(--clip) 82%,white)}
+.clip:active:not(:disabled){transform:none}
+.clip-title{font-size:11.5px;font-weight:400;line-height:1.2;display:flex;align-items:center;flex:none;padding:0 9px;height:23px;gap:7px;background:#ffffff18}
+.clip-title b{flex:none;max-width:100%;font-size:12px;font-weight:600}
+.clip .words{padding-left:7px;border-left:1px solid #1b25294d}
+.clip .content{display:block;flex:1;min-height:0;padding:3px 8px 5px}
+.clip .content svg{display:block;height:100%;width:100%;fill:currentColor;color:var(--ink-soft)}
+.clip.a .content{padding:0 0 3px;opacity:.9}
+.clip.a .content::after{content:"";position:absolute;top:calc(50% + 10px);left:0;right:0;height:1px;background:var(--clip-line)}
+.clip.frozen{background:repeating-linear-gradient(125deg,#ffffff12 0 5px,#ffffff30 5px 7px),var(--clip)}
+.clip.selected{outline:2px solid var(--txt);outline-offset:1px}
+.clip.editing .clip-title:after{content:"";width:6px;height:6px;background:var(--ink);border-radius:50%;margin-left:auto;flex:none}
+.suppressed .clip{color:var(--sub);background:color-mix(in srgb,var(--bed) 84%,var(--clip));box-shadow:inset 0 0 0 1px var(--grid)}
+.suppressed .clip .clip-title{background:none;color:var(--txt)}
+.suppressed .clip .words{border-color:var(--well)}
+.suppressed .clip .content svg{color:var(--sub);opacity:.57}
+.suppressed .clip:hover:not(:disabled){background:color-mix(in srgb,var(--bed) 76%,var(--clip))}
+.play-line{position:absolute;top:0;bottom:0;width:1px;color:var(--cursor);background:currentColor;pointer-events:none;z-index:4;box-shadow:1px 0 #0002}
+.play-line.cap{top:22px}
+.play-line.cap::before{content:"";position:absolute;top:0;left:-5px;width:11px;height:10px;background:currentColor;clip-path:polygon(0 0,100% 0,100% 40%,50% 100%,0 40%)}
+.extra{flex:1;min-height:36px}
+.empty-head{padding:4px;background:var(--panel)}
+.empty-lane{padding:7px 10px}
+[data-lane].drop .song,.extra.drop .song{box-shadow:inset 0 0 0 2px var(--cursor)}
+.smallrows .clip{top:3px;bottom:4px;flex-direction:row;align-items:center;gap:5px}
+.smallrows .clip-title{flex:0 1 auto;min-width:0;max-width:70%;background:none;padding-right:0}
+.smallrows .clip .content{height:100%;flex:1 0 30%;padding:5px 6px 5px 2px}
+.smallrows .clip.a .content::after{display:none}
+.bigrows .clip-title{height:26px}
+.bigrows .clip .content{padding-top:9px;padding-bottom:12px}
+@container part (max-width:148px){.clip-title .words{display:none}.clip-title{padding:0 6px;gap:3px}.clip-title b{flex-shrink:1}}
+@container part (max-width:110px){.smallrows .content{display:none}.smallrows .clip-title{padding:0 5px;max-width:100%}}
+@container table (max-width:730px){.numbers span:nth-child(even){color:transparent}.song{background-size:6.25% 100%,3.125% 100%}}
+@container table (max-width:620px){.super .line{display:none}.super{padding:0 5px;gap:3px}.super .add{padding:0 5px}.super select{padding:0 1px}}
+
+.side{width:var(--rh);background:var(--panel);border-radius:9px;overflow:hidden;flex:none;display:flex;flex-direction:column;container:ins / inline-size}
+.side-tabs{height:44px;flex:none;padding:0 9px;gap:4px;box-shadow:inset 0 -1px 0 var(--edge)}
+.side-tabs button:not(.ib){padding:0 16px;font-weight:500}
+.side-tabs .active{background:var(--btn);font-weight:700}
+.ins-content{flex:1;overflow:auto;min-height:0;padding:0 16px}
+.object-head{padding:17px 0 15px}
+.object-head h2{font-size:21px;line-height:1.25;letter-spacing:.1px;font-weight:700;margin:8px 0 4px}
+.object-head h2 span{font-weight:400}
+.object-head svg{color:var(--track-ink)}
+.object-head:first-child .micro{font-size:12px}
+.block{border-top:1px solid var(--edge);padding:13px 0 15px;min-width:0;display:flex;gap:8px;flex-direction:column}
+.subhead{min-height:23px;margin-bottom:2px}
+.subhead .ib{height:23px;width:23px}
+.field{font-size:12px;min-height:24px;gap:8px}
+.field select{width:58%}
+.hint{font-size:12px;color:var(--sub);line-height:1.65;white-space:normal;overflow-wrap:anywhere}
+.src-box,.resource{width:100%;height:auto;min-height:56px;background:var(--input);padding:8px 9px;gap:10px;border-radius:6px;text-align:left}
+.tile{height:33px;width:33px;flex:none;display:grid;place-items:center;background:var(--btn);border-radius:5px}
+.source-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.source-txt small{color:var(--sub);font-size:11px}
+.ins-content .panfield{width:78%;gap:10px}
+.fxlist{background:var(--input);border-radius:6px;overflow:hidden}
+.effect{display:flex;align-items:center;min-width:0;gap:1px;height:36px;padding:0 4px}
+.effect+.effect{border-top:1px solid var(--edge)}
+.effect.active{background:var(--btn)}
+.effect .ib{height:24px;width:25px}
+.fx-go{max-width:100%;flex:1;min-width:0;justify-content:flex-start;font-size:12px;padding:0 4px}
+.fx-go.off{opacity:.6}
+.effect .toggled{color:var(--ok)}
+.fx-info{padding-top:7px;display:flex;flex-direction:column;gap:8px}
+.eq{display:block;width:100%;height:87px;background:var(--input);color:var(--track-ink);border-radius:5px}
+.param{display:grid;grid-template-columns:72px 1fr 26px;align-items:center;min-height:27px;gap:8px;font-size:12px}
+.param output{text-align:right}
+.lib{padding-top:12px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+.lib-tabs{justify-content:space-between;gap:3px}
+.lib-tabs button{font-size:12px;flex:1;padding:0}
+.search{border-radius:6px;background:var(--input);padding:0 9px;gap:2px}
+.search input{flex:1;min-height:32px;font-size:12px}
+.lib-list{display:flex;flex-direction:column;gap:5px}
+.resource{background:transparent;padding:8px 5px}
+.resource:hover{cursor:grab}
+.src-group button{justify-content:flex-start;padding:0 6px}
+.src-group .field{margin:3px 0 6px}
+.src-group{padding:3px 0}
+@container ins (max-width:240px){
+ .ins-content{padding:0 11px}.param{grid-template-columns:64px 1fr 28px;gap:4px}.side-tabs button:not(.ib){padding:0 10px}
+ .field select{width:54%}.src-box{gap:5px}
+}
+.narrow .side-edge,.no-side .side-edge,.no-side .side{display:none}
+.narrow .side{position:absolute;z-index:11;right:0;top:0;bottom:0;box-shadow:0 0 0 1px var(--edge),var(--shadow)}
+
+.dock{flex:none;display:flex;flex-direction:column;margin-top:var(--gap);border-radius:7px;background:var(--panel);min-height:0;overflow:hidden;container:dock / size}
+.dock.expanded{height:var(--lower,55%);margin:0}
+.dock.mix{height:var(--lower,58%)}
+.dock:not(.expanded){height:var(--tab)}
+.dock.max{flex:1;height:auto}
+.dock-tabs{flex:none;height:var(--tab);padding:0 8px;gap:4px}
+.expanded .dock-tabs{box-shadow:inset 0 -1px var(--edge)}
+.dock-tabs button,.dock-tabs select,.ed-bar button,.ed-bar select{height:25px;font-size:12px}
+.dock-tabs select{padding:0 4px}
+.dock-tabs .active{background:var(--btn);font-weight:500}
+.dock-tabs .crumb{flex:0 1 auto;min-width:0;padding:0 5px;font-size:12px;color:var(--sub)}
+.dock-tabs .crumb:before{content:"";width:7px;height:7px;border-radius:2px;background:var(--track);flex:none}
+.editor-body{flex:1;min-height:0;display:flex;flex-direction:column}
+.ed-bar{height:38px;padding:0 9px;gap:5px;flex:none}
+.ed-bar .ib{width:25px}
+.ed-bar .line{height:17px;margin:0 3px}
+.ed-bar .key-guide{margin-left:6px}
+.ed-bar select{padding:0 3px}
+.batch{background:var(--bar);border-top:1px solid var(--edge);padding:8px 13px 10px;display:grid;gap:7px}
+.batch input{background:var(--panel);border-color:var(--edge);font-size:15px;letter-spacing:2px;height:32px;flex:1}
+.keyroll{display:grid;grid-template-columns:64px 1fr;grid-template-rows:21px minmax(0,1fr) 24px minmax(48px,19%);flex:1;min-height:0;background:var(--bed);position:relative;isolation:isolate;overflow:hidden}
+.keyroll.midi{grid-template-rows:21px minmax(0,1fr) minmax(55px,24%)}
+.corner,.param-title{display:flex;align-items:center;justify-content:center;background:var(--panel);font-size:11px;color:var(--sub);box-shadow:inset -1px 1px 0 var(--grid)}
+.param-title select{padding:0 2px;height:25px;font-size:11px}
+.ticks{display:grid;grid-template-columns:repeat(var(--bars),minmax(0,1fr));height:21px;background:var(--bar);color:var(--sub)}
+.ticks span{font:11px/19px Consolas,monospace;text-indent:7px;border-left:1px solid var(--edge);background:linear-gradient(to right,var(--edge) 1px,transparent 1px) left bottom/25% 5px repeat-x}
+.pkeys{display:flex;flex-direction:column;background:var(--key);color:#303030}
+.pkeys div{flex:1;min-height:0;display:flex;align-items:center;justify-content:flex-end;font:10px/1 Consolas,monospace;position:relative;padding-right:6px}
+.pkeys div:not(.bk){box-shadow:inset 0 1px 0 #0003}
+.pkeys div.bk:after{content:"";position:absolute;left:0;width:57%;top:3%;bottom:0;background:var(--black);border-radius:0 2px 2px 0}
+.notes,.phonemes,.param-lane,.stereo{position:relative;background-image:linear-gradient(to right,var(--grid) 1px,transparent 1px),linear-gradient(to right,var(--gridfine) 1px,transparent 1px);background-size:calc(100% / var(--bars)) 100%,calc(25% / var(--bars)) 100%}
+.voice .notes .n:not(.ghost){cursor:ns-resize;touch-action:none}
+.zero{pointer-events:none}.zero button{pointer-events:auto}
+.notes{background-color:var(--row);overflow:hidden}
+.notes:before,.notes:after{content:"";position:absolute;inset:0;pointer-events:none}
+.notes:before{background:linear-gradient(to bottom,transparent 8.33%,var(--bed) 8.33% 16.67%,transparent 16.67% 25%,var(--bed) 25% 33.33%,transparent 33.33% 41.67%,var(--bed) 41.67% 50%,transparent 50% 66.67%,var(--bed) 66.67% 75%,transparent 75% 83.33%,var(--bed) 83.33% 91.67%,transparent 91.67%);opacity:.6}
+.notes:after{background:linear-gradient(to bottom,var(--gridfine) 1px,transparent 1px) center top/100% calc(100% / 12)}
+.n{position:absolute;min-width:0;height:calc(100% / 12 - 1px);border-radius:3px;background:var(--track);color:var(--ink);font-size:12px;font-weight:600;align-items:center;justify-content:flex-start;padding:0 5px;z-index:1;overflow:hidden}
+.n:not(.ghost){z-index:auto}
+.kana{position:relative;z-index:4;background:var(--track);padding:0 2px;line-height:1.1;border-radius:1px}
+.n.ghost{border:1.4px solid var(--track-ink);opacity:.8;background:transparent;pointer-events:none;z-index:0}
+.n.marked{box-shadow:0 0 0 1.5px var(--txt)}
+.n:hover:not(:disabled){background:var(--primary);color:var(--onprimary)}
+.n:hover .kana{background:var(--primary)}
+.pitch,.curve{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;color:var(--track-ink)}
+.pitch path{opacity:.95}
+.phonemes{box-shadow:inset 0 1px var(--edge)}
+.phonemes span{position:absolute;display:flex;align-items:center;font-size:11px;color:var(--sub);height:100%;box-shadow:inset 1px 0 var(--grid);padding:0 6px}
+.param-lane{box-shadow:inset 0 1px var(--edge);background-color:var(--row)}
+.param-lane:before{content:"";position:absolute;top:50%;width:100%;border-top:1px dashed var(--grid)}
+.ed-cursor{position:absolute;top:0;bottom:0;background:var(--cursor);width:1px;z-index:4;pointer-events:none}
+.keyroll>.ed-cursor{grid-column:2;grid-row:1/-1}
+.velo{position:absolute;bottom:0;width:3px;background:var(--track-ink)}
+.velo:before{content:"";position:absolute;width:7px;height:7px;left:-2px;top:-3px;border-radius:50%;background:inherit}
+.lyric-ribbon{height:35px;flex:none;padding:0 12px 0 0;gap:4px;overflow:hidden}
+.lyric-ribbon b{width:64px;text-align:center;color:var(--sub);font-weight:500}
+.lyric-ribbon button{height:24px;min-width:30px}
+.audio-grid{display:flex;flex-direction:column;min-height:0;flex:1;background:var(--bed)}
+.stereo{flex:1;min-height:0;position:relative;overflow:hidden}
+.stereo .wave{width:100%;height:100%;color:var(--track-ink)}
+.channels{display:flex;flex-direction:column;position:absolute;inset:0;pointer-events:none}
+.channels span{flex:1;border-top:1px solid var(--grid);padding:6px 8px;font-size:11px}
+.audio-foot{height:36px;padding:0 8px}
+.zero{position:absolute;inset:0;justify-content:center;align-items:center}
+.console{flex:1;min-height:0;display:flex;border-top:1px solid var(--edge)}
+.strips{flex:1;min-width:0;overflow:auto;display:flex;background:var(--bed)}
+.strip{width:clamp(100px,10.6cqw,136px);flex:none;background:var(--panel);position:relative;display:flex;flex-direction:column;padding:10px 9px 0;border-right:1px solid var(--edge);gap:5px}
+.strip:before{width:auto;height:3px;left:0;right:0;top:0}
+.strip.current{background:var(--sel)}
+.strip.master{width:136px;border-right:none;border-left:1px solid var(--edge)}
+.strip .strip-title{font-weight:700;padding:0 3px;height:24px;justify-content:flex-start;gap:8px}
+.strip .mix-fx{font-size:11px;line-height:1.4;gap:6px;height:29px;border-radius:4px;background:var(--bed);padding:0 6px}
+.panrow{height:24px;gap:2px}
+.panrow .readout{width:30px;font-size:11px}
+.strip-ms .ms{flex:1;min-width:24px}
+.fader{min-height:0;flex:1;display:flex;position:relative;align-items:stretch;justify-content:space-evenly;padding:12px 2px;background:var(--bed);border-radius:5px;margin-top:3px}
+.fader .meter{width:14px;gap:2px}
+.fader .meter i{background:var(--btn)}
+input.vertical{writing-mode:vertical-lr;direction:rtl;appearance:none;height:100%;width:20px;cursor:ns-resize;flex:none;min-width:20px}
+.vertical::-webkit-slider-runnable-track{height:100%!important;width:3px;background:var(--edge)!important}
+.vertical::-webkit-slider-thumb{margin:0 0 0 -9px!important;height:13px!important;width:21px!important;border-radius:3px!important;background:linear-gradient(to bottom,var(--primary) 45%,var(--well) 45% 55%,var(--primary) 55%)!important}
+.scale{width:22px;position:relative;color:var(--sub)}
+.scale i{font:10px/1 Consolas,monospace;position:absolute;left:0;transform:translateY(-50%)}
+.scale i:before{content:"";width:4px;background:var(--well);height:1px;display:inline-block;vertical-align:middle;margin-right:2px}
+.val{height:29px;justify-content:center;gap:0}
+@container dock (max-width:845px){.key-guide,.vocal-config,.ribbon-tip{display:none!important}.ed-bar{gap:4px}.dock-tabs .line{margin:0 3px}}
+@container dock (max-width:680px){.ed-bar{gap:3px}.ed-bar button{padding:0 5px}.ed-bar .ib{width:22px;padding:0}.ed-bar .line{display:none}.midistat,.ref span:first-child{display:none}.snap{display:none}.dock-tabs button{padding:0 6px}.dock-tabs{gap:3px}.batch .bar>.quiet{display:none}.strip.master{width:109px}}
+@container dock (max-height:355px){.ed-bar{height:32px}.lyric-ribbon{height:29px}.batch{padding:5px 10px;gap:4px}.batch input{height:28px}.keyroll{grid-template-rows:18px minmax(0,1fr) 20px 42px}.keyroll.midi{grid-template-rows:18px minmax(0,1fr) 50px}.n{font-size:10px}.ticks{height:18px}.strip{gap:3px;padding-top:6px}.fader{margin-top:0}.strip .mix-fx{height:23px}}
+@container dock (max-height:315px){.lyric-ribbon{display:none}.filling .param-title,.filling .param-lane{display:none}.filling .keyroll{grid-template-rows:18px minmax(0,1fr) 18px}.scale i:nth-child(even){display:none}}
+
+.landing .transport{display:none}
+.home{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;gap:13cqw;overflow:auto;padding:0 4cqw}
+.album{width:min(28cqw,42cqh);aspect-ratio:1;position:relative;margin:0 5cqw 7cqh 0}
+.sleeve,.vinyl{position:absolute;inset:0;box-shadow:0 7px 20px #0003,0 1px 4px #0002;aspect-ratio:1;border-radius:0}
+.sleeve.two{transform:translate(28%,1%) rotate(10deg);background:#a7aeab}
+.sleeve.one{transform:translate(14%,0%) rotate(4deg);background:#c5c7be}
+.vinyl{border-radius:50%;transform:translate(33%,0) scale(.96);background:radial-gradient(circle,#d3d1c9 2%,#2d2e30 2.5% 3%,#c5b6a3 3.3% 29%,transparent 30%),conic-gradient(#0000 0deg,#fff2 42deg,#0000 90deg,#0000 180deg,#fff2 222deg,#0000 270deg,#0000),repeating-radial-gradient(circle,#222 0 1px,#171717 1px 3px);border:5px solid #171717}
+.sleeve.front,.sleeve.front:hover:not(:disabled){width:100%;height:100%;color:#213336;background:linear-gradient(112deg,#ffffff42,#ffffff02 42%),#b4c6c6;transform:rotate(-5deg);display:grid;place-items:center}
+.sleeve.front:hover:not(:disabled){transform:rotate(-5deg) translate(-4%,0)}
+.cover-type{font-size:min(15cqw,22cqh);line-height:1;font-weight:700;letter-spacing:0}
+.cover-base{position:absolute;bottom:5%;left:7%;font-size:11px;letter-spacing:2px}
+.record-title{position:absolute;top:116%;left:0;display:flex;flex-direction:column;gap:4px}
+.record-title span{font-size:12px;color:var(--sub)}
+.welcome{width:min(34cqw,405px);display:flex;flex-direction:column}
+.welcome h1{font-size:25px;margin:0 0 18px}
+.quick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.quick button{height:45px;border-radius:9px;font-size:14px;font-weight:600;padding:0 16px}
+.quick button:first-child{grid-column:1/-1;height:49px}
+.home-sub{margin:28px 0 6px;font-size:16px}
+.recent{height:48px;justify-content:space-between;padding:0;border-top:1px solid var(--edge);border-radius:0}
+.more-home{margin-top:15px}
+.more-home button{padding:0}
+.shade{position:absolute;inset:0;z-index:30;background:#10101083;display:flex;align-items:center;justify-content:center;padding:12px}
+.modal{width:416px;max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:5px;box-shadow:0 0 0 1px var(--edge),var(--shadow);border-radius:13px;background:var(--panel);padding:16px 22px 21px}
+.modal h2{font-size:22px;letter-spacing:.1px}
+.modal .modal-body{margin:14px 0 0;gap:6px}
+.modal-body .block{padding:10px 0 9px}
+.modal-body .block:last-child{padding-bottom:0}
+.modal-body .field{font-size:13px}
+.modal-body input{height:36px;width:100%}
+.modal-acts{margin-top:15px;gap:9px}
+.modal-acts button{min-width:78px;height:34px;border-radius:7px}
+.option{min-height:48px;justify-content:flex-start;text-align:left;width:100%;padding:9px 8px;gap:13px;height:auto}
+.option+.option{border-top:1px solid var(--grid)}
+.option .source-txt{white-space:normal}
+.pop{z-index:35;position:absolute;box-shadow:0 0 0 1px var(--edge),var(--shadow);padding:5px;border-radius:8px;background:var(--panel);width:210px;max-height:90%;overflow:auto}
+.pop button{width:100%;height:32px;justify-content:flex-start;font-size:12px}
+.pop button span{font-size:11px}
+.alerts{position:absolute;bottom:43px;left:50%;transform:translateX(-50%);z-index:25;pointer-events:none}
+.toast{display:flex;align-items:center;gap:14px;font-size:12px;color:var(--txt);padding:9px 18px;background:var(--head);border-radius:8px;box-shadow:0 0 0 1px var(--well),var(--shadow);pointer-events:auto}
+.toast button{height:24px}
+@container window (max-height:650px){
+ .recent{height:35px}.welcome h1{font-size:20px;margin-bottom:10px}.home-sub{margin:10px 0 5px}
+ .quick button,.quick button:first-child{height:38px}.more-home{margin-top:6px}
+}
+
+.thin-head .super{gap:3px;padding:0 5px}
+.thin-head .super .line{display:none}
+.thin-head .super .add{padding:0 5px}
+.thin-head .super select{padding:0}
+.thin-head .super .ib{width:22px}
+body.print{margin:0;min-width:0;width:1560px;background:#eeede9;color:#282927}
+.print #demo{display:block;height:auto;min-height:0}
+.sheet{width:1560px;height:1132px;padding:0 60px;overflow:hidden;break-after:page;background:#eeede9}
+.sheet:last-child{break-after:auto}
+.sheet.dark{background:#131414;color:#f0efea}
+.sheet-title{height:128px;display:flex;align-items:center;gap:32px}
+.sheet-title .no{font:16px/1.4 Consolas,monospace;letter-spacing:2px}
+.sheet-title h1{font-size:34px;font-weight:700;letter-spacing:-1px}
+.sheet-title p{font-size:17px;max-width:755px;line-height:1.6;opacity:.8}
+.sheet>.ui{width:1440px;height:940px;border-radius:12px;box-shadow:0 0 0 1px #8883}
+.sheet-foot{height:64px;display:flex;align-items:center;font-size:14px;letter-spacing:.2px}
+.sheet-foot span:last-child{font-size:12px;letter-spacing:1px;opacity:.72}
+.exhibit{width:1440px;height:940px;display:grid;grid-template-columns:1fr 1fr;gap:36px}
+.exhibit article{background:#e5e4df;padding:38px 40px;display:flex;flex-direction:column;gap:14px;border-radius:10px}
+.exhibit h2{font-size:26px}
+.exhibit p{font-size:17px;line-height:1.75;min-height:60px}
+.exhibit .stage{height:470px;display:grid;place-items:center;background:#252525;border-radius:8px;margin:14px 0 10px}
+.stage .ui{width:264px;height:295px;transform:scale(1.48);flex:none;display:flex;justify-content:center}
+.stage .ui .head{flex:none}
+.stage .ui .head:not(:last-child){margin-bottom:14px}
+.exhibit dl{margin:0}
+.exhibit dl div{display:flex;align-items:baseline;border-top:1px solid #bdbdb7;padding:12px 0;font-size:16px}
+.exhibit dt{width:110px;font-weight:600}
+.exhibit dd{margin:0;color:#454643}
+.small-demo{width:1440px;height:940px;display:grid;grid-template-columns:800px 1fr;gap:73px;align-items:center;padding:60px 65px;background:#dbdad5;border-radius:12px}
+.small-demo>.ui{width:800px;height:480px;border-radius:8px;box-shadow:0 8px 40px #0002}
+.small-demo article h2{font-size:28px;margin-bottom:34px}
+.small-demo h3{font-size:18px;margin-top:20px}
+.small-demo p{font-size:16px;margin:8px 0 22px;line-height:1.7;color:#444541}
+@page{size:1560px 1132px;margin:0}
+@media print{*{print-color-adjust:exact!important;-webkit-print-color-adjust:exact!important;scrollbar-width:none}}
+</style>
+</head>
+<body>
+<!-- 用户交付的 UTvTU-NEXT 画板原始图标。保留 viewBox 和路径，仅颜色随主题继承。 -->
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute">
+<symbol id="ut-audio-lines" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet"><path d="M6.434 1.375q-.114 .051-.219 .148-.102 .094-.152 .188l-.047 .113v12.352l.047 .113q.144 .305 .48 .359 .336 .055 .578-.168 .094-.097 .16-.207l.047-.128v-12.29l-.047-.128q-.113-.223-.336-.336-.097-.047-.25-.047-.152 0-.261 .031zM11.887 2.687q-.11 .016-.199 .059-.086 .039-.176 .145-.086 .101-.137 .199l-.031 .109v8.992l.047 .098q.05 .078 .144 .176 .098 .094 .184 .144 .09 .047 .281 .047 .191 0 .277-.047 .09-.05 .184-.144 .098-.098 .148-.176l.047-.098v-8.046q0-.754-.031-.961-.016-.161-.066-.223l-.032-.031q-.113-.145-.281-.207-.168-.067-.359-.036zM3.824 3.359q-.289 .098-.433 .352l-.047 .098v7.648l.031 .109q.098 .243 .336 .372 .113 .046 .289 .046 .176 0 .289-.046 .238-.129 .336-.372l.031-.109v-7.648l-.047-.098q-.113-.207-.32-.305-.098-.047-.258-.054-.16-.008-.207 .007zM9.231 4.687q-.208 .016-.36 .168-.152 .153-.199 .36-.016 .129 0 2.527v2.403l.047 .128q.066 .11 .16 .207 .242 .223 .578 .168 .336-.054 .481-.359l.046-.113 .016-4.961-.047-.11q-.097-.226-.289-.343-.191-.121-.433-.075zM1.168 6.016q-.16 .046-.305 .183-.144 .137-.175 .344-.032 .098-.032 1.113 0 1.016 .032 1.129 .046 .27 .269 .422 .227 .152 .5 .106 .109-.016 .188-.055 .082-.043 .16-.129 .082-.09 .133-.184l.046-.113 .016-1.984q-.016-.254-.031-.34-.016-.09-.082-.188-.094-.175-.305-.261-.207-.09-.414-.043zM14.512 6.016q-.098 .031-.211 .105-.11 .07-.172 .152-.066 .094-.09 .184-.023 .086-.039 .359l.016 2.016 .047 .113q.05 .094 .128 .184 .082 .086 .161 .129 .082 .039 .191 .055 .273 .046 .496-.106 .227-.152 .289-.422 .016-.113 .016-1.121 0-1.008-.031-1.121-.032-.191-.176-.336-.113-.129-.289-.176-.176-.047-.336-.015z" fill="currentColor" /></symbol>
+<symbol id="ut-check" viewBox="0 0 13 13" preserveAspectRatio="xMidYMid meet"><path d="M10.661 2.742q-.067 .013-.121 .054-.05 .038-2.856 2.847l-2.809 2.793-1.197-1.196q-1.196-1.194-1.282-1.232-.082-.041-.206-.041-.124 0-.216 .035-.089 .031-.174 .104-.083 .07-.124 .159-.026 .067-.032 .105-.006 .038-.006 .13v.038q-.013 .105 .038 .184 .066 .102 .339 .375 .181 .196 .899 .911l1.39 1.377q.26 .248 .362 .314 .066 .051 .171 .038l.089 .013q.066 0 .13-.025 .079-.067 .298-.267 .222-.203 .743-.708l2.12-2.12q1.936-1.949 2.507-2.52 .572-.574 .6-.638 .038-.079 .038-.222 0-.092-.006-.13-.006-.038-.032-.105-.041-.076-.127-.152-.082-.08-.168-.111-.082-.035-.194-.035-.111 0-.174 .025z" fill="currentColor" /></symbol>
+<symbol id="ut-chevron-down" viewBox="0 0 13 13" preserveAspectRatio="xMidYMid meet"><path d="M3.107 4.354q-.235 .08-.352 .286-.038 .079-.038 .235 0 .156 .044 .241 .048 .083 1.73 1.768 1.685 1.682 1.768 1.73 .086 .044 .241 .044 .156 0 .238-.044 .086-.048 1.768-1.73 1.685-1.685 1.73-1.768 .047-.085 .047-.241 0-.156-.038-.235-.092-.155-.26-.247-.054-.026-.092-.039-.038-.012-.143-.012-.105 0-.143 .012-.038 .013-.105 .039-.092 .054-1.545 1.51l-1.457 1.454-2.625-2.612q-.289-.273-.39-.352-.079-.051-.184-.051h-.026q-.13 0-.168 .012z" fill="currentColor" /></symbol>
+<symbol id="ut-chevron-right" viewBox="0 0 15 15" preserveAspectRatio="xMidYMid meet"><path d="M5.46 3.149q-.271 .092-.406 .33-.044 .092-.044 .271 0 .179 .044 .271 .047 .088 1.739 1.783l1.696 1.696-1.696 1.696q-1.692 1.695-1.739 1.787-.044 .088-.044 .252 0 .165 .036 .257 .041 .088 .143 .194 .106 .102 .194 .143 .092 .036 .257 .036 .164 0 .26-.051 .099-.055 2.039-1.996 1.945-1.944 1.996-2.04 .055-.099 .055-.278 0-.179-.047-.267-.044-.092-1.993-2.044l-1.545-1.531q-.359-.358-.494-.446-.107-.077-.213-.077h-.044q-.15 0-.194 .014z" fill="currentColor" /></symbol>
+<symbol id="ut-circle-check" viewBox="0 0 44 44" preserveAspectRatio="xMidYMid meet"><path d="M21.033 1.891q-3.652 .128-7.004 1.589-3.34 1.451-5.983 3.986-2.632 2.524-4.222 5.822-1.536 3.169-1.89 6.778-.086 .613-.086 1.934 0 1.321 .086 1.934 .354 3.609 1.89 6.778 2.073 4.404 5.962 7.348 3.9 2.943 8.648 3.781 1.675 .311 3.566 .311 2.374 0 4.501-.483 2.138-.483 4.254-1.493 3.964-1.944 6.8-5.35 2.836-3.405 3.942-7.68 .924-3.513 .57-7.08-.355-3.566-1.891-6.821-1.848-3.781-5.092-6.553-3.233-2.771-7.272-4.007-3.169-.966-6.779-.794zM24.073 5.629q3.384 .44 6.263 2.138 2.879 1.697 4.909 4.425 2.6 3.47 3.169 8.003 .043 .527 .043 1.805 0 1.278-.043 1.805-.44 3.652-2.266 6.692-1.827 3.029-4.824 5.103-1.493 1.052-3.298 1.761-1.804 .699-3.738 .967-.795 .129-2.288 .129-1.493 0-2.288-.129-3.384-.483-6.155-2.159-2.772-1.676-4.802-4.361-2.6-3.47-3.169-8.003-.043-.527-.043-1.805 0-1.278 .043-1.805 .44-3.523 2.105-6.445 1.676-2.922 4.501-4.995 1.708-1.279 3.792-2.106 2.095-.838 4.168-1.02l.795-.086q.301-.043 1.494 0 1.192 .043 1.632 .086zM27.06 16.543q-.215 .086-.398 .161-.172 .065-3.341 3.223l-3.126 3.126-1.278-1.268q-.838-.838-1.139-1.063-.397-.355-.623-.441-.214-.086-.612-.086-.397 0-.526 .043-.129 .043-.312 .129-.569 .312-.881 .838-.129 .269-.129 .795v.043q0 .44 .108 .666 .118 .215 .558 .698 .301 .355 1.537 1.59l.128 .129q1.322 1.321 1.741 1.719 .419 .386 .633 .483 .441 .215 .924 .172 .484-.043 .881-.312 .226-.171 4.05-3.996 2.729-2.728 3.298-3.34 .58-.623 .666-.849 .301-.87-.183-1.644-.483-.773-1.407-.816-.397-.043-.569 0z" fill="currentColor" /></symbol>
+<symbol id="ut-columns-3" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet"><path d="M2.977 1.375q-.579 .098-1.004 .5-.422 .398-.582 .988-.032 .098-.032 .817l-.015 4.32 .015 4.32q0 .719 .032 .817 .16 .558 .535 .937 .379 .375 .937 .535 .098 .032 .817 .032l4.32 .015 4.32-.015q.719 0 .817-.032 .558-.16 .933-.535 .379-.379 .539-.937 .032-.098 .032-.817l.015-4.32-.015-4.32q0-.719-.032-.817-.144-.558-.523-.933-.375-.379-.918-.539l-.16-.047h-4.945q-4.958 0-5.086 .031zM5.344 8v5.344h-1.008q-1.008 0-1.121-.031-.336-.067-.496-.383l-.047-.114v-9.632l.047-.114q.082-.16 .215-.261 .136-.106 .296-.137 .098 0 1.106-.016h1.008zM9.344 8v5.344h-2.688v-10.688h2.688zM12.93 2.719q.238 .113 .351 .351l.047 .114v9.632l-.047 .114q-.16 .316-.496 .383-.113 .031-1.121 .031h-1.008v-10.688l2.16 .016z" fill="currentColor" /></symbol>
+<symbol id="ut-ellipsis" viewBox="0 0 15 15" preserveAspectRatio="xMidYMid meet"><path d="M2.97 6.27q-.286 .014-.538 .194-.363 .241-.491 .64-.125 .396 .007 .795 .136 .396 .498 .652 .282 .194 .674 .194 .271 0 .473-.08 .201-.085 .402-.286 .205-.205 .286-.407 .084-.201 .084-.472 0-.271-.084-.472-.081-.202-.275-.4-.164-.164-.315-.238-.329-.164-.721-.12zM7.365 6.27q-.224 .014-.403 .106-.257 .121-.429 .337-.172 .216-.249 .472-.029 .121-.029 .315 0 .194 .029 .315 .092 .33 .33 .571 .241 .238 .571 .33 .121 .029 .315 .029 .194 0 .315-.029 .33-.092 .568-.33 .241-.241 .333-.571 .029-.121 .029-.315 0-.194-.029-.315-.077-.256-.249-.472-.172-.216-.429-.337-.282-.15-.673-.106zM11.73 6.27q-.421 .029-.751 .358-.179 .198-.264 .4-.08 .201-.08 .472 0 .271 .08 .48 .085 .208 .286 .406 .205 .194 .407 .279 .201 .08 .472 .08 .392 0 .674-.194 .362-.256 .494-.652 .136-.399 .007-.795-.124-.399-.494-.644-.366-.249-.831-.19z" fill="currentColor" /></symbol>
+<symbol id="ut-eraser" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet"><path d="M9.055 1.359q-.43 .047-.864 .336-.144 .098-3.586 3.539-3.437 3.438-3.535 3.551-.285 .383-.367 .863-.031 .114-.031 .352 0 .238 .031 .352 .082 .48 .367 .863 .098 .113 1.539 1.555 .911 .91 1.207 1.199 .297 .289 .407 .351 .273 .192 .609 .289l.16 .047h9.199l.098-.047q.078-.05 .172-.144 .098-.098 .145-.184 .05-.09 .05-.281 0-.191-.047-.289-.113-.191-.32-.305l-.098-.062h-2q-2.015 0-2.015-.016 0-.015 2.336-2.344 2.336-2.328 2.433-2.472 .321-.414 .383-.992 .031-.336-.066-.696-.094-.359-.301-.648-.066-.098-2.129-2.168-2.062-2.071-2.223-2.215-.578-.465-1.281-.449-.207 0-.273 .015zM9.535 2.703q.082 .016 .192 .106 .113 .086 2.144 2.101l.387 .387q.957 .976 1.215 1.246 .367 .367 .465 .512 .062 .097 .046 .226v.11q.016 .113-.062 .226-.098 .145-.516 .574-.285 .289-1.375 1.395l-2.765 2.75-4.93-4.945 2.289-2.286q2.305-2.304 2.398-2.351 .223-.129 .512-.051zM8.305 13.313q-.016 .015-.274 .015h-1.297-1.328q-.238-.015-.312-.039-.071-.023-.328-.262-.254-.242-1.215-1.203l-.192-.207q-.75-.738-.961-.945-.269-.289-.335-.414-.047-.082-.047-.227v-.031q0-.145 .031-.23 .031-.09 .176-.25 .113-.129 .511-.528l.657-.656 2.464 2.48q1.633 1.633 2.047 2.059 .418 .422 .403 .438z" fill="currentColor" /></symbol>
+<symbol id="ut-external-link" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet"><path d="M9.824 1.359q-.129 .032-.25 .137-.117 .106-.176 .211-.054 .102-.054 .293 0 .191 .047 .281 .05 .086 .144 .184 .098 .094 .176 .144l.098 .047h2.574l-3.137 3.153q-2.125 2.128-2.637 2.656-.511 .527-.546 .59-.125 .273-.016 .531 .113 .254 .367 .367 .258 .11 .531-.015 .063-.036 .59-.547 .528-.512 2.656-2.637l3.153-3.137v2.574l.047 .098q.05 .078 .144 .176 .098 .094 .184 .144 .09 .047 .281 .047 .191 0 .277-.047 .09-.05 .184-.144 .098-.098 .148-.176l.047-.098v-4.398l-.047-.098q-.05-.078-.14-.164-.086-.09-.164-.14l-.098-.047h-2.176q-2.16 0-2.207 .015zM2.977 3.375q-.579 .098-1.004 .5-.422 .398-.582 .988-.032 .098-.032 .672l-.015 3.473 .015 3.457q0 .574 .032 .672 .16 .558 .535 .937 .379 .375 .937 .535 .098 .032 .672 .032l3.457 .015 3.473-.015q.574 0 .672-.032 1.121-.304 1.472-1.441 .032-.098 .032-.398l.015-4.227-.031-.109q-.098-.243-.336-.371-.082-.032-.129-.04-.047-.007-.16-.007-.176 0-.273 .043-.094 .039-.192 .136-.094 .094-.144 .188l-.047 .113-.016 4.32-.047 .114q-.16 .316-.496 .383-.113 .031-3.785 .031-3.672 0-3.785-.031-.336-.067-.496-.383l-.047-.114v-7.632l.047-.114q.113-.238 .351-.351l.114-.047 4.32-.016 .113-.047q.094-.05 .188-.144 .097-.098 .144-.199 .051-.106 .043-.274-.008-.168-.058-.269-.047-.106-.153-.2-.101-.097-.199-.136-.094-.043-.398-.043h-1.903q-2.176 0-2.304 .031z" fill="currentColor" /></symbol>
+<symbol id="ut-folder" viewBox="0 0 15 15" preserveAspectRatio="xMidYMid meet"><path d="M2.117 1.289q-.513 .106-.898 .476-.38 .366-.531 .861-.043 .15-.043 .373-.015 .286-.03 1.216l.015 6.676q.015 .659 .029 .747 .15 .586 .553 .971 .407 .381 .978 .487 .179 .029 5.31 .029 5.131 0 5.31-.029 .571-.106 .982-.487 .413-.385 .549-.971 .015-.088 .029-.611v-2.776q.015-3.256 0-3.435-.077-.542-.373-.945-.392-.509-1.037-.692l-.15-.044-5.402-.015-.102-.044q-.121-.062-.183-.121-.059-.058-.359-.509-.238-.348-.374-.512-.135-.165-.271-.268-.12-.091-.285-.187-.165-.098-.282-.128-.227-.077-.462-.084-.23-.007-1.369-.007h-1.245q-.257 .014-.359 .029zM5.204 2.549q.121 .062 .187 .139 .069 .073 .362 .509 .293 .432 .473 .612 .359 .362 .853 .512l.15 .044h2.703q2.699 .015 2.757 .037 .063 .022 .15 .084 .092 .059 .136 .106 .044 .044 .091 .147l.044 .106v6.57l-.044 .106q-.12 .223-.347 .315l-.103 .029h-10.232l-.102-.029q-.228-.092-.348-.315l-.044-.106v-8.445l.044-.106q.062-.136 .179-.231 .121-.099 .271-.113 .106-.015 1.395-.015h1.308z" fill="currentColor" /></symbol>
+<symbol id="ut-folder-open" viewBox="0 0 14 14" preserveAspectRatio="xMidYMid meet"><path d="M1.976 1.203q-.479 .099-.838 .444-.355 .342-.495 .804-.041 .14-.041 .348-.014 .267-.028 1.135l.014 5.964q0 .687 .027 .896 .014 .14 .058 .253l.028 .055q.153 .447 .536 .755 .387 .308 .848 .379 .14 .014 4.553 .014l4.409-.014 .154-.041q.294-.071 .547-.239 .194-.14 .376-.362 .181-.226 .266-.434 .028-.086 .489-1.843 .461-1.756 .506-1.982 .055-.267 .013-.567-.041-.301-.167-.558-.126-.259-.359-.475-.229-.218-.495-.331l-.127-.055v-.478q-.014-.349-.02-.438-.007-.092-.035-.205-.14-.489-.478-.813-.168-.168-.349-.264-.181-.099-.434-.184-.099-.028-.366-.028l-3.233-.027q-.349 0-.461-.027-.082-.014-.141-.058l-.027-.028q-.068-.041-.113-.095-.041-.059-.195-.281-.42-.618-.587-.786-.253-.236-.575-.348h-.013q-.154-.072-.253-.086-.14-.027-.448-.027h-1.036-1.175q-.24 .013-.335 .027zM4.843 2.379q.113 .058 .181 .13 .072 .068 .226 .304 .434 .66 .588 .8 .393 .348 .882 .434 .126 .027 1.938 .027 1.815 0 1.924 .021 .113 .02 .181 .058 .072 .034 .147 .113 .079 .075 .113 .147 .038 .068 .044 .133 .007 .061 .007 .325v.379l-5.937 .014-.14 .027q-.349 .099-.636 .318-.287 .215-.441 .495-.085 .154-.519 .988-.434 .831-.455 .903-.02 .068-.02 .181 0 .113 .034 .205 .038 .089 .12 .181 .085 .089 .167 .133 .072 .028 .113 .034 .041 .007 .14 .007 .154 0 .25-.041 .099-.044 .16-.119 .065-.079 .178-.301 .099-.168 .379-.708 .281-.54 .376-.707 .127-.222 .188-.291 .065-.071 .178-.116l.096-.027h6.538l.086 .041q.082 .058 .167 .15 .086 .089 .12 .188 .034 .096 .027 .216-.007 .119-.461 1.896-.455 1.778-.513 1.863-.096 .195-.294 .267-.068 .027-.629 .027h-8.121l-.096-.027q-.212-.086-.324-.294l-.041-.099v-7.882l.041-.099q.058-.127 .167-.216 .113-.092 .253-.105 .099-.014 1.302-.014h1.221z" fill="currentColor" /></symbol>
+<symbol id="ut-mic-vocal" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet"><path d="M10.383 .687q-.75 .032-1.473 .383-.621 .321-1.101 .801-.543 .563-.848 1.297-.305 .734-.305 1.535v.16l-1.937 2.641q-1.934 2.656-2 2.754-.063 .094-.11 .254-.035 .113-.05 .179-.016 .063-.008 .231 .008 .168 .015 .238 .008 .07 .043 .168 .047 .16 .11 .274l.082 .109-.067 .16q-.093 .242-.117 .41-.023 .168-.023 .481 0 .308 .008 .398 .007 .086 .07 .281 .082 .301 .183 .528 .106 .222 .266 .445 .094 .129 .27 .305 .175 .176 .304 .258 .61 .414 1.344 .382 .449-.031 .895-.191 .449-.16 1.203-.574 .558-.305 .847-.434 .321-.129 .575-.152 .257-.024 .625 .039 .289 .051 .632 .195 .344 .141 .649 .332 .238 .145 .301 .172 .066 .024 .234 .024 .168 0 .266-.051 .222-.094 .336-.305 .031-.078 .039-.125 .007-.051 .007-.176 0-.226-.089-.359-.086-.137-.375-.313-.993-.609-2.016-.738-.191-.031-.496-.023-.305 .008-.449 .023-.383 .082-.711 .219-.328 .133-.93 .453-.598 .32-.84 .434-.238 .113-.476 .175-.403 .094-.707-.046-.301-.145-.496-.532-.141-.301-.141-.574v-.113q.016-.016 .047 0 .031 .015 .191 .051 .238 .046 .485 .007 .25-.043 .445-.152 .094-.066 2.652-2.016l2.547-1.953h.352q.398 0 .711-.047 .312-.05 .679-.195 .817-.285 1.457-.926 .946-.945 1.137-2.289 .031-.222 .031-.613 0-.395-.047-.602-.175-.961-.753-1.718-.575-.762-1.422-1.176-.946-.465-2.051-.403zM11.121 2.047q.75 .113 1.34 .656 .594 .543 .785 1.313 .067 .242 .074 .554 .008 .309-.023 .551-.16 .863-.77 1.449-.605 .582-1.437 .727-.832 .144-1.617-.258-.563-.269-.946-.797-.382-.531-.496-1.152-.015-.16-.015-.449 0-.289 .031-.45 .144-.8 .738-1.406 .672-.672 1.649-.769 .078-.016 .324-.008 .25 .008 .363 .039zM7.473 7.07q.113 .145 .375 .418 .265 .274 .414 .387 .152 .109 .312 .203l.16 .098-4.32 3.297-.543-.543 3.234-4.418 .126 .191q.113 .207 .242 .367z" fill="currentColor" /></symbol>
+<symbol id="ut-minus" viewBox="0 0 15 15" preserveAspectRatio="xMidYMid meet"><path d="M2.926 6.914q-.256 .092-.37 .348-.11 .253-.007 .494 .062 .103 .15 .194 .092 .088 .198 .136l.102 .029h9.002l.102-.029q.107-.048 .194-.136 .092-.091 .143-.201 .055-.114 .055-.249 0-.135-.044-.256-.106-.209-.315-.315l-.091-.044h-4.53q-4.53 0-4.589 .029z" fill="currentColor" /></symbol>
+<symbol id="ut-mouse-pointer-2" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet"><path d="M2.754 2.031q-.387 .098-.602 .457-.214 .36-.121 .742 .032 .114 2.207 5.481 2.176 5.367 2.242 5.465 .079 .16 .262 .289 .188 .129 .363 .176 .094 .015 .239 .015 .144 0 .242-.031 .207-.051 .383-.191 .176-.145 .254-.336 .082-.145 .609-2.223 .527-2.082 .574-2.18 .098-.191 .289-.289 .098-.047 2.176-.582 2.082-.535 2.227-.601 .191-.078 .332-.254 .144-.176 .195-.383 .094-.34-.051-.649-.14-.312-.445-.472-.145-.082-5.481-2.25-5.335-2.168-5.433-2.184-.223-.062-.461 0zM8.129 5.441q4.445 1.805 4.445 1.817 0 .008-1.543 .406-1.543 .399-1.656 .449-.398 .11-.719 .407-.32 .296-.496 .679-.062 .16-.48 1.77-.414 1.605-.426 1.605-.008 0-1.793-4.383-1.781-4.382-1.828-4.543-.016-.031 .015-.015z" fill="currentColor" /></symbol>
+<symbol id="ut-palette" viewBox="0 0 15 15" preserveAspectRatio="xMidYMid meet"><path d="M7.17 .645q-1.245 .043-2.387 .541-1.139 .495-2.04 1.359-.897 .861-1.439 1.985-.524 1.08-.645 2.311-.029 .209-.029 .659 0 .45 .029 .659 .121 1.231 .645 2.311 .707 1.501 2.032 2.505 1.33 1.003 2.948 1.289 .377 .077 .824 .099 .451 .022 .707 .007 .645-.077 1.095-.556 .223-.239 .344-.553 .077-.18 .092-.293 .014-.114 .014-.337 0-.165-.007-.238-.007-.077-.037-.198-.062-.18-.139-.322-.073-.143-.208-.337-.18-.227-.195-.286-.043-.135 0-.3 .015-.074 .11-.18 .099-.106 .172-.121 .077-.014 .876-.014 .597 0 .875-.015 .278-.015 .502-.058 1.142-.213 1.966-1.037 .824-.824 1.037-1.981 .087-.465 .044-1.095-.044-.63-.209-1.168-.348-1.157-1.095-2.102-.136-.165-.476-.502-.337-.337-.502-.472-.883-.704-1.963-1.11-1.08-.407-2.161-.45l-.377-.015q-.102 0-.403 .015zM7.95 1.89q1.246 .106 2.311 .63 .432 .227 .769 .476 .341 .245 .685 .589 1.154 1.139 1.366 2.67 .103 .736-.062 1.315-.165 .575-.601 1.04-.553 .571-1.362 .736-.092 .014-1.099 .029-1.003 .015-1.12 .044-.484 .121-.828 .458-.344 .337-.465 .835-.044 .15-.037 .406 .008 .253 .052 .403 .091 .344 .348 .688 .131 .18 .168 .264 .04 .081 .04 .202 0 .12-.069 .227-.066 .102-.187 .179-.044 .029-.114 .029-.066 0-.351 0-.868 0-1.74-.3-1.41-.48-2.409-1.626-.996-1.15-1.264-2.618-.062-.301-.077-.517-.014-.219-.014-.549 0-.33 .014-.546 .015-.219 .077-.52 .209-1.095 .832-2.032 .622-.938 1.552-1.568 .93-.629 2.025-.838 .301-.062 .751-.106 .117-.015 .374-.015 .256 0 .435 .015zM8.236 3.149q-.227 .044-.414 .213-.186 .165-.263 .373-.088 .257-.037 .52 .051 .26 .249 .454 .286 .286 .667 .286 .38 0 .666-.286 .315-.314 .271-.739-.044-.429-.421-.685-.117-.073-.216-.103-.099-.033-.278-.04-.18-.007-.224 .007zM5.101 3.779q-.348 .077-.564 .392-.216 .315-.157 .659 .077 .407 .421 .638 .344 .23 .732 .128 .363-.092 .586-.421 .121-.195 .121-.488 0-.292-.121-.487-.179-.271-.45-.38-.267-.114-.568-.041zM10.726 5.654q-.348 .077-.564 .392-.216 .315-.157 .659 .077 .407 .421 .638 .344 .23 .732 .128 .242-.063 .422-.235 .179-.172 .256-.395 .059-.18 .029-.396-.029-.219-.121-.37-.179-.271-.45-.38-.267-.114-.568-.041zM3.809 6.914q-.224 .062-.396 .234-.172 .173-.249 .396-.044 .121-.029 .315 0 .135 .014 .19 .015 .052 .063 .158 .073 .132 .194 .267 .209 .194 .501 .256 .293 .059 .568-.084 .278-.143 .421-.417 .143-.279 .081-.572-.059-.292-.253-.487-.194-.194-.417-.271-.092-.014-.249-.014-.158 0-.249 .029z" fill="currentColor" /></symbol>
+<symbol id="ut-panel-right" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet"><path d="M2.977 1.375q-.579 .098-1.004 .5-.422 .398-.582 .988-.032 .098-.032 .817l-.015 4.32 .015 4.32q0 .719 .032 .817 .16 .558 .535 .937 .379 .375 .937 .535 .098 .032 .817 .032l4.32 .015 4.32-.015q.719 0 .817-.032 .558-.16 .933-.535 .379-.379 .539-.937 .032-.098 .032-.817l.015-4.32-.015-4.32q0-.719-.032-.817-.144-.558-.523-.933-.375-.379-.918-.539l-.16-.047h-4.945q-4.958 0-5.086 .031zM9.344 8v5.344h-3.008q-3.008 0-3.121-.031-.336-.067-.496-.383l-.047-.114v-9.632l.047-.114q.082-.16 .215-.261 .136-.106 .296-.137 .098 0 3.106-.016h3.008zM12.93 2.719q.238 .113 .351 .351l.047 .114v9.632l-.047 .114q-.16 .316-.496 .383-.113 .031-1.121 .031h-1.008v-10.688l2.16 .016z" fill="currentColor" /></symbol>
+<symbol id="ut-pause" viewBox="0 0 20 20" preserveAspectRatio="xMidYMid meet"><path d="M4.6 1.719q-.401 .083-.762 .439-.176 .181-.278 .332-.098 .152-.162 .391l-.058 .18v13.878l.058 .18q.064 .239 .162 .391 .102 .151 .278 .332 .342 .337 .762 .439 .18 .039 1.65 .039 1.47 0 1.65-.039 .42-.102 .762-.439 .176-.181 .274-.332 .102-.152 .166-.391l.058-.18v-13.878l-.058-.18q-.064-.239-.166-.391-.098-.151-.274-.332-.361-.356-.781-.439-.181-.039-1.641-.039-1.46 0-1.64 .039zM12.1 1.719q-.401 .083-.762 .439-.176 .181-.278 .332-.098 .152-.162 .391l-.058 .18v13.878l.058 .18q.064 .239 .162 .391 .102 .151 .278 .332 .342 .337 .762 .439 .18 .039 1.65 .039 1.47 0 1.65-.039 .42-.102 .762-.439 .176-.181 .274-.332 .102-.152 .166-.391l.058-.18v-13.878l-.058-.18q-.064-.239-.166-.391-.098-.151-.274-.332-.361-.356-.781-.439-.181-.039-1.641-.039-1.46 0-1.64 .039zM7.5 10v6.68h-2.5v-13.36h2.5zM15 10v6.68h-2.5v-13.36h2.5z" fill="currentColor" /></symbol>
+<symbol id="ut-pencil" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet"><path d="M12.574 .687q-.703 .047-1.308 .497-.176 .113-4.723 4.671-4.543 4.559-4.672 4.719-.16 .227-.266 .524-.101 .293-.511 1.672-.406 1.375-.422 1.468-.016 .145 .023 .313 .039 .168 .102 .281 .066 .113 .195 .234 .129 .118 .238 .168 .114 .047 .258 .079 .145 .031 .262 .015 .121-.015 1.578-.449l1.426-.445q.301-.098 .414-.145l.016-.016q.16-.082 .367-.257 .289-.274 1.234-1.2l3.344-3.343q4.559-4.563 4.687-4.739 .208-.285 .336-.589 .274-.688 .137-1.407-.137-.722-.648-1.265-.403-.418-.93-.625-.527-.207-1.137-.161zM13.055 2.031q.32 .067 .582 .332 .265 .262 .332 .582 .094 .43-.098 .817-.047 .093-.152 .207-.102 .109-.488 .511l-.575 .575-1.711-1.711 .575-.574q.402-.387 .511-.489 .114-.105 .207-.152 .387-.192 .817-.098zM8.207 9.504q-3.519 3.519-3.594 3.562-.07 .039-1.238 .399-1.168 .359-1.184 .351-.015-.007 .336-1.175 .352-1.168 .383-1.223 .035-.059 3.57-3.609l3.536-3.536 1.695 1.711z" fill="currentColor" /></symbol>
+<symbol id="ut-piano" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet"><path d="M5.566 .32q-1.328 .078-2.511 .817-.446 .289-.887 .738-.441 .445-.746 .934-.301 .488-.512 1.105-.207 .613-.238 1.191-.016 .223-.016 4.368l.016 4.144 .047 .192q.082 .289 .207 .504 .129 .214 .336 .425 .211 .207 .426 .336 .214 .125 .503 .207l.192 .047h11.234l.192-.047q.289-.082 .504-.207 .214-.129 .421-.336 .211-.211 .336-.425 .129-.215 .211-.504l.047-.192 .016-2.961q0-2.222-.016-2.781-.015-.563-.062-.805-.051-.269-.188-.582-.133-.312-.293-.535-.129-.176-.347-.391-.215-.218-.375-.332-.368-.269-.778-.398-.406-.129-.902-.16-.43-.016-.703-.133-.274-.121-.528-.363-.16-.16-.242-.285-.078-.129-.176-.34-.3-.75-.832-1.375-.527-.625-1.214-1.055-1.422-.898-3.122-.801zM6.238 1.664q1.008 .098 1.84 .656 .481 .305 .856 .778 .379 .468 .586 1 .16 .398 .437 .75 .281 .351 .637 .609 .14 .094 .387 .223 .25 .129 .394 .175 .387 .114 .883 .145 .301 .016 .445 .047 .145 .031 .336 .129 .527 .258 .785 .801 .114 .222 .137 .375 .023 .152 .039 .679v.625h-12v-1.648q-.016-1.633 0-1.84 .078-.879 .566-1.664 .489-.785 1.243-1.266 .414-.254 .82-.39 .41-.137 .957-.2 .269-.031 .652 .016zM3.344 11.09v1.101l.047 .098q.05 .078 .144 .176 .098 .094 .184 .144 .09 .047 .281 .047 .191 0 .277-.047 .09-.05 .184-.144 .098-.098 .148-.176l.047-.098v-2.191h1.344l.016 2.176 .047 .113q.144 .305 .48 .359 .336 .055 .578-.168 .094-.097 .16-.207l.047-.128 .016-2.145h1.312l.016 2.145 .047 .128q.066 .11 .16 .207 .242 .223 .578 .168 .336-.054 .481-.359l.046-.113 .016-2.176h1.344v2.191l.047 .098q.05 .078 .144 .176 .098 .094 .184 .144 .09 .047 .281 .047 .191 0 .277-.047 .09-.05 .184-.144 .098-.098 .148-.176l.047-.098v-2.191h1.344l-.016 3.488-.031 .098q-.144 .301-.433 .383-.094 .031-5.52 .031-5.426 0-5.52-.031-.289-.082-.433-.383l-.031-.098-.016-3.488h1.344z" fill="currentColor" /></symbol>
+<symbol id="ut-play" viewBox="0 0 14 14" preserveAspectRatio="xMidYMid meet"><path d="M3.753 1.203q-.533 .099-.919 .492-.383 .39-.469 .909-.027 .154-.027 4.396 0 4.242 .027 4.396 .086 .519 .475 .909 .534 .547 1.32 .519 .195-.013 .341-.048 .147-.037 .315-.106 .126-.058 3.589-2.078 3.466-2.023 3.637-2.136 .235-.154 .417-.383 .184-.232 .273-.506 .092-.273 .092-.567 0-.294-.085-.574-.195-.533-.656-.855-.113-.082-3.6-2.112-3.486-2.03-3.612-2.102-.25-.127-.551-.168-.3-.041-.567 .014zM4.313 2.393q.124 .044 3.63 2.095 3.511 2.051 3.559 2.102 .047 .048 .105 .157 .028 .072 .041 .12 .014 .048 .014 .133 0 .085-.014 .133-.013 .048-.041 .12-.058 .109-.116 .167-.054 .055-3.616 2.13-3.562 2.071-3.667 2.098-.106 .028-.206 .014-.321-.072-.447-.335l-.041-.099v-8.456l.041-.099q.099-.209 .321-.291 .226-.085 .437 .011z" fill="currentColor" /></symbol>
+<symbol id="ut-plug-zap" viewBox="0 0 38 38" preserveAspectRatio="xMidYMid meet"><path d="M28.083 3.228q-.307 .112-.882 .631-.566 .511-2.996 2.941-3.34 3.349-3.414 3.535-.344 .612-.121 1.262 .232 .64 .872 .946l.269 .111 6.003 .037-1.902 1.902q-1.216 1.216-1.577 1.596-.353 .38-.436 .566-.297 .649-.038 1.262 .269 .603 .873 .872 .612 .259 1.261-.037 .186-.084 .789-.65 .612-.566 2.829-2.811 2.227-2.245 2.793-2.848 .575-.612 .696-.761 .259-.649 .028-1.252-.223-.613-.873-.919-.148-.074-.565-.074l-5.66-.037 1.902-1.902q1.856-1.939 1.986-2.162 .139-.231 .139-.649 0-.417-.102-.64-.093-.232-.353-.501-.417-.418-1.03-.455-.38 0-.491 .037zM15.54 15.883q-.26 .037-.474 .158-.204 .111-1.688 1.595l-1.484 1.475-.724-.677q-.687-.686-.956-.835-.259-.158-.714-.158h-.037q-.38 0-.594 .102-.204 .093-.696 .548-.343 .297-1.521 1.521l-.158 .149q-2.013 2.013-2.264 2.356-.241 .343-.51 .872-.26 .529-.38 .947-.26 .955-.149 1.948 .112 .983 .529 1.855 .381 .724 1.262 1.633l.677 .687-1.892 1.939q-1.902 1.901-1.976 2.087-.381 .724-.047 1.447 .343 .724 1.141 .872 .538 .075 1.03-.194 .186-.075 2.087-1.977l1.939-1.892 .687 .677q.909 .881 1.633 1.262 .835 .417 1.837 .51 1.011 .093 1.967-.13 .417-.12 .946-.38 .529-.269 .872-.51 .343-.251 2.375-2.301 2.032-2.06 2.162-2.282 .139-.232 .139-.687 0-.455-.158-.714-.148-.269-.789-.919l-.723-.761 1.521-1.484q1.475-1.521 1.596-1.707 .26-.575 .065-1.215-.186-.65-.752-.909-.343-.195-.779-.195-.436 0-.742 .195-.186 .111-1.67 1.595l-1.521 1.475-2.468-2.467 1.475-1.522q1.521-1.521 1.596-1.707 .269-.492 .194-1.03-.148-.64-.668-1.002-.51-.362-1.196-.25zM13.146 24.891l3.609 3.609-1.438 1.41q-1.141 1.178-1.466 1.41-.325 .223-.761 .316-.436 .093-.872 0-.436-.093-.779-.325-.195-.148-2.468-2.431-1.595-1.595-1.976-1.994-.38-.399-.454-.631-.269-.603-.195-1.253 .074-.38 .167-.584 .102-.213 .445-.594 .26-.26 1.095-1.141 1.41-1.401 1.447-1.401 .037 0 3.646 3.609z" fill="currentColor" /></symbol>
+<symbol id="ut-plus" viewBox="0 0 15 15" preserveAspectRatio="xMidYMid meet"><path d="M7.394 2.52q-.103 .014-.187 .054-.081 .037-.165 .136-.08 .095-.121 .179-.036 .081-.036 .352v3.644h-3.93l-.091 .044q-.238 .121-.322 .362-.081 .238 .007 .465 .062 .103 .15 .194 .092 .088 .179 .129 .092 .036 .363 .036h3.644v3.644q0 .271 .036 .363 .041 .087 .129 .179 .091 .088 .201 .143 .114 .051 .249 .051 .136 0 .245-.051 .114-.055 .202-.143 .091-.092 .128-.179 .04-.092 .04-.363v-3.644h3.644q.271 0 .359-.036 .092-.041 .179-.129 .092-.091 .143-.201 .055-.114 .055-.249 0-.135-.044-.256-.106-.209-.315-.315l-.091-.044h-3.93v-3.629q0-.286-.029-.345-.077-.212-.271-.322-.194-.113-.421-.069z" fill="currentColor" /></symbol>
+<symbol id="ut-power" viewBox="0 0 14 14" preserveAspectRatio="xMidYMid meet"><path d="M6.901 .602q-.096 .013-.174 .051-.076 .034-.154 .126-.075 .089-.12 .175l-.027 .095v6.118l.041 .086q.044 .068 .126 .154 .086 .082 .161 .126 .079 .041 .246 .041 .168 0 .243-.041 .078-.044 .16-.126 .086-.086 .13-.154l.041-.086v-5.458q0-.533-.027-.687-.014-.113-.058-.181l-.028-.028q-.099-.126-.246-.181-.147-.058-.314-.03zM10.527 3.305q-.095 .041-.188 .127-.092 .082-.133 .174-.041 .089-.041 .243 0 .153 .041 .239 .041 .085 .226 .28 .475 .533 .755 1.108 .362 .728 .475 1.565 .014 .185 .014 .55 0 .363-.028 .557-.126 .964-.604 1.778-.476 .813-1.258 1.387-.909 .684-2.113 .869-.239 .041-.632 .041-.39 0-.629-.028-1.682-.253-2.813-1.469-.506-.534-.813-1.21-.308-.681-.393-1.409-.028-.211-.028-.546 0-.335 .028-.547 .17-1.497 1.22-2.646 .126-.14 .181-.236 .055-.099 .068-.212 .017-.194-.082-.348-.099-.157-.28-.239-.085-.028-.226-.028-.136 0-.235 .048-.1 .048-.24 .188-.687 .714-1.1 1.627-.41 .909-.496 1.917-.014 .264-.007 .657 .007 .393 .052 .629 .181 1.206 .769 2.184 .447 .741 1.104 1.346 .659 .602 1.428 .951 .94 .42 1.918 .519 .198 .014 .547 .014 .348 0 .547-.014 .601-.058 1.21-.246 .608-.188 1.127-.482 .828-.478 1.47-1.189 .643-.715 1.009-1.597 .434-.994 .468-2.071 .034-1.08-.308-2.102-.342-1.022-1.029-1.849-.365-.434-.533-.516-.082-.045-.222-.045-.14 0-.226 .031z" fill="currentColor" /></symbol>
+<symbol id="ut-redo-2" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet"><path d="M9.824 2.031q-.289 .082-.418 .348-.125 .262-.031 .531 .031 .082 .207 .266 .18 .183 .992 1.015l1.153 1.153h-2.832q-2.848 0-3.024 .015-.75 .082-1.414 .403-.664 .316-1.191 .847-.723 .719-1.043 1.68-.43 1.297-.047 2.59 .367 1.25 1.359 2.098 1.024 .863 2.387 1.007 .223 .016 1.566 .016l1.344-.016 .113-.046q.094-.051 .18-.129 .09-.082 .129-.161 .043-.082 .059-.207 .046-.226-.059-.418-.102-.191-.324-.304l-.114-.047-1.457-.016q-1.457-.015-1.55-.031-.993-.211-1.649-.914-.609-.641-.769-1.504-.047-.207-.039-.574 .007-.367 .039-.578 .16-.688 .578-1.231 .094-.129 .285-.304 .195-.176 .34-.29 .238-.175 .543-.308 .304-.137 .59-.188 .226-.047 .777-.062 .551-.016 2.551-.016h2.672l-1.153 1.153q-.812 .832-.992 1.015-.176 .184-.207 .266-.078 .238 .016 .488 .097 .246 .32 .36 .113 .046 .289 .046h.047q.129 .016 .226-.046 .125-.083 .461-.418 .258-.239 1.137-1.122l.274-.269q1.086-1.09 1.429-1.442 .348-.351 .379-.414 .047-.113 .047-.273 0-.16-.062-.273-.016-.063-.364-.407-.343-.343-1.429-1.449-1.747-1.742-1.852-1.797-.102-.058-.238-.066-.133-.008-.231 .023z" fill="currentColor" /></symbol>
+<symbol id="ut-repeat-2" viewBox="0 0 20 20" preserveAspectRatio="xMidYMid meet"><path d="M3.818 4.238q-.097 .064-.371 .323-.268 .258-1.128 1.098l-.117 .122q-.762 .757-.962 .977-.278 .303-.342 .444-.058 .098-.058 .278v.02q0 .342 .259 .601 .161 .161 .4 .21 .239 .048 .459-.03 .103-.039 .22-.146 .122-.113 .542-.513l.6-.601v3.179q0 3.198 .039 3.399 .039 .439 .24 .839 .219 .464 .63 .806 .41 .337 .932 .498l.22 .078h5.278q.381 0 .498-.048 .122-.054 .24-.171 .122-.122 .19-.269 .073-.151 .073-.332 0-.181-.058-.342-.142-.278-.42-.42l-.122-.058h-2.701q-2.7-.02-2.778-.039-.342-.142-.503-.459l-.058-.142-.02-6.519 .601 .601q.42 .4 .537 .513 .122 .107 .224 .146 .298 .098 .606-.019 .312-.122 .454-.401 .059-.141 .059-.361v-.039q0-.161-.064-.278-.059-.122-.337-.425-.2-.22-.942-.957l-.137-.142q-1.343-1.338-1.465-1.406-.117-.073-.356-.073-.161 0-.21 .009-.049 .01-.152 .049zM8.901 4.219q-.341 .122-.493 .464-.146 .337-.01 .659 .083 .136 .201 .259 .122 .117 .239 .17 .122 .049 .483 .049h2.261q2.559 0 2.72 .039 .439 .059 .62 .459l.059 .142 .019 6.519-.601-.577q-.498-.503-.649-.6-.151-.103-.361-.113-.21-.009-.352 .044-.137 .049-.268 .162-.127 .107-.191 .244-.039 .102-.049 .161-.009 .058-.009 .2v.039q0 .161 .058 .283 .064 .117 .342 .42 .2 .22 .942 .957l.137 .142q1.343 1.338 1.46 1.411 .122 .068 .342 .068h.039q.181 .02 .278-.039 .142-.063 .44-.342 .224-.2 .981-.957l.259-.263q.762-.757 .962-.977 .278-.303 .342-.444 .058-.098 .058-.278v-.02q0-.181-.058-.342-.142-.298-.454-.415-.308-.122-.606-.024-.102 .039-.225 .151-.117 .112-.537 .508l-.6 .601v-3.179q0-3.198-.039-3.399-.103-.82-.645-1.421-.537-.6-1.338-.761-.156-.039-.6-.039h-2.339q-2.739 0-2.818 .039z" fill="currentColor" /></symbol>
+<symbol id="ut-rotate-ccw" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet"><path d="M1.824 1.359q-.289 .098-.433 .352l-.047 .098v3.726l.047 .082q.113 .223 .336 .32l.097 .047 3.215 .016q.367-.016 .496-.031 .082-.016 .176-.082l.016-.016q.195-.144 .25-.359 .054-.215-.036-.43-.086-.219-.293-.328-.097-.067-.304-.082-.207-.016-.879-.016h-.848l.27-.258q.847-.832 1.808-1.246 1.106-.48 2.321-.48 1.074 0 2.015 .398 1.344 .563 2.215 1.707 .875 1.145 1.051 2.567 .031 .258 .031 .648 0 .391-.031 .649-.176 1.457-1.074 2.617-.895 1.156-2.254 1.703-.93 .367-1.969 .367-.32 0-.527-.015-.207-.016-.528-.083-1.007-.207-1.882-.781-.872-.578-1.465-1.433-.59-.856-.813-1.879-.097-.512-.105-.887-.008-.379-.086-.539-.098-.191-.305-.305-.066-.031-.113-.047-.047-.015-.176-.015-.129 0-.176 .015-.047 .016-.113 .047-.207 .114-.32 .305-.078 .176-.039 .746 .039 .566 .168 1.129 .335 1.359 1.183 2.465 .848 1.101 2.063 1.781 1.218 .68 2.625 .809 .211 .015 .609 .015 .398 0 .609-.015 1.582-.145 2.911-.993 1.312-.816 2.128-2.128 .848-1.329 .993-2.911 .015-.211 .015-.609 0-.398-.015-.609-.16-1.743-1.16-3.18-1-1.441-2.586-2.211-.672-.32-1.313-.48-.637-.161-1.391-.176-1.246-.032-2.414 .351-.816 .274-1.488 .692-.672 .414-1.312 1.039l-.321 .301v-1.918l-.047-.098q-.113-.207-.32-.305-.098-.047-.258-.054-.16-.008-.207 .007z" fill="currentColor" /></symbol>
+<symbol id="ut-rows-3" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet"><path d="M2.977 1.375q-.579 .098-1.004 .5-.422 .398-.582 .988-.032 .098-.032 .817l-.015 4.32 .015 4.32q0 .719 .032 .817 .16 .558 .535 .937 .379 .375 .937 .535 .098 .032 .817 .032l4.32 .015 4.32-.015q.719 0 .817-.032 .558-.16 .933-.535 .379-.379 .539-.937 .032-.098 .032-.817l.015-4.32-.015-4.32q0-.719-.032-.817-.144-.558-.523-.933-.375-.379-.918-.539l-.16-.047h-4.945q-4.958 0-5.086 .031zM12.93 2.719q.238 .113 .351 .351l.047 .114 .016 2.16h-10.688l.016-2.16 .047-.114q.082-.16 .215-.261 .136-.106 .296-.137 .098 0 4.833 0h4.753zM13.344 8v1.344h-10.688v-2.688h10.688zM13.344 11.727l-.016 1.089-.047 .114q-.16 .316-.496 .383-.113 .031-4.785 .031-4.672 0-4.785-.031-.336-.067-.496-.383l-.047-.114-.016-2.16h10.688z" fill="currentColor" /></symbol>
+<symbol id="ut-save" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet"><path d="M2.977 1.375q-.579 .098-1.004 .5-.422 .398-.582 .988-.032 .098-.032 .817l-.015 4.32 .015 4.32q0 .719 .032 .817 .16 .558 .535 .937 .379 .375 .937 .535 .098 .032 .817 .032l4.32 .015 4.32-.015q.719 0 .817-.032 .558-.16 .933-.535 .379-.379 .539-.937 .032-.098 .032-.641l.015-6.961-.062-.191q-.113-.367-.336-.657-.113-.16-1.504-1.535l-1.059-1.054q-.32-.321-.48-.434-.109-.078-.305-.16-.14-.063-.301-.113l-.16-.047h-3.664q-3.68 0-3.808 .031zM4 3.727q0 1.074 .016 1.183 .082 .402 .382 .699 .305 .293 .707 .375 .125 .016 2.59 .016l2.481-.016 .113-.047q.305-.144 .367-.48 .063-.336-.175-.578-.161-.16-.383-.192-.129-.031-2.45-.031h-2.304v-2h2.367q2.367 0 2.496 .016l.016 .015q.113 .016 .211 .067 .109 .078 .398 .367l2.063 2.047q.273 .289 .351 .418 .051 .078 .067 .207l.015 .016q.016 .128 0 3.566v3.441l-.047 .114q-.113 .222-.304 .336-.098 .047-.235 .062-.133 .016-.406 .016h-.336v-2.063q0-2.066-.016-2.191-.062-.356-.328-.641-.265-.289-.633-.402-.078-.031-.511-.031h-4.832q-.512 0-.672 .031-.129 .016-.238 .082l-.067 .031q-.144 .063-.32 .238-.176 .176-.238 .321l-.032 .066q-.05 .11-.066 .207-.031 .145-.031 .528l-.016 3.824h-.336q-.273 0-.41-.016-.133-.015-.231-.062-.191-.114-.304-.336l-.047-.114v-9.632l.047-.114q.082-.16 .215-.261 .136-.106 .296-.137 .098 0 .434-.016h.336zM10.656 11.344v2h-5.312v-4h5.312z" fill="currentColor" /></symbol>
+<symbol id="ut-scissors" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet"><path d="M3.586 1.375q-1.027 .176-1.648 .945-.211 .254-.333 .512-.117 .258-.214 .594-.032 .125-.039 .222-.008 .094-.008 .352 0 .32 .031 .496 .031 .176 .129 .434 .191 .543 .605 .961 .418 .414 .961 .605 .258 .098 .434 .129 .176 .031 .496 .031 .258 0 .352-.008 .097-.007 .222-.039 .356-.097 .641-.242l.144-.062 1.696 1.695-1.711 1.695-.145-.078q-.289-.144-.672-.226-.191-.047-.527-.047-.336 0-.527 .047-.688 .144-1.211 .593-.52 .45-.758 1.086-.098 .258-.129 .434-.031 .176-.031 .496 0 .32 .031 .496 .031 .176 .129 .434 .191 .543 .605 .961 .418 .414 .961 .605 .258 .098 .434 .129 .176 .031 .496 .031 .32 0 .496-.031 .176-.031 .434-.129 .543-.191 .957-.605 .418-.418 .609-.961 .098-.258 .129-.434 .031-.176 .031-.496 0-.258-.008-.352-.007-.097-.039-.222-.097-.371-.242-.641l-.062-.129 3.793-3.808q2.574-2.575 3.187-3.207 .617-.633 .653-.696 .109-.273 .011-.519-.093-.25-.367-.379-.094-.031-.254-.031h-.047q-.129-.016-.242 .062-.144 .098-.574 .531l-4.465 4.446-1.695-1.696 .062-.144q.145-.285 .242-.641 .032-.125 .039-.219 .008-.097 .008-.355 0-.32-.031-.496-.031-.176-.129-.434-.238-.636-.762-1.086-.519-.449-1.191-.593-.16-.032-.488-.039-.328-.008-.469 .023zM4.336 2.703q.32 .082 .598 .363 .281 .278 .363 .598 .031 .145 .031 .336 0 .191-.031 .32-.082 .336-.348 .61-.261 .269-.613 .367-.129 .031-.336 .031-.207 0-.336-.031-.351-.098-.617-.367-.262-.274-.344-.61-.031-.129-.031-.32 0-.191 .031-.336 .067-.258 .258-.496 .191-.238 .465-.367 .398-.207 .91-.098zM9.711 9.215q-.223 .066-.375 .265-.152 .2-.137 .422v.036q.016 .125 .082 .222 .078 .145 .43 .496l1.41 1.422q1.231 1.219 1.543 1.516 .313 .293 .391 .344 .273 .125 .527 .015 .258-.113 .367-.367 .114-.258-.011-.531-.051-.078-.348-.391-.293-.312-1.512-1.543-1.199-1.183-1.527-1.496-.328-.312-.41-.352-.078-.043-.207-.058-.125-.016-.223 0zM4.336 10.703q.32 .082 .598 .363 .281 .278 .363 .598 .031 .145 .031 .336 0 .191-.031 .32-.082 .336-.348 .61-.261 .269-.613 .367-.129 .031-.336 .031-.207 0-.336-.031-.351-.098-.617-.367-.262-.274-.344-.61-.031-.129-.031-.32 0-.191 .031-.336 .067-.258 .258-.496 .191-.238 .465-.367 .398-.207 .91-.098z" fill="currentColor" /></symbol>
+<symbol id="ut-search" viewBox="0 0 14 14" preserveAspectRatio="xMidYMid meet"><path d="M6.005 1.176q-.041 .013-.235 .027-.575 .072-1.163 .291-.587 .215-1.093 .55-.393 .267-.749 .612-.355 .342-.622 .704-.646 .923-.868 2.03-.058 .28-.079 .462-.02 .181-.02 .574 0 .434 .027 .68 .027 .243 .127 .595 .194 .755 .601 1.435 .407 .677 .967 1.183 .407 .362 .817 .601 .414 .24 .92 .435 1.063 .393 2.218 .293 1.155-.099 2.15-.659 .126-.069 .335-.209 .208-.14 .294-.212l.055-.054 1.107 1.107q1.121 1.104 1.203 1.155 .086 .048 .239 .048 .154 0 .236-.034 .086-.038 .181-.133 .099-.099 .134-.181 .037-.086 .037-.24 0-.153-.051-.235-.048-.086-1.152-1.207l-1.107-1.107 .054-.069q.059-.055 .199-.253 .823-1.23 .892-2.707 .072-1.476-.639-2.765-.534-.967-1.422-1.644-.889-.68-1.955-.933-.294-.068-.54-.096-.243-.031-.605-.044-.434 0-.493 0zM6.747 2.352q.379 .013 .793 .14 .414 .126 .79 .321 .741 .393 1.288 1.08 .547 .684 .756 1.497 .071 .28 .092 .499 .02 .215 .02 .509 0 .701-.194 1.303-.394 1.162-1.34 1.91-.944 .749-2.16 .875-.199 .014-.493 .007-.294-.007-.488-.034-.534-.085-1.039-.308-.503-.225-.937-.56-.14-.127-.352-.342-.209-.219-.332-.373-.574-.769-.741-1.695-.086-.434-.065-.909 .02-.475 .119-.896 .294-1.148 1.19-1.958 .895-.814 2.057-1.025 .182-.028 .421-.041 .239-.014 .348-.014z" fill="currentColor" /></symbol>
+<symbol id="ut-settings-2" viewBox="0 0 15 15" preserveAspectRatio="xMidYMid meet"><path d="M4.08 1.89q-.315 .044-.645 .179-.33 .136-.601 .33-.194 .15-.391 .392-.194 .238-.297 .465-.377 .75-.227 1.582 .15 .831 .78 1.388 .542 .479 1.23 .607 .693 .129 1.366-.142 .495-.18 .883-.601 .392-.421 .557-.915l.058-.165h2.553q2.534 0 2.64-.03 .253-.043 .396-.252 .142-.213 .099-.469-.015-.103-.055-.176-.037-.077-.121-.15-.081-.077-.169-.124l-.106-.044-5.237-.015-.044-.15q-.044-.15-.15-.344-.344-.707-1.036-1.073-.689-.367-1.483-.293zM4.772 3.179q.252 .091 .469 .311 .219 .216 .325 .502 .03 .088 .037 .157 .007 .066 .007 .216 0 .209-.022 .322-.022 .114-.113 .264-.059 .117-.18 .253-.12 .135-.227 .212-.238 .165-.523 .202-.286 .036-.564-.052-.275-.091-.495-.307-.216-.22-.307-.487-.03-.136-.044-.33-.015-.198 .029-.348 .062-.329 .308-.582 .249-.256 .578-.348 .136-.029 .352-.029 .22 0 .37 .044zM10.426 8.145q-.751 .043-1.351 .527-.601 .48-.824 1.183l-.044 .135-5.222 .015-.107 .044q-.252 .121-.344 .377-.088 .253 .029 .494 .048 .074 .129 .151 .084 .073 .172 .12l.106 .044 5.237 .015 .044 .15q.102 .315 .315 .63 .344 .509 .875 .795 .535 .285 1.143 .3 .607 .015 1.16-.271 .33-.165 .623-.439 .293-.279 .472-.627 .345-.659 .268-1.399-.073-.743-.539-1.329-.315-.392-.772-.637-.454-.249-.905-.278l-.227-.015q-.058 0-.238 .015zM11.027 9.434q.267 .106 .479 .315 .18 .183 .26 .369 .085 .187 .099 .444 .015 .344-.135 .644-.073 .165-.224 .308-.15 .143-.315 .227-.164 .08-.293 .102-.128 .022-.322 .022-.271-.014-.458-.095-.186-.084-.369-.264-.209-.212-.315-.498-.03-.088-.037-.153-.007-.07-.007-.22 0-.209 .022-.322 .022-.114 .113-.279 .059-.121 .194-.26 .136-.143 .242-.205 .223-.135 .436-.179 .117-.015 .304 0 .19 .014 .326 .044z" fill="currentColor" /></symbol>
+<symbol id="ut-skip-back" viewBox="0 0 20 20" preserveAspectRatio="xMidYMid meet"><path d="M2.3 2.519q-.181 .04-.342 .191-.156 .151-.239 .332l-.039 .137v13.642l.039 .137q.122 .303 .42 .464 .141 .059 .361 .059 .22 0 .361-.059 .298-.161 .42-.464l.039-.137v-13.642l-.039-.137q-.122-.283-.405-.43-.278-.151-.576-.093zM15.518 2.519q-.337 .04-.679 .181-.2 .098-4.483 2.671-4.277 2.568-4.438 2.71-.718 .557-.879 1.519-.117 .678 .171 1.372 .288 .688 .869 1.069 .161 .117 4.331 2.617 4.17 2.5 4.312 2.583 .556 .279 1.206 .249 .654-.029 1.191-.351 .181-.117 .42-.337 .239-.22 .361-.381 .279-.44 .381-.962 .039-.117 .039-1.06v-4.399-4.399q0-.943-.039-1.06-.083-.4-.244-.708-.156-.313-.439-.591-.42-.42-.952-.6-.528-.181-1.128-.123zM16.221 4.258q.239 .141 .381 .42l.058 .141v10.362l-.078 .18q-.244 .459-.742 .459-.161 0-.293-.048-.127-.054-4.346-2.584-4.219-2.529-4.302-2.607-.078-.083-.141-.22-.039-.083-.059-.141-.019-.059-.019-.22 0-.161 .019-.22 .02-.058 .059-.141 .063-.137 .141-.215 .083-.083 4.292-2.612 4.209-2.53 4.346-2.588 .142-.064 .342-.044 .2 .019 .342 .078z" fill="currentColor" /></symbol>
+<symbol id="ut-sliders-horizontal" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet"><path d="M9.121 1.375q-.273 .098-.402 .387-.031 .062-.047 .254l-.016 1.25q0 1.39 .016 1.504 .062 .285 .285 .437 .227 .152 .5 .105 .109-.015 .188-.054 .082-.043 .16-.129 .082-.09 .121-.176 .043-.09 .051-.16 .007-.074 .023-.375v-.418l4.176-.016 .113-.047q.305-.144 .367-.48 .063-.336-.175-.578-.161-.16-.383-.192-.129-.031-2.114-.031h-1.984v-.418q-.016-.301-.023-.371-.008-.074-.051-.16-.039-.09-.145-.184-.101-.097-.207-.136-.101-.043-.238-.043-.137 0-.215 .031zM1.887 2.687q-.207 .032-.367 .192-.239 .242-.176 .578 .062 .336 .367 .48l.113 .047h5.008l.113-.047q.094-.05 .18-.128 .09-.082 .129-.161 .043-.082 .059-.207 .046-.226-.059-.418-.102-.191-.324-.304l-.114-.047h-2.418q-2.414-.016-2.511 .015zM5.168 6.016q-.16 .046-.297 .183-.137 .137-.176 .281-.039 .145-.039 .512v.352h-2.847l-.098 .062q-.207 .114-.32 .305-.047 .098-.047 .289 0 .191 .047 .281 .05 .086 .144 .184 .098 .094 .176 .144l.098 .047h2.847v.352q0 .367 .039 .512 .039 .144 .168 .273 .227 .223 .528 .199 .304-.023 .48-.281l.016-.016q.066-.078 .082-.172 .015-.097 .031-.402v-2.226q-.016-.321-.031-.415-.016-.097-.082-.175v-.016q-.11-.16-.321-.238-.207-.082-.398-.035zM7.824 7.359q-.129 .032-.25 .137-.117 .106-.176 .211-.054 .102-.054 .293 0 .191 .047 .281 .05 .086 .144 .184 .098 .094 .176 .144l.098 .047h6.382l.098-.047q.078-.05 .172-.144 .098-.098 .145-.184 .05-.09 .05-.281 0-.191-.047-.289-.113-.191-.32-.305l-.098-.062h-3.168q-3.152 0-3.199 .015zM10.543 10.688q-.145 .015-.281 .121-.133 .101-.199 .246l-.047 .113v3.008l.047 .113q.144 .305 .48 .359 .336 .055 .578-.168 .094-.097 .16-.207 .032-.097 .039-.168 .008-.074 .024-.363v-.398l2.801-.016 .128-.047q.239-.129 .333-.367 .097-.242 .007-.48-.086-.243-.324-.371l-.113-.047-2.832-.016v-.336q0-.336-.031-.449-.047-.27-.266-.422-.215-.152-.504-.105zM1.84 12.016q-.145 .031-.274 .152-.125 .121-.191 .266-.078 .238 .016 .488 .097 .246 .336 .359l.128 .047h6.29l.128-.047q.239-.129 .333-.367 .097-.242 .007-.48-.086-.243-.324-.371l-.113-.047-3.121-.016q-3.117 0-3.215 .016z" fill="currentColor" /></symbol>
+<symbol id="ut-square" viewBox="0 0 15 15" preserveAspectRatio="xMidYMid meet"><path d="M2.791 1.289q-.542 .092-.942 .469-.395 .373-.545 .926-.03 .092-.03 .766l-.014 4.05 .014 4.05q0 .674 .03 .766 .15 .523 .501 .879 .356 .351 .879 .501 .092 .03 .766 .03l4.05 .014 4.05-.014q.674 0 .766-.03 .523-.15 .875-.501 .355-.356 .505-.879 .03-.092 .03-.766l.014-4.05-.014-4.05q0-.674-.03-.766-.135-.523-.49-.875-.352-.355-.861-.505l-.15-.044h-4.636q-4.648 0-4.768 .029zM12.122 2.549q.223 .106 .329 .329l.044 .107v9.03l-.044 .107q-.15 .296-.465 .358-.106 .03-4.486 .03-4.38 0-4.486-.03-.315-.062-.465-.358l-.044-.107v-9.03l.044-.107q.077-.15 .201-.245 .128-.099 .279-.128 .091 0 4.53 0h4.456z" fill="currentColor" /></symbol>
+<symbol id="ut-text-cursor-input" viewBox="0 0 14 14" preserveAspectRatio="xMidYMid meet"><path d="M3.36 1.764q-.127 .027-.239 .133-.11 .106-.168 .232-.068 .209 .014 .428 .085 .215 .294 .314 .085 .027 .154 .034 .071 .007 .386 .014 .314 .007 .389 .014 .079 .006 .147 .044 .072 .034 .147 .113 .079 .075 .113 .147 .038 .068 .058 .188 .021 .116 .021 3.575 0 3.459-.028 3.568-.027 .212-.167 .352-.113 .1-.219 .127-.102 .027-.4 .027-.376 0-.516 .034-.14 .035-.266 .161-.209 .212-.154 .506 .054 .294 .321 .42l.099 .041h.503q.365 0 .454-.006 .093-.007 .219-.035 .321-.099 .588-.28l.14-.099 .14 .099q.267 .181 .588 .28 .127 .028 .215 .035 .093 .006 .458 .006h.503l.099-.041q.267-.126 .321-.42 .055-.294-.154-.506-.126-.126-.266-.161-.14-.034-.516-.034-.298 0-.404-.027-.102-.027-.215-.127-.14-.14-.167-.352-.028-.109-.028-3.568 0-3.459 .021-3.575 .02-.12 .054-.188 .038-.072 .113-.147 .079-.079 .147-.113 .072-.038 .147-.044 .079-.007 .393-.014 .315-.007 .383-.014 .072-.007 .157-.034 .209-.113 .291-.321 .085-.212 .007-.421-.076-.212-.284-.324l-.099-.041h-.489q-.393 0-.54 .013-.147 .014-.352 .099-.202 .082-.41 .223l-.113 .085-.113-.085q-.195-.141-.386-.216-.188-.078-.335-.099-.147-.02-.523-.02-.461-.014-.533 0zM2.157 4.102q-.294 .027-.588 .167-.294 .14-.506 .379-.308 .322-.434 .797-.027 .126-.041 .325v2.645l.041 .168q.072 .252 .181 .44 .113 .188 .294 .373 .185 .181 .373 .294 .188 .109 .44 .181 .113 .027 .209 .034 .099 .007 .366 .007 .406 .014 .56-.014 .154-.027 .267-.153 .222-.226 .167-.52-.054-.294-.348-.434-.058-.014-.137-.027-.075-.014-.383-.014-.42-.014-.475-.027-.226-.086-.352-.335l-.027-.086v-2.604l.054-.127q.086-.181 .281-.266 .071-.028 .14-.041 .072-.014 .393-.014 .42-.014 .482-.034 .065-.021 .14-.082 .079-.065 .133-.123 .127-.168 .113-.369-.014-.205-.147-.359-.133-.154-.342-.181-.099-.028-.386-.028-.287 0-.468 .028zM7.475 4.102q-.249 .041-.383 .266-.133 .222-.065 .462 .028 .126 .134 .239 .106 .113 .232 .154 .055 .013 2.225 .027l2.184 .014 .099 .041q.195 .099 .294 .294l.041 .099v2.604l-.027 .086q-.085 .167-.212 .263l-.027 .014q-.069 .044-.154 .058-.126 .013-.52 .027h-1.65q-2.099 0-2.185 .014-.266 .054-.393 .307-.123 .253-.013 .506 .044 .082 .113 .161 .071 .075 .146 .113 .079 .034 .206 .047 .153 .014 .642 .028l3.753-.014 .168-.041q.253-.072 .44-.181 .188-.113 .37-.294 .184-.185 .294-.373 .112-.188 .184-.44l.041-.168v-2.83l-.041-.168q-.126-.461-.434-.782-.448-.475-1.135-.547-.181-.014-2.204-.007-2.024 .007-2.123 .021z" fill="currentColor" /></symbol>
+<symbol id="ut-timer" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet"><path d="M6.543 .687q-.207 .032-.367 .208-.16 .175-.176 .402 0 .16 .07 .32 .075 .16 .219 .254l.016 .016q.078 .066 .172 .082 .097 .015 .402 .031h2.242q.305-.016 .399-.031 .097-.016 .175-.082l.016-.016q.242-.16 .281-.422 .039-.265-.113-.496-.152-.234-.438-.266-.128-.031-1.457-.031-1.328 0-1.441 .031zM7.426 3.359q-1.121 .114-2.137 .625-1.016 .512-1.769 1.36-1.231 1.39-1.489 3.297-.031 .238-.023 .742 .008 .504 .039 .73 .113 .817 .398 1.512 .289 .695 .77 1.336 .176 .223 .504 .559 .328 .335 .539 .511 .496 .383 1.07 .672 .672 .32 1.305 .473 .633 .152 1.367 .152 .734 0 1.367-.152 .633-.153 1.305-.473 .465-.238 .824-.5 .36-.265 .762-.668 .973-.961 1.422-2.238 .289-.832 .312-1.766 .024-.937-.199-1.789-.305-1.07-.945-1.941-.641-.871-1.567-1.496-.191-.129-.578-.321-.383-.191-.605-.273-.625-.223-1.297-.32-.192-.032-.688-.039-.496-.008-.687 .007zM8.527 4.703q1.121 .113 2.086 .777 .969 .665 1.516 1.672 .496 .946 .527 2.032 .032 1.152-.449 2.144-.176 .399-.383 .688-.207 .289-.511 .593-.305 .301-.579 .504-.269 .2-.636 .391-1.219 .609-2.571 .473-1.351-.137-2.437-1-.258-.207-.563-.536-.304-.328-.496-.648-.718-1.137-.695-2.52 .023-1.386 .777-2.519 .688-1.043 1.825-1.602 1.183-.593 2.589-.449zM9.887 6.687q-.11 .016-.192 .059-.078 .039-1.183 1.125-.77 .785-.938 .961-.168 .176-.199 .258-.078 .238 .016 .488 .097 .246 .32 .36 .113 .046 .289 .046h.031q.129 0 .223-.046 .098-.051 .34-.274 .176-.16 .765-.754l.129-.125q.77-.769 .938-.953 .168-.184 .199-.266 .078-.238-.004-.453-.078-.218-.277-.343-.199-.129-.457-.083z" fill="currentColor" /></symbol>
+<symbol id="ut-triangle-alert" viewBox="0 0 40 40" preserveAspectRatio="xMidYMid meet"><path d="M19.639 3.32q-1.319 .078-2.52 .879-.322 .244-.703 .645-.381 .4-.576 .674-.322 .478-7.002 12.187-6.68 11.699-6.797 11.973-.361 .84-.361 1.845-.039 .557 .019 .938 .059 .381 .225 .859 .439 1.241 1.435 2.1 .996 .859 2.325 1.143 .234 .078 2.558 .078h11.758 12.08q1.963 0 2.276-.078 1.445-.323 2.48-1.368 1.484-1.474 1.484-3.515 0-1.201-.517-2.237-.166-.283-6.768-11.836-6.592-11.562-6.836-11.963-.517-.839-1.416-1.435-.898-.606-1.865-.811-.674-.117-1.279-.078zM20.723 6.797q.273 .166 .449 .39 .186 .215 6.924 12.012 6.748 11.797 6.826 12.041 .195 .645-.146 1.241-.332 .595-1.016 .8-.195 .039-2.442 .039h-25.039l-.322-.156q-.557-.244-.84-.84-.117-.283-.117-.664 0-.381 .137-.654 .146-.283 6.738-11.865 6.602-11.582 6.768-11.817 .322-.439 .937-.596 .615-.166 1.143 .108zM19.561 13.398q-.723 .245-1.084 .879l-.118 .244v7.042q0 .517 .098 .761 .108 .235 .342 .479 .244 .234 .537 .381 .303 .136 .664 .136 .361 0 .654-.136 .303-.147 .537-.381 .245-.244 .342-.479 .108-.244 .108-.761v-7.042l-.117-.244q-.284-.517-.801-.761-.244-.118-.645-.137-.4-.02-.517 .019zM19.717 26.719q-.518 .078-.918 .478-.596 .606-.44 1.446 .157 .839 .918 1.201 .284 .117 .723 .117 .723 0 1.201-.479 .362-.361 .44-.878 .156-.84-.45-1.436-.595-.605-1.474-.449z" fill="currentColor" /></symbol>
+<symbol id="ut-undo-2" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet"><path d="M5.824 2.031q-.097 .016-.16 .059-.062 .039-1.809 1.797-1.085 1.074-1.433 1.425-.344 .352-.359 .415-.063 .113-.063 .273 0 .16 .047 .273 .031 .063 .375 .414 .348 .352 1.433 1.442l.274 .269q.879 .883 1.137 1.122 .336 .335 .461 .418 .097 .062 .226 .046h.047q.176 0 .289-.046 .223-.114 .316-.36 .098-.25 .02-.488-.031-.082-.211-.274-.176-.191-.988-1.007l-1.153-1.153 5.262 .016q.496 .015 .61 .031 .945 .176 1.597 .809 .656 .633 .867 1.543 .032 .191 .047 .488 .016 .297-.015 .488-.129 .977-.801 1.696-.656 .687-1.649 .898-.093 .016-1.55 .031l-1.457 .016-.114 .047q-.269 .129-.367 .402-.094 .27 .031 .527 .051 .079 .137 .161 .09 .078 .184 .129l.113 .046 1.344 .016q1.344 0 1.566-.016 .961-.097 1.785-.586 .825-.488 1.383-1.285 .356-.527 .555-1.16 .199-.633 .199-1.273 0-.91-.359-1.727-.36-.816-1.008-1.433-.649-.618-1.496-.934-.336-.113-.785-.195-.129-.032-.61-.032l-5.469-.015 1.153-1.153q.812-.832 .988-1.015 .18-.184 .211-.266 .109-.316-.066-.598-.176-.281-.512-.296-.145-.016-.223 .015z" fill="currentColor" /></symbol>
+<symbol id="ut-volume-2" viewBox="0 0 16 16" preserveAspectRatio="xMidYMid meet"><path d="M6.688 2.016q-.192 .031-.352 .129-.098 .046-.313 .25-.214 .199-1.046 1.031-1.235 1.215-1.282 1.222-.047 .008-.976 .024-.766 0-.942 .015-.175 .016-.351 .114-.274 .129-.457 .351-.184 .223-.266 .512-.015 .098-.031 .434v1.902 1.902q.016 .336 .031 .434 .098 .352 .352 .602 .258 .246 .593 .359 .079 .016 .254 .031h.801q.945 .016 .992 .024 .047 .007 1.254 1.211 1.211 1.199 1.289 1.246 .258 .175 .555 .191 .297 .016 .582-.129 .129-.062 .281-.207 .153-.144 .215-.289l.031-.047q.051-.098 .067-.289 .015-.238 .031-1.117v-8.082q-.016-.879-.031-.961-.098-.383-.41-.629-.313-.25-.696-.25-.129 0-.175 .016zM12.719 3.121q-.125 .031-.238 .129-.114 .094-.161 .184-.047 .086-.066 .199-.016 .109-.016 .191 .035 .223 .289 .496 1.215 1.313 1.442 3.055 .015 .227 .015 .625 0 .398-.015 .625-.227 1.742-1.442 3.055-.191 .207-.25 .367-.054 .16-.015 .336 .043 .176 .176 .32 .136 .145 .359 .188 .226 .039 .402-.059 .129-.062 .391-.344 .266-.281 .488-.586 .93-1.293 1.176-2.875 .25-1.586-.246-3.09-.223-.656-.52-1.183-.297-.531-.726-1.059-.371-.449-.563-.543-.093-.031-.261-.039-.168-.008-.219 .008zM6.656 8v4.383l-1.023-1.024q-1.024-1.007-1.106-1.07-.238-.16-.496-.226-.093-.032-.246-.04-.152-.007-.84-.023h-.945v-4h.945q.688-.016 .84-.023 .153-.008 .246-.04 .305-.082 .528-.242 .082-.062 1.089-1.07l1.008-1.008q0 0 0 4.383zM10.465 5.359q-.192 .082-.32 .235-.129 .148-.145 .343 0 .141 .031 .247 .032 .105 .145 .281 .258 .383 .367 .703 .066 .223 .09 .383 .023 .16 .023 .449 0 .289-.023 .449-.024 .16-.09 .383-.109 .32-.367 .703-.129 .207-.16 .305-.063 .305 .113 .555 .176 .246 .461 .261 .289 .016 .48-.129 .129-.113 .336-.449 .211-.336 .321-.637 .351-.929 .246-1.886-.102-.961-.66-1.793-.223-.321-.434-.387-.094-.031-.223-.031-.129 0-.191 .015z" fill="currentColor" /></symbol>
+<symbol id="ut-x" viewBox="0 0 15 15" preserveAspectRatio="xMidYMid meet"><path d="M3.585 3.149q-.271 .092-.406 .33-.044 .092-.044 .271 0 .179 .044 .271 .047 .088 1.739 1.783l1.696 1.696-1.696 1.696q-1.692 1.695-1.739 1.787-.044 .088-.044 .252 0 .165 .036 .257 .041 .088 .143 .194 .106 .102 .194 .143 .092 .036 .257 .036 .164 0 .252-.044 .092-.047 1.787-1.739l1.696-1.696 1.696 1.696q1.695 1.692 1.783 1.739 .092 .044 .256 .044 .165 0 .253-.036 .092-.041 .194-.143 .106-.106 .143-.194 .04-.092 .04-.257 0-.164-.047-.252-.044-.092-1.736-1.787l-1.696-1.696 1.696-1.696q1.692-1.695 1.736-1.783 .047-.092 .047-.271 0-.179-.044-.271-.106-.179-.3-.286-.062-.029-.106-.044-.044-.014-.165-.014-.121 0-.165 .014-.044 .015-.121 .044-.106 .063-1.783 1.744l-1.681 1.677-3.029-3.014q-.333-.315-.45-.407-.092-.058-.212-.058h-.03q-.15 0-.194 .014z" fill="currentColor" /></symbol>
+</svg>
+<main id="demo" aria-label="UTvTU 无声交互概念稿"></main>
+<noscript>请允许此本地页面运行脚本，以查看设计稿。预览不会访问工程或音频设备。</noscript>
+<script>
+'use strict';
+// 工程只存在内存中。下列片段及电平图用于布局评审，页面不读取工程、不生成声音。
+const root = document.getElementById('demo');
+const $ = (s, e = root) => e.querySelector(s);
+const all = (s, e = root) => [...e.querySelectorAll(s)];
+const html = s => String(s).replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const pad = (v,n=2) => String(v).padStart(n,'0');
+const fit = (v,a,b) => Math.min(b,Math.max(a,v));
+const series = (n,fn) => Array.from({length:n},(_,i)=>fn(i)).join('');
+const icon = (id,n=16) => `<svg class="ico" width="${n}" height="${n}" aria-hidden="true"><use href="#ut-${id}"></use></svg>`;
+const label = t => `title="${html(t)}" aria-label="${html(t)}"`;
+const doIt = (a,t='') => `data-do="${html(a)}" ${t ? label(t) : ''}`;
+const b = (a,txt,c='',t='',attrs='') => `<button type="button" ${doIt(a,t)} class="${c}" ${attrs}>${txt}</button>`;
+const ib = (a,g,t,c='',n=16) => b(a,icon(g,n),'ib '+c,t);
+const sel = (name,options,v,tip,cls='') => `<select class="${cls}" data-field="${name}" ${label(tip)}>${options.map(([key,title])=>`<option value="${html(key)}" ${v==key?'selected':''}>${html(title)}</option>`).join('')}</select>`;
+const opt = arr => arr.map(t=>[t,t]);
+const span = (s,c='') => `<span class="${c}">${s}</span>`;
+const grow = '<span class="grow"></span>';
+const line = '<span class="line"></span>';
+const plus = n=>Number(n)>0?'+'+n:String(n).replace('-','−');
+const db = x => x<=-24?'−∞':plus((x < -16 ? 2*x+16 : x).toFixed(1));
+const panName = x=>!x?'C':(x<0?'L':'R')+Math.abs(x);
+const fromDb = n=>n<=-32?-24:n<-16?(n-16)/2:Math.min(n,12);
+const kinds = {
+  v:['歌声','mic-vocal','#aebfcc'], i:['乐器','piano','#b6b8a1'], a:['音频','audio-lines','#b9afa0'],
+  x:['混合','rows-3','#b5b4af'], e:['空轨','plus','#abaead']
+};
+const density = [[42,'紧凑'],[84,'标准'],[126,'详细']];
+const views = {
+  arrange:'编曲总览', voice:'和声对照', lyrics:'批量填词', many:'二十轨编曲',
+  mix:'混音与处理链', instrument:'乐器草稿', audio:'音频片段', mixed:'旧工程混合轨',
+  repair:'缺失修复', library:'资源投放', first:'首次写歌声', home:'首页与最近工程',
+  delivery:'渲染检查', source:'声源优先轨头'
+};
+const fxNames = ['均衡器','压缩器','混响','延迟','OTT'];
+const vowels = {'あ':'a','い':'i','う':'u','え':'e','お':'o','か':'ka','き':'ki','く':'ku','け':'ke','こ':'ko','さ':'sa','し':'shi','す':'su','せ':'se','そ':'so','た':'ta','ち':'chi','つ':'tsu','て':'te','と':'to','な':'na','に':'ni','ぬ':'nu','ね':'ne','の':'no','は':'ha','ひ':'hi','ふ':'fu','へ':'he','ほ':'ho','ま':'ma','み':'mi','む':'mu','め':'me','も':'mo','や':'ya','ゆ':'yu','よ':'yo','ら':'ra','り':'ri','る':'ru','れ':'re','ろ':'ro','わ':'wa','を':'o','ん':'n','が':'ga','ぎ':'gi','ぐ':'gu','げ':'ge','ご':'go','ざ':'za','じ':'ji','ず':'zu','ぜ':'ze','ぞ':'zo','だ':'da','で':'de','ど':'do','ば':'ba','び':'bi','ぶ':'bu','べ':'be','ぼ':'bo','ぱ':'pa','ぴ':'pi','ぷ':'pu','ぺ':'pe','ぽ':'po','ー':'–'};
+const clip = (start,len,title,words='',extra={}) => ({start,len,title,words,...extra});
+function track(kind,name,src,vol,pan,cl,fx,color=kinds[kind][2]){
+  return {kind,name,src,vol,pan,cl:cl.map((p,k)=>({...p,kind:p.kind||kind,src:p.src||src,seed:k})),
+    fx:fx.map(n=>({name:fxNames[n],on:true})),color,m:false,s:false};
+}
+function song(){
+  return [
+    track('v','主唱','凪 · Nagi',-1.5,0,[
+      clip(1,4,'主歌 A','あめのおとがする'),clip(5,4,'主歌 B','まどをひらいたら'),
+      clip(9,4,'副歌 A','あめあがりのそら'),clip(13,4,'副歌 B','ひかりがにじむ')],[0,1,2]),
+    track('v','和声 L','澪 · Mio',-7,-38,[
+      clip(5,4,'回应','ひらいたら'),clip(9,4,'副歌 A','あめあがりのそら'),clip(13,4,'副歌 B','ひかりがにじむ')],[0,2],'#a8bbb9'),
+    track('v','和声 R','澪 · Mio',-7,38,[
+      clip(3,2,'尾声','おとがする'),clip(9,4,'副歌 A','あめあがりのそら'),clip(13,4,'副歌 B','ひかりがにじむ')],[0,2],'#a8bbb9'),
+    track('i','电钢琴','Vital',-4.5,-12,[
+      clip(1,8,'柔和电钢琴','',{patch:'Soft Keys'}),clip(9,4,'副歌 · 电钢琴','',{patch:'Soft Keys'}),clip(13,4,'尾奏','',{patch:'Glass Keys',frozen:true})],[0,2]),
+    track('i','贝斯','Surge XT',-6,0,[
+      clip(3,6,'低音动机','',{patch:'Round Bass'}),clip(9,8,'副歌 · Bass','',{patch:'Round Bass'})],[1],'#bba68d'),
+    track('a','鼓组','Drums.wav',-3,0,[
+      clip(1,4,'引子'),clip(5,4,'主歌 · Drums'),clip(9,8,'副歌 · Drums')],[0,1,4],'#b69fa8'),
+    track('a','房间底噪','Room.wav',-13,0,[
+      clip(1,8,'窗外的雨 · Room.wav'),clip(9,8,'雨后 · Room.wav')],[],'#a0b4bc'),
+    track('i','弦乐','LABS',-9,12,[
+      clip(5,4,'铺底','',{patch:'Strings'}),clip(9,8,'长音 · Strings','',{patch:'Strings'})],[0,2],'#bdba9e')
+  ];
+}
+const library = [
+  ['v','凪 · Nagi','UTVocal 2.1 · 日本語'],['v','澪 · Mio','UTVocal 2.1 · 日本語'],
+  ['v','铃 · Rin','Classic · 日本語'],['v','初雪','DiffSinger · 中文'],
+  ['i','Vital','VST3 · 乐器'],['i','Surge XT','VST3 · 乐器'],['i','LABS','VST3 · 乐器'],
+  ['a','Room.wav','双声道 · 48 kHz'],['a','Drums.wav','双声道 · 44.1 kHz'],['a','Guitar.wav','单声道 · 48 kHz'],
+  ['f','均衡器','内置 · 效果器'],['f','压缩器','内置 · 效果器'],['f','混响','内置 · 效果器'],['f','OTT','VST3 · 效果器']
+];
+const engine = src=>library.find(a=>a[1]===src)?.[2].split(' · ')[0]||'UTVocal 2.1';
+function scene(name,light=false){
+  const s={name, light, tracks:song(), cursor:9, loop:false, playing:false, snap:'1/4',zoom:1,
+    row:84,mode:'channel',lh:264,rh:272,ins:'props',hide:false,drawer:false,tab:'',full:false,
+    selection:[0,-1],target:[0,2],focus:'编曲',note:0,ref:false,curve:'张力',tool:'pencil',
+    lyric:null,draft:null,issue:false,master:{name:'主输出',color:'#cccccc',m:false,vol:0,pan:0,fx:[{name:'均衡器',on:true}]},
+    lib:'v',search:'',fxsel:-1,page:'project',project:'雨后的房间.utv',size:0,modal:null,kind:'v',now:'',pitch:true};
+  switch(name){
+    case 'source':s.mode='source';break;
+    case 'many': {
+      const names=['副歌叠唱','低声部','双轨 L','双轨 R','节奏吉他','高声部','底鼓','军鼓','踩镲','合成铺底','雨滴','对白'];
+      names.forEach((n,i)=>{
+        const t=structuredClone(s.tracks[[0,2,1,2,3,1,5,5,5,7,6,6][i]]); t.name=n;
+        t.cl=t.cl.slice(i%2); t.vol=-7-i%6;
+        if(i>=6 && i<=8){t.src=['Kick.wav','Snare.wav','Hats.wav'][i-6];t.cl.forEach(p=>{p.src=t.src;p.title=n})}
+        s.tracks.push(t);
+      });
+      s.row=42;s.hide=true;s.selection=[2,-1];s.tracks[2].s=true;s.tracks[0].s=true;s.tracks[4].m=true;break;
+    }
+    case 'voice':case 'lyrics':
+      s.selection=[1,1];s.target=[1,1];s.tab='edit';s.focus='音符';s.ref=true;s.note=4;s.loop=true;
+      if(name==='lyrics'){s.lyric='あめのあとのそらへ';s.ref=false;s.note=-1}
+      break;
+    case 'instrument':s.row=42;s.selection=[3,1];s.target=[3,1];s.tab='edit';s.focus='音符';s.note=2;
+      s.draft={moves:[2],redo:[],scope:0};break;
+    case 'audio':s.row=42;s.selection=[5,2];s.target=[5,2];s.tab='edit';s.focus='波形';break;
+    case 'mix':s.tab='mix';s.focus='混音';s.row=42;s.ins='fx';s.fxsel=0;break;
+    case 'mixed':s.tracks.unshift(track('x','旧版分轨','多种来源',-5,0,[
+      clip(1,2,'开头','あめの',{kind:'v',src:'凪 · Nagi'}),clip(3,2,'钢琴','',{kind:'i',src:'Vital',patch:'Soft Keys'}),
+      clip(5,4,'主歌','まどをひらいたら',{kind:'v',src:'凪 · Nagi'}),clip(9,4,'副歌','あめあがりのそら',{kind:'v',src:'凪 · Nagi'}),
+      clip(13,2,'铺底','',{kind:'i',src:'Vital',patch:'Strings',frozen:true}),clip(15,2,'环境声','',{kind:'a',src:'Room.wav'})],[0]));
+      s.row=126;s.ins='sources';s.target=[0,3];break;
+    case 'repair':s.tracks[1].missing=true;s.tracks[1].src='旧版声库';s.tracks[1].cl.forEach(p=>p.src='旧版声库');s.selection=[1,-1];s.issue=true;break;
+    case 'library':s.ins='lib';s.lib='v';break;
+    case 'home':s.page='home';break;
+    case 'first':
+      s.tracks=[track('v','主唱','',0,0,[clip(1,4,'第一句')],[])];s.target=[0,0];s.selection=[0,0];s.tab='edit';s.note=-1;
+      s.ins='lib';s.project='未命名工程.utv';s.cursor=1;s.focus='音符';s.empty=true;break;
+    case 'delivery':s.modal='delivery';break;
+  }
+  return s;
+}
+const lengthOf=s=>Math.max(0,...s.tracks.flatMap(t=>t.cl.map(p=>p.start+p.len-1)));
+const target=s=>s.tracks[s.target[0]]?.cl[s.target[1]];
+const obj=(s,i)=>i===-1?s.master:s.tracks[i];
+const muted=(s,t)=>t===s.master?t.m:(!t.s&&(t.m||s.tracks.some(r=>r.s)));
+const stateText=(s,t)=> t.missing?'缺少歌手':muted(s,t)?(t.m?'静音':'其他轨独奏'):t.s?'独奏':t.kind==='v'&&!t.src?'未选歌手':'就绪';
+const mark=(t,x=16)=>icon(t.missing?'triangle-alert':(kinds[t.kind]?.[1]||'volume-2'),x);
+const compactSource=t=>t.missing?'重新关联':t.kind==='x'?'混合 · '+t.cl.length+' 段':t.src||'选择歌手';
+const commonTime=(s)=>{const t=(s.cursor-1)*240/92;return pad(Math.trunc(t/60))+':'+pad((t%60).toFixed(3),6)};
+const loc=s=>pad(Math.floor(s.cursor),3)+'.'+pad(Math.trunc((s.cursor%1)*4)+1)+'.'+pad(Math.trunc(s.cursor*1920)%480,3);
+
+
+const svg=(box,shapes,c='')=>`<svg class="${c}" aria-hidden="true" viewBox="${box}" preserveAspectRatio="none">${shapes}</svg>`;
+function spark(seed,index){
+  const n=Math.sin((index+1)*78.233+seed*12.9898)*43758.5453;
+  return n-Math.floor(n);
+}
+function wave(seed,dense=270,stereo=false){
+  return svg('0 0 1000 100',series(stereo?2:1,k=>{
+    const vals=Array.from({length:dense},(_,i)=>{
+      const x=i/dense;
+      const floor=seed===5?.14:.09, drums=seed===5?Math.exp(-((x*32)%1)*6)*.7:0;
+      const env=.48+.19*Math.sin(x*8+seed)+.15*Math.cos(x*27+3)+.18*Math.sin(x*142+5);
+      return Math.min(1,Math.max(.03,(floor+env*(.15+.85*spark(seed+k,i))*.92+drums)))*Math.min(1,x*80+.2,(1-x)*60);
+    });
+    const center=stereo?25+k*50:50;
+    const points=sign=>vals.map((v,i)=>`${(i*1000/(dense-1)).toFixed(2)},${(center+sign*v*(stereo?24:48)).toFixed(2)}`);
+    return `<polygon points="${[...points(-1),...points(1).reverse()].join(' ')}" fill="currentColor"/>`;
+  }),'wave');
+}
+let state = scene('arrange'), past=[], future=[], deferred=null, anim=null, timer=null, pop=null;
+
+// 标题栏和走带贯穿所有编辑状态。交互预览使用独立黑色评审条。
+function chrome(s){
+  return `<header class="app-title flex">
+    ${b('home','UTvTU','brand','返回首页，保留工程')}
+    ${['文件','编辑','视图','轨道','工具','帮助'].map(t=>b('menu:'+t,t,'menu')).join('')}
+    ${grow}<span class="project cut">${html(s.project)}</span>
+    ${ib('settings','settings-2','使用偏好')}
+    <span class="win" aria-hidden="true">─</span><span class="win" aria-hidden="true">□</span><span class="win" aria-hidden="true">×</span>
+  </header>
+  <div class="transport bar">
+    ${ib('rewind','skip-back','回到开头','raised',18)}
+    ${ib('stop','square','停止并返回起点','raised',16)}
+    ${ib('play',s.playing?'pause':'play',s.playing?'暂停':'播放走带 · 概念稿无声','play',18)}
+    ${ib('loop','repeat-2','循环所选片段',s.loop?'on':'raised',18)}
+    ${line}<div class="time"><b class="position">${loc(s)}</b><div class="stamp quiet small">${commonTime(s)}</div></div>
+    ${line}<span class="tempo">92.0<small>BPM</small></span>${line}<b>4 / 4</b>
+    ${ib('metro','timer','节拍器 · 状态演示',s.metro?'on':'',17)}
+    ${grow}
+    ${s.issue?b('locate',icon('triangle-alert')+'1 个声源缺失','warning raised'):s.name==='first'&&!s.tracks[0].src?span('尚未选择歌手','warning small t-wide'):span('','')}
+    ${ib('undo','undo-2','撤销 Ctrl+Z','',18)}${ib('redo','redo-2','重做 Ctrl+Y','',18)}
+    ${ib('save','save','保存 Ctrl+S · 预览不写入磁盘','raised',18)}${line}
+    ${b('delivery',icon('audio-lines')+'渲染','filled render')}
+  </div>`;
+}
+function ruler(s){
+  const h=s.row===42?'紧凑':s.row===84?'标准':'详细';
+  return `<div class="super flex">
+    ${b('add',icon('plus',15)+'轨道','raised add')}
+    ${line}${b('tool:mouse-pointer-2',icon('mouse-pointer-2',15),'ib '+(s.arrTool?'':'on'),'选择')}
+    ${ib('tool:pencil','pencil','绘制片段',s.arrTool?'on':'',15)}
+    ${grow}${sel('density',density,s.row,'全局轨高 · '+h)}
+    ${ib('head-style','rows-3','轨头布局 · '+(s.mode==='channel'?'通道优先':'声源优先'))}
+  </div>
+  <div class="ruler">
+    <div class="parts">${(lengthOf(s)<=4?[s.tracks[0].cl[0].title]:['主歌 A','主歌 B','副歌 A','副歌 B']).map((title,k)=>b('section:'+k,span(title,'cut'),s.loop&&target(s)?.start===k*4+1?'chosen':'','定位到'+title)).join('')}</div>
+    <div class="numbers" ${doIt('seek','拖动播放位置')}>${series(16,i=>`<span>${i+1}</span>`)}</div>
+    ${s.loop?loopBar(s):''}${playLine(s,true)}
+  </div>`;
+}
+function ms(t,i,k){
+  const on=t[k],m=k==='m',supp=m&&on&&t.s;
+  return b(k+':'+i,k.toUpperCase(),'ms '+k+(supp?' recall':''),t.name+' · '+(m?'静音':'独奏，右键叠加独奏')+(supp?'（独奏时保留原静音）':''),`aria-pressed="${on}"`);
+}
+function meter(s,t,i,n=2){
+  const silent=muted(s,t)||t.missing||!t.src&&t.kind==='v'||t.vol<=-24;
+  return `<div class="meter" data-peak="${i}" aria-label="示意电平" role="img">${series(n,k=>{
+    const v=71+8*Math.cos(i*3+k*1.7)+t.vol*1.5;
+    return `<i style="--p:${silent?0:fit(v,4,96)}%"></i>`;
+  })}</div>`;
+}
+function slider(t,i,key='vol',c=''){
+  const v=t[key],pan=key==='pan',low=pan?-100:-24,high=pan?100:12;
+  return `<input type="range" class="${c}" data-mix="${i}" data-key="${key}" ${label(t.name+' · '+(pan?'声像':'音量')+'，右键复位')} min="${low}" max="${high}" step="${pan?1:.1}" value="${v}" aria-valuetext="${pan?panName(v):db(v)+' dB'}" style="--value:${(v-low)/(high-low)*100}%">`;
+}
+function readout(t,i,key='vol'){
+  return b('precise:'+i+':'+key,key==='vol'?db(t.vol):panName(t.pan),'readout mono',t.name+' · '+(key==='vol'?'音量 dB':'声像')+'，拖动调节，单击输入，右键复位',`data-read="${i}" data-key="${key}"`);
+}
+function head(s,t,i,force=0){
+  const chosen=s.selection[0]===i,h=force||s.row,alt=s.mode==='source'&&h>42;
+  const mix=ms(t,i,'m')+ms(t,i,'s');
+  const id=`<span class="id mono">${pad(i+1)}</span>`;
+  const name=b('track:'+i,span(html(t.name),'cut'),'t-name',t.name+' · 轨道属性');
+  const src=b('src:'+i,span(html(compactSource(t)),'cut')+icon('chevron-down',12),'source '+(t.missing?'warning':''),t.name+' · '+compactSource(t));
+  const fx=b('fx:'+i,'FX '+t.fx.length,'fx-link '+(t.fx.some(f=>f.on)?'has':''),t.name+' · 处理链');
+  const more=ib('more:'+i,'ellipsis',t.name+' · 更多轨道选项','',15);
+  const det=`<div class="h-detail flex">${b('precise:'+i+':pan','声像 '+span(panName(t.pan),'mono'),'pan','调节声像',`data-pan="${i}"`)}
+      ${grow}${span(stateText(s,t),t.missing?'warning':'quiet')}${span('→ 主输出','quiet')}</div>`;
+  const patches=[...new Set(t.cl.filter(c=>c.kind==='i').map(c=>c.patch).filter(Boolean))];
+  const cue=t.kind==='i'?t.src+' · '+(patches.length>1?patches.length+' 音色':patches[0]||'默认'):compactSource(t);
+  const face=t.kind==='v'&&!t.missing&&t.src?html(Array.from(t.src)[0]):mark(t,22);
+  const bySource=b('src:'+i,(patches.length>1?span(html(t.src),'cut')+span(patches.length+' 音色','count'):span(html(cue),'cut'))+icon('chevron-down',12),'source'+(cue.length>17?' long':'') ,t.name+' · '+cue);
+  const sy=span(mark(t,15),'symbol '+(t.missing?'warning':''));
+  return `<section class="head ${chosen?'selected':''} ${h===42?'compact':''} ${alt?'by-artist':''}" style="--track:${t.color};height:${h}px" data-track="${i}" aria-label="${html(t.name)}">
+    ${alt?`<div class="face">${face}<small>${pad(i+1)}</small></div>
+      <div class="artist">
+        <div class="h-main flex">${name}${mix}${more}</div>
+        <div class="h-sub flex">${bySource}${fx}</div>
+      </div>`:
+    `<div class="h-main flex">${id}${sy}${name}${readout(t,i)}${mix}${more}</div>
+     ${h>42?`<div class="h-sub flex">${src}${slider(t,i)}${fx}</div>`:''}`}
+    ${h>84?det:''}${meter(s,t,i)}
+  </section>`;
+}
+function previewNotes(s,p,t,i){
+  const voice=p.kind==='v',bass=t.name==='贝斯',n=Math.round(p.len*(bass?3.5:2));
+  if(voice||t.name==='电钢琴'){
+    const data=sequence(p,t,voice,s.target[0]===i&&target(s)===p?s.draft:null);
+    const grouped=s.ref&&voice;
+    const lo=grouped?0:Math.min(...data.map(a=>a.y))-(voice?0:5);
+    const hi=grouped?11:Math.max(...data.map(a=>a.y));
+    return svg('0 0 1000 100',data.map(a=>series(voice?1:3,r=>{
+      const y=9+71*(a.y-(r===0?0:r===1?3:5)-lo)/Math.max(1,hi-lo);
+      return `<rect x="${(a.start*10).toFixed(2)}" y="${y.toFixed(2)}" width="${(a.wid*10).toFixed(2)}" height="${voice?8:6}" rx="2"/>`;
+    })).join(''),'note-preview');
+  }
+
+  const w=1000/Math.max(1,n);
+  const data=series(n,k=>{
+    const x=k*w,off=0;
+    const ht=7;
+    const pitch=bass?22+14*((k+Math.trunc(k/4))%5):20+5*([2,1,3,0,4][Math.floor(k/2)%5]);
+    const len=w*(k===n-1?.96:.56+spark(i,k)*.39)-off;
+    return series(voice||bass?1:3,r=>`<rect x="${(x+off).toFixed(1)}" y="${(96-pitch-r*20).toFixed(1)}" width="${Math.max(1,len-r*3).toFixed(1)}" height="${ht}" rx="2"/>`);
+  });
+  return svg('0 0 1000 100',data,'note-preview');
+}
+function clipBox(s,t,i,p,k){
+  const type=p.kind, active=s.selection[0]===i&&s.selection[1]===k;
+  const editing=s.tab==='edit'&&s.target[0]===i&&s.target[1]===k;
+  const word=type==='v'?(p.words||'还没有音符'):type==='i'?(p.frozen?'已冻结':p.src):'';
+  const title=p.title+(word?'  ·  '+word:'');
+  const col=t.kind==='x'?kinds[type][2]:t.color;
+  return `<button type="button" class="clip ${type} ${active?'selected':''} ${editing?'editing':''} ${p.frozen?'frozen':''}"
+    style="--x:${p.start-1};--len:${p.len};--clip:${col}" data-part="${i}:${k}" draggable="false" ${label(t.name+' · '+title+'，双击编辑')}>
+    <span class="clip-title">${t.kind==='x'?icon(kinds[type][1],13):''}<b class="cut">${html(p.title)}</b>${word?span(html(word),'words cut'):''}</span>
+    <span class="content">${type==='a'?wave(i,Math.ceil(p.len*46)):previewNotes(s,p,t,i)}</span>
+  </button>`;
+}
+function playLine(s,cap=false){
+  return `<i aria-hidden="true" class="play-line ${cap?'cap':''}" style="left:${(s.cursor-1)*100/16}%"></i>`;
+}
+function loopBar(s){
+  const p=target(s);if(!p)return '';
+  return `<span class="loop-zone" style="left:${(p.start-1)/16*100}%;width:${p.len/16*100}%"></span>`;
+}
+function arrange(s){
+  return `<div class="arrange ${s.row===42?'smallrows':''} ${s.row===126?'bigrows':''}">
+    <div class="row ruler-row">${ruler(s)}<div class="rail-split" data-split="lh" title="拖动调整轨头宽度"></div></div>
+    ${s.tracks.map((t,i)=>`<div class="row lane ${s.selection[0]===i?'active':''}" data-lane="${i}">
+      ${head(s,t,i)}
+      <div class="song ${muted(s,t)?'suppressed':''}" data-lane-body="${i}">
+      ${t.cl.map((p,k)=>clipBox(s,t,i,p,k)).join('')}${playLine(s)}</div>
+    </div>`).join('')}
+    <div class="row extra">
+      <div class="empty-head">${b('add',icon('plus',15)+'添加轨道','quiet small')}</div>
+      <div class="song empty-lane" data-lane-body="new">${playLine(s)}${span('拖入歌手、乐器或音频，在这里新建轨道','quiet small')}</div>
+    </div>
+  </div>`;
+}
+
+// 右栏只展示一个检查对象。混音控件不会改变下栏已打开的片段。
+const subhead=(left,right='')=>`<div class="subhead pair"><b>${left}</b>${right}</div>`;
+const field=(k,v,c='')=>`<div class="pair field ${c}"><span class="quiet">${k}</span>${v}</div>`;
+const help=(txt,cls='')=>`<p class="hint ${cls}">${txt}</p>`;
+const section=(...items)=>`<section class="block">${items.join('')}</section>`;
+function pencilName(s,i,t,p){
+  return `<div class="object-head" style="--track:${t.color}">
+    <div class="quiet micro flex">${mark(t,14)}${i<0?'混音台':pad(i+1)+'　'+html(t.name)}${p?'　/　'+kinds[p.kind][0]+'片段':i<0?'':'　/　整轨'}</div>
+    <h2 class="cut">${html(p?p.title:t.name)}</h2>
+    ${p?`<div class="small quiet">第 ${p.start}–${p.start+p.len-1} 小节　 ·　${p.len} 小节</div>`:''}
+  </div>`;
+}
+function fxArea(s,i,t,expanded){
+  return section(subhead('处理链',ib('fx-add:'+i,'plus','添加效果器','raised',14)),
+    t.fx.length?`<div class="fxlist">${t.fx.map((f,k)=>`<div class="effect ${expanded&&s.fxsel===k?'active':''}">
+      ${ib('bypass:'+i+':'+k,'power',f.on?'旁通':'启用',f.on?'toggled':'quiet',14)}
+      ${b('fx-select:'+i+':'+k,span(f.name,'cut')+grow+span(f.name==='OTT'?'VST3':'内置','micro quiet'),'fx-go'+(!f.on?' off':''))}
+      ${ib('fx-more:'+i+':'+k,'ellipsis','移动或移除效果器','',14)}</div>`).join('')}</div>`:
+    help('还没有效果器。','quiet'),
+    expanded&&t.fx[s.fxsel]?fxDetail(s,t.fx[s.fxsel],i,s.fxsel):'',
+    !expanded&&t.fx.length?b('fx:'+i,'展开处理链'+icon('chevron-right',13),'small wide quiet'):'');
+}
+function fxDetail(s,f,i,k){
+  const eq=f.name==='均衡器', custom=f.name==='OTT';
+  return `<div class="fx-info">
+    <div class="pair"><b>${f.name}</b>${span(f.on?'已启用':'已旁通',f.on?'ok micro':'quiet micro')}</div>
+    ${eq?svg('0 0 215 80',`<path d="M0 39H215M54 0V80M109 0V80M162 0V80" stroke="var(--grid)"/><path d="M0 74C35 73 26 42 55 39S96 55 115 42S156 24 167 27S196 39 215 39" fill="none" stroke="currentColor" stroke-width="2"/>${[[32,55],[88,46],[163,26]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="3" fill="currentColor"/>`).join('')}`,'eq') : ''}
+    ${custom?field('厂商','Xfer Records'):eq?field('频点 2','420 Hz　−2.0 dB'):''}
+    ${b('plugin:'+i+':'+k,'打开'+(custom?'原生界面':'效果器')+icon('external-link',13),'wide raised small')}
+  </div>`;
+}
+function channel(s,t,i){
+  return section(subhead('通道',`<div class="flex">${ms(t,i,'m')}${i<0?'':ms(t,i,'s')}</div>`),
+    `<div class="pair small">${slider(t,i)}${readout(t,i)}<span class="quiet">dB</span></div>`,
+    i<0?'':field('声像',`<div class="inline panfield">${slider(t,i,'pan')}${readout(t,i,'pan')}</div>`),
+    field('输出',i<0?'立体声':'主输出'));
+}
+function sourceBlock(t,i,p){
+  if(i<0)return section(subhead('输出电平'),field('真峰值','−1.2 dBTP'),field('综合响度','−15.0 LUFS'),help('示例读数 · 未连接音频引擎'));
+  const kind=p?.kind||t.kind,voice=kind==='v',inst=kind==='i',x=kind==='x',src=voice&&t.kind==='v'?t.src:p?.src||t.src;
+  return section(subhead(voice?'歌手':inst?'乐器':x?'片段来源':'源文件',span(voice?'整轨歌声':inst?'按片段':'','micro quiet')),
+    `<button class="src-box" ${doIt(voice&&t.kind==='x'?'choose-voice:'+i:'src:'+i)}>
+       <span class="tile">${icon(kinds[kind][1],18)}</span>
+       <span class="source-txt"><b class="cut">${html(t.missing?'旧版声库 · 缺失':x?'混合 · '+t.cl.length+' 段':src||'选择歌手')}</b>
+       <small class="cut">${t.missing?'保留原声线编号':x?'逐段查看来源':!src?'先画音符，稍后再选':voice?engine(src):inst?'VST3 · '+(p?.patch||'查看音色'):'工程媒体'}</small></span>${icon('chevron-right',14)}
+     </button>`,
+    t.missing?b('link:'+i,'重新关联歌手','filled wide'):voice&&src?
+      field('音素器',b('phoneme:'+i,engine(src)==='UTVocal 2.1'?'默认 · 日语'+icon('chevron-down',12):'查看音素器'+icon('chevron-down',12),'small raised')):'',
+    inst&&p?b('change-patch:'+i,'更换音色','wide raised'):'');
+}
+function sources(s,i,t){
+  return pencilName(s,i,t)+section(subhead('片段来源',span(t.cl.length+' 段','quiet small')),
+    ...['v','i','a'].map(kind=>{
+      const rows=t.cl.map((p,k)=>[p,k]).filter(([p])=>p.kind===kind);
+      if(!rows.length)return '';
+      return `<div class="src-group">${field(kinds[kind][0],rows.length+' 段')}
+        ${rows.map(([p,k])=>b('part:'+i+':'+k,span(pad(p.start),'micro mono quiet')+span(html(p.src)+(p.patch?' · '+html(p.patch):'')+(p.frozen?' · 已冻结':''),'cut')+grow+icon('chevron-right',13),'wide small')).join('')}</div>`;
+    }),t.kind==='x'?help('歌手只作用于本轨歌声。乐器音色跟随片段。'):'',
+    t.cl.some(p=>p.kind==='v')?b('choose-voice:'+i,'为本轨歌声更换歌手','raised wide small'):'',
+    b('addpart:'+i,'选择新片段类型','raised wide small'))+channel(s,t,i);
+}
+function vocalAttrs(s,i,t,p){
+  const lyric=s.note<0?'整段':Array.from(p.words)[s.note]||'—';
+  const n=s.note<0?p.words.length:1;
+  const a=p.attrs?.[s.note]||p.attrs?.[-1]||{};
+  const attr=(key,title,values,initial)=>field(title,sel('note-'+key,opt(values),a[key]??initial,title));
+  return `<div class="object-head" style="--track:${t.color}">
+    <div class="quiet micro flex">${icon('mic-vocal',14)}${html(t.name)}　/　${html(p.title)}</div>
+    <h2 class="flex">${html(lyric)}${span('所选 '+n+' 音','quiet small')}</h2>
+    <div class="small quiet cut">${html(p.src)}　·　${engine(p.src)}</div>
+  </div>`+
+  section(subhead('演唱',b('reset-attrs','重置','quiet small')),attr('variant','声线',['默认','柔声','明亮'],'默认'),
+    attr('style','唱法',['自然','强声','气声'],'自然'),attr('level','力度档位',['弱','默认（中）','强'],'默认（中）'))+
+  section(subhead('音色',span('音符偏移','quiet micro')),
+    ...['张力','力度','声带紧张度','性别','气声'].map((txt,k)=>{
+      const v=a[k]??[12,6,0,0,8][k];
+      return `<label class="param">${span(txt,'quiet')}<input type="range" data-attr="${k}" ${label(txt)} value="${v}" min="-100" max="100" style="--value:${50+v*.5}%"><output>${plus(v)}</output></label>`;
+    }),
+    field('张力 · 当前音符',span(plus(a[0]??12)+' − 4 = '+plus(fit((a[0]??12)-4,-100,100)),'small mono total')),
+    help('合计随下方张力曲线变化。'))+
+  section(subhead('音高'),b('pitch','生成可编辑音高','wide raised small'),help('先检查涉及的合成乐句。保留已手绘的区间。'))+
+  section(b('track:'+i,'查看整轨歌手与通道','wide small quiet'));
+}
+function inspect(s){
+  const [i,k]=s.selection,t=obj(s,i),p=t.cl?.[k];
+  if(s.ins==='lib')return libPanel(s);
+  if(s.ins==='sources')return sources(s,i,t);
+  const active=s.tab==='edit'&&s.target[0]===i&&s.target[1]===k;
+  if(s.ins==='fx')return pencilName(s,i,t)+fxArea(s,i,t,true)+channel(s,t,i);
+  if(active&&p?.kind==='v'&&p.words&&p.src&&engine(p.src)==='UTVocal 2.1'&&!t.missing)
+    return vocalAttrs(s,i,t,p);
+  if(p?.kind==='i'&&active)return pencilName(s,i,t,p)+sourceBlock(t,i,p)+scopePanel(s,t,p)+
+    section(field('播放',span(p.frozen?'已冻结':'常驻实例','badge')),help('冻结片段保留 MIDI 和音色。修改后可重新冻结。'))+channel(s,t,i);
+  if(p?.kind==='a'&&active)return pencilName(s,i,t,p)+sourceBlock(t,i,p)+
+    section(subhead('片段操作'),b('split','在播放头拆分','wide raised small'),help('片段只引用源文件，拆分不改动原始录音。'))+channel(s,t,i);
+  return pencilName(s,i,t,p)+(p?section(b('part:'+i+':'+k,'打开片段编辑器','filled wide'),p.words?help(html(p.words)):''):'')+
+    sourceBlock(t,i,p)+channel(s,t,i)+fxArea(s,i,t,false)+
+    (i>=0?section(b('more:'+i,'更多轨道设置'+icon('chevron-right',14),'wide quiet small')):'');
+}
+function libPanel(s){
+  return `<div class="lib">
+    <div class="lib-tabs flex">${[['v','歌手'],['i','乐器'],['a','音频'],['f','效果']].map(([k,n])=>b('lib:'+k,n,s.lib===k?'on':'')).join('')}</div>
+    <label class="search flex">${icon('search',14)}<input type="search" placeholder="搜索当前资源" aria-label="搜索资源" value="${html(s.search)}"></label>
+    <div class="lib-list">${libItems(s)}</div>
+    ${help('拖到轨道或空白处。点击资源可选择目标。')}
+    ${b('manage','管理资源'+icon('chevron-right',13),'wide raised small')}
+  </div>`;
+}
+function libItems(s){
+  return library.map(([k,name,desc],i)=>k!==s.lib||!(name+' '+desc).toLowerCase().includes(s.search.toLowerCase())?'':
+    b('resource:'+i,span(icon(kinds[k]?.[1]||'plug-zap',19),'tile')+
+      `<span class="source-txt"><b class="cut">${name}</b><small class="cut">${desc}</small></span>`+icon('plus',15),
+      'resource',name+' · 选择目标',`draggable="true" data-resource="${i}"`)).join('')||help('没有匹配的资源，试试其他名称。');
+}
+function sidebar(s){
+  const t=obj(s,s.selection[0]);
+  return `<div class="separator side-edge" data-split="rh" title="拖动调整右栏"></div>
+  <aside class="side" style="--track:${t.color}">
+    <div class="side-tabs bar">${b('inspect','属性',s.ins!=='lib'?'active':'')}${b('lib:'+s.lib,'资源',s.ins==='lib'?'active':'')}
+    ${grow}${ib('side-off','x','收起右栏','quiet',15)}</div>
+    <div class="ins-content">${inspect(s)}</div>
+  </aside>`;
+}
+
+// 下栏始终记录自己的片段。当前选轨只改变检查对象。
+function dock(s){
+  const p=target(s),i=s.target[0],t=s.tracks[i],active=s.tab==='edit',mix=s.tab==='mix';
+  const open=s.tab!=='';const dirty=s.draft?.moves.length||s.lyric!==null;
+  const text=p?kinds[p.kind][0]+' · '+t.name+'　/　'+p.title:'选择片段';
+  return `${open&&!s.full?'<div class="separator h" data-split="height" title="拖动调整下栏"></div>':''}
+  <section class="dock ${open?'expanded':''} ${s.tab} ${s.full?'max':''}" style="--track:${t?.color||'#ccc'}">
+    <div class="dock-tabs bar">
+      ${s.full?b('back',icon('chevron-down',14)+'返回编曲','raised back'):''}
+      ${b('toggle-edit',icon('piano',15)+(dirty?'片段编辑器 •':'片段编辑器'),active?'active':'','片段编辑器 Ctrl+2')}
+      ${b('toggle-mix',icon('sliders-horizontal',15)+'混音台',mix?'active':'','混音台 Ctrl+M')}
+      ${line}
+      ${open?b('return-target',span(html(mix?'全部轨道 · '+s.tracks.length:text),'cut'),'crumb',mix?'返回编曲':'定位到正在编辑的片段'):span('双击片段，打开编辑器','small quiet cut')}
+      ${grow}
+      ${!open?span('吸附','quiet small snap')+sel('snap',opt(['关','1/2','1/4','1/8','1/16']),s.snap,'编曲吸附'):''}
+      ${open?ib('expand',s.full?'minus':'columns-3',s.full?'还原分栏':'专注编辑','quiet',16)+ib('close-dock','x','收起下栏','quiet',15):''}
+    </div>
+    ${mix?consoleView(s):active&&p?editor(s,t,p):''}
+  </section>`;
+}
+function editor(s,t,p){
+  const v=p.kind==='v',a=p.kind==='a',type=s.target[0];
+  const fill=s.lyric!==null;
+  const change=s.draft?.moves.length||0;
+  return `<div class="editor-body ${v?'voice':a?'audio':'instr'} ${fill?'filling':''}">
+    <div class="ed-bar bar">
+      ${a?
+      b('split',icon('scissors',15)+'拆分','raised')+span('原始音频 · '+html(p.src),'quiet cut small'):
+      [['mouse-pointer-2','选择'],['pencil','铅笔'],['eraser','擦除']].map(([g,l])=>ib('note-tool:'+g,g,l,s.tool===g?'on':'',15)).join('')+line+
+      sel('edSnap',opt(['1/4','1/8','1/16','1/32']),s.edSnap||'1/8','片段吸附')+line+
+      (v?b('lyric',icon('text-cursor-input',15)+'填词',fill?'on':'raised','批量填词 Enter')+
+        b('ref',span('参照','quiet')+span(s.ref?'主唱':'关')+icon('chevron-down',12),s.ref?'on ref':'raised ref','切换主唱参照，空心音符只读')+
+        (s.ref?span('▱ 主唱　 ▰ '+html(t.name),'key-guide quiet micro cut'):''):
+        b('midi-note','试改音符','raised','模拟一次乐器 MIDI 修改')+span(html(p.patch||p.src),'small quiet cut'))}
+      ${grow}
+      ${v?b('audition',icon('play',13)+'片段试听','small raised','片段循环 · 无声演示')+b('pitch','演唱','small raised vocal-config'):
+        a?b('locate-current','片段属性','small raised'):
+        span(change?'草稿 · '+change+' 处修改':'已应用','quiet small midistat')+
+        b('drop-draft','放弃','quiet small')+b('apply','应用','filled small')}
+    </div>
+    ${fill?batch(s,p):''}
+    ${a?audioEditor(s,p):roll(s,p,v)}
+  </div>`;
+}
+const glyphs=v=>Array.from(v.trim().replace(/\s+/g,''));
+function lyricStatus(s,p){
+  const delta=glyphs(s.lyric).length-Array.from(p.words).length;
+  return (delta>0?'多出 '+delta+' 字，保留待处理':delta<0?'还差 '+(-delta)+' 字':'字数匹配')+'　·　'+glyphs(s.lyric).length+' 字 / '+Array.from(p.words).length+' 音';
+}
+function batch(s,p){
+  return `<section class="batch">
+    <div class="bar"><b>批量填词</b>${span('范围　当前片段全部音符','quiet small')}
+      ${grow}<span class="status small ${glyphs(s.lyric).length===p.words.length?'ok':'warning'}" aria-live="polite">${lyricStatus(s,p)}</span></div>
+    <div class="bar"><input id="words" type="text" spellcheck="false" value="${html(s.lyric)}" aria-label="批量填词文本">
+      ${b('cancel-lyric','取消','raised')+b('apply-lyric','应用','filled','仅字数匹配时可用',glyphs(s.lyric).length===Array.from(p.words).length?'':'disabled')}</div>
+  </section>`;
+}
+// 同一组示意音符决定缩略图、卷帘、歌词定位和参照层。
+function sequence(p,t,v=true,draft=null){
+  const words=Array.from(p.words),n=v?words.length:12;
+  const harmonic=t.name.startsWith('和声');
+  const shift=harmonic?(t.name.endsWith('L')?0:1):-3;
+  const contour=[8,6,7,4,5,7,9,8,9,6,5,7];
+  const offset=p.start===9?0:(p.seed+1)%4;
+  const lengths=[10,12,8,16,11,15,10,18,12,8,14,10];
+  const weights=Array.from({length:n},(_,j)=>v?lengths[(j+offset)%lengths.length]:1);
+  const total=weights.reduce((a,b)=>a+b,0);
+  const changes=[...(p.nudges||[]),...(draft?.moves||[])];
+  let elapsed=0;
+  return Array.from({length:n},(_,k)=>{
+    const delta=(k===0&&harmonic?2.3:.32);
+    const start=100*elapsed/total+delta;
+    const wid=100*weights[k]/total-delta-(k===n-1&&harmonic?1.8:.32);
+    elapsed+=weights[k];
+    const semitone=contour[(k+offset)%12]+shift+(!harmonic&&k===4?1:0);
+    const y=v?fit(p.custom?.[k]??semitone,0,11):[9,8,7,10,8,7,9,7,6,8,7,7][k]-changes.filter(a=>a===k).length%3;
+    return {start,wid:Math.max(.7,wid),y,word:v?words[k]:'',k};
+  });
+}
+function compareNotes(s,p){
+  const lead=s.tracks.find(t=>t.name==='主唱');
+  if(!lead||lead===s.tracks[s.target[0]])return [];
+  return lead.cl.filter(q=>q.kind==='v'&&q.start<p.start+p.len&&q.start+q.len>p.start).flatMap(q=>
+    sequence(q,lead).map(n=>{
+      const x=((q.start-p.start)*100+n.start*q.len)/p.len;
+      const right=Math.min(100,x+n.wid*q.len/p.len),start=Math.max(0,x);
+      return {...n,start,wid:right-start};
+    }).filter(n=>n.wid>0));
+}
+function miniAxis(p){
+  return `<div class="ticks" style="--bars:${p.len}">${series(p.len,k=>`<span>${p.start+k}</span>`)}</div>`;
+}
+function notes(s,p,v,notes){
+  const ghost=s.ref&&v?compareNotes(s,p):[];
+  const ghostLayer=ghost.map(({start,wid,y})=>`<i class="n ghost" style="left:${start}%;width:${wid}%;top:${y*100/12}%" aria-hidden="true"></i>`).join('');
+  const grid=ghostLayer+notes.map(({start,wid,y,word,k})=>{
+    const item=(pitch,offset)=>`<button class="n ${(s.note===k||s.note===-1)?'marked':''}" style="left:${start}%;width:${wid}%;top:${pitch*100/12}%" ${doIt('note:'+k,'音符 '+(k+1)+' '+word+offset)}>${word?span(html(word),'kana'):''}</button>`;
+    return item(y,'')+(!v?item(y-3,' 中音')+item(Math.max(0,y-5),' 高音'):'');
+  }).join('');
+  const path=contourPath(notes);
+  return grid+(v&&path?svg('0 0 1000 120',`<path d="${path}" fill="none" stroke="var(--cursor)" stroke-width="1.6" vector-effect="non-scaling-stroke"/>`,'pitch'):'');
+}
+function lane(s,p,v,notes){
+  const c=v?s.curve:'力度';
+  const paths= v?svg('0 0 1000 72',`<path d="M0 44Q25 46 50 29T150 28C180 37 205 43 240 28S300 44 385 29S460 17 510 42S603 30 660 33S708 27 776 17S820 28 869 39S937 24 1000 28" stroke="currentColor" stroke-width="2" fill="none" vector-effect="non-scaling-stroke"/>`,'curve'):
+    notes.map(({k,start})=>`<i class="velo" style="left:${start}%;height:${45+30*spark(k,4)}%"></i>`).join('');
+  return `<div class="param-title">${v?sel('curve',opt(['张力','动态','音高','性别','气声']),c,'参数曲线'):c}</div>
+    <div class="param-lane">${p.words||!v?paths:''}</div>`;
+}
+function roll(s,p,v){
+  const nn=sequence(p,s.tracks[s.target[0]],v,s.draft);
+  const keyLabels=['B4','A♯','A4','G♯','G4','F♯','F4','E4','D♯','D4','C♯','C4'];
+  const phon=nn.map(({start,wid,word,k})=>`<span style="left:${start}%;width:${wid}%">${html(vowels[word]||'·')}</span>`).join('');
+  return `<div class="keyroll ${v?'':'midi'}" style="--bars:${p.len}">
+    <div class="corner">${v?'小节':'MIDI'}</div>${miniAxis(p)}
+    <div class="pkeys">${keyLabels.map((n,i)=>`<div class="${n.endsWith('♯')?'bk':''}">${n==='C4'||n==='G4'?n:''}</div>`).join('')}</div>
+    <div class="notes">${notes(s,p,v,nn)}
+      ${nn.length===0?`<div class="zero col"><b>画下第一个音符</b>${help(p.src?'也可从一句示例开始。':'画音符听音高，选择歌手后才能唱。')}
+      ${b('example','插入一句示例','filled')}</div>`:''}
+    </div>
+    ${v?`<div class="corner syll">发音</div><div class="phonemes">${phon}</div>`:''}
+    ${lane(s,p,v,nn)}
+    <div class="ed-cursor" data-start="${p.start}" data-length="${p.len}" style="left:${(s.cursor-p.start)*100/p.len}%"></div>
+  </div>
+  ${v&&nn.length&&s.lyric===null?`<div class="lyric-ribbon flex"><b class="small">歌词</b>${nn.map(({k,word})=>b('word:'+k,html(word),s.note===k?'on':'','定位到第 '+(k+1)+' 音')).join('')}${grow}${span('点击歌词定位音符','quiet micro ribbon-tip')}</div>`:''}`;
+}
+function audioEditor(s,p){
+  return `<div class="audio-grid" style="--bars:${p.len}">
+    ${miniAxis(p)}<div class="stereo">${wave(5,920,true)}<div class="channels"><span>L</span><span>R</span></div>
+    <div class="ed-cursor" data-start="${p.start}" data-length="${p.len}" style="left:${(s.cursor-p.start)*100/p.len}%"></div></div>
+    <div class="bar audio-foot">${span('双声道 · 44.1 kHz','quiet small')}${grow}${b('audio-pos','定位到片段中点','small raised')}</div>
+  </div>`;
+}
+function scopes(t,p){
+  return [1,t.cl.filter(c=>c.kind==='i'&&c.src===p.src&&c.patch===p.patch).length,t.cl.filter(c=>c.kind==='i'&&c.src===p.src).length];
+}
+function scopePanel(s,t,p){
+  const counts=scopes(t,p),names=['仅此片段','同一音色','同一插件'];
+  return section(subhead('音色替换范围'),...counts.map((n,k)=>b('scope:'+k,
+    (s.draft?.scope===k?icon('check',15):span('','spacer'))+names[k]+grow+span(n+' 段','quiet micro'),
+    'wide small '+(s.draft?.scope===k?'raised':''))),help('仅作用于本轨的音色替换。音符修改始终只在当前片段生效。'));
+}
+function consoleView(s){
+  return `<div class="console"><div class="strips">${s.tracks.map((t,i)=>strip(s,t,i)).join('')}</div>${strip(s,s.master,-1)}</div>`;
+}
+function strip(s,t,i){
+  const main=i===-1;
+  return `<section class="strip ${main?'master':''} ${s.selection[0]===i?'current':''}" style="--track:${t.color}">
+    ${b(main?'master':'track:'+i,(main?icon('volume-2',15):span(pad(i+1),'quiet micro mono'))+span(html(t.name),'cut'),'strip-title')}
+    ${b('fx:'+i,span('FX','quiet micro')+span(main?'主处理链':t.fx.length?t.fx[0].name:'添加','cut')+grow+span(t.fx.length,'micro'),'mix-fx')}
+    ${main?field('输出','立体声'):`<div class="panrow flex">${slider(t,i,'pan')}${readout(t,i,'pan')}</div>`}
+    <div class="strip-ms flex">${ms(t,i,'m')}${main?span('−1.2 dBTP','micro quiet'):ms(t,i,'s')}</div>
+    <div class="fader">${meter(s,t,i)}${slider(t,i,'vol','vertical')}
+      <div class="scale">${['+12','+6','0','−6','−12','−20','−∞'].map((v,k)=>`<i style="top:${k*100/6}%">${v}</i>`).join('')}</div>
+    </div>
+    <div class="val flex">${readout(t,i)}${span('dB','quiet micro')}</div>
+  </section>`;
+}
+
+function contourPath(notes){
+  return notes.map(({start,wid,y},k)=>{
+    const x=start*10,dx=wid*10,yy=y*10+5;
+    return `${k?'L':'M'}${x} ${yy+2} q ${dx*.12} -4 ${dx*.26} -2 t ${dx*.22} 0 t ${dx*.22} 0 t ${dx*.24} .2`;
+  }).join(' ');
+}
+
+function preview(s){
+  return `<div class="preview">
+  <b>设计评审</b>${span('无声预览','badge')}${line}
+  <label class="flex">场景 ${sel('scene',Object.entries(views),s.name,'切换示例场景，恢复该场景初始状态')}</label>
+  ${sel('layout',[['channel','通道优先'],['source','声源优先']],s.mode,'比较轨头布局')}
+  ${b('reset',icon('rotate-ccw',13)+'重置','quiet','重置当前示例')}
+  ${grow}${span('试试双击片段、拖动音量，或按 Ctrl + M','tips quiet')}
+  ${line}${b('theme',icon('palette',14)+(s.light?'暗色':'浅色'),'raised','切换外观')}
+  ${ib('help','circle-check','可试操作与评审范围','',15)}</div>`;
+}
+function home(s){
+  const recents=[['雨后的房间.utv','今天 14:32'],['夏日片段.utv','昨天 22:08'],['风景.ustxp','12 月 18 日'],['和声练习.ustx','12 月 16 日']];
+  return `<div class="home">
+    <div class="album">
+      <div class="sleeve two"></div><div class="sleeve one"></div>
+      <div class="vinyl"></div>
+      ${b('resume',`<span class="cover-type">${html(Array.from(s.project)[0])}</span><span class="cover-base">UTvTU　/　01</span>`,'sleeve front','继续编辑 '+s.project)}
+      <div class="record-title"><b>${html(s.project)}</b><span>${s.tracks.length} 轨　 ·　92 BPM　 ·　4/4</span></div>
+    </div>
+    <div class="welcome"><h1>${s.returning?'添加到当前工程':'开始创作'}</h1>
+      <div class="quick">
+        ${b('write',icon('mic-vocal',19)+(s.returning?'添加歌声':'写歌声')+grow+icon('chevron-right',15),'filled')}
+        ${b('new-midi',icon('piano',19)+(s.returning?'添加乐器':'写乐器'),'raised')}
+        ${s.returning?b('resume',icon('chevron-right',19)+'返回工程','raised'):b('import',icon('folder-open',19)+'打开工程','raised')}
+      </div>
+      <div class="pair home-sub"><b>最近工程</b>${ib('import','search','打开其他工程')}</div>
+      ${recents.map(([title,time],i)=>b(i?'import':'resume',span(i?title:html(s.project),'cut')+grow+span(i?time:'继续编辑','quiet small'),'recent')).join('')}
+      <div class="pair more-home">${b('manage','管理声库与插件','quiet small')}${b('settings','使用偏好','quiet small')}</div>
+    </div>
+  </div>`;
+}
+function panel(s){
+  const i=s.selection[0],t=obj(s,i),open=s.tab!=='',sticky=open&&s.full;
+  return `<div class="ui ${s.light?'light':''} ${s.hide?'no-side':''} ${s.page==='home'?'landing':''}" style="--lh:${s.lh}px;--rh:${s.rh}px;${s.size?'--lower:'+s.size+'px;':''}">
+    ${chrome(s)}
+    ${s.page==='home'?home(s):
+      `<div class="slot-main">
+        <div class="workspace">${sticky?'':arrange(s)}${dock(s)}</div>
+        ${sidebar(s)}
+      </div>`}
+    <footer class="foot flex">
+      ${s.page==='home'?span('Powered by OpenUTAU')+grow+span('UTvTU NEXT'):
+        span(s.focus,'strong')+line+span(html(t.name),'cut')+
+        (t.missing?b('locate','缺少歌手 · 定位','warning'):span(stateText(s,t),t.s?'warning':''))+
+        span(s.now?html(s.now):s.tab==='edit'?'编辑目标　'+html(s.tracks[s.target[0]].name)+' / '+html(target(s).title):s.tracks.length+' 轨　·　'+lengthOf(s)+' 小节','cut t-mid')+
+        grow+(s.draft?.moves.length?b('draft-return','乐器草稿未应用','warning'):s.lyric!==null?b('draft-return','歌词待确认','warning'):'')+
+        span('UTvTU NEXT','micro t-wide')+line+
+        b('inspect-toggle',icon('panel-right',14)+'属性',s.ins!=='lib'?'tone':'')+b('lib-toggle',icon('folder',14)+'资源',s.ins==='lib'?'tone':'')}
+    </footer>
+    <div class="alerts" aria-live="polite"></div>
+    ${s.modal?dialog(s):''}
+  </div>`;
+}
+function options(items){
+  return `<div class="options">${items.map(([a,n,t,g])=>b(a,(g?icon(g,17):'')+`<span class="source-txt"><b>${n}</b>${t?span(t,'quiet small'):''}</span>`+icon('chevron-right',14),'option')).join('')}</div>`;
+}
+function dialog(s){
+  const m=s.modal,i=s.which??s.selection[0],t=obj(s,i),p=target(s);
+  let heading='',sub='',body='',ok='',go='dismiss',extra='';
+  const add=[['new:v','歌声','选择歌手或先画旋律','mic-vocal'],['new:i','乐器','选择 VST3 乐器与音色','piano'],['new:a','音频','选择一段工程媒体','audio-lines']];
+  switch(m){
+    case 'delivery':
+      heading='渲染音频';sub=html(s.project)+'　/　主输出';
+      body=section(subhead('范围'),field('渲染范围',sel('bounce',opt(['完整工程','当前片段']),s.bounce||'完整工程','渲染范围')),
+        field('长度',(s.bounce==='当前片段'?p.len:lengthOf(s))+' 小节'))+
+        section(subhead('格式'),field('文件类型',sel('format',opt(['WAV','FLAC']),s.format||'WAV','容器')),
+        field('采样率','44.1 kHz'),field('位深','24 bit'))+
+        section(subhead('导出前检查'),field('声源与媒体',s.issue?b('locate','1 处缺失 · 定位','warning'):s.tracks.some(t=>t.kind==='v'&&!t.src)?span('尚未选择歌手','warning'):span('示例资源已关联','ok')),
+          field('正在独奏',s.tracks.some(t=>t.s)?span(s.tracks.filter(t=>t.s).map(t=>html(t.name)).join('、'),'warning cut'):'无'),
+          field('已冻结',s.tracks.flatMap(t=>t.cl).filter(p=>p.frozen).length+' 段'),
+          help('设计评审只检查示例状态，不会生成文件。'));
+      ok=s.issue?'定位缺失项':'完成预检';go=s.issue?'locate':'finish';break;
+    case 'number':
+      heading=s.key==='vol'?'输入音量':'输入声像';sub=html(t.name);
+      body=`<label class="col">${s.key==='vol'?'实际增益（dB）':'声像（−100 至 100）'}
+        <input id="exact" type="number" step="0.1" min="${s.key==='vol'?-32:-100}" max="${s.key==='vol'?12:100}" value="${s.key==='vol'?(t.vol<=-24?-32:t.vol<-16?2*t.vol+16:t.vol):t.pan}"></label>`+
+        help(s.key==='vol'?'−32 及以下为静音。右键单击数值复位到 0 dB。':'负值偏左，正值偏右。');
+      go='commit-number';ok='确定';break;
+    case 'guard':
+      heading=s.lyric!==null?'先处理歌词草稿':'先处理乐器草稿';sub=html(s.tracks[s.target[0]].name)+'　/　'+html(p.title);
+      body=help(s.lyric!==null?lyricStatus(s,p):'音符修改还没有应用到工程。打开其他片段、保存或渲染前，请选择如何处理。');
+      ok='应用并继续';go='guard-apply';extra=b('guard-drop','放弃本次','raised');break;
+    case 'write':
+      heading='从歌声开始';sub='新工程　·　四小节';
+      body=options([['choose-first','凪 · Nagi','上次使用　/　UTVocal 2.1 · 日本語','mic-vocal'],['first','先写旋律','暂不选歌手，之后可绑定声库','piano'],['manage','安装或管理歌手','选择本机可用的声库','folder']]);break;
+    case 'source':
+      heading='选择歌手';sub=html(t.name)+'　·　本轨 '+t.cl.filter(c=>c.kind==='v').length+' 个歌声片段';
+      body=options(library.slice(0,4).map(([,n,e],k)=>['assign:'+k,n,e,'mic-vocal']));break;
+    case 'confirm':
+      {const [kind,name,desc]=library[s.asset];
+      heading=(s.dest==='new'?'新建轨道':kind==='v'?'更换歌手':kind==='f'?'添加效果器':'添加片段');
+      sub=html(name)+'　·　'+desc;
+      body=s.dest==='new'?help('在编曲末尾新建一条'+kinds[kind][0]+'轨。'):
+        section(field('目标轨道',html(t.name)),field('影响范围',kind==='v'?t.cl.filter(c=>c.kind==='v').length+' 段歌声':kind==='f'?'当前通道':'1 个片段'),
+          help(kind==='v'?'乐器和音频片段保持原样。可一次撤销。':'应用后可撤销。'));
+      ok='确认'+heading;go='resource-apply';break;}
+    case 'add':heading='添加轨道';sub='选择起点，后续仍可混放其他内容。';body=options(add);break;
+    case 'assets':heading='选择'+kinds[s.kind][0]+'来源';body=options(library.map(([k,n,e],index)=>k===s.kind?['create:'+index,n,e,kinds[k][1]]:null).filter(Boolean));break;
+    case 'target':
+      {const [key,n]=library[s.asset];
+      heading=n;sub='选择投放位置';
+      body=options([...(key==='f'?[]:[['to:new','新建轨道','放在编曲末尾','plus']]),
+        ...s.tracks.map((r,k)=>(key==='v'&&!r.cl.some(p=>p.kind==='v'))?null:['to:'+k,pad(k+1)+'　'+html(r.name),key==='v'?'替换歌手':'应用到当前轨道',kinds[r.kind][1]]).filter(Boolean)]);break;}
+    case 'more':
+      heading=html(t.name);sub='轨道控制';
+      body=options([['src:'+i,'片段来源',html(compactSource(t)),kinds[t.kind][1]],['precise:'+i+':vol','音量',db(t.vol)+' dB','volume-2'],
+        ['precise:'+i+':pan','声像',panName(t.pan),'sliders-horizontal'],['fx:'+i,'处理链',t.fx.length+' 个效果器','plug-zap'],
+        ...(t.cl.some(p=>p.kind==='v')?[['phoneme:'+i,'音素器与渲染器','歌声设置','mic-vocal']]:[]),
+        ['addpart:'+i,'新建片段','明确指定内容类型','plus']]);break;
+    case 'part-kind':
+      heading='新建片段';sub=html(t.name)+'　/　选择内容类型';
+      body=options(add.map(([a,n,x,g])=>[a.replace('new','make'),n,x,g]));break;
+    case 'phoneme':
+      heading='歌声设置';sub=html(t.name)+'　/　整轨歌声';
+      body=section(field('歌手',html(t.cl.find(p=>p.kind==='v')?.src||'未选择')),field('音素器','默认'),field('渲染器',engine(t.cl.find(p=>p.kind==='v')?.src)),help('根据声库能力提供可选项。此稿仅展示入口。'));break;
+    case 'fxmore':
+      heading=t.fx[s.slot].name;sub=html(t.name)+'　/　处理链';
+      body=options([...(s.slot>0?[['move:-1','上移一位']]:[]),...(s.slot<t.fx.length-1?[['move:1','下移一位']]:[]),['remove-fx','移除效果器']]);break;
+    case 'manage':
+      heading='资源管理';sub='配置声库、转换工具与插件目录';
+      body=options([['lib:v','歌手库','查看已安装歌手与 UTVocal 声线','mic-vocal'],['lib:i','乐器','查看 VST3 乐器','piano'],['lib:f','效果器','内置效果与 VST3 插件','plug-zap']])+help('此处预览管理入口。扫描、安装和转换不在概念稿中执行。');break;
+    case 'patch':
+      {const count=scopes(s.tracks[s.target[0]],p)[s.draft?.scope||0];
+      heading='替换乐器音色';sub=p.src+'　/　'+html(p.patch||'默认');
+      body=section(field('替换为','Warm Keys'),field('作用范围',['仅此片段','同一音色','同一插件'][s.draft?.scope||0]),field('影响片段',count+' 段'),help('MIDI 保留。已冻结的受影响片段将需要重新冻结。'));go='apply-patch';ok='替换 '+count+' 段';break;}
+    case 'pitch':
+      heading='演唱与音高';sub=html(p.title)+'　/　'+html(p.src||'未选择歌手');
+      body=section(field('选择范围',s.note<0?'全部音符':'第 '+(s.note+1)+' 音'),field('合成乐句','以音素分组为准'),field('手绘音高','保留'),help('生成前先在卷帘高亮实际涉及的音符。概念稿不调用本地推理。'));
+      ok='返回音符';break;
+    case 'settings':
+      heading='使用偏好';sub='工作区　/　外观';
+      body=section(field('主题',b('theme',s.light?'浅色':'暗色','raised')),field('轨道高度',sel('density',density,s.row,'全局轨高')),field('轨头布局',b('head-style',s.mode==='channel'?'通道优先':'声源优先','raised')),help('预览只保留本次交互状态。'));ok='完成';break;
+    case 'help':
+      heading='如何试用';sub='交互概念稿　/　无声、离线、不会读写工程';
+      body=section(subhead('先试这三步'),help('双击「和声 L」副歌，点击歌词选音。打开「参照」查看主唱的空心音符。'),
+        help('拖动主唱音量，按 Ctrl + M 打开混音台，再按一次回到和声。'),
+        help('点轨头右上方的布局按钮换到声源优先。拖动轨头右边界改变宽度。'))+
+        section(subhead('预览边界'),help('场景菜单会重建示例。播放、电平、推理、插件、保存和渲染只展示流程。工程名、歌手、参数与音符均为示意。'));ok='开始';break;
+  }
+  return `<div class="shade"><div class="modal" role="dialog" aria-modal="true" aria-label="${heading}">
+    <div class="pair"><span class="micro strong">UTvTU　 /　NEXT</span>${ib('dismiss','x','关闭')}</div>
+    <h2>${heading}</h2>${sub?span(sub,'small quiet') : ''}
+    <div class="modal-body col">${body}</div>
+    ${ok?`<div class="bar modal-acts">${extra}${grow}${go==='dismiss'?'':b('dismiss',m==='guard'?'返回编辑':'取消','raised')}${b(go,ok,'filled')}</div>`:''}
+  </div></div>`;
+}
+
+// 评审交互：仅操作当前页面的示例副本，刷新可还原。
+function sync(s=state,ui=$('.ui')){
+  if(!ui)return;
+  const w=ui.clientWidth,h=ui.clientHeight;
+  const left=Math.min(s.lh,w-32-320-8);
+  const narrow=left+s.rh+32+14+320>w;
+  ui.style.setProperty('--lh',left+'px');
+  ui.classList.toggle('narrow',narrow);
+  ui.classList.toggle('no-side',s.hide||(narrow&&!s.drawer));
+  const area=$('.slot-main',ui);
+  if(area){
+    if(s.size&&!s.full)ui.style.setProperty('--lower',fit(s.size,Math.min(295,area.clientHeight-80),area.clientHeight-78)+'px');
+    ui.classList.toggle('thin-head',left<235);
+  }
+}
+function show(force=false){
+  const old=force?{}:Object.fromEntries(['arrange','ins-content','strips'].map(x=>[x,[$('.'+x)?.scrollTop||0,$('.'+x)?.scrollLeft||0]]));
+  const active=document.activeElement;
+  const focus=active?.closest('[data-do]')?.dataset.do;
+  const slot=active?.closest('[data-track]')?.dataset.track;
+  const prev=active?.dataset.field;
+  pop=null;
+  root.innerHTML=preview(state)+panel(state);
+  sync();
+  for(const [cls,[y,x]] of Object.entries(old)){
+    const el=$('.'+cls);if(!el)continue;
+    el.scrollTop=y;el.scrollLeft=x;
+  }
+  if(state.modal){
+    const input=$('#exact');
+    (input||$('.modal button'))?.focus({preventScroll:true});
+    input?.select();
+  }else if(!force&&prev)$('[data-field="'+prev+'"]')?.focus({preventScroll:true});
+  else if(!force&&focus)$( (slot?'[data-track="'+slot+'"] ':'')+'[data-do="'+focus+'"]')?.focus({preventScroll:true});
+  seek(state.cursor);if(!state.playing)cancelAnimationFrame(anim);
+}
+function message(text,action='',title=''){
+  const box=$('.alerts');if(!box)return;
+  clearTimeout(timer);
+  box.innerHTML=`<div class="toast">${html(text)}${action?b(action,title,'raised'):''}</div>`;
+  timer=setTimeout(()=>box.replaceChildren(),3500);
+}
+function snapshot(s=state){return structuredClone({tracks:s.tracks,master:s.master,issue:s.issue});}
+function record(before=snapshot()){
+  past.push(before);if(past.length>80)past.shift();future=[];
+}
+function undo(redo=false){
+  const s=state, d=s.draft;
+  if(s.tab==='edit'&&d&&s.focus==='音符'&&(d.moves.length||d.redo.length)){
+    const src=redo?d.redo:d.moves,dst=redo?d.moves:d.redo;
+    if(!src.length)return message('这份乐器草稿没有更多记录');
+    dst.push(src.pop());show();return message(redo?'重做乐器草稿':'撤销乐器草稿');
+  }
+  const src=redo?future:past,dst=redo?past:future;
+  if(!src.length)return message(redo?'没有可重做的修改':'没有可撤销的修改');
+  const doc=src.at(-1);
+  const [ti,tk]=s.target;
+  if(!doc.tracks[ti]?.cl[tk]&&(s.lyric!==null||s.draft?.moves.length))return message('先处理正在编辑的片段草稿','draft-return','返回编辑');
+  dst.push(snapshot());Object.assign(s,src.pop());
+  if(!target(s)){s.target=[0,0];s.tab='';s.full=false;s.draft=null;s.note=0}
+  if(!obj(s,s.selection[0])||s.selection[1]>=0&&!obj(s,s.selection[0]).cl[s.selection[1]])s.selection=[0,-1];
+  if(s.ins==='sources'&&!obj(s,s.selection[0]).cl)s.ins='props';
+  show();message(redo?'已重做':'已撤销');
+}
+function drawer(s=state,tab='props'){
+  s.ins=tab;s.hide=false;s.drawer=true;
+}
+function inspectTarget(i,k=-1,tab='props',reveal=true){
+  state.selection=[i,k];
+  if(reveal)drawer(state,tab);else if(state.ins!=='lib')state.ins=tab;
+  state.focus=k<0?'轨道':'片段';
+}
+function locate(i){
+  const lane=$('[data-lane="'+i+'"]'),area=$('.arrange');
+  if(lane&&area){
+    const box=lane.getBoundingClientRect(),rect=area.getBoundingClientRect();
+    if(box.top<rect.top+52)area.scrollTop+=box.top-rect.top-52;
+    else if(box.bottom>rect.bottom)area.scrollTop+=box.bottom-rect.bottom;
+  }
+}
+function cutTo(name){
+  const s=state=scene(name,state.light);
+  if(window.innerHeight<690&&s.tab)s.full=true;
+  past=[];future=[];deferred=null;show(true);
+  if(s.tab)locate(s.target[0]);
+}
+function dialogOpen(m,other={}){
+  closePop();Object.assign(state,other);state.modal=m;show();
+}
+function protect(fn){
+  const s=state;
+  if(s.draft?.moves.length||s.lyric!==null){deferred=fn;dialogOpen('guard');return}
+  fn();
+}
+function applyDraft(s=state){
+  const p=target(s);
+  if(s.lyric!==null){
+    if(glyphs(s.lyric).length!==Array.from(p.words).length){
+      s.modal=null;s.tab='edit';show();$('#words')?.focus();message('字数不匹配，已保留原文');return false;
+    }
+    if(p.words!==glyphs(s.lyric).join('')){record();p.words=glyphs(s.lyric).join('')}
+    s.lyric=null;s.note=0;
+  }
+  if(s.draft?.moves.length){
+    record();p.nudges=[...p.nudges||[],...s.draft.moves];s.draft.moves=[];s.draft.redo=[];
+  }
+  return true;
+}
+function clearDraft(s=state){
+  s.lyric=null;
+  if(s.draft)s.draft={moves:[],redo:[],scope:s.draft.scope};
+}
+function enter(i,k){
+  const s=state,p=s.tracks[i]?.cl[k];if(!p)return;
+  const same=s.target[0]===i&&s.target[1]===k;
+  const open=()=>{
+    if(!same){
+      s.draft=p.kind==='i'?{moves:[],redo:[],scope:0}:null;
+      s.note=p.words||p.kind==='i'?0:-1;s.target=[i,k];s.lyric=null;
+    }
+    if(p.kind==='i'&&!s.draft)s.draft={moves:[],redo:[],scope:0};
+    s.selection=[i,k];s.tab='edit';s.mixBack=false;s.focus=p.kind==='a'?'波形':'音符';
+    if(s.ins!=='lib')s.ins='props';
+    if(window.innerHeight<690)s.full=true;
+    if(p.kind!=='v'||!compareNotes(s,p).length)s.ref=false;
+    s.drawer=false;show();locate(i);
+    const inspector=$('.ins-content');if(inspector)inspector.scrollTop=0;
+  };
+  if(same)open();else protect(open);
+}
+function changeDock(mode){
+  const s=state;
+  if(mode==='mix'){
+    if(s.tab==='mix'){
+      s.tab=s.mixBack?'edit':'';s.mixBack=false;
+      if(s.tab){s.focus=target(s).kind==='a'?'波形':'音符';s.selection=[...s.target];if(s.ins!=='lib')s.ins='props'}
+    }else{s.mixBack=s.tab==='edit';s.tab='mix';s.focus='混音'}
+  }else if(mode==='edit'&&s.tab!=='edit'){
+    const t=s.selection[1]<0||s.mixBack?s.target:s.selection;enter(...t);return;
+  }else s.tab='';
+  if(!s.tab){s.focus='编曲';s.full=false}
+  if(s.tab&&window.innerHeight<690)s.full=true;
+  s.drawer=false;show();
+}
+function setMix(i,key,v){
+  const s=state,t=obj(s,i);if(!t)return;
+  t[key]=key==='vol'?fit(Math.round(v*10)/10,-24,12):fit(Math.round(v),-100,100);
+  all(`[data-read="${i}"][data-key="${key}"]`).forEach(el=>el.textContent=key==='vol'?db(t.vol):panName(t.pan));
+  all(`[data-mix="${i}"][data-key="${key}"]`).forEach(el=>{
+    el.value=t[key];el.setAttribute('aria-valuetext',key==='vol'?db(t.vol)+' dB':panName(t.pan));
+    el.style.setProperty('--value',100*(t[key]-Number(el.min))/(Number(el.max)-Number(el.min))+'%');
+  });
+  all(`[data-pan="${i}"] .mono`).forEach(el=>el.textContent=panName(t.pan));
+  all(`[data-peak="${i}"]`).forEach(el=>el.innerHTML=innerMeter(s,t,i));
+}
+function innerMeter(s,t,i){return meter(s,t,i).replace(/^.*?<div[^>]+>/,'').replace('</div>','')}
+function muteSolo(i,k,additive=false){
+  const s=state,t=obj(s,i);if(!t)return;
+  record();
+  if(k==='m'){t.m=!t.m}
+  else{
+    const prev=t.s;
+    if(!additive)s.tracks.forEach(track=>track.s=false);
+    t.s=!prev;
+  }
+  show();
+}
+function seek(v){
+  const s=state;s.cursor=fit(v,1,16.99999);
+  all('.play-line').forEach(el=>el.style.left=(s.cursor-1)/16*100+'%');
+  all('.ed-cursor').forEach(el=>{
+    const pos=(s.cursor-Number(el.dataset.start))/Number(el.dataset.length);
+    el.hidden=pos<0||pos>=1;el.style.left=100*pos+'%';
+  });
+  if($('.position'))$('.position').textContent=loc(s);
+  if($('.stamp'))$('.stamp').textContent=commonTime(s);
+}
+function walk(){
+  const s=state;
+  s.playing=!s.playing;s.startTime=s.cursor;show();
+  if(!s.playing)return;
+  let last=performance.now(),step=0;
+  const tick=now=>{
+    if(!s.playing||state!==s)return;
+    const p=target(s),begin=s.loop?p.start:1,end=s.loop?p.start+p.len:17;
+    let v=s.cursor+(now-last)*92/240000;last=now;
+    if(s.loop&&(v>=end||v<begin))v=begin;
+    if(v>=17){s.playing=false;seek(1);show();return}
+    if(now-step>45){seek(v);step=now}
+    else s.cursor=v;
+    anim=requestAnimationFrame(tick);
+  };
+  anim=requestAnimationFrame(tick);
+}
+function closePop(){pop?.remove();pop=null}
+function popup(btn,items){
+  closePop();
+  const ui=$('.ui'),base=ui.getBoundingClientRect(),r=btn.getBoundingClientRect();
+  pop=document.createElement('div');pop.className='pop';
+  pop.innerHTML=items.map(([a,n,h])=>b(a,n+grow+(h?span(h,'quiet'):''))).join('');
+  ui.append(pop);
+  pop.style.left=fit(r.left-base.left,4,base.width-pop.offsetWidth-5)+'px';
+  pop.style.top=fit(r.bottom-base.top+4,3,base.height-pop.offsetHeight-5)+'px';
+  $('button',pop).focus({preventScroll:true});
+}
+const menus={
+ '文件':[['home','首页'],['add','添加轨道'],['import','打开工程','Ctrl+O'],['save','保存','Ctrl+S'],['delivery','渲染音频']],
+ '编辑':[['undo','撤销','Ctrl+Z'],['redo','重做','Ctrl+Y']],
+ '视图':[['arrange-only','编曲','Ctrl+1'],['edit','片段编辑器','Ctrl+2'],['mix','混音台','Ctrl+3'],['inspect-toggle','属性'],['lib-toggle','资源'],['head-style','切换轨头布局']],
+ '轨道':[['add','添加轨道'],['current-more','轨道控制'],['clear-solo','取消全部独奏']],
+ '工具':[['manage','管理资源'],['settings','使用偏好']],
+ '帮助':[['help','试用说明']]
+};
+function movePitch(k,y){
+  const s=state,p=target(s);
+  if(!p||p.kind!=='v'||s.lyric!==null)return;
+  const n=sequence(p,s.tracks[s.target[0]])[k],v=fit(y,0,11);
+  if(!n||n.y===v)return;
+  record();p.custom??=[];p.custom[k]=v;selectNote(k);
+}
+function selectNote(k,seekTo=false){
+  const s=state,p=target(s);if(!p)return;
+  s.note=k;s.selection=[...s.target];if(s.ins!=='lib')s.ins='props';s.focus='音符';
+  if(seekTo){s.cursor=p.start+sequence(p,s.tracks[s.target[0]])[k].start*p.len/100}
+  show();
+}
+function useResource(index,dest){
+  const s=state,[kind]=library[index];
+  if(dest==='new'&&kind==='f')return message('请选择效果器要加入的通道');
+  if(dest!=='new'&&kind==='v'&&!s.tracks[dest]?.cl.some(p=>p.kind==='v'))return message('此轨没有歌声片段，可拖到下方新增轨道');
+  s.asset=index;s.dest=dest;dialogOpen('confirm',{which:dest==='new'?s.selection[0]:Number(dest)});
+}
+function applyResource(){
+  const s=state,[kind,src]=library[s.asset],dest=s.dest;
+  s.modal=null;
+  if(dest==='new'){
+    const name=kind==='v'?'新歌声':src;
+    record();
+    const p=clip(Math.min(13,Math.trunc(s.cursor)),4,kind==='v'?'第一句':src,'',kind==='i'?{patch:'默认'}:{});
+    s.tracks.push(track(kind,name,src,0,0,[p],[]));
+    s.selection=[s.tracks.length-1,-1];s.fxsel=-1;
+    if(s.ins!=='lib')s.ins='props';show();
+    locate(s.tracks.length-1);message('已添加 '+name,'project-undo','撤销');return;
+  }
+  const t=obj(s,Number(dest));
+  if(kind==='a'||kind==='i')return insertPart(Number(dest),kind,src);
+  record();
+  if(kind==='v'){
+    if(t.kind==='v')t.src=src;
+    t.missing=false;t.cl.filter(p=>p.kind==='v').forEach(p=>p.src=src);s.issue=s.tracks.some(t=>t.missing);
+  }else if(kind==='f'){t.fx.push({name:src,on:true});s.fxsel=t.fx.length-1}
+  if(s.ins!=='lib'){s.selection=[Number(dest),-1];s.ins=kind==='f'?'fx':'props'}
+  show();message('已应用到 '+t.name,'project-undo','撤销');
+}
+function insertPart(i,kind,src){
+  const s=state,t=s.tracks[i],start=Math.trunc(s.cursor);
+  const allStarts=[start,...Array.from({length:16},(_,k)=>k+1)];
+  const at=allStarts.find(n=>!t.cl.some(p=>n>=p.start&&n<p.start+p.len));
+  if(at===undefined){show();return message('示例时间轴已满，换一条空轨或新建轨道','add','添加轨道')}
+  const length=Math.min(4,17-at,...t.cl.filter(p=>p.start>at).map(p=>p.start-at));
+  record();if(kind!==t.kind)t.kind='x';
+  t.cl.push(clip(at,length,kind==='v'?'第一句':src,'',{kind,src:kind==='v'?(t.cl.find(p=>p.kind==='v')?.src||src):src,patch:kind==='i'?'默认':'',seed:0}));
+  show();message('已添加至第 '+at+' 小节','project-undo','撤销');
+}
+
+function act(action,btn){
+  const [a,x,y]=action.split(':'),i=Number(x),k=Number(y),s=state;
+  const p=target(s),t=obj(s,i),current=obj(s,s.selection[0]);
+  if(a!=='menu')closePop();
+  if(s.modal&&a!=='guard-apply'&&a!=='guard-drop'&&a!=='dismiss'&&a!=='theme'&&a!=='head-style')s.modal=null;
+  switch(a){
+    case 'reset':cutTo(s.name);return;
+    case 'theme':s.light=!s.light;break;
+    case 'head-style':s.mode=s.mode==='channel'?'source':'channel';show();message((s.mode==='source'?'声源优先 · 选轨后在属性调音量':'通道优先 · 轨头可直接调音量')+(s.row===42?'，标准档可见区别':''));return;
+    case 'home':s.returning=true;s.page='home';s.playing=false;break;
+    case 'resume':s.page='project';break;
+    case 'write':if(s.returning){dialogOpen('assets',{kind:'v'});return}dialogOpen('write');return;
+    case 'add':case 'manage':case 'settings':case 'help':dialogOpen(a);return;
+    case 'delivery':protect(()=>dialogOpen('delivery'));return;
+    case 'save':protect(()=>{show();message('已检查草稿。概念预览不写入工程。')});return;
+    case 'finish':show();message('示例预检已完成，未写入音频文件');return;
+    case 'import':show();message('工程文件选择器未接入，预览只使用示例工程');return;
+    case 'first':case 'choose-first':protect(()=>{cutTo('first');if(a==='choose-first'){const z=state;z.tracks[0].src=target(z).src=library[0][1];z.ins='props';show()}});return;
+    case 'new-midi':if(s.returning){dialogOpen('assets',{kind:'i'});return}protect(()=>{
+      cutTo('instrument');
+      const z=state,t=z.tracks[3],c=t.cl[0];c.len=4;t.cl=[c];z.tracks=[t];
+      z.target=[0,0];z.selection=[0,0];z.project='未命名工程.utv';z.cursor=1;z.row=84;
+      z.draft={moves:[],redo:[],scope:0};show(true);
+    });return;
+    case 'menu':popup(btn,menus[x]);return;
+    case 'dismiss':
+      if(s.modal==='guard'){
+        s.tab='edit';s.selection=[...s.target];s.ins='props';s.focus='音符';s.drawer=false;
+        if(window.innerHeight<690)s.full=true;
+        s.modal=null;deferred=null;show();locate(s.target[0]);if(s.lyric!==null)$('#words')?.focus();return;
+      }
+      s.modal=null;deferred=null;break;
+    case 'guard-apply':case 'guard-drop':{
+      if(a==='guard-apply'&&!applyDraft()){deferred=null;return}
+      if(a==='guard-drop')clearDraft();
+      const fn=deferred;deferred=null;s.modal=null;fn?.();return;}
+    case 'rewind':seek(1);return;
+    case 'section':seek(i*4+1);return;
+    case 'play':walk();return;
+    case 'stop':s.playing=false;s.cursor=s.startTime??1;break;
+    case 'loop':s.loop=!s.loop;break;
+    case 'metro':s.metro=!s.metro;break;
+    case 'undo':undo();return;
+    case 'project-undo':s.focus='编曲';undo();return;
+    case 'redo':undo(true);return;
+    case 'tool':s.arrTool=x==='pencil';break;
+    case 'note-tool':s.tool=x;break;
+    case 'seek':return;
+    case 'track':case 'master':inspectTarget(a==='track'?i:-1);show();$('.ins-content').scrollTop=0;return;
+    case 'part':enter(i,k);return;
+    case 'return-target':case 'locate-current':case 'draft-return':
+      if(s.tab==='mix'&&a==='return-target')changeDock('');
+      else enter(...s.target);return;
+    case 'src':case 'link':case 'choose-voice':
+      if(t.kind==='v'||a!=='src')dialogOpen('source',{which:i});
+      else inspectTarget(i,-1,'sources');
+      break;
+    case 'current-more':if(s.selection[0]<0){inspectTarget(-1);break}dialogOpen('more',{which:s.selection[0]});return;
+    case 'more':case 'phoneme':dialogOpen(a,{which:i});return;
+    case 'm':case 's':muteSolo(i,a);return;
+    case 'clear-solo':record();s.tracks.forEach(t=>t.s=false);break;
+    case 'precise':dialogOpen('number',{which:i,key:y});return;
+    case 'commit-number':{
+      const value=$('#exact').valueAsNumber;
+      if(!Number.isFinite(value)){s.modal='number';$('#exact').focus();return}
+      record();setMix(s.which,s.key,s.key==='vol'?fromDb(value):value);break;}
+    case 'fx':case 'fx-select':inspectTarget(i,-1,'fx');s.fxsel=a==='fx-select'?k:0;show();$('.ins-content').scrollTop=0;return;
+    case 'bypass':record();t.fx[k].on=!t.fx[k].on;break;
+    case 'fx-more':dialogOpen('fxmore',{which:i,slot:k});return;
+    case 'move':case 'remove-fx':{
+      record();const fx=obj(s,s.which).fx,entry=fx.splice(s.slot,1)[0];
+      if(a==='move'){fx.splice(s.slot+i,0,entry);s.fxsel=s.slot+i}else s.fxsel=0;
+      break;}
+    case 'plugin':message('此处打开 '+t.fx[k].name+' 界面，预览不加载插件');return;
+    case 'fx-add':s.lib='f';s.search='';s.selection=[i,-1];drawer(s,'lib');break;
+    case 'lib':s.lib=x;s.search='';drawer(s,'lib');s.page='project';show();$('.ins-content').scrollTop=0;return;
+    case 'inspect':drawer();break;
+    case 'side-off':s.hide=true;s.drawer=false;break;
+    case 'lib-toggle':case 'inspect-toggle':{
+      const isLib=a==='lib-toggle';
+      const visible=!$('.ui').classList.contains('no-side');
+      if(visible&&(s.ins==='lib')===isLib){s.hide=true;s.drawer=false}
+      else drawer(s,isLib?'lib':'props');break;}
+    case 'resource':dialogOpen('target',{asset:i});return;
+    case 'assign':useResource(i,s.which);return;
+    case 'to':useResource(s.asset,x==='new'?x:i);return;
+    case 'new':dialogOpen('assets',{kind:x});return;
+    case 'addpart':dialogOpen('part-kind',{which:i});return;
+    case 'make':insertPart(s.which,x,x==='v'?'':x==='i'?'Vital':'Room.wav');return;
+    case 'create':useResource(i,'new');return;
+    case 'resource-apply':s.page='project';applyResource();return;
+    case 'locate':{
+      const index=s.tracks.findIndex(t=>t.missing);if(index<0)break;
+      s.full=false;inspectTarget(index);show();locate(index);return;}
+    case 'toggle-edit':case 'toggle-mix':changeDock(a.slice(7));return;
+    case 'edit':if(s.tab!=='edit')changeDock('edit');return;
+    case 'mix':if(s.tab!=='mix')changeDock('mix');return;
+    case 'close-dock':changeDock(s.tab==='mix'&&s.mixBack?'mix':'');return;
+    case 'arrange-only':changeDock('');return;
+    case 'back':s.full=false;if(window.innerHeight<690)changeDock('');else show();return;
+    case 'expand':s.full=!s.full;if(!s.full&&window.innerHeight<690){changeDock('');return}break;
+    case 'note':case 'word':
+      if(a==='note'&&p.kind==='v'&&s.tool==='eraser'){
+        if(s.lyric!==null)return message('先应用或取消歌词草稿');
+        record();const seq=sequence(p,s.tracks[s.target[0]]);
+        seq.splice(i,1);p.words=seq.map(n=>n.word).join('');p.custom=seq.map(n=>n.y);
+        if(p.attrs)p.attrs=Object.fromEntries(seq.map((n,k)=>[k,p.attrs[n.k]||p.attrs[-1]]).filter(([,v])=>v));
+        s.note=Math.min(i,seq.length-1);show();message('已删除一个示例音符','project-undo','撤销');return;
+      }
+      if(a==='note'&&p.kind==='i'&&s.tool==='pencil'){s.draft.moves.push(i);s.draft.redo=[]}
+      selectNote(i,a==='word');return;
+    case 'ref':
+      if(!s.ref&&!compareNotes(s,p).length)return message('没有可参照的重叠主唱音符，请打开和声段落。');
+      s.ref=!s.ref;break;
+    case 'lyric':
+      if(!p.words)return message('先画音符或插入示例');
+      if(s.lyric===null){s.lyric=p.words;s.note=-1;s.selection=[...s.target]}
+      show();$('#words')?.focus();return;
+    case 'cancel-lyric':s.lyric=null;s.note=0;break;
+    case 'apply-lyric':case 'apply':if(!applyDraft())return;show();message('已应用到示例工程','project-undo','撤销');return;
+    case 'drop-draft':clearDraft();break;
+    case 'midi-note':s.draft.moves.push(s.note<0?0:s.note);s.draft.redo=[];s.focus='音符';break;
+    case 'scope':s.draft.scope=i;break;
+    case 'change-patch':dialogOpen('patch');return;
+    case 'apply-patch':{
+      record();const src=p.src,patch=p.patch,scope=s.draft.scope;
+      s.tracks[s.target[0]].cl.forEach(c=>{
+        if(c.kind==='i'&&(c===p||scope>0&&c.src===src&&(scope===2||c.patch===patch))){c.patch='Warm Keys';c.frozen=false}
+      });
+      show();message('已替换音色，MIDI 保留','project-undo','撤销');return;}
+    case 'example':record();p.words='あめあがりのそら';s.note=0;s.focus='音符';break;
+    case 'pitch':dialogOpen('pitch');return;
+    case 'reset-attrs':record();p.attrs=p.attrs||{};p.attrs[s.note]={0:0,1:0,2:0,3:0,4:0};break;
+    case 'audition':s.loop=true;s.cursor=p.start;s.playing=false;walk();return;
+    case 'audio-pos':seek(p.start+p.len/2);return;
+    case 'split':{
+      const at=Math.floor(s.cursor);
+      if(at<=p.start||at>=p.start+p.len)return message('将播放头放在片段中间','audio-pos','定位到中点');
+      record();const t=s.tracks[s.target[0]],q={...p,title:p.title+' B',start:at,len:p.len-(at-p.start)};
+      t.cl.push(q);p.len=at-p.start;p.title+=' A';s.cursor=p.start;show();message('已在第 '+at+' 小节拆分','project-undo','撤销');return;}
+    default:return;
+  }
+  show();
+}
+function resetMix(el){
+  const key=el.dataset.key,i=Number(el.dataset.read??el.dataset.mix);
+  if(obj(state,i)[key]!==0){record();setMix(i,key,0)}
+}
+function hookEvents(){
+  let lastPart='',lastTime=-1000,drag=null,before=null,suppress=false;
+  window.addEventListener('resize',()=>{
+    if(state.tab&&window.innerHeight<690&&!state.full){state.full=true;show()}
+    else sync();
+  });
+  root.addEventListener('focusin',e=>{
+    if(e.target.matches('input[type=range]'))before=snapshot();
+  });
+  root.addEventListener('click',e=>{
+    if(suppress){suppress=false;return}
+    const el=e.target.closest('[data-do]'),part=e.target.closest('[data-part]');
+    if(el){act(el.dataset.do,el);return}
+    if(part){
+      const [i,k]=part.dataset.part.split(':').map(Number),now=performance.now();
+      if(e.detail===0||lastPart===part.dataset.part&&now-lastTime<450){lastPart='';enter(i,k);return}
+      lastPart=part.dataset.part;lastTime=now;inspectTarget(i,k,'props',false);
+      show();$('[data-part="'+lastPart+'"]')?.focus({preventScroll:true});return;
+    }
+    if(e.target.closest('input,select,textarea'))return;
+    if(e.target.closest('.notes')&&state.tool==='pencil'&&target(state).kind==='v'&&!target(state).words){
+      const bounds=$('.notes').getBoundingClientRect();
+      record();target(state).words='あ';target(state).custom=[fit(Math.floor((e.clientY-bounds.top)*12/bounds.height),0,11)];
+      selectNote(0);return;
+    }
+    if(e.target.matches('.shade'))act('dismiss');
+    const row=e.target.closest('[data-lane]');
+    if(row){
+      if(state.arrTool&&e.target.closest('.song'))act('addpart:'+row.dataset.lane);
+      else{inspectTarget(Number(row.dataset.lane),-1,'props',false);show()}
+    }
+  });
+  root.addEventListener('contextmenu',e=>{
+    const mix=e.target.closest('[data-mix],[data-read]'),btn=e.target.closest('.ms');
+    if(mix){e.preventDefault();resetMix(mix)}
+    if(btn){e.preventDefault();const [k,i]=btn.dataset.do.split(':');muteSolo(Number(i),k,true)}
+  });
+  root.addEventListener('pointerdown',e=>{
+    if(pop&&!pop.contains(e.target))closePop();
+    if(e.button!==0)return;
+    if(e.target.matches('input[type=range]'))before=snapshot();
+    const part=e.target.closest('.voice .notes button.n');
+    if(part&&state.tool!=='eraser'&&state.lyric===null){
+      const k=Number(part.dataset.do.split(':')[1]);
+      drag={el:part,id:e.pointerId,pitch:k,y:e.clientY,x:e.clientX,initial:sequence(target(state),state.tracks[state.target[0]])[k].y,
+        unit:$('.notes').clientHeight/12};
+      part.setPointerCapture(e.pointerId);return;
+    }
+    const el=e.target.closest('[data-read],[data-split],.numbers');if(!el)return;
+    const data=el.dataset;
+    drag={el,x:e.clientX,y:e.clientY,box:el.getBoundingClientRect(),base:snapshot(),id:e.pointerId,key:data.key,i:Number(data.read),split:data.split,
+      left:state.lh,right:state.rh,lower:$('.dock')?.offsetHeight};
+    el.setPointerCapture(e.pointerId);
+    if(el.matches('.numbers'))seek(1+16*fit((e.clientX-drag.box.left)/drag.box.width,0,1));
+  });
+  root.addEventListener('pointermove',e=>{
+    const d=drag;if(!d||d.id!==e.pointerId)return;
+    const dx=e.clientX-d.x,dy=e.clientY-d.y;
+    if(!d.moved&&Math.abs(dx)+Math.abs(dy)<3)return;
+    d.moved=true;
+    if(d.pitch!==undefined){
+      d.next=fit(d.initial+Math.round(dy/d.unit),0,11);
+      d.el.style.top=d.next*100/12+'%';d.el.classList.add('marked');
+      const nn=sequence(target(state),state.tracks[state.target[0]]);nn[d.pitch].y=d.next;
+      const path=$('.pitch path');if(path)path.setAttribute('d',contourPath(nn));
+      return;
+    }
+    if(d.split){
+      if(d.split==='lh')state.lh=fit(d.left+dx,200,420);
+      if(d.split==='rh')state.rh=fit(d.right-dx,220,480);
+      if(d.split==='height')state.size=fit(d.lower-dy,275,$('.slot-main').clientHeight-78);
+      sync();return;
+    }
+    if(d.el.matches('.numbers'))seek(1+16*fit((e.clientX-d.box.left)/d.box.width,0,1));
+    else setMix(d.i,d.key,obj(d.base,d.i)[d.key]+(dx-dy)*(d.key==='vol'?.15:1));
+  });
+  const finish=e=>{
+    if(!drag)return;
+    if(drag.moved){
+      if(drag.pitch!==undefined&&drag.next!==drag.initial){
+        if(e.type!=='pointercancel')movePitch(drag.pitch,drag.next);else show();
+      }
+      if(drag.key)record(drag.base);
+      suppress=true;setTimeout(()=>suppress=false,0);
+    }
+    drag=null;
+  };
+  root.addEventListener('pointerup',finish);
+  root.addEventListener('pointercancel',finish);
+  root.addEventListener('input',e=>{
+    const el=e.target,d=el.dataset,s=state;
+    if(el.matches('[data-mix]'))setMix(Number(d.mix),d.key,el.valueAsNumber);
+    if(el.matches('[data-attr]')){
+      el.style.setProperty('--value',50+el.valueAsNumber/2+'%');
+      el.nextElementSibling.textContent=plus(el.valueAsNumber);
+      if(d.attr==='0')$('.total').textContent=plus(el.valueAsNumber)+' − 4 = '+plus(fit(el.valueAsNumber-4,-100,100));
+    }
+    if(el.matches('[type=search]')){s.search=el.value;$('.lib-list').innerHTML=libItems(s)}
+    if(el.id==='words'){
+      s.lyric=el.value;
+      const ok=glyphs(s.lyric).length===Array.from(target(s).words).length;
+      $('.status').textContent=lyricStatus(s,target(s));$('.status').className='status small '+(ok?'ok':'warning');
+      $('[data-do="apply-lyric"]').disabled=!ok;
+    }
+  });
+  root.addEventListener('change',e=>{
+    const el=e.target,key=el.dataset.field,v=el.value,s=state;
+    if(el.matches('[data-mix]')){if(before)record(before);before=snapshot();return}
+    if(el.matches('[data-attr]')||key?.startsWith('note-')){
+      const p=target(s);record();p.attrs??={};p.attrs[s.note]??={};
+      const field=el.dataset.attr??key?.slice(5),value=el.dataset.attr?el.valueAsNumber:v;
+      p.attrs[s.note][field]=value;
+      if(s.note===-1)for(const a of Object.values(p.attrs))a[field]=value;
+      return;
+    }
+    if(!key)return;
+    if(key==='scene'){cutTo(v);return}
+    if(key==='density')s.row=Number(v);else if(key==='layout')s.mode=v;else s[key]=v;
+    show();if(key==='density')locate(s.selection[0]);
+  });
+  root.addEventListener('dragstart',e=>{
+    const el=e.target.closest('[data-resource]');
+    if(el)e.dataTransfer.setData('text/x-utvtu-preview',el.dataset.resource);
+  });
+  root.addEventListener('dragover',e=>{
+    const row=e.target.closest('[data-lane],.extra');
+    if(!row||!e.dataTransfer.types.includes('text/x-utvtu-preview'))return;
+    e.preventDefault();all('.drop').forEach(el=>el.classList.remove('drop'));row.classList.add('drop');
+  });
+  root.addEventListener('dragend',()=>all('.drop').forEach(el=>el.classList.remove('drop')));
+  root.addEventListener('drop',e=>{
+    const row=e.target.closest('[data-lane],.extra'),val=e.dataTransfer.getData('text/x-utvtu-preview');
+    if(!row||!val)return;
+    e.preventDefault();useResource(Number(val),row.dataset.lane===undefined?'new':Number(row.dataset.lane));
+  });
+  document.addEventListener('keydown',e=>{
+    if(e.isComposing||e.key==='Process')return;
+    const s=state,key=e.key.toLowerCase(),typing=e.target.matches('input,textarea,select,[contenteditable=true]');
+    if(e.key==='Escape'){
+      if(pop)closePop();else if(s.modal)act('dismiss');
+      else if(typing)e.target.blur();
+      else if(s.drawer&&$('.ui.narrow'))act('side-off');
+      else if(s.full)act('back');else if(s.tab)changeDock('');
+      return;
+    }
+    if(s.modal){
+      if(key==='enter'&&e.target.id==='exact'){e.preventDefault();act('commit-number')}
+      if(e.key==='Tab'){
+        const nodes=all('.modal :is(button:not(:disabled),input,select)');
+        if(!e.shiftKey&&e.target===nodes.at(-1)){e.preventDefault();nodes[0].focus()}
+        else if(e.shiftKey&&e.target===nodes[0]){e.preventDefault();nodes.at(-1).focus()}
+      }
+      return;
+    }
+    if(typing||s.page==='home')return;
+    if(e.target.matches('.voice .notes button.n')&&['ArrowUp','ArrowDown'].includes(e.key)){
+      e.preventDefault();
+      const k=Number(e.target.dataset.do.split(':')[1]);
+      movePitch(k,sequence(target(s),s.tracks[s.target[0]])[k].y+(e.key==='ArrowUp'?-1:1));return;
+    }
+    let action=e.ctrlKey?({'1':'arrange-only','2':'edit','3':'mix',m:'toggle-mix',z:'undo',y:'redo',s:'save',o:'import'})[key]:'';
+    if(e.key===' '&&!e.target.closest('button'))action=e.altKey&&s.tab==='edit'?'audition':'play';
+    if(e.key==='Enter'&&!e.target.closest('button')&&s.tab==='edit'&&target(s).kind==='v')action='lyric';
+    if(action){e.preventDefault();act(action)}
+  });
+}
+
+// 使用同一组组件生成评审画板。 ?boards=1 为分页印刷版。
+const boards=[
+  ['arrange','从一句歌词找到一条轨','轨头负责识别和调音，歌声片段直接显示歌词。乐器显示音符，录音显示波形。','选中主唱，右侧显示整轨的歌手、通道和效果。'],
+  ['compare','轨头的两种取舍','同一工程、同一宽度。比较调和声和寻找歌手时，手和眼睛各要移动多远。','建议以通道优先作为默认。若更喜欢声源优先，音量移入右栏和混音台。'],
+  ['voice','听主唱，写和声','双击和声片段，在下栏对照主唱。空心音符只读，实心音符可编辑，点歌词就能选中对应的音。','调整其他轨的 M / S 和音量，保留这句和声的选择与编辑位置。'],
+  ['lyrics','把歌词填进旋律','示例有 9 个字和 8 个音。多出的字留在输入框，明确差额，确认匹配后再一次应用。','输入法组词时，空格与 Enter 交给文本框。'],
+  ['many','二十轨的视野','缩到 42 DIP，保留轨名、音量、静音、独奏、更多与电平。亮起 S 的主唱和右和声在独奏。','原有的 M 与被其他轨独奏暂时压下的状态分开。'],
+  ['mix','对着编曲调混音','把下栏换成混音台，右边固定主输出。点击通道的 FX，在同一个右栏调整顺序与旁通。','再次按 Ctrl + M，回到之前打开的编辑器。'],
+  ['instrument','乐器由片段保存音色','一条电钢琴轨包含两个音色。当前音符草稿只改一段，替换音色另行选择作用范围。','区分音符修改与音色替换。不会把 MIDI 编辑广播到相同插件的其他片段。'],
+  ['audio','录音回到波形','相同的双击操作打开波形。拆分、定位和来源信息跟随音频片段，不挤入歌声参数。','显示双声道、源文件和片段位置。示意波形不包含录音。'],
+  ['mixed','旧工程原样打开','第一条轨混有三段歌声、两段乐器和一段音频。展开混合来源，可以逐段定位。','不自动拆轨。冻结保留乐器身份，换歌手只影响歌声。'],
+  ['library','找歌手时不离开工程','资源和属性共用一个右栏。拖放或点选目标，更换前确认影响几段，完成后可以一次撤销。','浅色主题复用相同的几何和轨道颜色。'],
+  ['repair','找回丢失的声音','顶部提示缺失项，直接定位到有问题的轨道。保留原编号，确认新歌手后再替换。','同一个问题在轨头、检查器和渲染检查里指向同一处。'],
+  ['home','首页只负责开始与继续','点击唱片回到当前工程。新用户从写歌声开始，也可以先写乐器或打开已有工程。','示例封面使用工程首字。没有自定义图片时，方形封套依然可辨认。'],
+  ['first','还没选歌手也能先画旋律','直接进入四小节的卷帘。用示例填第一句，或先看可用歌手，明确区分音高提示和人声合成。','歌手与音色均为示意。此稿只演示编辑流程，不调用歌声引擎。'],
+  ['small','小窗口优先保住编辑区','在 800 × 480 的逻辑尺寸下，右栏按需抽出，编辑器进入专注布局，保留返回编曲。','窄屏临时收起，不覆盖用户保存的栏宽。'],
+  ['delivery','渲染前确认听到的版本','先处理未应用草稿，再检查范围、声源、独奏和冻结片段。遇到问题，回到具体轨道。','本稿仅演示预检。所有数值、工程和音乐图形都是示例。']
+];
+function compare(){
+  return `<div class="exhibit">${['channel','source'].map((mode,i)=>{
+    const s=scene('arrange');s.mode=mode;
+    const rows=i?[['紧凑 · 42','保留通道控制，避免折叠后找不到音量。'],['标准 · 84','突出歌手首字与音色数量，在右栏调音量。'],['详细 · 126','增加状态与输出，可在右栏查看全部细节。']]:
+      [['紧凑 · 42','直接拖数值调音量，M / S 和电平始终可见。'],['标准 · 84','增加歌手、横推子和处理链，首行位置固定。'],['详细 · 126','进一步显示声像、状态和当前输出。']];
+    return `<article><h2>${i?'声源优先':'通道优先　·　推荐'}</h2>
+      <p>${i?'把类型与声源放在首位。适合频繁辨认、替换歌手，还需要打开右栏或混音台来精调音量。':'把通道操作固定在同一行。可以留在和声卷帘中，直接平衡主唱、和声和伴奏。'}</p>
+      <div class="stage"><div class="ui">${head(s,s.tracks[0],0,42)}${head(s,s.tracks[1],1,84)}${head(s,s.tracks[3],3,126)}</div></div>
+      <dl>${rows.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></article>`;
+  }).join('')}</div>`;
+}
+function paintBoards(){
+  document.body.classList.add('print');
+  boards.forEach(([name,title,desc,tip],i)=>{
+    const s=scene(name==='small'?'voice':name,['library','home','delivery'].includes(name));
+    const el=document.createElement('section');
+    if(['voice','lyrics'].includes(name))s.size=489;
+    if(['mix','audio','instrument'].includes(name))s.size=447;
+    if(name==='small')s.full=true;
+    el.className='sheet '+(name==='arrange'?'dark':'');
+    const small=`<div class="small-demo">${name==='small'?panel(s):''}
+      <article><h2>800 × 480　/　专注编辑</h2>
+      <h3>保住时间与音符</h3><p>顶部保留走带，下方尽量给卷帘。点「返回编曲」即可找回上下文。</p>
+      <h3>需要时才调出属性</h3><p>右下角唤出右栏，完成后关掉。低于最小宽度时，优先保证音符还能看清、点准。</p>
+      <h3>恢复用户布局</h3><p>放大窗口时还原左右分栏。工程、播放位置和草稿内容不受布局变化影响。</p></article></div>`;
+    el.innerHTML=`<div class="sheet-title"><span class="no">${pad(i+1)} / ${boards.length}</span><h1>${title}</h1>${grow}<p>${desc}</p></div>
+      ${name==='compare'?compare():name==='small'?small:panel(s)}
+      <div class="sheet-foot">${tip}${grow}<span>UTvTU NEXT　　工作区设计评审　 /　 概念 01</span></div>`;
+    root.append(el);if(name!=='compare')sync(s,$('.ui',el));
+  });
+}
+const query=new URLSearchParams(location.search);
+if(query.has('boards'))paintBoards();
+else{
+  hookEvents();cutTo(Object.hasOwn(views,query.get('scene'))?query.get('scene'):'arrange');
+  if(query.has('light'))act('theme');
+}
+</script>
+</body>
+</html>
