@@ -4,6 +4,13 @@
 
 在 Windows x64 上使用 SDK 9.0.321 构建，应用和测试运行时为 .NET 8。除特别标明的 Release 复测外，数据来自本机 Debug 测试进程。公开代码只包含测试方法，不包含声线、模型、插件和运行时环境。
 
+## 12 月 29 日 · UTV 表达式历史与引擎接口
+
+- `UtvGraphTests` 和 `UtvDefinitionTests` 检查图分配、移动和删除轨道、缺失节点、导入依赖和多位置重开。普通参数值 142 超出工程范围但在轨道范围内，移除定义后重开再撤销，保留原值、手绘点和 120 tick 片段边界。
+- `UTVocalParameterTests` 和 `VocalCurveLanesFollowTheTrackFromDrawingToSynthesis` 使用测试声库，检查布局、缺省与显式值、缓存失效和缺失引擎时的回放。轨道独有和覆盖全局的两种曲线都验证了默认值 13、上限 80 以及乐句采样结果。
+- `RedoResurrectsATrackOnlyCurveAfterSavingWithTheStrokeUndone` 撤回曲线和定义后保存，重开再重做。批量音高写入与逐点写入由 `PitchWriteEquivalenceTest` 对照。
+- 接口变化涉及旧的 `UProject.ustxpVersion`、`Ustx.AutoSave` 和 `UstxCompatibility.SerializeForSave`。插件依赖这些旧入口时需调整并重新编译。原生工程使用 `UtvProject`，USTX 只保留基础交换。
+
 ## 12 月 29 日 · UTV 音符调校与音高选区
 
 - `UtvDesktopPayloadTests` 在临时目录模拟第一、二代桌面快照。打开后原件字节完全相同。显式写入后，检查新标记、精确剪辑边界、未知字段和歌词撤销。迁移旧文件时核对来源原文，拒收未来版本及相互冲突的标记。
