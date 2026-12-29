@@ -356,8 +356,8 @@ namespace OpenUtau.Test.App {
                 var rows = new (Grid Row, TextBlock Label, TextBlock Value)[] {
                     (master.BusRowIntegrated, master.IntegratedLabel, master.IntegratedValue),
                     (master.BusRowTruePeak, master.TruePeakLabel, master.TruePeakValue),
-                    (master.BusRowLimiter, master.LimiterLabel, master.LimiterValue),
-                    (master.BusRowDither, master.DitherLabel, master.DitherValue),
+                    (master.BusRowMomentary, master.MomentaryLabel, master.MomentaryValue),
+                    (master.BusRowShortTerm, master.ShortTermLabel, master.ShortTermValue),
                 };
                 Assert.Equal(4, rows.Length);
                 foreach (var (row, label, value) in rows) {
@@ -474,7 +474,7 @@ namespace OpenUtau.Test.App {
                 Assert.Equal(BusPadding * 2 + BusRowHeight * 4 + BusGap * 3, master.BusInfo.Bounds.Height);
                 foreach (var row in new[] {
                     master.BusRowIntegrated, master.BusRowTruePeak,
-                    master.BusRowLimiter, master.BusRowDither,
+                    master.BusRowMomentary, master.BusRowShortTerm,
                 }) {
                     Assert.Equal(BusRowHeight, row.Bounds.Height);
                 }
@@ -498,33 +498,43 @@ namespace OpenUtau.Test.App {
         }
 
         /// <summary>
-        /// No reading before playback. The dither row reports whether processing is active.
+        /// No reading before a complete measurement. Sample peaks drive the
+        /// bars independently of the oversampled, persistent program peak.
         /// </summary>
         [AvaloniaFact]
-        public void MasterStrip_BusInfoShowsHonestStatus() {
+        public void MasterStrip_ShowsOnlyMeasuredLoudnessAndTruePeak() {
             var master = new MasterStrip();
             InWindow(master, 200, 900, () => {
-                Assert.Equal("—", master.IntegratedValue.Text);              // 无响度计：不编数
-                Assert.DoesNotContain("LUFS", master.IntegratedValue.Text);
-                Assert.Equal(OpenUtau.App.ThemeManager.GetString("button.off"), master.DitherValue.Text);
-                Assert.False(string.IsNullOrWhiteSpace(master.LimiterValue.Text));
-                Assert.NotEqual("开", master.LimiterValue.Text);              // 没有限制器实现，不显示"开"
-                // 每一项的来源都写在 ToolTip 里
-                Assert.False(string.IsNullOrWhiteSpace(ToolTip.GetTip(master.IntegratedValue) as string));
-                Assert.False(string.IsNullOrWhiteSpace(ToolTip.GetTip(master.LimiterValue) as string));
-                Assert.False(string.IsNullOrWhiteSpace(ToolTip.GetTip(master.DitherValue) as string));
-                Assert.False(string.IsNullOrWhiteSpace(ToolTip.GetTip(master.TruePeakValue) as string));
+                foreach (var (label, value) in new[] {
+                    (master.IntegratedLabel, master.IntegratedValue),
+                    (master.TruePeakLabel, master.TruePeakValue),
+                    (master.MomentaryLabel, master.MomentaryValue),
+                    (master.ShortTermLabel, master.ShortTermValue),
+                }) {
+                    Assert.False(string.IsNullOrWhiteSpace(label.Text));
+                    Assert.Equal("—", value.Text);
+                    Assert.False(string.IsNullOrWhiteSpace(ToolTip.GetTip(value) as string));
+                }
 
                 master.UpdateLevel((-6, -30));
                 Assert.Equal(MixerViewModel.FormatVolume(master.FaderBox.Value), master.VolumeField.Readout.Text);
-                Assert.Equal("-6.0 dBFS", master.TruePeakValue.Text);
-                Assert.DoesNotContain("dB dBFS", master.TruePeakValue.Text);
-                Assert.DoesNotContain("dBTP", master.TruePeakValue.Text);   // 没过采样，不冒充真峰值计
+                Assert.Equal("—", master.TruePeakValue.Text);
                 Assert.True(master.Meter.SignalAt(false).Height > master.Meter.SignalAt(true).Height);
                 Assert.True(master.Meter.SignalAt(true).Height > 0);
-                master.UpdateLevel((-60, 2.5f));
-                Assert.Equal("+2.5 dBFS", master.TruePeakValue.Text);
-                Assert.Equal(1, master.Meter.Right.Fraction);
+                master.UpdateLevel((-6, -4), new(-16.1, null, -17.2, 1.1));
+                Assert.Equal("-16.1 LUFS", master.MomentaryValue.Text);
+                Assert.Equal("—", master.ShortTermValue.Text);
+                Assert.Equal("-17.2 LUFS", master.IntegratedValue.Text);
+                Assert.Equal("+1.1 dBTP", master.TruePeakValue.Text);
+                Assert.True(master.TruePeakValue.Classes.Contains("over"));
+                Assert.True(master.Meter.Right.Fraction < 1);
+                master.UpdateLevel((-60, -60), new(double.NegativeInfinity, -26, -18.2, -3));
+                Assert.Equal("-∞ LUFS", master.MomentaryValue.Text);
+                Assert.Equal("-26.0 LUFS", master.ShortTermValue.Text);
+                Assert.False(master.TruePeakValue.Classes.Contains("over"));
+                master.UpdateLevel((-60, -60));
+                Assert.Equal("—", master.IntegratedValue.Text);
+                Assert.Equal("—", master.TruePeakValue.Text);
             });
         }
 

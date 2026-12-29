@@ -221,7 +221,8 @@ public partial class MixerControl : UserControl
             } else if (child is MixerBusStrip bus) bus.UpdateLevel();
         }
         // 主输出电平（E5 主推子条）
-        MasterStripControl.UpdateLevel(PlaybackManager.Inst.ReadMasterChannels());
+        var playback = PlaybackManager.Inst;
+        MasterStripControl.UpdateLevel(playback.ReadMasterChannels(), playback.MasterLevels);
     }
 
     private void OnTracksChanged(object? sender, NotifyCollectionChangedEventArgs e)

@@ -19,6 +19,12 @@
     <Style Selector="Button.masterMuteBtn">
       <Setter Property="MinHeight" Value="27"/>
     </Style>
+    <Style Selector="TextBlock#TruePeakValue">
+      <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
+    </Style>
+    <Style Selector="TextBlock#TruePeakValue.over">
+      <Setter Property="Foreground" Value="{DynamicResource Next.MeterClip}"/>
+    </Style>
   </UserControl.Styles>
   <Border Name="MasterCard" Padding="8" CornerRadius="6" Background="{DynamicResource Next.StudioTool}" BorderThickness="0">
     <Grid Name="RootGrid" RowSpacing="6" RowDefinitions="252,*,26,16">
@@ -32,19 +38,19 @@
           <Grid RowSpacing="6" RowDefinitions="Auto,Auto,Auto,Auto">
             <Grid Grid.Row="0" Name="BusRowIntegrated" Height="30" RowDefinitions="*,*">
               <TextBlock Name="IntegratedLabel" FontSize="10" VerticalAlignment="Center" Foreground="{DynamicResource Next.StudioMuted}" Text="{DynamicResource mixer.bus.integrated}"/>
-              <TextBlock Grid.Row="1" Name="IntegratedValue" FontSize="10" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="{DynamicResource Next.StudioText}" Text="—"/>
+              <TextBlock Grid.Row="1" Name="IntegratedValue" FontSize="10" FontFamily="{DynamicResource PlusFontFamilyMono}" ToolTip.Tip="{DynamicResource mixer.bus.tip.integrated}" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="{DynamicResource Next.StudioText}" Text="—"/>
             </Grid>
             <Grid Grid.Row="1" Name="BusRowTruePeak" Height="30" RowDefinitions="*,*">
               <TextBlock Name="TruePeakLabel" FontSize="10" VerticalAlignment="Center" Foreground="{DynamicResource Next.StudioMuted}" Text="{DynamicResource mixer.bus.truepeak}"/>
-              <TextBlock Grid.Row="1" Name="TruePeakValue" FontSize="10" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="{DynamicResource Next.StudioText}" Text="—"/>
+              <TextBlock Grid.Row="1" Name="TruePeakValue" FontSize="10" FontFamily="{DynamicResource PlusFontFamilyMono}" ToolTip.Tip="{DynamicResource mixer.bus.tip.truepeak}" VerticalAlignment="Center" HorizontalAlignment="Right" Text="—"/>
             </Grid>
-            <Grid Grid.Row="2" Name="BusRowLimiter" Height="30" RowDefinitions="*,*">
-              <TextBlock Name="LimiterLabel" FontSize="10" VerticalAlignment="Center" Foreground="{DynamicResource Next.StudioMuted}" Text="{DynamicResource mixer.bus.limiter}"/>
-              <TextBlock Grid.Row="1" Name="LimiterValue" FontSize="10" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="{DynamicResource Next.StudioText}" Text="—"/>
+            <Grid Grid.Row="2" Name="BusRowMomentary" Height="30" RowDefinitions="*,*">
+              <TextBlock Name="MomentaryLabel" FontSize="10" VerticalAlignment="Center" Foreground="{DynamicResource Next.StudioMuted}" Text="{DynamicResource mixer.bus.momentary}"/>
+              <TextBlock Grid.Row="1" Name="MomentaryValue" FontSize="10" FontFamily="{DynamicResource PlusFontFamilyMono}" ToolTip.Tip="{DynamicResource mixer.bus.tip.momentary}" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="{DynamicResource Next.StudioText}" Text="—"/>
             </Grid>
-            <Grid Grid.Row="3" Name="BusRowDither" Height="30" RowDefinitions="*,*">
-              <TextBlock Name="DitherLabel" FontSize="10" VerticalAlignment="Center" Foreground="{DynamicResource Next.StudioMuted}" Text="{DynamicResource mixer.bus.dither}"/>
-              <TextBlock Grid.Row="1" Name="DitherValue" FontSize="10" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="{DynamicResource Next.StudioText}" Text="—"/>
+            <Grid Grid.Row="3" Name="BusRowShortTerm" Height="30" RowDefinitions="*,*">
+              <TextBlock Name="ShortTermLabel" FontSize="10" VerticalAlignment="Center" Foreground="{DynamicResource Next.StudioMuted}" Text="{DynamicResource mixer.bus.shortterm}"/>
+              <TextBlock Grid.Row="1" Name="ShortTermValue" FontSize="10" FontFamily="{DynamicResource PlusFontFamilyMono}" ToolTip.Tip="{DynamicResource mixer.bus.tip.shortterm}" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="{DynamicResource Next.StudioText}" Text="—"/>
             </Grid>
           </Grid>
         </Border>

@@ -1382,13 +1382,13 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="mixer.pan">Pan</system:String>
   <system:String x:Key="mixer.bus.subtitle">Stereo out</system:String>
   <system:String x:Key="mixer.bus.integrated">Integrated</system:String>
-  <system:String x:Key="mixer.bus.truepeak">Sample peak</system:String>
-  <system:String x:Key="mixer.bus.limiter">Limiter</system:String>
-  <system:String x:Key="mixer.bus.dither">Dither</system:String>
-  <system:String x:Key="mixer.bus.tip.integrated">Integrated loudness measurement is unavailable.</system:String>
-  <system:String x:Key="mixer.bus.tip.truepeak">Peak sample after the master fader, held for 1.5 seconds.</system:String>
-  <system:String x:Key="mixer.bus.tip.limiter">No limiter is applied at the master output.</system:String>
-  <system:String x:Key="mixer.bus.tip.dither">The audio export does not add dither. Choose the sample format when exporting.</system:String>
+  <system:String x:Key="mixer.bus.truepeak">True peak</system:String>
+  <system:String x:Key="mixer.bus.momentary">Momentary</system:String>
+  <system:String x:Key="mixer.bus.shortterm">Short-term</system:String>
+  <system:String x:Key="mixer.bus.tip.integrated">Gated loudness since playback started. A dash means no complete 400 ms block has passed the gate.</system:String>
+  <system:String x:Key="mixer.bus.tip.truepeak">Highest estimated peak since playback started, measured after the master fader at 4× oversampling.</system:String>
+  <system:String x:Key="mixer.bus.tip.momentary">Loudness over the last 400 ms.</system:String>
+  <system:String x:Key="mixer.bus.tip.shortterm">Loudness over the last 3 seconds.</system:String>
   <!-- /mx-strip -->
   <!-- ⚠ mx-view: S5 视图化（A1/A4 顶栏视图胶囊 + A2/A5 分离）—— 新区块集中登记，EN/zh 成对 -->
   <system:String x:Key="view.pianoroll">Piano Roll</system:String>

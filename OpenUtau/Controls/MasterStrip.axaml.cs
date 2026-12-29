@@ -14,7 +14,7 @@ namespace OpenUtau.App.Controls;
 
 /// <summary>Live stereo output after the master fader, before hardware conversion.</summary>
 public partial class MasterStrip : UserControl, ICmdSubscriber {
-    double displayedPeak = double.NaN;
+    ProgramLevels displayed;
     UProject? owner;
     DocumentEditGesture? drag;
 
@@ -42,7 +42,6 @@ public partial class MasterStrip : UserControl, ICmdSubscriber {
                 Refresh();
             else Change(current with { Position = ChannelFader.Position(VolumeField.Value) });
         };
-        InitBusInfo();
     }
 
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e) {
@@ -105,24 +104,22 @@ public partial class MasterStrip : UserControl, ICmdSubscriber {
         if (owner != null) Change(owner.Master with { Muted = !owner.Master.Muted });
     }
 
-    private void InitBusInfo() {
-        IntegratedValue.Text = "—";
-        ToolTip.SetTip(IntegratedValue, ThemeManager.GetString("mixer.bus.tip.integrated"));
-        LimiterValue.Text = ThemeManager.GetString("button.off");
-        ToolTip.SetTip(LimiterValue, ThemeManager.GetString("mixer.bus.tip.limiter"));
-        DitherValue.Text = ThemeManager.GetString("button.off");
-        ToolTip.SetTip(DitherValue, ThemeManager.GetString("mixer.bus.tip.dither"));
-        ToolTip.SetTip(TruePeakValue, ThemeManager.GetString("mixer.bus.tip.truepeak"));
-    }
-
-    public void UpdateLevel((float Left, float Right) db) {
+    public void UpdateLevel((float Left, float Right) db, ProgramLevels reading = default) {
         Meter.Push(db);
-        double value = Math.Round(Meter.PeakDb, 1);
-        if (displayedPeak == value) return;
-        displayedPeak = value;
-        TruePeakValue.Text = $"{FormatDbNumber(value)} dBFS";
+        if (reading == displayed) return;
+        if (reading.Momentary != displayed.Momentary) MomentaryValue.Text = FormatLevel(reading.Momentary);
+        if (reading.ShortTerm != displayed.ShortTerm) ShortTermValue.Text = FormatLevel(reading.ShortTerm);
+        if (reading.Integrated != displayed.Integrated) IntegratedValue.Text = FormatLevel(reading.Integrated);
+        if (reading.TruePeak != displayed.TruePeak) {
+            TruePeakValue.Text = FormatLevel(reading.TruePeak, "dBTP");
+            TruePeakValue.Classes.Set("over", reading.TruePeak >= 0);
+        }
+        displayed = reading;
     }
 
-    private static string FormatDbNumber(double db) =>
-        db <= MixerMeter.MinDb ? "-∞" : $"{db:+0.0;-0.0;0.0}";
+    static string FormatLevel(double? db, string unit = "LUFS") => db switch {
+        null => "—",
+        double.NegativeInfinity => $"-∞ {unit}",
+        _ => $"{db:+0.0;-0.0;0.0} {unit}",
+    };
 }
