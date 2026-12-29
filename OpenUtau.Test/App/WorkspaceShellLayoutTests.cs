@@ -80,6 +80,7 @@ namespace OpenUtau.Test.App {
                     "Viewbox" => new Viewbox(),
                     "Canvas" => new Canvas(),
                     "Path" => new Avalonia.Controls.Shapes.Path(),
+                    "Ellipse" => new Avalonia.Controls.Shapes.Ellipse(),
                     "DawIcon" => new DawIcon(),
                     "ViewScaler" => new ViewScaler(),
                     "ProgressBar" => new ProgressBar(),
@@ -277,6 +278,10 @@ namespace OpenUtau.Test.App {
                 Assert.Equal(34, views.Bounds.Height);
                 var clock = f.InShell(f.NamedControls["TimeReadout"]);
                 var tempo = f.InShell(f.NamedControls["TempoReadout"]);
+                var record = f.InShell(f.NamedControls["TransportRecord"]);
+                var play = f.InShell(f.NamedControls["TransportPlay"]);
+                Assert.True(record.Width >= 32 && record.Height >= 32);
+                Assert.True(play.Right <= record.Left && record.Right <= clock.Left);
                 Assert.True(clock.Width >= 120, $"Clock clipped at {width}: {clock}");
                 Assert.False(clock.Intersects(tempo));
             }

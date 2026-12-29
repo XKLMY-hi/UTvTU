@@ -4,7 +4,7 @@
     <Setter Property="Background" Value="{DynamicResource Next.StudioBase}"/>
     <Setter Property="BorderThickness" Value="0"/>
   </Style>
-  <!-- One geometry per button type. Responsive header rules only change content or spacing. -->
+  <!-- Default button geometry. The narrow header adjusts transport widths in FrontendShell. -->
   <Style Selector="Button.topBtn,Button.tpBtn,ToggleButton.tpBtn,Button.tpPlay,Button.viewTab,Button.libTab,Button.panelToggle,Button.iconBtn">
     <Setter Property="Theme" Value="{StaticResource DawButtonTheme}"/>
     <Setter Property="Margin" Value="0"/>

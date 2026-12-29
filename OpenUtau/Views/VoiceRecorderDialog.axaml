@@ -1,0 +1,59 @@
+<controls:WorkspaceToolView xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:OpenUtau.App.Controls"
+    x:Class="OpenUtau.App.Views.VoiceRecorderDialog"
+    x:CompileBindings="False" Title="{DynamicResource voice.record.title}"
+    Classes="refinedTool" Width="510" Height="410" Focusable="True">
+  <Grid RowDefinitions="*,Auto" RowSpacing="12">
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+      <StackPanel Spacing="13" Margin="0,0,6,0">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+          <TextBlock Name="Destination" Classes="nextHeading" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+          <TextBlock Name="Time" Grid.Column="1" FontSize="23" FontWeight="SemiBold" Text="00:00.0"/>
+        </Grid>
+        <StackPanel Spacing="5">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="nextHint" Text="{DynamicResource voice.record.level}"/>
+            <TextBlock Name="Peak" Grid.Column="1" Classes="nextHint" Text="−∞ dBFS"/>
+          </Grid>
+          <Border Background="{DynamicResource Next.MeterWell}" CornerRadius="2" ClipToBounds="True">
+            <ProgressBar Name="Level" Minimum="-60" Maximum="0" Value="-60" Height="7" MinHeight="0"
+                         Background="Transparent" Foreground="{DynamicResource Next.MeterLevel}"
+                         AutomationProperties.Name="{DynamicResource voice.record.level}"/>
+          </Border>
+        </StackPanel>
+        <Grid Name="Options" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto"
+              ColumnSpacing="12" RowSpacing="9">
+          <TextBlock VerticalAlignment="Center" Text="{DynamicResource voice.record.input}"/>
+          <ComboBox Name="Device" Grid.Column="1" HorizontalAlignment="Stretch"
+                    AutomationProperties.Name="{DynamicResource voice.record.input}"/>
+          <Button Grid.Column="2" Name="Refresh" Content="{DynamicResource voice.record.refresh}" Classes="nextAction quiet"/>
+          <TextBlock Grid.Row="1" VerticalAlignment="Center" Text="{DynamicResource voice.record.track}"/>
+          <ComboBox Name="Track" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" HorizontalAlignment="Stretch"
+                    AutomationProperties.Name="{DynamicResource voice.record.track}"/>
+          <TextBlock Grid.Row="2" VerticalAlignment="Center" Text="{DynamicResource voice.record.advance}"/>
+          <Grid Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*" ColumnSpacing="10">
+            <NumericUpDown Name="Advance" Value="0" Minimum="-500" Maximum="500" Increment="1" FormatString="0"
+                           Width="104" AutomationProperties.Name="{DynamicResource voice.record.advance}"/>
+            <TextBlock Grid.Column="1" Classes="nextHint" VerticalAlignment="Center" TextWrapping="Wrap"
+                       Text="{DynamicResource voice.record.align}"/>
+          </Grid>
+          <WrapPanel Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="2">
+            <CheckBox Name="CountIn" IsChecked="True" Margin="0,0,16,0" Content="{DynamicResource voice.record.countin}"/>
+            <CheckBox Name="ClickTrack" Content="{DynamicResource voice.record.click}"/>
+          </WrapPanel>
+        </Grid>
+        <TextBlock Name="Status" Classes="nextHint" TextWrapping="Wrap" MaxLines="4" TextTrimming="CharacterEllipsis"/>
+      </StackPanel>
+    </ScrollViewer>
+    <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+      <Button Name="Cancel" Classes="nextAction quiet" Content="{DynamicResource button.cancel}"/>
+      <Button Name="Listen" Grid.Column="2" Classes="nextAction" IsVisible="False"
+              Content="{DynamicResource voice.record.preview}"/>
+      <Button Name="Record" Grid.Column="3" Classes="nextAction primary" Content="{DynamicResource voice.record.start}"/>
+      <Button Name="Apply" Grid.Column="3" Classes="nextAction primary" IsVisible="False" Content="{DynamicResource voice.record.apply}"/>
+      <Button Name="Keep" Grid.Column="2" Classes="nextAction" IsVisible="False" Content="{DynamicResource voice.record.keep}"/>
+      <Button Name="Discard" Grid.Column="3" Classes="nextAction danger" IsVisible="False" Content="{DynamicResource voice.record.discard}"/>
+    </Grid>
+  </Grid>
+</controls:WorkspaceToolView>

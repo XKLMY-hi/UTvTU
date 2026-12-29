@@ -34,7 +34,7 @@ public sealed class RecordClock {
         LeadFrames = countIn ? checked((int)Math.Round(signature.beatPerBar * BeatFrames)) : 0;
     }
 
-    internal int LimitTick => Axis.MsPosToTickPos(Math.Min(Axis.TickPosToMsPos(Start) + 3600000,
+    public int LimitTick => Axis.MsPosToTickPos(Math.Min(Axis.TickPosToMsPos(Start) + 3600000,
         (int.MaxValue / Channels - LeadFrames - Rate) * 1000d / Rate));
 
     internal void Produced(int frames) => Volatile.Write(ref rendered, frames);

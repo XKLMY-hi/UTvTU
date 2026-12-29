@@ -201,6 +201,11 @@ namespace OpenUtau.App.Controls {
                 await main.EditTrackInstrumentAsync(track);
         }
 
+        async void RecordOnTrack(object? sender, RoutedEventArgs args) {
+            if (track != null && FindWindow(this) is Views.MainWindow main)
+                await main.RecordVoiceOnTrackAsync(track);
+        }
+
         async void AddSourceClip(object? sender, RoutedEventArgs args) {
             if (track == null || FindWindow(this) is not Views.MainWindow main) return;
             if (ViewModel?.IsInstrumentTrack == true) await main.AddInstrumentOnTrackAsync(track);
