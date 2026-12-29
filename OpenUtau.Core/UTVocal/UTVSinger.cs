@@ -54,6 +54,9 @@ public sealed class UTVSinger : USinger {
     public BankInfo Info { get; }
     internal readonly byte[][] Voices;
     public UExpressionDescriptor VoiceSelector { get; }
+    readonly Dictionary<string, UExpressionDescriptor> noteDescriptors;
+    internal bool TryNoteParameter(string key, out UExpressionDescriptor descriptor) =>
+        noteDescriptors.TryGetValue(key, out descriptor!);
     public override string Portrait => Package + "#portrait.png";
     public override float PortraitOpacity => 0.65f;
     public override int PortraitHeight => 600;
@@ -105,6 +108,7 @@ public sealed class UTVSinger : USinger {
             return Engine.DecodeVoice(raw);
         }).ToArray();
         VoiceSelector=new UExpressionDescriptor("Voice","uvc",false,Info.Voices.Select(v=>v.Name).ToArray());
+        noteDescriptors = Capabilities.NoteParameters.ToDictionary(p => p.Key, p => p.Bind(this), StringComparer.Ordinal);
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         hash.AppendData(System.Text.Encoding.UTF8.GetBytes(Version));
         foreach (var voice in Voices) {

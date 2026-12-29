@@ -186,8 +186,7 @@ namespace OpenUtau.Core.Ustx {
         }
 
         public bool TryGetExpDescriptor(UProject project, string abbr, out UExpressionDescriptor descriptor) {
-            if (Singer is UTVocal.UTVSinger v && abbr=="uvc") { descriptor=v.VoiceSelector; return true; }
-            if (Singer?.SingerType == USingerType.UTVocal && UTVocal.UTVControls.ByName.TryGetValue(abbr, out descriptor)) return true;
+            if (Singer is UTVocal.UTVSinger bank && bank.TryNoteParameter(abbr, out descriptor)) return true;
             if (abbr == Format.Ustx.CLR && VoiceColorExp != null) {
                 descriptor = VoiceColorExp;
                 return true;

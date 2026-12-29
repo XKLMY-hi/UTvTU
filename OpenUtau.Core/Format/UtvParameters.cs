@@ -183,8 +183,8 @@ namespace OpenUtau.Core.Format {
                 if (affected.Length == 0 || affected.Any(n => n == null)) return false;
                 // v14 represents just one value at index zero. Older projects can omit the
                 // index or have a value outside today's range. Keep the exact v26 form for those.
-                bool compact = (cmd is SetNoteExpressionCommand { track.Singer: UTVSinger } or
-                        SetNotesSameExpressionCommand { track.Singer: UTVSinger }) &&
+                bool compact = (cmd is SetNoteExpressionCommand { track.Singer: UTVSinger { Capabilities.FixedNoteLayout: true } } or
+                        SetNotesSameExpressionCommand { track.Singer: UTVSinger { Capabilities.FixedNoteLayout: true } }) &&
                     UTVControls.TryStorageDescriptor(expression.Key, out var descriptor) &&
                     affected.All(n => CanStoreVocal(n!, descriptor));
                 targets = affected.Select(n => compact

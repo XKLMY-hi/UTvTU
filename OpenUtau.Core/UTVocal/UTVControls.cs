@@ -29,9 +29,12 @@ public readonly record struct UTVControls(int Voice, int Style, int Layer, float
         }
         return ByName.TryGetValue(key ?? "", out descriptor!);
     }
-    internal static bool IsNoteControl(string key) => TryStorageDescriptor(key, out _);
-    internal static float? Read(UNote note, string key) =>
-        note.phonemeExpressions.FirstOrDefault(e => e.abbr == key && e.index is null or 0)?.value;
+    internal static float? Read(UNote note, string key) {
+        // This runs for each supported input of every note in a phrase snapshot.
+        foreach (var exp in note.phonemeExpressions)
+            if (exp.abbr == key && exp.index is null or 0) return exp.value;
+        return null;
+    }
 
     public static UTVControls From(UNote n) {
         if(n.phonemeExpressions is not {Count: >0}) return default;

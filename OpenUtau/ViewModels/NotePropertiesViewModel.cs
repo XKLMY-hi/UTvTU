@@ -965,7 +965,8 @@ namespace OpenUtau.App.ViewModels {
         public NotePropertyExpViewModel(UExpressionDescriptor descriptor, NotePropertiesViewModel parent) {
             parentViewmodel = parent;
             IsVocal = parent.VocalEngine?.NoteKeys.Contains(descriptor.abbr) == true;
-            Name = IsVocal ? ThemeManager.GetString("utvocal."+descriptor.abbr) : descriptor.name;
+            Name = IsVocal && ThemeManager.TryGetString("utvocal." + descriptor.abbr, out var label)
+                ? label : descriptor.name;
             defaultValue = descriptor.CustomDefaultValue;
             abbr = descriptor.abbr;
             if (descriptor.type == UExpressionType.Numerical) {

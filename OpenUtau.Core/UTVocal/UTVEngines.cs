@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using OpenUtau.Core.Render;
+using OpenUtau.Core.Ustx;
 
 namespace OpenUtau.Core.UTVocal;
 
@@ -16,23 +17,67 @@ public sealed class UTVEngineCapabilities {
     public bool SupportsPitchPreview { get; }
     public IReadOnlyList<string> CurveKeys { get; }
     public IReadOnlyList<string> NoteKeys { get; }
+    public IReadOnlyList<UTVNoteParameter> NoteParameters { get; }
     public IReadOnlyList<int> StyleIds { get; }
     public IReadOnlyList<int> LevelIds { get; }
     readonly Dictionary<int, int> levelAliases;
     public int DisplayLevel(int stored) => levelAliases.GetValueOrDefault(stored, stored);
 
+    // The 2.1 bridge has a fixed binary record. Adapters that supply their own descriptors
+    // use a compact snapshot of exactly the inputs they declared, in declaration order.
+    internal bool FixedNoteLayout { get; }
+
     internal UTVEngineCapabilities(string version, int maxVoices, int maxPhraseSeconds, bool supportsPitchPreview,
             string[] curveKeys, string[] noteKeys, int[] styleIds, int[]? levelIds = null,
+            params (int Stored, int Visible)[] aliases)
+        : this(version, maxVoices, maxPhraseSeconds, supportsPitchPreview, curveKeys,
+            noteKeys.Select(key => UTVControls.TryStorageDescriptor(key, out var d) ? d :
+                throw new ArgumentException("Unknown fixed UTVocal control.", nameof(noteKeys))).ToArray(),
+            styleIds, levelIds, aliases) {
+        FixedNoteLayout = true;
+    }
+
+    internal UTVEngineCapabilities(string version, int maxVoices, int maxPhraseSeconds, bool supportsPitchPreview,
+            string[] curveKeys, UExpressionDescriptor[] controls, int[] styleIds, int[]? levelIds = null,
             params (int Stored, int Visible)[] aliases) {
+        if (string.IsNullOrWhiteSpace(version) || version.Length > 32 || maxVoices < 1 || maxPhraseSeconds < 1)
+            throw new ArgumentException("Invalid UTVocal engine identity or limits.");
         Version = version;
         MaxVoices = maxVoices;
         MaxPhraseSeconds = maxPhraseSeconds;
         SupportsPitchPreview = supportsPitchPreview;
-        CurveKeys = Array.AsReadOnly(curveKeys);
-        NoteKeys = Array.AsReadOnly(noteKeys);
-        StyleIds = Array.AsReadOnly(styleIds);
-        LevelIds = Array.AsReadOnly(levelIds ?? [0, 1, 2, 3]);
+        NoteParameters = Array.AsReadOnly(controls.Select(d => new UTVNoteParameter(d)).ToArray());
+        NoteKeys = Array.AsReadOnly(NoteParameters.Select(p => p.Key).ToArray());
+        CurveKeys = Array.AsReadOnly(curveKeys.ToArray());
+        if (CurveKeys.Any(string.IsNullOrWhiteSpace) ||
+                CurveKeys.Concat(NoteKeys).Distinct(StringComparer.Ordinal).Count() != NoteKeys.Count + CurveKeys.Count)
+            throw new ArgumentException("UTVocal note and curve IDs must be unique.");
+
+        IReadOnlyList<int> Visible(string key, int[]? ids) {
+            var parameter = NoteParameters.SingleOrDefault(p => p.Key == key);
+            if (parameter == null) return Array.Empty<int>();
+            ids ??= Enumerable.Range(0, parameter.Options.Count).ToArray();
+            if (ids.Length == 0 || ids.Distinct().Count() != ids.Length ||
+                    ids.Any(i => (uint)i >= parameter.Options.Count))
+                throw new ArgumentException("Invalid UTVocal choice IDs for " + key);
+            return Array.AsReadOnly(ids.ToArray());
+        }
+        StyleIds = Visible("uvs", styleIds);
+        LevelIds = Visible("uvl", levelIds);
         levelAliases = aliases.ToDictionary(alias => alias.Stored, alias => alias.Visible);
+        if (levelAliases.Any(a => !LevelIds.Contains(a.Value) || LevelIds.Contains(a.Key) ||
+                (uint)a.Key >= NoteParameters.Single(p => p.Key == "uvl").Options.Count))
+            throw new ArgumentException("Invalid UTVocal level alias.");
+    }
+
+    internal UTVNoteValue[]? Capture(UNote note) {
+        if (FixedNoteLayout || NoteParameters.Count == 0) return null;
+        var values = new UTVNoteValue[NoteParameters.Count];
+        for (int i = 0; i < values.Length; i++) {
+            var spec = NoteParameters[i];
+            values[i] = new(spec.Key, UTVControls.Read(note, spec.Key), spec.DefaultValue);
+        }
+        return values;
     }
 }
 

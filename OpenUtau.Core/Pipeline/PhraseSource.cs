@@ -30,17 +30,19 @@ namespace OpenUtau.Core.Pipeline {
         public readonly VibratoSource Vibrato;
         public readonly List<PitchPoint> PitchPoints;
         public readonly UTVocal.UTVControls Vocal;
+        internal readonly UTVocal.UTVNoteValue[]? EngineInputs;
 
         internal NoteSource(
                 int index, UNote note, TimeAxis axis, int partPosition,
-                int prev, int next, int extends) {
+                int prev, int next, int extends, UTVocal.UTVEngineCapabilities? engine) {
             Index = index;
             Position = note.position;
             Duration = note.duration;
             End = note.End;
             ExtendedDuration = note.ExtendedDuration;
             Lyric = note.lyric;
-            Vocal = UTVocal.UTVControls.From(note);
+            EngineInputs = engine?.Capture(note);
+            Vocal = engine is { FixedNoteLayout: false } ? default : UTVocal.UTVControls.From(note);
             Tone = note.tone;
             Tuning = note.tuning;
             AdjustedTone = note.AdjustedTone;
@@ -474,13 +476,14 @@ namespace OpenUtau.Core.Pipeline {
             for (int i = 0; i < notes.Count; i++) {
                 noteIndexByNote[notes[i]] = i;
             }
+            var singerEngine = (Singer as UTVocal.UTVSinger)?.Capabilities;
             Notes = new NoteSource[notes.Count];
             for (int i = 0; i < notes.Count; i++) {
                 var n = notes[i];
                 Notes[i] = new NoteSource(i, n, Axis, part.position,
                     n.Prev != null ? noteIndexByNote[n.Prev] : -1,
                     n.Next != null ? noteIndexByNote[n.Next] : -1,
-                    n.Extends != null ? noteIndexByNote[n.Extends] : -1);
+                    n.Extends != null ? noteIndexByNote[n.Extends] : -1, singerEngine);
             }
             Curves = part.curves
                 .Select(c => new CurveSource(c, (int)(c.descriptor?.defaultValue ?? 0)))

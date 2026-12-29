@@ -46,7 +46,8 @@ namespace OpenUtau.App.ViewModels {
             Voices = string.Join("   /   ", singer.Info.Voices.Select(v => v.Id == singer.Info.DefaultVoice
                 ? string.Format(T("studio.details.default"), v.Name) : v.Name));
             Protection = T(singer.Info.Protection == "none" ? "studio.portable" : "studio.protected");
-            Controls = string.Join("   /   ", capabilities.NoteKeys.Select(key => T("utvocal." + key)));
+            Controls = string.Join("   /   ", capabilities.NoteParameters.Select(parameter =>
+                ThemeManager.TryGetString("utvocal." + parameter.Key, out var label) ? label : parameter.Name));
             Description = singer.Info.Description;
             PhraseGuide = capabilities.Version == "2.1"
                 ? string.Format(T("utvocal.phrase21"), capabilities.MaxPhraseSeconds) : string.Empty;

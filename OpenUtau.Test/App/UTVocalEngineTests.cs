@@ -47,22 +47,27 @@ public partial class UTVocalTests(ITestOutputHelper measurement) {
         } finally { directory.Delete(true); }
     }
 
+    static string FutureBank(DirectoryInfo directory) {
+        var path = UTVSinger.Save(directory.FullName, "test", "test", "", Pixel(), Pixel(),
+            [new ExtractedVoice("Soft", Parameter(1))], false);
+        using (var zip = ZipFile.Open(path, ZipArchiveMode.Update)) {
+            var entry = zip.GetEntry("singer.json");
+            BankInfo info;
+            using (var input = entry.Open()) info = JsonSerializer.Deserialize<BankInfo>(input);
+            entry.Delete();
+            using var output = zip.CreateEntry("singer.json").Open();
+            JsonSerializer.Serialize(output, info with { Version = "test" });
+        }
+        return path;
+    }
+
     [Fact]
     public void MissingEngineNeverFallsBackToAnIncompatibleDecoder() {
         Assert.False(UTVEngines.Inspect("3.0").CanRender);
         Assert.False(UTVEngines.Inspect("3.0").CanConvert);
         var directory = Directory.CreateTempSubdirectory("utv-version-");
         try {
-            var path = UTVSinger.Save(directory.FullName, "test", "test", "", Pixel(), Pixel(),
-                [new ExtractedVoice("Soft", Parameter(1))], false);
-            using (var zip = ZipFile.Open(path, ZipArchiveMode.Update)) {
-                var entry = zip.GetEntry("singer.json");
-                BankInfo info;
-                using (var input = entry.Open()) info = JsonSerializer.Deserialize<BankInfo>(input);
-                entry.Delete();
-                using var output = zip.CreateEntry("singer.json").Open();
-                JsonSerializer.Serialize(output, info with { Version = "test" });
-            }
+            var path = FutureBank(directory);
             Assert.Throws<NotSupportedException>(() => new UTVSinger(path));
             // This fake is confined to the test instance. It never registers in the application catalog.
             var fake = new TestEngine();
@@ -92,7 +97,7 @@ public partial class UTVocalTests(ITestOutputHelper measurement) {
     }
 
     sealed class TestEngine(string version = "test") : IUTVEngine {
-        public UTVEngineCapabilities Capabilities { get; } = new(version, 1, 60, true, ["dyn", "pitd", "trkx"], ["uvt"], [0]);
+        public UTVEngineCapabilities Capabilities { get; init; } = new(version, 1, 60, true, ["dyn", "pitd", "trkx"], ["uvt"], [0]);
         public UTVEngineStatus Inspect() => new(false, "", null, null);
         public UTVPhraseProblem InspectPhrase(RenderPhrase phrase) => null;
         public byte[] DecodeVoice(byte[] payload) => [42];
@@ -107,8 +112,9 @@ public partial class UTVocalTests(ITestOutputHelper measurement) {
         };
     }
 
-    internal static RenderPhrase OneNote(UTVSinger singer, int ticks = 480, int voice = 0) {
-        var project = Ustx.Create();
+    internal static RenderPhrase OneNote(UTVSinger singer, int ticks = 480, int voice = 0,
+            Action<UNote> change = null, UProject existing = null) {
+        var project = existing ?? Ustx.Create();
         var track = project.tracks[0];
         track.Singer = singer;
         track.RendererSettings.Validate(track);
@@ -120,6 +126,7 @@ public partial class UTVocalTests(ITestOutputHelper measurement) {
         // Simulate loading an existing project after switching to a bank with fewer voices.
         // The current bank's choice control would clamp the old index before the test begins.
         if (voice != 0) note.phonemeExpressions.Add(new UExpression("uvc") { value = voice, index = 0 });
+        change?.Invoke(note);
         part.notes.Add(note);
         var phone = new UPhoneme { position = 0, phoneme = note.lyric, Parent = note };
         part.phonemes.Add(phone);

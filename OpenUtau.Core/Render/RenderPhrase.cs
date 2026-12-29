@@ -11,6 +11,10 @@ using Serilog;
 namespace OpenUtau.Core.Render {
     public class RenderNote {
         public readonly UTVocal.UTVControls vocal;
+        readonly UTVocal.UTVNoteValue[]? engineInputs;
+        /// <summary>Ordered inputs for adapters with a declared parameter schema.
+        /// The original 2.1 adapter uses the allocation-free fixed vocal record instead.</summary>
+        public ReadOnlySpan<UTVocal.UTVNoteValue> EngineInputs => engineInputs;
         public readonly string lyric;
         public readonly int tone;
         public readonly int tuning;
@@ -32,6 +36,7 @@ namespace OpenUtau.Core.Render {
         public RenderNote(Pipeline.NoteSource note, TimeAxis axis, int partPosition, int phrasePosition) {
             lyric = note.Lyric;
             vocal = note.Vocal;
+            engineInputs = note.EngineInputs;
             tone = note.Tone;
             tuning = note.Tuning;
             adjustedTone = note.AdjustedTone;
@@ -591,7 +596,17 @@ namespace OpenUtau.Core.Render {
                         foreach (var n in notes) {
                             writer.Write(n.lyric);
                             writer.Write(n.tone);
-                            n.vocal.Write(writer);
+                            if (bank.Capabilities.FixedNoteLayout) {
+                                n.vocal.Write(writer);
+                            } else {
+                                writer.Write(n.EngineInputs.Length);
+                                foreach (var control in n.EngineInputs) {
+                                    writer.Write(control.Key);
+                                    writer.Write(control.DefaultValue);
+                                    writer.Write(control.Stored.HasValue);
+                                    if (control.Stored.HasValue) writer.Write(control.Stored.Value);
+                                }
+                            }
                         }
                     }
                     writer.Write(renderer?.ToString() ?? "");

@@ -216,7 +216,7 @@ namespace OpenUtau.Core.Ustx {
         public float?[] GetExpressionNoteHas(UProject project, UTrack track, string abbr) {
             var list = new List<float?>();
 
-            if (track.Singer is UTVocal.UTVSinger && UTVocal.UTVControls.IsNoteControl(abbr)) {
+            if (track.Singer is UTVocal.UTVSinger bank && bank.TryNoteParameter(abbr, out _)) {
                 // Note controls must be editable and undoable before phonemization.
                 return [UTVocal.UTVControls.Read(this, abbr)];
             }
@@ -246,7 +246,7 @@ namespace OpenUtau.Core.Ustx {
                 return;
             }
 
-            if (track.Singer is UTVocal.UTVSinger && UTVocal.UTVControls.IsNoteControl(abbr)) {
+            if (track.Singer is UTVocal.UTVSinger bank && bank.TryNoteParameter(abbr, out _)) {
                 SetVocalExpression(descriptor, values[0]);
                 return;
             }
