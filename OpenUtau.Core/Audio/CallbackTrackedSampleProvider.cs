@@ -23,6 +23,21 @@ namespace OpenUtau.Audio {
         /// <summary>True while the audio callback thread is inside Read.</summary>
         public bool InCallback => Volatile.Read(ref inCallback) != 0;
 
+        // Before the device owns the provider, the transport can prepare
+        // one real block. Stop must wait for this read as well. RenderGate
+        // protects the effect chain while the device still reports Stopped.
+        internal void PreparePlayback(CancellationToken token = default) {
+            if (inner is not Core.PlaybackOverlay playback) return;
+            Interlocked.Exchange(ref inCallback, 1);
+            try {
+                using var gate = RenderGate.Enter();
+                token.ThrowIfCancellationRequested();
+                playback.PrepareStart();
+            } finally {
+                Interlocked.Exchange(ref inCallback, 0);
+            }
+        }
+
         public int Read(float[] buffer, int offset, int count) {
             Interlocked.Exchange(ref inCallback, 1);
             try {

@@ -237,7 +237,34 @@ namespace OpenUtau.Core {
             startOffsetSamples = (int)Math.Round(startMs * master.WaveFormat.SampleRate / 1000.0) * master.WaveFormat.Channels;
         }
 
+        // The very first call into a live graph can take many buffer periods
+        // to compile the filters, automation, and effect chain. Run it once on
+        // the transport worker and deliver those exact samples to the device.
+        // Keep the prefix before rate conversion. Input, recording, and preview
+        // providers never go through this overlay.
+        private float[]? prefix;
+        private int consumed, available = -1;
+
+        internal void PrepareStart() {
+            int count = 128 * WaveFormat.Channels;
+            if (available >= 0 || !master.ReadyForPlayback(count)) return;
+            var block = new float[count];
+            available = ReadMusic(block, 0, count);
+            prefix = block;
+        }
+
         public int Read(float[] buffer, int offset, int count) {
+            if (prefix is not { } block) return ReadMusic(buffer, offset, count);
+            int n = Math.Min(count, available - consumed);
+            Array.Copy(block, consumed, buffer, offset, n);
+            consumed += n;
+            if (consumed == available) prefix = null;
+            // Preserve a short last block, including an empty project.
+            if (n == count || available < block.Length) return n;
+            return n + ReadMusic(buffer, offset + n, count - n);
+        }
+
+        private int ReadMusic(float[] buffer, int offset, int count) {
             int cursor = master.Position;
             int n = master.Read(buffer, offset, count);
             // A render stall produces a silent block. Neither the cursor nor
@@ -321,9 +348,11 @@ namespace OpenUtau.Core {
         private Audio.CallbackTrackedSampleProvider? trackedProvider;
 
         /// <summary>统一换源入口：包装 provider 供 drain 追踪。</summary>
-        private void InitOutput(ISampleProvider provider) {
+        private void InitOutput(ISampleProvider provider, CancellationToken token = default) {
             var tracked = new Audio.CallbackTrackedSampleProvider(provider);
             trackedProvider = tracked;
+            tracked.PreparePlayback(token);
+            token.ThrowIfCancellationRequested();
             AudioOutput.Init(tracked);
         }
 
@@ -606,16 +635,10 @@ namespace OpenUtau.Core {
             loopEndTick = -1;
         }
 
-        private void StartPlayback(double startMs, MasterAdapter masterAdapter) {
+        private void StartPlayback(double startMs, MasterAdapter masterAdapter, CancellationToken token) {
+            token.ThrowIfCancellationRequested();
             toneGenerator.EndAllTones();
 
-            this.startMs = startMs;
-            metronomeEngine.StartPlayback(DocManager.Inst.Project.timeAxis, StartTick);
-            var start = TimeSpan.FromMilliseconds(startMs);
-            Log.Information($"StartPlayback at {start}");
-            masterAdapter.BeginMetering();
-            masterMix = masterAdapter;
-            masterMix.Scale = ExportMasterGain;
             AudioOutput.Stop();
             // 换源前确认旧回调线程已退出（B1 竞态屏障——旧链上的 VST handle 可安全延迟销毁）
             WaitForCallbackDrain();
@@ -623,7 +646,16 @@ namespace OpenUtau.Core {
             SignalChain.SpectrumBus.Inst.Reset();
             // 安全点：换源完成、新链 Init 前，释放旧链延迟销毁的 VST handle
             Vst.VstPluginManager.Inst.TryFlushAllPendingDispose();
-            InitOutput(new PlaybackOverlay(masterMix, metronomeEngine, startMs));
+            token.ThrowIfCancellationRequested();
+            this.startMs = startMs;
+            metronomeEngine.StartPlayback(DocManager.Inst.Project.timeAxis, StartTick);
+            Log.Information($"StartPlayback at {TimeSpan.FromMilliseconds(startMs)}");
+            masterAdapter.BeginMetering();
+            masterAdapter.Scale = ExportMasterGain;
+            masterMix = masterAdapter;
+            InitOutput(new PlaybackOverlay(masterAdapter, metronomeEngine, startMs), token);
+            // A stop or a newer seek can retire us during the first mix or device setup.
+            token.ThrowIfCancellationRequested();
             AudioOutput.Play();
         }
 
@@ -652,8 +684,8 @@ namespace OpenUtau.Core {
                     faders = result.Item2;
                     // 顺序修正（上游 e34dbb43）：先切输出、后落 StartingToPlay——反序会让
                     // "首次播放瞬间被判已停止"（UI 立刻回落停止态，表现为按下播放立即停）。
-                    StartPlayback(project.timeAxis.TickPosToMsPos(tick), result.Item1);
-                    StartingToPlay = false;
+                    StartPlayback(project.timeAxis.TickPosToMsPos(tick), result.Item1, token);
+                    if (myEpoch == Volatile.Read(ref renderEpoch)) StartingToPlay = false;
                 } catch (Exception e) {
                     if (token.IsCancellationRequested || myEpoch != Volatile.Read(ref renderEpoch)) return;
                     Log.Error(e, "Failed to render.");

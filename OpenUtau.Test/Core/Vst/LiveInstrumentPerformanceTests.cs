@@ -50,8 +50,14 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
     // the unbounded catch-up stress test is in InstrumentStreamTests.
     sealed class ClockedOutput(MasterAdapter mix, int frames, int count, int rate,
                                MetronomeEngine metronome, double startMs) {
-        readonly NAudio.Wave.ISampleProvider provider = MiniAudioOutput.ForOutputRate(
-            new CallbackTrackedSampleProvider(new OpenUtau.Core.PlaybackOverlay(mix, metronome, startMs)), rate);
+        readonly NAudio.Wave.ISampleProvider provider = PrepareOutput(mix, metronome, startMs, rate);
+
+        static NAudio.Wave.ISampleProvider PrepareOutput(MasterAdapter master, MetronomeEngine click, double start, int rate) {
+            var tracked = new CallbackTrackedSampleProvider(new OpenUtau.Core.PlaybackOverlay(master, click, start));
+            tracked.PreparePlayback();
+            return MiniAudioOutput.ForOutputRate(tracked, rate);
+        }
+
         readonly float[] samples = new float[frames * 2];
         internal readonly double[] Microseconds = new double[count];
         internal long Allocated, StartupBytes;

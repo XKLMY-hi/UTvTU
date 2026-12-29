@@ -419,17 +419,41 @@ public sealed class WavePreparationTests : IDisposable {
         }
     }
 
-    sealed class TestOutput : IAudioOutput {
+    sealed class TestOutput(Action duringInit = null) : IAudioOutput {
         public int Starts;
         public PlaybackState PlaybackState => PlaybackState.Stopped;
         public int DeviceNumber => 0;
-        public void Init(ISampleProvider sampleProvider) { }
+        public void Init(ISampleProvider sampleProvider) => duringInit?.Invoke();
         public void Play() => Interlocked.Increment(ref Starts);
         public void Pause() { }
         public void Stop() { }
         public long GetPosition() => 0;
         public void SelectDevice(Guid guid, int deviceNumber) { }
         public List<AudioOutputDevice> GetOutputDevices() => new();
+    }
+
+    [Fact]
+    public async Task StopWhileSettingUpTheDeviceCannotStartThePreparedBlock() {
+        wave.Load(project);
+        await wave.Peaks;
+        var player = PlaybackManager.Inst;
+        var previous = player.AudioOutput;
+        var initialized = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var output = new TestOutput(() => {
+            player.StopPlayback();
+            initialized.TrySetResult();
+        });
+        try {
+            player.AudioOutput = output;
+            player.Play(project, 0);
+            await initialized.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            await Task.Delay(60);
+            Assert.False(player.StartingToPlay || player.PlayingMaster);
+            Assert.Equal(0, output.Starts);
+        } finally {
+            player.StopPlayback();
+            player.AudioOutput = previous;
+        }
     }
 
     [Fact]
