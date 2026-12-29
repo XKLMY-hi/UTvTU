@@ -689,7 +689,7 @@ namespace OpenUtau.Core {
         }
 
         public static float DecibelToVolume(double db) {
-            return (db <= -24) ? 0 : (float)MusicMath.DecibelToLinear((db < -16) ? db * 2 + 16 : db);
+            return ChannelFader.LinearGain(db);
         }
 
         // Exporting mixdown

@@ -21,7 +21,7 @@ public partial class MixerBusStrip : UserControl {
     public MixerBusStrip() {
         InitializeComponent();
         FaderBox.Handle = FaderHandle;
-        FaderBox.SizeChanged += (_, _) => MixerFaderVisual.Arrange(FaderBox);
+        FaderBox.SizeChanged += (_, _) => MixerFaderVisual.Arrange(FaderBox, linearDb: true);
         FaderBox.GestureStarted += (_, _) => drag = bus;
         FaderBox.GestureEnded += (_, _) => {
             if (drag == null) return;

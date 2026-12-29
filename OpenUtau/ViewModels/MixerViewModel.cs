@@ -1,4 +1,5 @@
 using System;
+using OpenUtau.Core.SignalChain;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Reactive;
@@ -108,10 +109,10 @@ namespace OpenUtau.App.ViewModels {
             }
         }
 
-        public static string FormatVolume(double db) {
-            if (db <= -24) return "-∞ dB";
-            return $"{db:+0.0;-0.0} dB";
-        }
+        internal static string GainNumber(double position) =>
+            position <= ChannelFader.Minimum ? "-∞" : ChannelFader.EditDb(position).ToString("+0.0;-0.0");
+
+        public static string FormatVolume(double db) => GainNumber(db) + " dB";
 
         public void Dispose() {
             if (disposed) return;

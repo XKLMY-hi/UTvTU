@@ -409,7 +409,11 @@ namespace OpenUtau.App.Controls {
             // the session closed first, so Escape cannot re-enter as a commit.
             field.IsVisible = false;
             field.IsEnabled = false;
-            if (commit && double.TryParse(field.Text, out var value))
+            if (!commit || ViewModel == null) return;
+            if (field == VolumeTextBox &&
+                field.Text == Core.SignalChain.ChannelFader.EditDb(ViewModel.Volume).ToString("0.0")) return;
+            if (double.TryParse(field.Text?.Replace('−', '-'), System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.CurrentCulture, out var value))
                 SetReadout(field == VolumeTextBox ? VolumeReadout : PanReadout, value);
         }
 

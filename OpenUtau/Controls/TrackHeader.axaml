@@ -69,7 +69,7 @@
                       FontSize="13" FontWeight="SemiBold" Content="{Binding TrackName}" Height="24" ToolTip.Tip="{Binding TrackName}"
                       Click="TrackNameButtonClicked"/>
               <Grid Grid.Column="3" ClipToBounds="True">
-                <TextBlock Name="VolumeReadout" Text="{Binding Volume, StringFormat='{}{0:0.0}'}" FontSize="12" TextAlignment="Right"
+                <TextBlock Name="VolumeReadout" Text="{Binding VolumeLabel}" FontSize="12" TextAlignment="Right"
                            VerticalAlignment="Center" Padding="0,4,1,4" Background="Transparent" Foreground="{DynamicResource Next.StudioText}"
                            FontFamily="{DynamicResource PlusFontFamilyMono}" Focusable="True" Cursor="SizeWestEast" PointerPressed="ReadoutPressed" PointerMoved="ReadoutMoved" PointerReleased="ReadoutReleased" PointerCaptureLost="ReadoutCaptureLost" KeyDown="ReadoutKeyDown" ContextRequested="ReadoutContext" ToolTip.Tip="{DynamicResource track.level.volume}" AutomationProperties.Name="{DynamicResource track.level.volume}"/>
                 <TextBox Name="VolumeTextBox" MinWidth="0" MinHeight="0" MaxHeight="24" HorizontalAlignment="Stretch"

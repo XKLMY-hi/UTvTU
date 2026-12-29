@@ -61,7 +61,7 @@ namespace OpenUtau.App.Controls {
 
         public static readonly double[] TickWidths = { 8, 8, 8, 8, 8, 8, 8, 4, 4 };
 
-        public static readonly double[] TickTops = { 7, 87, 167, 247, 327, 407, 487, 127, 367 };
+        public static readonly double[] TickTops = { 7, 87, 167, 247, 327, 393 + 2d / 3, 433 + 2d / 3, 127, 367 };
         public const double DbFontSize = 9;             // 95
 
         // ── 主输出条（Mixer.txt:691-736）──
@@ -85,9 +85,9 @@ namespace OpenUtau.App.Controls {
         public const double MasterTickLeft = 17;
         public const double MasterPeakFontSize = 13;    // 735
 
-        // ── 推子映射（沿用既有 -24..+12，与刻度无关：刻度只是装饰）──
-        public const double FaderMinDb = -24;
-        public const double FaderMaxDb = 12;
+        // ── 推子映射（工程推子位置为 -24..+12，刻度按实际增益折算）──
+        public const double FaderMinDb = ChannelFader.Minimum;
+        public const double FaderMaxDb = ChannelFader.Maximum;
 
         /// <summary>dB → 手柄 Canvas.Top（0 = 顶部 = 最大音量；下方留出手柄自身高度）。</summary>
         public static double FaderTop(double db, double trackHeight, double handleHeight) {

@@ -37,6 +37,8 @@ namespace OpenUtau.App.ViewModels {
         [Reactive] public SolidColorBrush TrackAccentColor { get; set; } = ThemeManager.GetTrackColor("Blue").AccentColor;
         [Reactive] public TrackColor TrackColor { get; set; } = ThemeManager.GetTrackColor("Blue");
         [Reactive] public double Volume { get; set; }
+        public string VolumeLabel => Volume == 0 ? Volume.ToString("0.0") :
+            MixerViewModel.GainNumber(Volume).Replace('-', '−');
         [Reactive] public double Pan { get; set; }
         [Reactive] public bool Mute { get; set; }
         [Reactive] public bool Muted { get; set; }
@@ -199,6 +201,7 @@ namespace OpenUtau.App.ViewModels {
             this.WhenAnyValue(x => x.Volume)
                 .Skip(1)
                 .Subscribe(volume => {
+                    this.RaisePropertyChanged(nameof(VolumeLabel));
                     if (_syncing) return;
                     if (!mixEdits.SetVolume(volume) && track.Volume != volume) {
                         _syncing = true;

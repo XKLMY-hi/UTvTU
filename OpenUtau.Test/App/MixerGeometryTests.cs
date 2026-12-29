@@ -35,7 +35,7 @@ namespace OpenUtau.Test.App {
     [Collection("Theme")]
     public class MixerGeometryTests {
 
-        static readonly double[] TickTops = { 7, 87, 167, 247, 327, 407, 487, 127, 367 };
+        static readonly double[] TickTops = { 7, 87, 167, 247, 327, 393 + 2d / 3, 433 + 2d / 3, 127, 367 };
         static readonly double[] TickWidths = { 8, 8, 8, 8, 8, 8, 8, 4, 4 };
 
         const double StripWidth = 96;

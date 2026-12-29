@@ -1,4 +1,5 @@
 using System;
+using OpenUtau.Core.SignalChain;
 using System.Linq;
 using System.Reactive.Linq;
 using Avalonia;
@@ -130,12 +131,17 @@ namespace OpenUtau.App.Controls {
             FaderBox.ValueEdited += (_, _) => {
                 if (subscribed) ApplyVolume(FaderBox.Value);
             };
+            VolumeField.Minimum = ChannelFader.EditMinimum;
             VolumeField.EditingStarted += (_, _) => {
                 volumeEditTrack = track;
-                if (track != null) VolumeField.Value = track.Volume;
+                if (track != null) VolumeField.Value = ChannelFader.EditDb(track.Volume);
             };
             VolumeField.ValueCommitted += (_, _) => {
-                if (subscribed && ReferenceEquals(volumeEditTrack, track)) ApplyVolume(VolumeField.Value);
+                if (subscribed && track != null && ReferenceEquals(volumeEditTrack, track)) {
+                    if (VolumeField.Editor.Text == ChannelFader.EditDb(track.Volume).ToString("0.0"))
+                        UpdateVolValueDisplay(track.Volume);
+                    else ApplyVolume(ChannelFader.Position(VolumeField.Value));
+                }
                 volumeEditTrack = null;
             };
             StripCard.AddHandler(PointerPressedEvent, OnStripPressed,
@@ -178,7 +184,9 @@ namespace OpenUtau.App.Controls {
                 .Subscribe(n => {
                     if (_syncing) return;
                     _syncing = true;
-                    double db = Math.Clamp(n.Volume, MixerMetrics.FaderMinDb, MixerMetrics.FaderMaxDb);
+                    // The muted playback notification carries a silence sentinel. Keep the mix setting visible.
+                    double db = Math.Clamp(track.Muted && n.Volume <= ChannelFader.Minimum ? track.Volume : n.Volume,
+                        MixerMetrics.FaderMinDb, MixerMetrics.FaderMaxDb);
                     UpdateFaderPositionFromDb(db);
                     UpdateVolValueDisplay(db);
                     _syncing = false;
@@ -309,9 +317,9 @@ namespace OpenUtau.App.Controls {
             SoloBtn.Classes.Set("soloOn", track.Solo);
         }
 
-        private void UpdateVolValueDisplay(double db) {
-            VolumeField.Value = db;
-            VolValueLabel.Text = db <= MixerMetrics.FaderMinDb ? "-∞ dB" : $"{db:+0.0;-0.0} dB";
+        private void UpdateVolValueDisplay(double position) {
+            VolumeField.Value = ChannelFader.EditDb(position);
+            VolValueLabel.Text = MixerViewModel.FormatVolume(position);
         }
 
         // ── 选中 ─────────────────────────────────────────────

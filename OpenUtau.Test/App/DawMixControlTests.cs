@@ -14,6 +14,8 @@ using OpenUtau.App.Controls;
 using OpenUtau.App.Views;
 using OpenUtau.Core;
 using OpenUtau.Core.Ustx;
+using OpenUtau.Core.SignalChain;
+using OpenUtau.Core.Format;
 using OpenUtau.Test.TestSupport;
 using Xunit;
 
@@ -117,6 +119,83 @@ namespace OpenUtau.Test.App {
                 Assert.Equal(header.VolumeSlider.Value, items[0].Volume);
                 Assert.Equal(header.PanSlider.Value / 100, items[0].Pan);
             } finally { items.Clear(); window.Close(); }
+        }
+
+        [Fact]
+        public void ChannelScalePreservesExistingPlaybackAndHasAnInverseForNumericEntry() {
+            for (int tick = -2400; tick <= 1200; tick++) {
+                double position = tick / 100d;
+                double db = position < -16 ? position * 2 + 16 : position;
+                float expected = position <= -24 ? 0 : (float)MusicMath.DecibelToLinear(db);
+                Assert.Equal(expected, PlaybackManager.DecibelToVolume(position));
+                Assert.Equal(position, ChannelFader.Position(ChannelFader.EditDb(position)), 10);
+            }
+            Assert.Equal(-24, ChannelFader.Position(-80));
+            Assert.Equal(-20, ChannelFader.Position(-24));
+            Assert.Equal(12, ChannelFader.Position(20));
+        }
+
+        [AvaloniaFact]
+        public void HeaderAndConsoleEditAudibleDecibelsAndReopenStoredPositions() {
+            if (!OperatingSystem.IsWindows()) return;
+            var manager = DocManager.Inst;
+            var original = OpenUtau.Core.Format.Ustx.Create();
+            manager.ExecuteCmd(new LoadProjectNotification(original));
+            var project = manager.Project;
+            var track = project.tracks[0];
+            var (window, _, header, items) = TrackHeaderLayoutTests.Setup(84, 264, track);
+            var strip = new MixerTrackStrip(track);
+            var folder = System.IO.Directory.CreateTempSubdirectory("utv-decibels-");
+            try {
+                MixerGeometryTests.InWindow(strip, 200, 900, () => {
+                    void Check(double position, string text) {
+                        MixerGeometryTests.Settle(window);
+                        Assert.Equal(position, track.Volume, 6);
+                        Assert.Equal(position, header.VolumeSlider.Value, 6);
+                        Assert.Equal(position, strip.FaderBox.Value, 6);
+                        Assert.Equal(text, header.VolumeReadout.Text!.Replace('−', '-'));
+                        Assert.Equal(text + " dB", strip.VolValueLabel.Text);
+                    }
+                    KeyPress(header.VolumeReadout, Key.Enter);
+                    Assert.True(header.VolumeTextBox.IsVisible);
+                    header.VolumeTextBox.Text = "−24";
+                    KeyPress(header.VolumeTextBox, Key.Enter);
+                    Check(-20, "-24.0");
+                    strip.VolumeField.BeginEdit();
+                    Assert.Equal("-24.0", strip.VolumeField.Editor.Text);
+                    strip.VolumeField.Editor.Text = "-26";
+                    KeyPress(strip.VolumeField.Editor, Key.Enter);
+                    Check(-21, "-26.0");
+                    manager.Undo();
+                    Check(-20, "-24.0");
+                    KeyPress(header.VolumeReadout, Key.Left);
+                    Check(-20.05, "-24.1");
+                    KeyPress(header.VolumeReadout, Key.Enter);
+                    header.VolumeTextBox.Text = "-60";
+                    KeyPress(header.VolumeTextBox, Key.Enter);
+                    Check(-24, "-∞");
+                    KeyPress(header.VolumeReadout, Key.Right);
+                    Check(-23.95, "-31.9");
+                    manager.StartUndoGroup();
+                    manager.ExecuteCmd(TrackMixCommands.Mute(track, true));
+                    manager.EndUndoGroup();
+                    ReactiveUI.MessageBus.Current.SendMessage(new VolumeChangeNotification(track.TrackNo, -24));
+                    Check(-23.95, "-31.9");
+                    manager.Undo();
+                    Check(-23.95, "-31.9");
+                    string path = System.IO.Path.Combine(folder.FullName, "channel.utv");
+                    UtvProject.SaveAs(path, project, false, false);
+                    var reloaded = UtvProject.OpenCopy(path);
+                    Assert.Equal(-23.95, reloaded.tracks[0].Volume, 6);
+                    Assert.Equal(PlaybackManager.DecibelToVolume(track.Volume),
+                        PlaybackManager.DecibelToVolume(reloaded.tracks[0].Volume));
+                });
+            } finally {
+                strip.DisposeSubscriptions();
+                items.Clear();
+                window.Close();
+                folder.Delete(true);
+            }
         }
 
         [AvaloniaFact]

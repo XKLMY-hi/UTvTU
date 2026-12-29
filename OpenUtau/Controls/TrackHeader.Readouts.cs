@@ -1,4 +1,5 @@
 using System;
+using OpenUtau.Core.SignalChain;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -22,7 +23,7 @@ public partial class TrackHeader {
             readout = target;
             readoutPointer = e.Pointer;
             originX = point.Position.X;
-            initialValue = target == VolumeReadout ? ViewModel.Volume : ViewModel.Pan;
+            initialValue = target == VolumeReadout ? ChannelFader.EditDb(ViewModel.Volume) : ViewModel.Pan;
             dragged = false;
             e.Pointer.Capture(target);
             e.Handled = true;
@@ -80,7 +81,7 @@ public partial class TrackHeader {
             case Key.Right:
             case Key.Up:
                 double amount = e.Key is Key.Left or Key.Down ? -1 : 1;
-                SetReadout(target, target == VolumeReadout ? Math.Round(ViewModel.Volume + .1 * amount, 1)
+                SetReadout(target, target == VolumeReadout ? Math.Round(ChannelFader.EditDb(ViewModel.Volume) + .1 * amount, 1)
                     : Math.Round(ViewModel.Pan + amount));
                 break;
             default: return;
@@ -90,13 +91,13 @@ public partial class TrackHeader {
 
     void TypeReadout(TextBlock target) {
         if (ViewModel == null) return;
-        if (target == VolumeReadout) ActivateVolumeOrPanTextBox(VolumeTextBox, ViewModel.Volume.ToString("0.0"));
+        if (target == VolumeReadout) ActivateVolumeOrPanTextBox(VolumeTextBox, ChannelFader.EditDb(ViewModel.Volume).ToString("0.0"));
         else ActivateVolumeOrPanTextBox(PanTextBox, ViewModel.Pan.ToString("0"));
     }
 
     void SetReadout(TextBlock target, double value) {
         if (ViewModel == null || !double.IsFinite(value)) return;
-        if (target == VolumeReadout) ViewModel.Volume = Math.Clamp(value, VolumeSlider.Minimum, VolumeSlider.Maximum);
+        if (target == VolumeReadout) ViewModel.Volume = ChannelFader.Position(value);
         else ViewModel.Pan = Math.Clamp(value, PanSlider.Minimum, PanSlider.Maximum);
     }
 
