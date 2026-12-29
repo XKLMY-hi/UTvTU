@@ -196,6 +196,10 @@ namespace OpenUtau.Core.Render {
         public readonly double leadingMs;
 
         public readonly RenderNote[] notes;
+        readonly int musicalStart;
+        readonly int musicalCount;
+        // Unlike notes, this excludes adjoining pitch-context notes and includes unphonemized ties.
+        internal ReadOnlySpan<RenderNote> MusicalNotes => notes.AsSpan(musicalStart, musicalCount);
         public RenderPhone[] phones { get; private set; }
 
         public readonly float[] pitches;
@@ -239,9 +243,11 @@ namespace OpenUtau.Core.Render {
                 .ToList();
             var notesOf = source.Notes;
             var uNotes = source.PhraseNotes(phraseStart, phraseEnd);
+            musicalCount = uNotes.Count;
             if (notesOf[uNotes.First()].Prev != -1
                 && notesOf[notesOf[uNotes.First()].Prev].End == notesOf[uNotes.First()].Position) {
                 uNotes.Insert(0, notesOf[uNotes.First()].Prev);
+                musicalStart = 1;
             }
             if (notesOf[uNotes.Last()].Next != -1
                 && notesOf[uNotes.Last()].End == notesOf[notesOf[uNotes.Last()].Next].Position) {

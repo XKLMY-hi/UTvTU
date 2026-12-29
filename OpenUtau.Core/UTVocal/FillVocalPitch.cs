@@ -19,7 +19,8 @@ public sealed class FillVocalPitch : BatchEdit {
     readonly UTVSinger singer;
     readonly int offset;
     readonly long generation;
-    readonly HashSet<int> selectedPositions;
+    readonly Pipeline.DocRevision documentRevision;
+    readonly Dictionary<int, (UNote Note, int Start, int End)> selection;
     readonly Action<int?> completed;
 
     public string Name => "utvocal.editpitch";
@@ -34,7 +35,138 @@ public sealed class FillVocalPitch : BatchEdit {
             ?? throw new ArgumentException("The part must be assigned to a UTVocal singer.", nameof(part));
         offset = part.position;
         generation = Interlocked.Read(ref part.phraseGeneration);
-        selectedPositions = selected.Where(part.notes.Contains).Select(note => note.position + offset).ToHashSet();
+        documentRevision = DocManager.Inst.Revision;
+        var targets = selected.ToHashSet();
+        selection = part.notes.Select((note, index) => (note, index))
+            .Where(item => targets.Contains(item.note))
+            .ToDictionary(item => item.index, item => (item.note, item.note.position, item.note.End));
+    }
+
+    public sealed record Range(int Start, int End, int Notes, int Selected, string Lyrics);
+
+    /// <summary>One immutable phonemizer grouping, used for both the confirmation and the inference.</summary>
+    public sealed class Scope {
+        readonly FillVocalPitch owner;
+        readonly long revision;
+        readonly RenderPhrase[] phrases;
+        public IReadOnlyList<Range> Ranges { get; }
+        public int Selected => owner.selection.Count;
+        public int Extra { get; }
+        public int Missing { get; }
+        public UTVPhraseProblem? Problem { get; }
+        public bool Ready => Missing == 0 && phrases.Length > 0 && Problem == null
+            && owner.singer.Capabilities.SupportsPitchPreview;
+        public bool IsCurrent(DocManager doc) => owner.CanApply(doc, revision);
+
+        internal Scope(FillVocalPitch owner, long revision, RenderPhrase[] candidates, CancellationToken token) {
+            this.owner = owner;
+            this.revision = revision;
+            var included = new List<RenderPhrase>();
+            var ranges = new List<Range>();
+            var covered = new HashSet<int>();
+            var matched = new HashSet<int>();
+            foreach (var phrase in candidates) {
+                token.ThrowIfCancellationRequested();
+                if (!ReferenceEquals(phrase.singer, owner.singer)) continue;
+                int selected = 0;
+                foreach (var note in phrase.MusicalNotes) {
+                    if (owner.selection.TryGetValue(note.noteIndex, out var target)
+                            && note.position + phrase.position == target.Start + owner.offset
+                            && note.duration == target.End - target.Start) {
+                        selected++;
+                        matched.Add(note.noteIndex);
+                    }
+                }
+                if (selected == 0) continue;
+                included.Add(phrase);
+                Problem ??= owner.singer.Engine.InspectPhrase(phrase);
+                var words = new System.Text.StringBuilder();
+                foreach (var note in phrase.MusicalNotes) {
+                    covered.Add(note.noteIndex);
+                    if (words.Length < 128) {
+                        if (words.Length != 0) words.Append(' ');
+                        words.Append(note.lyric);
+                    }
+                }
+                ranges.Add(new Range(phrase.position, phrase.end, phrase.MusicalNotes.Length, selected, words.ToString()));
+            }
+            phrases = included.ToArray();
+            Ranges = ranges.AsReadOnly();
+            Missing = Selected - matched.Count;
+            Extra = covered.Count - (Selected - Missing);
+        }
+
+        // Run on a worker. A failure or cancellation discards the entire draft.
+        public Draft Generate(bool wholePhrases, Action<int, int> progress, CancellationToken token) {
+            token.ThrowIfCancellationRequested();
+            if (!Ready) throw new InvalidOperationException("No complete UTVocal pitch selection.");
+            using var hold = PlaybackManager.Inst.HoldPreRender();
+            var offsets = new SortedDictionary<int, int>();
+            progress(0, phrases.Length);
+            for (int i = 0; i < phrases.Length; ++i) {
+                token.ThrowIfCancellationRequested();
+                var phrase = phrases[i];
+                var preview = phrase.renderer.LoadRenderedPitch(phrase, token)
+                    ?? throw new InvalidOperationException("UTVocal did not return a pitch preview.");
+                Collect(phrase, owner.offset, preview, offsets);
+                progress(i + 1, phrases.Length);
+            }
+            token.ThrowIfCancellationRequested();
+            if (!wholePhrases) owner.LimitToSelection(offsets);
+            return new Draft(owner, revision, offsets);
+        }
+    }
+
+    public sealed class Draft {
+        readonly FillVocalPitch owner;
+        readonly long revision;
+        readonly SortedDictionary<int, int> offsets;
+
+        internal Draft(FillVocalPitch owner, long revision, SortedDictionary<int, int> offsets) {
+            this.owner = owner;
+            this.revision = revision;
+            this.offsets = offsets;
+        }
+
+        /// <summary>On the UI thread. A stale draft, cancelled operation or open gesture makes no edit.</summary>
+        public int? Apply(DocManager doc, CancellationToken token) {
+            if (token.IsCancellationRequested || !owner.CanApply(doc, revision) || doc.ActiveUndoGroup != null)
+                return null;
+            var command = BuildCommand(owner.project, owner.part, offsets, out int added);
+            if (command != null) {
+                doc.StartUndoGroup("command.batch.note", true);
+                try { doc.ExecuteCmd(command); }
+                finally { doc.EndUndoGroup(); }
+            }
+            owner.completed(added);
+            return added;
+        }
+    }
+
+    // Only read immutable snapshots off-thread. Never recompute the phrase set after confirmation.
+    public Scope Analyze(CancellationToken token) {
+        token.ThrowIfCancellationRequested();
+        var ready = selection.Count > 0 && part.WaitPhraseSource(TimeSpan.FromSeconds(10), token);
+        var request = part.GetRenderRequest();
+        token.ThrowIfCancellationRequested();
+        return new Scope(this, request.revision, ready ? request.phrases : [], token);
+    }
+
+    void LimitToSelection(SortedDictionary<int, int> offsets) {
+        // Include both interpolation anchors inside each contiguous run. Otherwise the line to
+        // the first generated point can change the last few ticks of an unselected neighbour.
+        var ranges = new List<(int Start, int End)>();
+        foreach (var item in selection.Values.OrderBy(item => item.Start)) {
+            if (ranges.Count > 0 && ranges[^1].End >= item.Start)
+                ranges[^1] = (ranges[^1].Start, Math.Max(ranges[^1].End, item.End));
+            else ranges.Add((item.Start, item.End));
+        }
+        int cursor = 0;
+        foreach (int x in offsets.Keys.ToArray()) {
+            while (cursor < ranges.Count && ranges[cursor].End <= x) cursor++;
+            if (cursor == ranges.Count || x - UCurve.interval < ranges[cursor].Start
+                    || x + UCurve.interval > ranges[cursor].End) offsets.Remove(x);
+        }
     }
 
     public void Run(UProject project, UVoicePart part, List<UNote> selectedNotes, DocManager docManager) =>
@@ -42,41 +174,14 @@ public sealed class FillVocalPitch : BatchEdit {
 
     public void RunAsync(UProject project, UVoicePart part, List<UNote> selectedNotes, DocManager docManager,
             Action<int, int> setProgressCallback, CancellationToken cancellationToken) {
-        if (project != this.project || part != this.part || selectedPositions.Count == 0) return;
-        using var hold = PlaybackManager.Inst.HoldPreRender();
+        if (project != this.project || part != this.part || selection.Count == 0) return;
         try {
-            cancellationToken.ThrowIfCancellationRequested();
-            var ready = part.WaitPhraseSource(TimeSpan.FromSeconds(10), cancellationToken);
-            var request = part.GetRenderRequest();
-            if (Interlocked.Read(ref part.phraseGeneration) != generation) return;
-            var phrases = request.phrases.Where(phrase => ReferenceEquals(phrase.singer, singer)
-                && phrase.notes.Any(note => selectedPositions.Contains(note.position + phrase.position)
-                    && phrase.phones.Any(phone => phone.noteIndex == note.noteIndex))).ToArray();
-            var offsets = new SortedDictionary<int, int>();
-            if (ready) {
-                setProgressCallback(0, phrases.Length);
-                for (int i = 0; i < phrases.Length; ++i) {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    var phrase = phrases[i];
-                    var preview = phrase.renderer.LoadRenderedPitch(phrase, cancellationToken);
-                    if (preview != null) Collect(phrase, offset, preview, offsets);
-                    setProgressCallback(i + 1, phrases.Length);
-                }
-            }
-            cancellationToken.ThrowIfCancellationRequested();
+            var scope = Analyze(cancellationToken);
+            var draft = scope.Ready ? scope.Generate(false, setProgressCallback, cancellationToken) : null;
             docManager.PostOnUIThread(() => {
-                if (cancellationToken.IsCancellationRequested || !CanApply(docManager, request.revision)) return;
-                if (!ready || phrases.Length == 0 || docManager.ActiveUndoGroup != null) {
-                    completed(null);
-                    return;
-                }
-                var command = BuildCommand(project, part, offsets, out int added);
-                if (command != null) {
-                    docManager.StartUndoGroup("command.batch.note", true);
-                    try { docManager.ExecuteCmd(command); }
-                    finally { docManager.EndUndoGroup(); }
-                }
-                completed(added);
+                if (cancellationToken.IsCancellationRequested || !scope.IsCurrent(docManager)) return;
+                if (draft == null || docManager.ActiveUndoGroup != null) completed(null);
+                else draft.Apply(docManager, cancellationToken);
             });
         } catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
             // No partial edits, including when the worker is interrupted during startup.
@@ -84,7 +189,8 @@ public sealed class FillVocalPitch : BatchEdit {
     }
 
     internal bool CanApply(DocManager doc, long revision) =>
-        ReferenceEquals(doc.Project, project) && project.parts.Contains(part)
+        ReferenceEquals(doc.Project, project) && documentRevision == doc.Revision && project.parts.Contains(part)
+        && selection.Values.All(s => part.notes.Contains(s.Note) && s.Note.position == s.Start && s.Note.End == s.End)
         && (uint)part.trackNo < project.tracks.Count && ReferenceEquals(track, project.tracks[part.trackNo])
         && ReferenceEquals(track.Singer, singer) && offset == part.position
         && generation == Interlocked.Read(ref part.phraseGeneration) && revision == part.GetRenderRequest().revision;

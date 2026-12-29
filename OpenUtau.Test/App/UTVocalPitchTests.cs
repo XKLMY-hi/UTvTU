@@ -63,6 +63,8 @@ public partial class UTVocalTests {
     [InlineData("singer")]
     [InlineData("cancel")]
     [InlineData("revision")]
+    [InlineData("document")]
+    [InlineData("replace")]
     public void VocalPitchCommitOnlyAppliesToCapturedPhrase(string action) {
         using var dispatcher = TestSupport.DocManagerTestSetup.EnterScopedDispatcher(installScheduler: false);
         var directory = Directory.CreateTempSubdirectory("utv-fill-");
@@ -110,6 +112,18 @@ public partial class UTVocalTests {
                 case "singer": track.Singer = new ClassicStub(); break;
                 case "cancel": cancel.Cancel(); break;
                 case "revision": part.phraseGeneration++; break;
+                case "replace":
+                    part.notes.Remove(note);
+                    part.notes.Add(project.CreateNote(60, 0, 480));
+                    break;
+                case "document":
+                    manager.StartUndoGroup("command.batch.note", true);
+                    try {
+                        manager.ExecuteCmd(new ChangeNoteTuningCommand(part, note, 10));
+                        // The new document revision predates publication of the new render snapshot.
+                        Assert.False(edit.CanApply(manager, part.GetRenderRequest().revision));
+                    } finally { manager.EndUndoGroup(); }
+                    break;
             }
             dispatcher.PumpAll();
             if (action == "apply") {
@@ -124,6 +138,104 @@ public partial class UTVocalTests {
                 Assert.Null(count);
                 Assert.Empty(part.curves);
             }
+        } finally {
+            manager.ExecuteCmd(new LoadProjectNotification(previous));
+            directory.Delete(true);
+        }
+    }
+
+    internal static (UVoicePart Part, UNote[] Notes) PitchGroup(UProject project, string folder) {
+        var singer = new UTVSinger(UTVSinger.Save(folder, "test", "test", "", Pixel(), Pixel(),
+            [new ExtractedVoice("Soft", Parameter(1))], false), version => new TestEngine(version) {
+                PreviewPitch = phrase => new() {
+                    tones = [60.5f, 60.5f], ticks = [0, phrase.duration], voiced = [true, true],
+                },
+            });
+        var track = project.tracks[0];
+        track.Singer = singer;
+        track.RendererSettings.Validate(track);
+        var part = new UVoicePart { trackNo = 0, position = 480, Duration = 1920 };
+        project.parts.Add(part);
+        // Two real phrases. Index 0 supplies pitch context only, index 2 has no separate phone.
+        var notes = new[] { 0, 120, 360, 600, 1080 }.Select(t => project.CreateNote(60, t, t == 0 ? 120 : 240)).ToArray();
+        for (int i = 0; i < notes.Length; ++i) {
+            var note = notes[i];
+            note.ExtendedDuration = note.duration;
+            note.lyric = i == 2 ? "+" : "あ";
+            if (i > 0) { note.Prev = notes[i - 1]; notes[i - 1].Next = note; }
+            part.notes.Add(note);
+        }
+        notes[2].Extends = notes[1];
+        notes[1].ExtendedDuration += notes[2].duration;
+        foreach (int i in new[] { 1, 3, 4 }) {
+            var note = notes[i];
+            var phone = new UPhoneme { position = note.position, phoneme = note.lyric, Parent = note };
+            phone.Validate(new ValidateOptions(), project, track, part, note);
+            Assert.False(phone.Error);
+            part.phonemes.Add(phone);
+        }
+        var phrases = OpenUtau.Core.Pipeline.PhraseSource.FromPart(project, track, part, 0).BuildPhrases();
+        Assert.Equal(2, phrases.Length);
+        foreach (var phrase in phrases) {
+            Array.Fill(phrase.pitches, 6000f);
+            Array.Fill(phrase.pitchesBeforeDeviation, 6000f);
+            part.renderPhrases.Add(phrase);
+        }
+        return (part, notes);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PitchReviewUsesRealGroupsAndKeepsInterpolationInsideTheConfirmedRange(bool whole) {
+        using var dispatcher = TestSupport.DocManagerTestSetup.EnterScopedDispatcher(installScheduler: false);
+        var directory = Directory.CreateTempSubdirectory("utv-pitch-range-");
+        var manager = DocManager.Inst;
+        var previous = manager.Project;
+        try {
+            var project = Ustx.Create();
+            manager.ExecuteCmd(new LoadProjectNotification(project));
+            var (part, notes) = PitchGroup(project, directory.FullName);
+            FillVocalPitch.Scope Scope(params int[] index) =>
+                new FillVocalPitch(project, part, index.Select(i => notes[i]), _ => { }).Analyze(default);
+            var context = Scope(0, 1);
+            Assert.False(context.Ready);
+            Assert.Equal(1, context.Missing);
+            Assert.Throws<InvalidOperationException>(() => context.Generate(true, (_, _) => { }, default));
+            var scope = Scope(2);
+            Assert.True(scope.Ready);
+            Assert.Equal((1, 2, 0), (scope.Selected, scope.Extra, scope.Missing));
+            Assert.Equal(new FillVocalPitch.Range(600, 1320, 3, 1, "あ + あ"), Assert.Single(scope.Ranges));
+            var both = Scope(1, 2, 4);
+            Assert.Equal(2, both.Ranges.Count);
+            Assert.Equal((3, 1, 0), (both.Selected, both.Extra, both.Missing));
+            using var source = new CancellationTokenSource();
+            Assert.Throws<OperationCanceledException>(() => both.Generate(false, (i, n) => {
+                Assert.Equal(2, n);
+                if (i == 1) source.Cancel();
+            }, source.Token));
+            Assert.Empty(part.curves);
+            var protectedPitch = new UCurve(project.expressions[Ustx.PITD]);
+            protectedPitch.Set(410, -20, 410, -20);
+            protectedPitch.Set(420, -20, 410, -20);
+            Assert.Equal(-20, protectedPitch.Sample(415));
+            part.curves.Add(protectedPitch);
+            var progress = new List<(int, int)>();
+            var draft = scope.Generate(whole, (i, n) => progress.Add((i, n)), default);
+            Assert.Equal(new[] { (0, 1), (1, 1) }, progress);
+            Assert.Null(draft.Apply(manager, source.Token));
+            Assert.Equal(0, protectedPitch.Sample(490));
+            Assert.True(draft.Apply(manager, default) > 0);
+            Assert.Equal(-20, protectedPitch.Sample(415));
+            Assert.Equal(50, protectedPitch.Sample(490));
+            Assert.Equal(whole ? 50 : 0, protectedPitch.Sample(359));
+            Assert.Equal(whole ? 50 : 0, protectedPitch.Sample(600));
+            Assert.Equal(whole ? 50 : 0, protectedPitch.Sample(700));
+            Assert.Equal(0, protectedPitch.Sample(1090));
+            Assert.Null(draft.Apply(manager, default));
+            manager.Undo();
+            Assert.Equal(0, protectedPitch.Sample(490));
+            Assert.Equal(-20, protectedPitch.Sample(415));
         } finally {
             manager.ExecuteCmd(new LoadProjectNotification(previous));
             directory.Delete(true);

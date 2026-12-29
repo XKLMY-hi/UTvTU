@@ -101,7 +101,8 @@ public partial class UTVocalTests(ITestOutputHelper measurement) {
             throw new NotSupportedException();
         public RenderResult Layout(RenderPhrase phrase) => new() { leadingMs = 321, estimatedLengthMs = 821 };
         public RenderResult Render(RenderPhrase phrase, CancellationToken token) => new() { samples = [0.5f] };
-        public RenderPitchResult Preview(RenderPhrase phrase, CancellationToken token) => new() {
+        public Func<RenderPhrase, RenderPitchResult> PreviewPitch { get; init; }
+        public RenderPitchResult Preview(RenderPhrase phrase, CancellationToken token) => PreviewPitch?.Invoke(phrase) ?? new() {
             tones = [72f], ticks = [100f], voiced = [true],
         };
     }
