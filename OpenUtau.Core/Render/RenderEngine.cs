@@ -242,7 +242,8 @@ namespace OpenUtau.Core.Render {
         private ILookup<int, ISignalSource> PrepareWaves(CancellationToken token,
                 IReadOnlyCollection<int>? selected = null, Action<MessageCustomizableException>? reportMissing = null,
                 bool hasVoice = false, InstrumentMixDraft? draft = null, LiveInstrumentRack? rack = null,
-                bool validateOnly = false, PlaybackLoop? loop = null, int? firstFrame = null) {
+                bool validateOnly = false, PlaybackLoop? loop = null, int? firstFrame = null,
+                ExportAudioOptions? delivery = null) {
             UWavePart[] parts;
             LiveInstrumentPlan[] plans;
             int start;
@@ -267,6 +268,11 @@ namespace OpenUtau.Core.Render {
                     throw new InvalidOperationException("The patch editor target has changed.");
                 var scores = LiveInstrumentPlan.CaptureScores(project, startTick, endTick, trackNo, selected,
                     PatchPreview?.Track, rack?.Scores);
+                if (delivery != null && scores.Length > 0 && endTick >= 0) {
+                    int cut = LiveInstrumentPlan.Frame(project.timeAxis, endTick);
+                    int tail = (int)Math.Ceiling(delivery.TailSeconds * LiveInstrumentPlan.Rate);
+                    for (int i = 0; i < scores.Length; i++) scores[i] = scores[i].ForDelivery(cut, tail);
+                }
                 plans = clips.Length == 0 ? scores : scores.Length == 0 ? clips : [..clips, ..scores];
                 start = firstFrame ?? LiveInstrumentPlan.Frame(project.timeAxis, startTick);
                 if (loop.HasValue) {
@@ -305,7 +311,8 @@ namespace OpenUtau.Core.Render {
             }
             var signals = new List<(int Track, ISignalSource Signal)>(ready.Count + plans.Length);
             if (plans.Length > 0) {
-                var prepared = PrepareInstruments(plans, start, rack, draft?.Session ?? PatchPreview?.Session, validateOnly, token)
+                var prepared = PrepareInstruments(plans, start, rack, draft?.Session ?? PatchPreview?.Session,
+                    validateOnly, token, delivery?.ProcessingMode == ExportProcessingMode.Realtime)
                     .GetAwaiter().GetResult();
                 var errors = prepared.Where(item => item.Error != null).ToArray();
                 if (errors.Length > 0) {
@@ -333,7 +340,7 @@ namespace OpenUtau.Core.Render {
         sealed record PreparedInstrument(LiveInstrumentPlan Plan, LiveInstrumentSource? Source, Exception? Error);
 
         static async Task<PreparedInstrument[]> PrepareInstruments(LiveInstrumentPlan[] plans, int start,
-                LiveInstrumentRack? rack, InstrumentAudition? draft, bool validateOnly, CancellationToken token) {
+                LiveInstrumentRack? rack, InstrumentAudition? draft, bool validateOnly, CancellationToken token, bool realtime) {
             using var offline = new SemaphoreSlim(2);
             async Task<PreparedInstrument> Prepare(LiveInstrumentPlan plan) {
                 token.ThrowIfCancellationRequested();
@@ -347,7 +354,7 @@ namespace OpenUtau.Core.Render {
                         source = await rack.PrepareAsync(plan, start, token, draft).ConfigureAwait(false);
                     } else {
                         await offline.WaitAsync(token).ConfigureAwait(false);
-                        try { source = await InstrumentRender.RenderSnapshot(plan, token).ConfigureAwait(false); }
+                        try { source = await InstrumentRender.RenderSnapshot(plan, token, realtime).ConfigureAwait(false); }
                         finally { offline.Release(); }
                     }
                     return new(plan, source, null);
@@ -389,11 +396,16 @@ namespace OpenUtau.Core.Render {
                     .ToList();
                 trackSources.AddRange(waves[i]);
                 if (track.IsInstrument && keyboard != null) trackSources.Add(keyboard.KeyInput(track));
-                ISignalSource trackMix = new WaveMix(trackSources);
+                ISignalSource trackMix;
                 if (export != null) {
                     int end = checked((int)Math.Round(project.timeAxis.TickPosToMsPos(export.EndTick) * AudioSettings.SampleRate / 1000)) * AudioSettings.Channels;
-                    trackMix = new ExportInputBoundary(trackMix, end);
-                }
+                    // Voice and audio inputs stop at the edge. Only the bounded
+                    // synth jobs can feed their own release into the inserts.
+                    var ringing = trackSources.OfType<LiveInstrumentSource>().Where(s => s.FromScore).ToList();
+                    if (ringing.Count > 0) trackSources.RemoveAll(s => s is LiveInstrumentSource { FromScore: true });
+                    trackMix = new ExportInputBoundary(new WaveMix(trackSources), end);
+                    if (ringing.Count > 0) trackMix = new WaveMix([trackMix, ..ringing]);
+                } else trackMix = new WaveMix(trackSources);
 
                 var fader = new Fader(trackMix);
                 fader.Scale = export != null ? (export.TrackVolumeAndPan ? PlaybackManager.DecibelToVolume(parameters?.Volume ?? track.Volume) : 1)
@@ -493,7 +505,7 @@ namespace OpenUtau.Core.Render {
             token.ThrowIfCancellationRequested();
             var requests = engine.PrepareRequests(lifetime.Source.Token)
                 .Where(r => options.TrackIndices == null || options.TrackIndices.Contains(r.trackNo)).ToArray();
-            var waves = engine.PrepareWaves(lifetime.Source.Token, options.TrackIndices);
+            var waves = engine.PrepareWaves(lifetime.Source.Token, options.TrackIndices, delivery: options);
             var outputs = engine.BuildTrackOutputs(requests, waves, MixFxMode.Snapshot, new List<Fader>(), options);
             // Every delivery starts with empty time-domain state; configured jobs own their VST instances.
             foreach (var output in outputs) output.Reset();

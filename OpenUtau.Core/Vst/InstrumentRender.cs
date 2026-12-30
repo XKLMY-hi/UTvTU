@@ -16,6 +16,9 @@ namespace OpenUtau.Core.Vst {
         internal const int Block = 512;
         internal sealed record Request(string Path,string Uid,string? State,InstrumentNote[] Notes,
             InstrumentClock? Clock = null, int First = 0, int? End = null) {
+            // Sent across the worker protocol. A wall-clock-sensitive instrument
+            // needs both the real-time VST mode and paced process calls.
+            public bool Realtime { get; init; }
             internal InstrumentEnvelope[]? VoiceFades { get; init; }
         }
         public sealed record Report(string? State,double StartupMs,double RenderMs,double AudioSeconds,
@@ -30,13 +33,20 @@ namespace OpenUtau.Core.Vst {
             return await RunWorker(request,directory,token).ConfigureAwait(false);
         }
 
-        // Offline delivery owns an isolated, deterministic snapshot. Do not borrow,
-        // rewind or race a synth on the user's live transport.
-        internal static async Task<LiveInstrumentSource> RenderSnapshot(LiveInstrumentPlan plan,
-                CancellationToken token) {
+        // Delivery owns an isolated synth. Do not borrow, rewind or race a
+        // playing instance, even in real-time compatibility mode.
+        internal static Request DeliveryRequest(LiveInstrumentPlan plan, bool realtime) {
             var entry = plan.Sound.Resolve(plan.Name);
-            var request = new Request(entry.Path, entry.Uid, plan.Sound.State, plan.Notes,
-                plan.Clock, plan.First, plan.End) { VoiceFades = plan.VoiceFades };
+            return new Request(entry.Path, entry.Uid, plan.Sound.State, plan.Notes,
+                plan.Clock, plan.First, plan.End) {
+                    VoiceFades = plan.VoiceFades,
+                    Realtime = realtime && !BuiltinInstruments.Contains(entry.Uid)
+                };
+        }
+
+        internal static async Task<LiveInstrumentSource> RenderSnapshot(LiveInstrumentPlan plan,
+                CancellationToken token, bool realtime = false) {
+            var request = DeliveryRequest(plan, realtime);
             var result = await RunWorker(request, Path.GetTempPath(), token).ConfigureAwait(false);
             try {
                 token.ThrowIfCancellationRequested();
@@ -66,7 +76,9 @@ namespace OpenUtau.Core.Vst {
             string wave = Path.Combine(folder,"instrument.wav");
             string report = Path.Combine(folder,"result.json");
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-            timeout.CancelAfter(TimeSpan.FromMinutes(5));
+            double budget = request.Realtime && request.End is { } end
+                ? Math.Clamp(((long)end - request.First) / (double)Rate, 0, 3600) : 0;
+            timeout.CancelAfter(TimeSpan.FromSeconds(300 + budget));
             var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory,"OpenUtau.exe")) {
                 UseShellExecute=false, CreateNoWindow=true, WorkingDirectory=folder,
                 RedirectStandardInput=true, StandardInputEncoding=new UTF8Encoding(false)
@@ -128,7 +140,7 @@ namespace OpenUtau.Core.Vst {
             if (job.First < 0 || length <= 0 || length > 3600L*Rate) throw new InvalidDataException("Invalid instrument length.");
             var timer = Stopwatch.StartNew();
             using var instrument = BuiltinInstruments.Contains(job.Uid) ? null : new NativeInstrument(job.Path,job.Uid,Rate,Block,
-                job.State == null ? null : Convert.FromBase64String(job.State),true,job.Clock);
+                job.State == null ? null : Convert.FromBase64String(job.State), !job.Realtime, job.Clock);
             IVstInstrumentProcessor processor = instrument is null
                 ? new BuiltinSynth(job.Uid) { VoiceFades = job.VoiceFades } : instrument;
             var player = new InstrumentPlayer(processor,job.Notes);
@@ -165,6 +177,12 @@ namespace OpenUtau.Core.Vst {
                     }
                     if (!float.IsFinite(peak)) throw new InvalidDataException("Non-finite instrument sample.");
                     writer.WriteSamples(stereo,0,frames*2);
+                    if (job.Realtime) {
+                        // Target an absolute sample deadline so clock rounding and
+                        // a late block do not shift every following event.
+                        int wait = (int)Math.Floor((pos + frames) * 1000d / Rate - timer.Elapsed.TotalMilliseconds);
+                        if (wait > 0) Thread.Sleep(wait);
+                    }
                 }
             }
             double elapsed = timer.Elapsed.TotalMilliseconds;

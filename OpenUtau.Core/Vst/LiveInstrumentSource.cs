@@ -36,6 +36,7 @@ internal sealed class LiveInstrumentSource : ISignalSource {
         if (samples.Length != 2 * (plan.End - plan.First)) throw new ArgumentException(nameof(samples));
     }
 
+    internal bool FromScore => plan.Sound.ScoreLane >= 0;
     internal int Underruns => Volatile.Read(ref underruns);
     internal bool Failed => ring?.Failed(generation) == true;
     internal void Retire() => ring?.Retire(generation);

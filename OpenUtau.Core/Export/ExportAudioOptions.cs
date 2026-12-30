@@ -53,6 +53,7 @@ namespace OpenUtau.Core.Export {
         public double StartSeconds { get; }
         public double DurationSeconds { get; }
         readonly Dictionary<UTrack, string> vstIdentities;
+        readonly Dictionary<UTrack, UTrackSound?> sounds;
 
         public ExportDeliveryPlan(UProject project, string outputPath, bool perTrack,
             ExportAudioOptions options, IEnumerable<UTrack> selected) {
@@ -80,6 +81,7 @@ namespace OpenUtau.Core.Export {
                         Rack = t.EffectRack == null ? null : TrackEffectRack.Read(t).Select(e => e.Clone()).ToArray()
                     })) };
             vstIdentities = selection.ToDictionary(t => t, VstIdentity);
+            sounds = selection.ToDictionary(t => t, t => t.Sound);
             string directory = System.IO.Path.GetDirectoryName(destination)!;
             string prefix = System.IO.Path.GetFileNameWithoutExtension(destination);
             Targets = Array.AsReadOnly(selection.Select(t => {
@@ -95,6 +97,8 @@ namespace OpenUtau.Core.Export {
             foreach (var target in Targets) {
                 if (target.Index >= Project.tracks.Count || !ReferenceEquals(Project.tracks[target.Index], target.Track))
                     throw new OperationCanceledException("The project tracks changed during export.");
+                if (target.Track.Sound != sounds[target.Track])
+                    throw new OperationCanceledException("The selected track sound changed during export.");
                 if (Audio.VstEffects && vstIdentities[target.Track] != VstIdentity(target.Track))
                     throw new OperationCanceledException("The selected VST slots changed during export.");
             }

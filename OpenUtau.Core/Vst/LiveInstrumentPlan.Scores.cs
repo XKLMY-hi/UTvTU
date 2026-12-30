@@ -92,4 +92,23 @@ internal sealed partial record LiveInstrumentPlan {
         }
         return plans.ToArray();
     }
+
+    // New note-ons outside the delivery have already been excluded. Send a
+    // real note-off at the cut for held keys, then let the instrument decay.
+    // Never render the unused rest of a sustained note in a short selection.
+    internal LiveInstrumentPlan ForDelivery(int cut, int tail) {
+        if (First >= cut || tail < 0) throw new ArgumentOutOfRangeException();
+        long last = 0;
+        InstrumentNote[] notes = Notes;
+        for (int i = 0; i < notes.Length; i++) {
+            if (notes[i].End > cut) {
+                if (ReferenceEquals(notes, Notes)) notes = Notes.ToArray();
+                notes[i] = notes[i] with { End = cut };
+            }
+            last = Math.Max(last, notes[i].End);
+        }
+        long end = Math.Min((long)cut + tail, last + Math.Max(tail, InstrumentTiming.TailSeconds * Rate));
+        if (end > int.MaxValue / 2) throw new InvalidDataException("Instrument timeline is too long.");
+        return this with { Notes = notes, End = (int)end };
+    }
 }
