@@ -23,6 +23,7 @@ internal sealed class WorkspaceLaunchWindow : LaunchWindow, IWorkspaceToolHost {
     readonly WorkspaceDialogHost dialogs = new();
 
     public WorkspaceLaunchWindow() {
+        MotionOrigin.Track(this);
         MountDialogs(dialogs);
         dialogs.BackgroundSurface = StartSurface;
         OpenUtau.Theming.WorkspaceTheme.Attach(this, dialogs);

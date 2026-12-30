@@ -2,6 +2,9 @@ using System;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Headless.XUnit;
 using Avalonia.Interactivity;
 using Avalonia.Media;
@@ -55,6 +58,94 @@ public sealed class WorkspaceDialogPresentationTests : IDisposable {
         }
         public void PresentTool(WorkspaceToolView tool) => Dialogs.Push(tool);
     }
+    [AvaloniaFact]
+    public async Task DialogMotionRetracesTheActualButtonAndReleasesInputBeforeItsFinalFrame() {
+        Preferences.Default.ReduceMotion = false;
+        var host = new Host();
+        var trigger = new Button {
+            Width = 100, Height = 40, Content = "Open", HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(30, 20),
+        };
+        host.Surface.Children.Add(trigger);
+        var tool = new TypeInDialog();
+        trigger.Click += (_, _) => tool.Show(host);
+        try {
+            host.Show(); Dispatcher.UIThread.RunJobs(); host.UpdateLayout();
+            var point = trigger.TranslatePoint(new Point(50, 20), host)!.Value;
+            host.MouseDown(point, MouseButton.Left);
+            host.MouseUp(point, MouseButton.Left);
+            Dispatcher.UIThread.RunJobs(); host.UpdateLayout();
+            var motion = host.Dialogs.Motion;
+            var origin = motion.Origin;
+            Assert.True(host.Dialogs.HasDialogs);
+            Assert.True(motion.IsRunning, $"origin={origin}, position={motion.Position}, window={host.IsVisible}, reduced={Md3Motion.GetReduced(host)}");
+            Assert.Equal(point.X / host.Bounds.Width, origin.X, 3);
+            Assert.Equal(point.Y / host.Bounds.Height, origin.Y, 3);
+            var card = host.Dialogs.GetVisualDescendants().OfType<Border>().Single(b => b.Name == "DialogCard");
+            Assert.IsType<MatrixTransform>(card.RenderTransform);
+            for (int i = 0; i < 30 && motion.IsRunning; ++i) await Task.Delay(22);
+            Assert.False(motion.IsRunning);
+            Assert.Equal(1, card.Opacity);
+            Assert.Null(card.RenderTransform);
+            host.Width = 950;
+            Dispatcher.UIThread.RunJobs(); host.UpdateLayout();
+            var nested = new ExitConfirmDialog();
+            nested.Show(host);
+            Dispatcher.UIThread.RunJobs();
+            motion.Finish();
+            nested.Close();
+            Assert.True(motion.Leaving);
+            Assert.True(host.Dialogs.HasDialogs);
+            motion.Finish();
+            Assert.Equal(origin, motion.Origin);
+            Assert.False(tool.IsClosed);
+            tool.Close();
+            Assert.True(motion.Leaving);
+            Assert.False(host.Dialogs.IsBlocking || host.Dialogs.IsHitTestVisible);
+            Assert.True(host.Surface.IsEnabled);
+            Assert.Equal(origin, motion.Origin);
+            for (int i = 0; i < 30 && motion.IsRunning; ++i) await Task.Delay(20);
+            Assert.False(motion.IsRunning || host.Dialogs.IsVisible);
+            Assert.Null(card.RenderTransform);
+        } finally { host.Dialogs.Shutdown(); host.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void AnInterruptedReturnCannotDismissTheReplacementOrKeepAStaleTransform() {
+        Preferences.Default.ReduceMotion = false;
+        var host = new Host();
+        try {
+            host.Show(); Dispatcher.UIThread.RunJobs();
+            var first = new TypeInDialog();
+            first.Show(host);
+            Dispatcher.UIThread.RunJobs(); host.UpdateLayout();
+            var motion = host.Dialogs.Motion;
+            motion.Finish();
+            first.Close();
+            Assert.True(motion.Leaving);
+            var next = new TypeInDialog();
+            next.Show(host);
+            Assert.True(host.Dialogs.HasDialogs && !motion.Leaving);
+            motion.Finish();
+            Dispatcher.UIThread.RunJobs(); host.UpdateLayout();
+            Assert.Same(next, host.Dialogs.GetVisualDescendants().OfType<TypeInDialog>().Single());
+            Assert.False(host.Surface.IsEnabled);
+            Preferences.Default.ReduceMotion = true;
+            next.Close();
+            Assert.False(motion.IsRunning || host.Dialogs.IsVisible);
+            Assert.True(host.Surface.IsEnabled);
+        } finally { host.Dialogs.Shutdown(); host.Close(); }
+    }
+
+    [Fact]
+    public void MotionCurveSettlesMonotonicallyAndIsNonlinear() {
+        Assert.Equal(0, WorkspaceMotion.Ease(0));
+        Assert.Equal(1, WorkspaceMotion.Ease(1));
+        Assert.InRange(WorkspaceMotion.Ease(.5), .8, .95);
+        for (int i = 0; i < 100; i++)
+            Assert.True(WorkspaceMotion.Ease(i / 100d) < WorkspaceMotion.Ease((i + 1) / 100d));
+    }
+
     [AvaloniaFact]
     public async Task ClosingLastDialogImmediatelyRestoresInputAndFocusWithoutALegacyDelay() {
         Preferences.Default.ReduceMotion = false;

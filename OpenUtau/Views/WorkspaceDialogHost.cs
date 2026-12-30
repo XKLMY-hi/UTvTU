@@ -17,7 +17,7 @@ namespace OpenUtau.App.Views;
 
 /// <summary>Nested confirmations retain the underlying tool and complete exactly once.</summary>
 public sealed class WorkspaceDialogHost : UserControl {
-    readonly List<(WorkspaceToolView Tool, IInputElement? Focus, double Width)> stack = new();
+    readonly List<(WorkspaceToolView Tool, IInputElement? Focus, double Width, MotionOrigin Origin)> stack = new();
     public Action? DialogsChanged;
     readonly Border card = new() { Padding = new Thickness(20),
         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
@@ -27,9 +27,10 @@ public sealed class WorkspaceDialogHost : UserControl {
     readonly Button close = new() { Width = 32, Height = 32, Margin = new Thickness(0) };
     int generation;
     bool shuttingDown, externalModal;
-    IInputElement? returnFocus;
+    readonly WorkspaceMotion motion;
+    internal WorkspaceMotion Motion => motion;
     public Control? BackgroundSurface { get; set; }
-    public bool IsBlocking => HasDialogs || IsVisible;
+    public bool IsBlocking => HasDialogs;
     public bool IsBackgroundBlocked => IsBlocking || externalModal;
     public void SetExternalModalVisible(bool visible) { externalModal = visible; UpdatePresentation(); }
     void UpdatePresentation() {
@@ -51,6 +52,7 @@ public sealed class WorkspaceDialogHost : UserControl {
         Styles.Add(new StyleInclude(new Uri("avares://OpenUtau/")) {
             Source = new Uri("avares://OpenUtau/Styles/ToolWorkspace.axaml"),
         });
+        motion = new WorkspaceMotion(card, MotionKind.Dialog, backdrop, this);
         IsVisible = false;
         card.Name = "DialogCard";
         card[!Border.BackgroundProperty] = new DynamicResourceExtension("Next.StudioPanel");
@@ -82,18 +84,47 @@ public sealed class WorkspaceDialogHost : UserControl {
     public void Push(WorkspaceToolView tool) {
         if (shuttingDown) { tool.Close(); return; }
         if (stack.Exists(s => ReferenceEquals(s.Tool, tool))) return;
+        var origin = MotionOrigin.Capture(this);
+        motion.Finish();
         stack.Add((tool, (TopLevel.GetTopLevel(this) as Window)?.FocusManager?.GetFocusedElement(),
-            Math.Min(tool is InstrumentDialog ? 1100 : 760, double.IsNaN(tool.Width) ? 460 : tool.Width + 40)));
+            Math.Min(tool is InstrumentDialog ? 1100 : 760, double.IsNaN(tool.Width) ? 460 : tool.Width + 40), origin));
         tool.RemoveFromHost = Remove;
-        Refresh(null);
+        Present(null, enter: true);
     }
     void Remove(WorkspaceToolView tool) {
+        // A previous close may be returning to this parent. Settle it before
+        // changing the stack again so an old completion cannot hide the next tool.
+        if (motion.Leaving) motion.Finish();
         int index = stack.FindIndex(s => ReferenceEquals(s.Tool, tool));
         if (index < 0) return;
         bool top = index == stack.Count - 1;
         var focus = stack[index].Focus;
         stack.RemoveAt(index);
-        if (top) Refresh(focus);
+        if (!top) return;
+        int version = ++generation;
+        card.IsEnabled = false;
+        IsHitTestVisible = false;
+        void Retire() {
+            if (version != generation) return;
+            if (HasDialogs && !shuttingDown) Present(focus, enter: false);
+            else {
+                ReleaseBody();
+                IsVisible = false;
+            }
+        }
+        if (shuttingDown || tool is LoadingWindow) {
+            motion.Finish();
+            Retire();
+        } else motion.Leave(Retire);
+        if (HasDialogs) return;
+        // Modal ownership and focus end synchronously, even during the last few
+        // visual frames. A user can immediately type or launch the next command.
+        UpdatePresentation();
+        if (version != generation || shuttingDown || externalModal ||
+                TopLevel.GetTopLevel(this) is not Window { IsVisible: true } window) return;
+        if (focus is InputElement input && input.IsEffectivelyEnabled && TopLevel.GetTopLevel(input) == window)
+            input.Focus();
+        else window.Focus();
     }
     void ReleaseBody() {
         if (body.Content is ScrollViewer old) old.Content = null;
@@ -101,15 +132,9 @@ public sealed class WorkspaceDialogHost : UserControl {
         titleBinding?.Dispose();
         titleBinding = null;
     }
-    void Refresh(IInputElement? focus) {
+    void Present(IInputElement? focus, bool enter) {
         int version = ++generation;
-        if (!HasDialogs) {
-            card.IsEnabled = false;
-            returnFocus = focus;
-            CompleteDismiss(version);
-            return;
-        }
-        returnFocus = null;
+        IsHitTestVisible = true;
         ReleaseBody();
         card.IsEnabled = true;
         IsVisible = true;
@@ -123,28 +148,23 @@ public sealed class WorkspaceDialogHost : UserControl {
         tool.Width = tool.Height = double.NaN;
         ConstrainBody();
         body.Content = new ScrollViewer { Content = tool, VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto };
+        if (enter && tool is not LoadingWindow) motion.Enter(stack[^1].Origin);
+        else motion.Rest(stack[^1].Origin);
         Dispatcher.UIThread.Post(() => {
             if (version != generation || tool.IsClosed || !HasDialogs || stack[^1].Tool != tool) return;
             if (focus is InputElement input && input.IsEffectivelyEnabled && TopLevel.GetTopLevel(input) != null) input.Focus();
             else (tool.GetVisualDescendants().OfType<InputElement>().FirstOrDefault(c => c.Focusable && c.IsEffectivelyEnabled && c.IsVisible) ?? tool).Focus();
         });
     }
-    void CompleteDismiss(int version) {
-        if (version != generation || HasDialogs) return;
-        ReleaseBody();
-        IsVisible = false;
-        UpdatePresentation();
-        var focus = returnFocus;
-        returnFocus = null;
-        if (version != generation || HasDialogs || shuttingDown || TopLevel.GetTopLevel(this) is not Window { IsVisible: true }) return;
-        if (focus is InputElement input && input.IsEffectivelyEnabled && TopLevel.GetTopLevel(input) != null) input.Focus();
-        else (TopLevel.GetTopLevel(this) as Window)?.Focus();
-    }
     public void CloseTop() { if (HasDialogs && stack[^1].Tool is not LoadingWindow) stack[^1].Tool.RequestClose(); }
     public void Shutdown() {
         shuttingDown = true;
         externalModal = false;
+        motion.Finish();
         while (HasDialogs) stack[^1].Tool.Close();
-        CompleteDismiss(++generation);
+        ++generation;
+        ReleaseBody();
+        IsVisible = false;
+        UpdatePresentation();
     }
 }

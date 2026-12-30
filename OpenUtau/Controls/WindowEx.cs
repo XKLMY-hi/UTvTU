@@ -31,6 +31,7 @@ public class WindowEx : Window {
         ApplyWindowChrome();
         ApplyMd3Background();
         Theming.Md3Motion.Register(this);
+        MotionOrigin.Track(this);
     }
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e) {
