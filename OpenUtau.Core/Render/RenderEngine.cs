@@ -395,7 +395,7 @@ namespace OpenUtau.Core.Render {
         /// </summary>
         private List<ISignalSource> BuildTrackOutputs(RenderPartRequest[] requests, ILookup<int, ISignalSource> waves,
             MixFxMode mode, List<Fader> faders,
-            ExportAudioOptions export = null, LiveInstrumentRack? keyboard = null) {
+            ExportAudioOptions? export = null, LiveInstrumentRack? keyboard = null) {
             // Every track owns its inserts. Groups and post-insert sends are mixed once below.
             // Snapshot/Live 下轨道空转（无 FX / 主开关关 / 模块全透传）原样透传。
             var trackOutputs = new List<ISignalSource>();

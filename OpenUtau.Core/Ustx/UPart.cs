@@ -61,16 +61,16 @@ namespace OpenUtau.Core.Ustx {
         [YamlIgnore] public int phonemesRevision = 0;
         [YamlIgnore] public List<RenderPhrase> renderPhrases = new List<RenderPhrase>();
 
-        [YamlIgnore] private PhonemizerResponse phonemizerResponse;
+        [YamlIgnore] private PhonemizerResponse? phonemizerResponse;
         [YamlIgnore] private Dictionary<string, Phonemizer> overridePhonemizers = new Dictionary<string, Phonemizer>();
         [YamlIgnore] private long notesTimestamp;
         [YamlIgnore] private long phonemesTimestamp;
         [YamlIgnore] private long renderRevision;
 
-        [YamlIgnore] private ISignalSource mix;
+        [YamlIgnore] private ISignalSource? mix;
 
         [YamlIgnore] public bool PhonemesUpToDate => notesTimestamp == phonemesTimestamp;
-        [YamlIgnore] public ISignalSource Mix => mix;
+        [YamlIgnore] public ISignalSource? Mix => mix;
 
         public override string DisplayName => name;
         public override int Duration { get => duration; set => duration = value; }
