@@ -1,11 +1,7 @@
-# UTvTU
+# UTvTU（原 OpenUTAU Plus）
 
-UTvTU（此前名为 OpenUTAU Plus）是基于 [OpenUTAU](https://github.com/openutau/OpenUtau) 的人声制作工作站，当前面向 Windows x64。
+[项目首页](README.md) · [English](README-en.md) · [使用指南](docs/STUDIO-NEXT.md) · [构建与测试](docs/BUILDING.md)
 
-完整项目介绍、安装方法、功能范围和开发说明见 [README.md](README.md)，英文说明见 [README-en.md](README-en.md)。此文件保留为旧文档入口。
+此页保留给旧版 OpenUTAU Plus 的文档链接。当前版本、平台要求与实机截图请查看项目首页。旧版 USTXP 工程可单向迁移到 UTV，建议保留原文件。
 
-当前开发覆盖歌声编辑与合成、DAW 混音台、内置与 VST3 效果器、离线混音 / 分轨交付，以及自有 Material Design 3 主题和主窗口工具整合。
-
-开发分支为 `plus-develop`，构建需要 .NET SDK 9。交接状态和验证记录见 [HANDOVER.md](HANDOVER.md)，协作约定见 [AGENTS.md](AGENTS.md)。
-
-项目基于 OpenUTAU，使用 MIT 许可证，详见 [LICENSE.txt](LICENSE.txt)。
+UTvTU 基于 [OpenUTAU](https://github.com/openutau/OpenUtau) 开发，使用 [MIT 许可证](LICENSE.txt)。

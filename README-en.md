@@ -1,119 +1,108 @@
-# UTvTU · Vocal Production Workstation
+<h1 align="center">UTvTU</h1>
 
-**Write vocals, arrange instruments, mix and deliver audio in one project.**
+<p align="center">
+  <strong>An open-source digital audio workstation for singing synthesis</strong><br>
+  Write vocals and instruments in one piano roll. Arrange, record and mix on the same timeline.
+</p>
 
-Built on [OpenUTAU](https://github.com/openutau/OpenUtau), currently targeting **Windows 10 / 11 x64**. Maintained by [XKLMY](https://github.com/XKLMY-hi), formerly OpenUTAU Plus.
+<p align="center">
+  <a href="https://github.com/XKLMY-hi/UTvTU/releases"><strong>Download for Windows x64</strong></a> ·
+  <a href="docs/STUDIO-NEXT.md">User guide</a> ·
+  <a href="docs/UTVOCAL-21.md">UTVocal 2.1</a> ·
+  <a href="docs/BUILDING.md">Build from source</a> ·
+  <a href="README.md">简体中文</a>
+</p>
 
-[Download](https://github.com/XKLMY-hi/UTvTU/releases) · [Report an issue](https://github.com/XKLMY-hi/UTvTU/issues) · [简体中文](README.md)
+[![UTvTU playing bar 40. The melody and backing parts sit above the arpeggio, bass and individual drum hits.](screenshots/next-studio/arrangement.png)](screenshots/next-studio/arrangement.png)
 
-## NEXT development build
+<p align="center"><em>Arrangement study of フロクロ’s 黒塗り世界宛て書簡 · 19 tracks · 185 BPM · 4/4</em><br>
+<sub>Captured on Windows in UTvTU-26.12.30-180344. Click any screenshot for the full image.</sub></p>
 
-[Studio guide](docs/STUDIO-NEXT.md) · [UTVocal 2.1](docs/UTVOCAL-21.md) · [VST3 instruments](docs/VST-INSTRUMENTS.md) · [Engine integration](docs/UTVOCAL-ENGINES.md) (Chinese)
+UTvTU, formerly OpenUTAU Plus, is a fork of [OpenUTAU](https://github.com/openutau/OpenUtau) maintained by [XKLMY](https://github.com/XKLMY-hi). Sketch a melody on the piano, switch to a singer to add lyrics, then double the chorus with another instrument. The notes keep their lyrics and vocal settings as they move between tracks.
 
-This page describes the current source tree. See the release notes for the features in a downloaded build.
+This page covers the **NEXT development build**. Check the [release notes](https://github.com/XKLMY-hi/UTvTU/releases) for features in a particular download. The linked guides are currently in Chinese.
 
-## Earlier screenshots (October 2026)
+## First session
 
-![UTvTU welcome page](screenshots/readme-2026-10-17/welcome.png)
+Run the [installer](https://github.com/XKLMY-hi/UTvTU/releases) on Windows 10 or 11 x64. It includes the .NET runtime. To hear a sound right away, choose **Studio Piano** from the instrument picker on the home screen. It works without a voicebank or plugins.
+
+| If you have… | Start with | Try this |
+| --- | --- | --- |
+| A melody | Write a melody | Draw notes now and choose a singer later |
+| A voicebank | Write vocals | Pick a singer and enter lyrics in the first four-bar clip |
+| A MIDI keyboard | Play an instrument | Choose a sound, then set the input device and count-in in the piano roll’s MIDI panel |
+| A backing track | Import audio | Drop in one or more files and position the playhead where the vocal begins |
+
+Click the house at the top left to return home. The record on the left takes you back to the open project. [Installation and data folders](installer/README.md) · [First vocal session](docs/STUDIO-NEXT.md)
+
+## From melody to arrangement
+
+### Compare two takes of a phrase
+
+Double-click a vocal clip, select a phrase in the lyrics lane and preview syllable placement and ties. Press **Ctrl + Enter** to apply. Save a version before changing a slide, vibrato or pitch curve. Audition A and B with the same singer, backing tracks and effects.
+
+- **Synthesis** · [UTVocal 2.1](docs/UTVOCAL-21.md) runs locally with a matching engine and voicebank. Import a `.utvocal` file or extract a voice from a UTAU bank you have permission to convert. Classic UTAU and DiffSinger workflows are also available.
+- **Pitch** · With UTVocal 2.1, select notes and press **Ctrl + R** to generate editable pitch. By default, this fills gaps in the selected PITD curve and preserves manual edits.
+- **Harmony** · Generate a harmony from the lead using the key or chord markers. Outlined notes show the reference part so you can line up entrances and releases.
+
+### Switch between singers and instruments
+
+Click the sound source in a track header to change it. Drag a clip to another track, or drag selected notes onto a track header to keep their timing. Switching back to a singer restores the lyrics. Notes added on an instrument track start with `a` when sung. For piano chords, you can extract the highest voice as a vocal melody.
 
 <table>
   <tr>
-    <td width="50%" align="center"><strong>Arrangement workspace</strong><br><a href="screenshots/readme-2026-10-17/workspace.png"><img src="screenshots/readme-2026-10-17/workspace.png" alt="UTvTU tracks and library" width="640"></a></td>
-    <td width="50%" align="center"><strong>Piano roll</strong><br><a href="screenshots/readme-2026-10-17/piano-roll.png"><img src="screenshots/readme-2026-10-17/piano-roll.png" alt="UTvTU note, pitch and expression editing" width="640"></a></td>
-  </tr>
-  <tr>
-    <td width="50%" align="center"><strong>Mixer and effects rack</strong><br><a href="screenshots/readme-2026-10-17/mixer-effects.png"><img src="screenshots/readme-2026-10-17/mixer-effects.png" alt="UTvTU mixer with built-in effects and a VST3 card" width="640"></a></td>
-    <td width="50%" align="center"><strong>Rendering and delivery</strong><br><a href="screenshots/readme-2026-10-17/render.png"><img src="screenshots/readme-2026-10-17/render.png" alt="UTvTU offline mixdown and stem export" width="640"></a></td>
+    <td width="50%" valign="top">
+      <a href="screenshots/next-studio/piano-roll.png"><img src="screenshots/next-studio/piano-roll.png" alt="Studio Piano chords on track 4 with outlined reference notes and a velocity lane"></a>
+      <br><strong>Track 4 · Piano</strong><br>
+      Filled notes belong to the active part. Outlines show the other voices. Edit velocity below the keys and adjust duration, MIDI channel and per-note fades in the inspector.
+    </td>
+    <td width="50%" valign="top">
+      <a href="screenshots/next-studio/sample.png"><img src="screenshots/next-studio/sample.png" alt="Separate snare and rim hits above the 0.84-second crash waveform from track 19"></a>
+      <br><strong>Track 19 · Crash</strong><br>
+      This cymbal hit lasts 0.84 seconds. Change gain, duration or pitch, or reverse the clip. Preview it against the arrangement before applying the edit.
+    </td>
   </tr>
 </table>
 
+The study uses sine-wave samples for the vocal line and keeps a muted melody sketch on track 2. Track 9 holds 508 arpeggio slices. Tracks 11–19 contain 1,052 individual drum hits. To move one snare hit behind the beat, drag just that clip. The song project, recordings and sample packs are excluded from this repository.
+
+Built-in instruments and [VST3 instruments](docs/VST-INSTRUMENTS.md) play live and keep their instances across pauses and seeks. Put the left and right hands on separate tracks to give them distinct sounds and pan positions.
+
+### Mix in context
+
+Press **Ctrl + M** to open the mixer and press it again to return to the editor. Select a channel to inspect its effects. Here the piano uses Small Room reverb with the EQ and compressor bypassed.
+
+[![Mixer detail showing channel pans and faders, master loudness and true peak, and Small Room reverb on the piano](screenshots/next-studio/mixer.png)](screenshots/next-studio/mixer.png)
+
+- **Record and edit** · Mark a punch-in range and record over the backing track with headphones. Crossfade overlapping takes. Software input monitoring is unavailable during recording.
+- **Mix** · Group the drums to move them together and use sends to share a reverb. The **A** button in the arrangement toolbar opens volume and pan automation. Check loudness and true peak on the master output.
+- **Deliver** · Render a stereo mix or separate stems. Export just a loop and allow time for the reverb tail. WAV output supports 44.1, 48 and 96 kHz at 16-bit, 24-bit or 32-bit float. Selections with third-party VST3 instruments default to real-time compatibility mode.
+
+## Save and share
+
+**Save as `.utv` to keep editing.** Move the adjacent `media/` folder with the project. Undo history can still reference recordings removed from the timeline. Install the corresponding voicebanks, plugins and sound libraries on the destination computer.
+
+| Goal | Format and scope |
+| --- | --- |
+| Resume work | UTV stores phrase versions, instruments, mix settings and supported undo and redo steps. Recover interrupted sessions from the home screen |
+| Migrate a legacy project | USTXP migration is one-way into UTV and preserves the original file |
+| Exchange with OpenUTAU or UTAU | Use USTX or UST for basic interchange. Keep the UTV original for plugins, mixing and edit history |
+| Send audio to a collaborator | Export a WAV mix or stems. The recipient can listen without installing the same voicebanks or plugins |
+
+## Development and feedback
+
+Build with **.NET SDK 9**. The application runs on **.NET 8** and targets Windows x64. Instrument output is stereo. Dedicated MIDI CC lanes, pitch wheel recording, multi-output instrument stems, sidechains and full playback delay compensation remain unsupported.
+
+[Build and test](docs/BUILDING.md) · [Validation notes](docs/STUDIO-VALIDATION.md) · [Engine integration](docs/UTVOCAL-ENGINES.md) · [Interface guidelines](docs/NEXT-DESIGN.md) · [Report an issue](https://github.com/XKLMY-hi/UTvTU/issues)
+
+Include the build number, steps to reproduce and relevant voicebank or plugin names in reports. Pull requests are welcome. UTvTU uses AI-assisted development (vibe coding). The maintainer sets the direction, reviews changes and decides what ships.
+
+## License and credits
+
+UTvTU retains upstream copyright notices under the [MIT License](LICENSE.txt). Thank you to StAkira, the OpenUTAU contributors and the UTAU community’s voicebank authors, recording artists, tool developers, translators and musicians. Third-party components, fonts, voicebanks, models and plugins retain their own licenses. See [third-party notices](THIRD-PARTY-NOTICES.md).
+
 <details>
-<summary>More views: mixer, preferences and package manager</summary>
-
-**Mixer**
-
-![UTvTU mixer with per-track FX buttons](screenshots/readme-2026-10-17/mixer.png)
-
-**Preferences**
-
-![UTvTU appearance and dynamic-colour settings](screenshots/readme-2026-10-17/preferences.png)
-
-**Package manager**
-
-![UTvTU dependency-package resource centre](screenshots/readme-2026-10-17/packages.png)
-
-</details>
-
-Screenshots captured on Windows, build `UTvTU-26.10.17-011138`. Click an image in the main gallery to view its full size.
-
-## Features
-
-### Vocal Editing and Synthesis
-
-- Edit notes, lyrics, pitch, portamento, vibrato and expression curves in the piano roll.
-- [UTVocal](https://github.com/XKLMY-hi/UTVocal) 2.1 supports local voicebanks, voice extraction from UTAU banks, per-note performance controls and filling untouched pitch regions with model predictions. A compatible local runtime and voicebank are required.
-- Use OpenUTAU's voicebank, phonemizer and synthesis workflows, including classic UTAU voicebanks, third-party resamplers and engines such as DiffSinger.
-- WORLDLINE R1.1 and built-in hifisampler, with hnsep / vocoder models supplied as dependency packages; ENUNU capability negotiation and legacy-server fallback.
-- Expression graphs map curves, phoneme parameters and pitch, with renderer defaults, track overrides, `.ougraph` import/export and RPIT / PITO masked pitch.
-- JavaScript phonemizer packages and developer tools for templates, log filtering and optional live reload.
-- Arrange vocal parts and backing audio across tracks, with undo / redo.
-- New projects and Save As default to `.utv`, which restores supported undo and redo steps across sessions. You can still read and write `.ustxp`. Export a separate `.ustx` for interchange while retaining plug-ins and editor-specific data in your original project. Import formats include UST, MIDI, VSQx and Synthesizer V SVP / SV2.
-
-### A Connected Workspace
-
-Start at Home with a singer, an instrument or an audio file. Find projects, recover work or resume the current session. Arrangement, piano roll, mixer, resources, rendering and preferences share the main window. Detach and dock the piano roll and mixer.
-
-### Instruments and arrangement
-
-- Audition VST3 instruments and edit patches in a separate process. Write polyphonic notes, edit velocities, import or export MIDI, and preview a draft in the mix.
-- The timeline plays frozen audio. Double-click a clip to edit its notes, patch or MIDI channels. Refresh multiple clips after tempo changes. Copy linked audio when moving projects.
-- Copy vocal melodies to instruments or extract a top line from an instrument clip for a singer.
-
-### Shared Effects Rack and Mixer
-
-- Track faders, pan, mute, solo, live meters and master output controls.
-- **EQ, compressor and reverb are independent built-in effects**. Add multiple instances, remove, bypass, reorder and use presets.
-- The editor and mixer share a horizontal bottom rack. Open it from a track's FX entry, including **FX · count** at the bottom of each mixer strip.
-- **VST3 audio effects appear as named cards**. Add, replace, bypass, remove or reorder them; double-click a card to open the plugin's native GUI.
-- Plugin windows stay above their UTvTU owner and follow its minimize / restore state, without being globally always-on-top.
-- Undo / redo effect-chain edits and save built-in parameters and VST state with the project.
-
-### Offline Rendering and Delivery
-
-Offline export is the default, with separate plugin instances for the export job. Choose a stereo mixdown or individual stems, the whole song, a loop or a custom range, and the required effect tail.
-
-| Setting | Options |
-|---|---|
-| Format | WAV 16-bit, 24-bit, 32-bit float |
-| File sample rate | 44.1 / 48 / 96 kHz |
-| Processing | VST, built-in effects, track gain / pan and master settings |
-| Task controls | Progress, cancellation and output-folder access |
-| Plugin compatibility | Manually selected real-time compatibility mode |
-
-Synthesis and effects use the internal project rate; delivery files can be resampled independently. Offline export aligns selected tracks for plugin latency. Third-party compatibility depends on each plugin's implementation.
-
-### NEXT interface and DAW controls
-
-- Light and dark themes share [colour, typography and spacing rules](docs/NEXT-DESIGN.md). Adjust workspace colours in Appearance.
-- Shared buttons, inputs, selectors, knobs, faders, menus and overlays, with compact controls where music editing needs them.
-- Consistent primary, secondary, cancel and close controls in embedded dialogs.
-- A track singer picker with real avatars, favorites, recent singers, metadata / folder / custom keyword search and arrow-key, Enter and Esc controls. Large catalogs use a virtual list and background thumbnail caching.
-- The resource centre provides voicebank search, OTO / subbank details, audition controls and a warning listing active and ignored locations for duplicate voicebank IDs.
-- Missing vocoders or transcription models can be installed through the resource centre after confirmation, with local `.oudep` installation available when the registry is unavailable.
-
-### Installation and Use
-
-Get installers from [Releases](https://github.com/XKLMY-hi/UTvTU/releases); the runtime is included. The current installer checks package identity and file manifests, rolls back failed or cancelled updates, and preserves user data by default on uninstall. See [installation and packaging](installer/README.md) or [building from source](docs/BUILDING.md).
-
-In-app update checks understand UTvTU build timestamps and show official releases from this repository. Users download updates from GitHub.
-
-Fresh installations use `OpenUtau Plus` under Windows Documents for data. Existing portable installations keep their local data mode.
-
-Windows vocal production is the current focus. Live instrument playback on the timeline, aux and send buses, sidechains, track groups and complete playback delay compensation remain future work. Offline track alignment is available.
-
-## Acknowledgments
-
-UTvTU builds on upstream code, open standards, design resources and community knowledge. The following credits cover direct dependencies and major technical sources. Versions, licenses and additional notices are recorded in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+<summary>All projects, contributors and technical credits</summary>
 
 ### Projects and Contributors
 
@@ -165,20 +154,4 @@ Thanks also to [xUnit](https://github.com/xunit/xunit), [Avalonia.Headless](http
 
 The main project uses the [MIT License](LICENSE.txt) and retains upstream copyright notices. Third-party code, fonts, voicebanks, models and plugins retain their own licenses.
 
-## Vibe Coding Statement
-
-UTvTU uses **vibe coding / AI-assisted development**. The maintainer supplies product goals, interaction requirements and practical feedback; AI tools assist with design discussions, implementation, refactoring, debugging and documentation.
-
-This describes UTvTU's development process. Existing OpenUTAU code, third-party components and community resources retain their authorship and credits; UTvTU extends and refactors those foundations. The maintainer is responsible for project direction, change selection and release decisions. Feature descriptions follow implementation and validation results.
-
-Reproductions, code reviews and improvements are welcome through [Issues](https://github.com/XKLMY-hi/UTvTU/issues) and pull requests.
-
-**By XKLMY · Built with vibe coding**
-
-## Thanks to OpenUTAU and the UTAU Community
-
-Thank you to StAkira and every OpenUTAU contributor. UTvTU's editing, phonemizers, project formats and synthesis are built on your accumulated work. This project will continue to preserve upstream credits and respect those contributions.
-
-Thank you to the UTAU community's voicebank authors, recording contributors, OTO creators, resampler developers, phonemizer and dictionary maintainers, translators, tutorial writers, vocal editors and musicians. Your shared voices, tools, knowledge and music make singing synthesis a creative practice that people can take part in together.
-
-We hope UTvTU can make editing, mixing and delivery more connected, and help more voices be heard.
+</details>

@@ -1,119 +1,108 @@
-# UTvTU · 人声制作工作站
+<h1 align="center">UTvTU</h1>
 
-**在同一个工程里写歌声、编配乐器、混音和交付音频。**
+<p align="center">
+  <strong>一款为虚拟歌声创作设计的开源数字音频工作站</strong><br>
+  在同一个钢琴窗里写人声和乐器，在同一条时间线上编曲、录音和混音。
+</p>
 
-基于 [OpenUTAU](https://github.com/openutau/OpenUtau) 持续开发，当前面向 **Windows 10 / 11 x64**。由 [XKLMY](https://github.com/XKLMY-hi) 维护，原名 OpenUTAU Plus。
+<p align="center">
+  <a href="https://github.com/XKLMY-hi/UTvTU/releases"><strong>下载 Windows x64 版</strong></a> ·
+  <a href="docs/STUDIO-NEXT.md">使用指南</a> ·
+  <a href="docs/UTVOCAL-21.md">UTVocal 2.1</a> ·
+  <a href="docs/BUILDING.md">构建源码</a> ·
+  <a href="README-en.md">English</a>
+</p>
 
-[下载发布版](https://github.com/XKLMY-hi/UTvTU/releases) · [反馈问题](https://github.com/XKLMY-hi/UTvTU/issues) · [English](README-en.md)
+[![UTvTU 正在播放第 40 小节。上方是主旋律与和声乐器，下方是琶音、贝斯和逐击编排的鼓组。](screenshots/next-studio/arrangement.png)](screenshots/next-studio/arrangement.png)
 
-## NEXT 开发版
+<p align="center"><em>フロクロ《黒塗り世界宛て書簡》还原练习 · 19 轨 · 185 BPM · 4/4</em><br>
+<sub>Windows 实机录制，UTvTU-26.12.30-180344。点击图片查看原图。</sub></p>
 
-[从首页写第一段歌声](docs/STUDIO-NEXT.md) · [UTVocal 2.1](docs/UTVOCAL-21.md) · [VST3 乐器](docs/VST-INSTRUMENTS.md) · [引擎接入](docs/UTVOCAL-ENGINES.md)
+UTvTU 由 [XKLMY](https://github.com/XKLMY-hi) 基于 [OpenUTAU](https://github.com/openutau/OpenUtau) 开发，原名 OpenUTAU Plus。你可以先用钢琴写一段旋律，换成歌手填词，再把副歌复制给另一件乐器。音符上的歌词和演唱参数会跟着走。
 
-下列功能对应这份源码，已发布版本的能力以各自的发行说明为准。
+本文展示 **NEXT 开发版**。已发布版本包含的功能请查看[发行说明](https://github.com/XKLMY-hi/UTvTU/releases)。
 
-## 早期版本截图（2026 年 10 月）
+## 第一次打开
 
-![UTvTU 欢迎页](screenshots/readme-2026-10-17/welcome.png)
+在 Windows 10 / 11 x64 上运行[安装包](https://github.com/XKLMY-hi/UTvTU/releases)。安装包自带 .NET 运行时。想先试听，直接从首页选「弹乐器」里的 **Studio Piano**，无需下载声库或插件。
+
+| 手头的素材 | 从首页开始 | 接下来可以做什么 |
+| --- | --- | --- |
+| 一段旋律 | 先写旋律 | 画出音符，稍后再选歌手 |
+| 一个声库 | 写歌声 | 选歌手，打开四小节片段，输入第一句歌词 |
+| MIDI 键盘 | 弹乐器 | 选音色，在钢琴窗的 MIDI 面板设置预备拍和录入设备 |
+| 一段伴奏 | 导入音频 | 拖入一个或多个文件，对齐起唱位置后录音 |
+
+点左上角的房子可以回到首页。正在编辑的工程会留在左侧唱片上，点唱片即可继续。[安装与数据目录](installer/README.md) · [从首页写第一段歌声](docs/STUDIO-NEXT.md)
+
+## 从一句旋律到多轨编曲
+
+### 把唱法留在乐句里
+
+双击歌声片段，在歌词带里选一句，预览分词和连音，再按 **Ctrl + Enter** 应用。想听听另一种尾音，先在「版本」里保存当前唱法，再改滑音、颤音或音高曲线。试听 A 和 B 时，歌手、伴奏和效果保持一致。
+
+- **合成**　[UTVocal 2.1](docs/UTVOCAL-21.md) 在本机运行，需要匹配的引擎和声库。可以导入 `.utvocal`，或从有权转换的 UTAU 声库提取声线。也可以沿用经典 UTAU、DiffSinger 等工作流。
+- **调声**　用 UTVocal 2.1 选中音符，按 **Ctrl + R** 生成可编辑的音高。默认只填选区里空白的 PITD 曲线，留下手调过的部分。
+- **和声**　选中主唱，按调式或和弦生成新的声部。钢琴窗用空心音符显示参照轨，可以对着主唱调整和声的进字和收尾。
+
+### 一份乐谱，切换歌手和乐器
+
+点轨道头的音源名就能换音色。也可以把整段拖到另一轨，或只把选中的音符拖到目标轨道头，保留原来的拍位。换回歌手时，原有歌词会恢复，乐器中新写的音符默认唱 `a`。遇到钢琴和弦，可以先提取最高声部作为人声旋律。
 
 <table>
   <tr>
-    <td width="50%" align="center"><strong>多轨工作台</strong><br><a href="screenshots/readme-2026-10-17/workspace.png"><img src="screenshots/readme-2026-10-17/workspace.png" alt="UTvTU 多轨编排与素材库" width="640"></a></td>
-    <td width="50%" align="center"><strong>钢琴卷帘</strong><br><a href="screenshots/readme-2026-10-17/piano-roll.png"><img src="screenshots/readme-2026-10-17/piano-roll.png" alt="UTvTU 音符、音高与表情编辑" width="640"></a></td>
-  </tr>
-  <tr>
-    <td width="50%" align="center"><strong>混音台与效果器链</strong><br><a href="screenshots/readme-2026-10-17/mixer-effects.png"><img src="screenshots/readme-2026-10-17/mixer-effects.png" alt="UTvTU 混音台及内置效果器与 VST3 卡片" width="640"></a></td>
-    <td width="50%" align="center"><strong>渲染与交付</strong><br><a href="screenshots/readme-2026-10-17/render.png"><img src="screenshots/readme-2026-10-17/render.png" alt="UTvTU 离线混音与分轨导出设置" width="640"></a></td>
+    <td width="50%" valign="top">
+      <a href="screenshots/next-studio/piano-roll.png"><img src="screenshots/next-studio/piano-roll.png" alt="第 4 轨 Studio Piano 的和弦、空心参照音符和底部力度栏"></a>
+      <br><strong>第 4 轨 · 钢琴</strong><br>
+      实心音符是正在编辑的和弦，空心音符来自其他声部。下方看力度，右侧调时值、MIDI 通道和单音淡入淡出。
+    </td>
+    <td width="50%" valign="top">
+      <a href="screenshots/next-studio/sample.png"><img src="screenshots/next-studio/sample.png" alt="军鼓与边击的独立采样块，下方打开了第 19 轨重镲的 0.84 秒波形"></a>
+      <br><strong>第 19 轨 · 重镲</strong><br>
+      这一下重镲长 0.84 秒。可以在音频草稿里调增益、时长、移调和反向播放，随伴奏试听后再应用。
+    </td>
   </tr>
 </table>
 
+这次还原用正弦波采样代替原唱，第 2 轨保留静音的旋律底稿。第 9 轨把琶音切成 508 个片段，第 11–19 轨用 1,052 个单击采样块铺鼓。要把某一拍的军鼓推迟一点，只需移动那一块。截图用于展示编辑方式，仓库不附带这首曲子的工程、录音或采样包。
+
+内置乐器和 [VST3 乐器](docs/VST-INSTRUMENTS.md) 随工程实时演奏。暂停和跳转会复用乐器实例。需要分开处理左右手时，可以拆成两轨，分别设置音色和声像。
+
+### 听整首歌，也能只听一条轨道
+
+按 **Ctrl + M** 打开混音台，再按一次回到原编辑区。点通道名查看处理链。图中钢琴轨启用了 Small Room 混响，均衡器和压缩器处于旁通状态。
+
+[![混音台局部，显示各轨声像和推子、主输出响度与真峰值，以及钢琴轨的 Small Room 混响](screenshots/next-studio/mixer.png)](screenshots/next-studio/mixer.png)
+
+- **录音与剪辑**　划出补录范围，戴耳机随伴奏录唱。可以在两段录音交叠处做交叉淡化。录制期间不提供软件返听。
+- **混音**　用编组一起推拉鼓组，用发送让多轨共享混响。按编曲工具栏的「A」绘制音量和声像自动化。主输出显示响度和真峰值。
+- **交付**　点「渲染」导出立体声混音或独立分轨。可以只选循环区间，给混响留出尾音。支持 44.1 / 48 / 96 kHz 和 16 位、24 位、32 位浮点 WAV。选区含第三方 VST3 乐器时默认采用实时兼容模式。
+
+## 保存工程和交换文件
+
+**继续编辑请保存为 `.utv`。** 备份或移动时，把同级 `media/` 一起带走。撤销历史也可能引用已经从时间线上移除的录音。换电脑还需要安装相应的声库、插件和音色库。
+
+| 目的 | 格式与范围 |
+| --- | --- |
+| 下次接着做 | UTV 保存乐句版本、乐器、混音和可恢复的撤销与重做步骤。意外中断后可从首页恢复草稿 |
+| 迁移旧工程 | USTXP 仅支持单向迁移到 UTV，保留原文件 |
+| 与 OpenUTAU 或 UTAU 交换 | USTX、UST 用于基础交换。保留 UTV 原件以继续编辑插件、混音和历史 |
+| 交给别人试听或混音 | 导出 WAV 混音或分轨，对方无需安装相同的声库和插件 |
+
+## 开发与反馈
+
+源码构建使用 **.NET SDK 9**，应用运行于 **.NET 8**。当前目标平台为 Windows x64。乐器支持立体声输出，暂不支持独立 MIDI CC 曲线、弯音轮录入、多输出乐器分轨、侧链或完整的实时播放延迟补偿。
+
+[构建与测试](docs/BUILDING.md) · [实测记录](docs/STUDIO-VALIDATION.md) · [合成引擎接入](docs/UTVOCAL-ENGINES.md) · [界面设计约定](docs/NEXT-DESIGN.md) · [反馈问题](https://github.com/XKLMY-hi/UTvTU/issues)
+
+提交问题时请附版本号、复现步骤和相关音源或插件名称。欢迎提交 Pull Request。UTvTU 使用 AI 辅助开发（vibe coding），维护者负责产品方向、代码取舍和发布决策。
+
+## 许可与鸣谢
+
+UTvTU 使用 [MIT 许可证](LICENSE.txt)，保留上游版权声明。感谢 StAkira、OpenUTAU 贡献者，以及 UTAU 社区的声库作者、录音者、工具开发者、翻译者和音乐人。第三方组件、字体、声库、模型及插件遵循各自许可，详见 [第三方声明](THIRD-PARTY-NOTICES.md)。
+
 <details>
-<summary>更多界面：混音台、偏好设置与包管理器</summary>
-
-**混音台**
-
-![UTvTU 混音台与轨道底部 FX 入口](screenshots/readme-2026-10-17/mixer.png)
-
-**偏好设置**
-
-![UTvTU 外观与动态配色设置](screenshots/readme-2026-10-17/preferences.png)
-
-**包管理器**
-
-![UTvTU 依赖包资源中心](screenshots/readme-2026-10-17/packages.png)
-
-</details>
-
-以上为 Windows 实机截图，版本 `UTvTU-26.10.17-011138`。点击主要展示区的图片可查看原图。
-
-## 功能介绍
-
-### 歌声编辑与合成
-
-- 在钢琴卷帘中编辑音符、歌词、音高、滑音、颤音和表情曲线。
-- [UTVocal](https://github.com/XKLMY-hi/UTVocal) 2.1 支持导入本地声库、从 UTAU 声库提取声线、逐音符设置唱法与音色，以及把模型音高填到还未手调的曲线区域。需要匹配的本地运行时和声库。
-- 延续 OpenUTAU 的声库、音素化器及合成工作流，支持经典 UTAU 声库、第三方重采样器和 DiffSinger 等引擎。
-- 新增 WORLDLINE R1.1 与内置 hifisampler（所需 hnsep / 声码器模型通过依赖包提供），支持 ENUNU 服务能力协商与旧服务回退。
-- 使用表达式节点图映射曲线、音素参数与音高；支持按渲染器设默认图、轨道覆盖、`.ougraph` 导入导出，以及 RPIT / PITO 遮罩音高。
-- 支持 JavaScript 音素化器包；开发者工具提供模板创建、日志筛选与按需实时重载。
-- 在多轨编排中组织人声片段与伴奏，使用撤销 / 重做调整工程。
-- 工程、模板、自动恢复和跨会话撤销统一使用 `.utv`。搬运工程请带上同级 `media` 目录。旧版 USTXP 仅提供单向迁移，原文件保持不变。USTX 和 UST 仅用于基础交换，插件、乐器和历史留在 UTV 中。支持 UST、MIDI、VSQx、Synthesizer V SVP / SV2 等导入格式。
-
-### 连贯的制作工作区
-
-首页可以直接选歌手写旋律、打开乐器或导入音频，也能恢复、搜索和继续当前工程。编曲、钢琴卷帘、混音台、资源管理、渲染和偏好设置共用主窗口。钢琴卷帘与混音台可以分离和停靠。
-
-### 乐器与编曲
-
-- 从同一套轨道头选择歌手、乐器或采样，随时换音源。歌手与乐器共用钢琴窗，片段和选中的音符可以跨轨拖动。歌词随音符保留，乐器新音符换成歌手后默认唱 `a`。
-- 内置乐器与 VST3 跟随编曲实时演奏。可边听边改复音、力度、时值、通道和单音淡入淡出，也可以录入键盘演奏、编排步进鼓点。旧版乐器片段可转换为可编辑的音符。
-- 暂停、停止和跳转时复用常驻实例。整曲与分轨导出独立运行乐器，支持实时兼容模式和尾音。
-
-### 统一效果器链与混音台
-
-- 每轨提供音量推子、声像、静音、独奏与实时电平，另有主输出控制。
-- **EQ、压缩器、混响是可独立添加的内置效果器**，支持重复实例、删除、旁通、排序和预设。
-- 主编辑器与混音台共用底部横向效果器机架；从轨道的 FX 入口打开，在混音台中也可点击轨道条底部的 **FX · 数量**。
-- **VST3 音频效果器使用名称卡片**，支持添加、替换、旁通、移除和重排；双击卡片打开插件原生 GUI。
-- 原生插件窗口保持在 UTvTU 主窗口上方，并随主窗口最小化与恢复；不做全局置顶。
-- 效果器链修改可撤销 / 重做；内置效果参数与 VST 状态随工程保存。
-
-### 渲染与音频交付
-
-导出采用独立的插件实例。选区包含 VST3 乐器时，导出页默认使用实时兼容。其余情况默认离线。可选择立体声混音或独立分轨，设置整曲、循环区间或自定义范围，并保留所需的效果尾音。
-
-| 交付设置 | 支持内容 |
-|---|---|
-| 文件格式 | WAV 16-bit、24-bit、32-bit float |
-| 文件采样率 | 44.1 / 48 / 96 kHz |
-| 处理选择 | VST、内置效果、轨道音量 / 声像、主输出设置 |
-| 任务控制 | 进度、取消、完成后打开输出文件夹 |
-| 插件兼容 | 支持实时兼容或离线处理，手动选择优先 |
-
-合成与效果链按工程内部采样率处理，输出文件可独立重采样；离线交付对所选轨道进行插件延迟对齐。第三方插件的实际兼容性取决于插件实现。
-
-### NEXT 界面与 DAW 控件
-
-- 明暗主题使用同一套[颜色、文字和间距规范](docs/NEXT-DESIGN.md)。可在外观设置中调整工作区配色。
-- 共享按钮、输入、选择、旋钮、推子、菜单及浮层的视觉与状态反馈，保留音乐编辑需要的紧凑密度。
-- 内嵌浮窗使用统一的主操作、次要操作、取消和关闭控件。
-- 轨道歌手选择弹层提供真实头像、收藏与最近使用；按名称、目录和声库自定义关键词搜索，支持方向键、Enter 与 Esc。大声库目录采用虚拟列表和后台缩略图缓存。
-- 资源中心提供声库搜索、OTO / 子音源信息及试听入口，并显示重复声库的使用位置与忽略位置。
-- 缺失声码器或转写模型时，可确认后通过资源中心安装；目录不可用时保留本地 `.oudep` 安装入口。
-
-### 安装与使用
-
-从 [Releases](https://github.com/XKLMY-hi/UTvTU/releases) 获取安装包，自带运行时，无需另装 .NET。当前安装链提供版本与文件清单校验、覆盖失败 / 取消回滚，以及默认保留用户数据的卸载方式。具体操作见[安装器说明](installer/README.md)，源码运行见[构建与开发](docs/BUILDING.md)。
-
-应用内更新检查识别 UTvTU 构建时间标签，只提示本仓库正式发行版；下载仍由用户在 GitHub 完成。
-
-新安装的数据目录仍使用 Windows「文档」下的 `OpenUtau Plus`，既有便携版保持原地数据模式。
-
-当前聚焦 Windows 人声制作。乐器支持 MIDI 音符与立体声输出。混音支持编组和发送。独立 MIDI CC 轨迹、弯音、多输出分轨、侧链和完整播放延迟补偿尚未实现。离线导出支持轨道延迟对齐。
-
-## 完整鸣谢
-
-UTvTU 的工作建立在上游代码、开放标准、设计资源和社区经验之上。以下列出项目直接依赖与主要技术来源；具体版本、许可及补充声明见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)。
+<summary>展开完整项目、贡献者与技术来源</summary>
 
 ### 项目与贡献者
 
@@ -165,20 +154,4 @@ UTvTU 的工作建立在上游代码、开放标准、设计资源和社区经�
 
 主项目使用 [MIT 许可证](LICENSE.txt)，并保留上游版权声明。第三方代码、字体、声库、模型及插件分别遵循各自许可。
 
-## Vibe coding 声明
-
-UTvTU 使用 **vibe coding / AI 辅助开发**：由维护者提出产品目标、交互要求和使用反馈，借助 AI 工具参与方案讨论、代码编写、重构、调试与文档整理。
-
-这一声明描述 UTvTU 的开发方式。OpenUTAU 的既有代码、第三方组件和社区资源继续保留原作者的署名与贡献，本项目在这些基础上扩展与重构。维护者负责项目方向、变更取舍和发布决策，功能描述以实际实现与验证结果为准。
-
-欢迎通过 [Issues](https://github.com/XKLMY-hi/UTvTU/issues) 和 Pull Requests 提供复现、代码审阅与改进建议。
-
-**By XKLMY · Built with vibe coding**
-
-## 感谢 OpenUTAU 与 UTAU 社区
-
-感谢 StAkira 与 OpenUTAU 的每一位贡献者。UTvTU 的歌声编辑、音素化、工程格式和合成能力都以你们长期积累的工作为基础；本项目会继续保留上游署名，并尊重原有设计与贡献。
-
-感谢 UTAU 社区的声库作者、录音者、OTO 制作者、重采样器开发者、音素化器与词典维护者，以及翻译者、教程作者、调声师和音乐创作者。你们分享的声音、工具、知识和作品，让歌声合成成为可以共同参与、不断探索的创作方式。
-
-希望 UTvTU 能在这些积累之上，让编辑、混音和交付更连贯，也让更多声音被听见。
+</details>
