@@ -173,14 +173,16 @@ public class InstrumentStreamTests(ITestOutputHelper log) {
         Assert.Equal(1, synth.Resets);
     }
 
-    sealed class Stall : IVstInstrumentProcessor, IDisposable {
+    sealed class Stall(int stallAt = InstrumentStreamWriter.Reserve) : IVstInstrumentProcessor, IDisposable {
         internal readonly ManualResetEventSlim Entered = new();
         internal readonly ManualResetEventSlim Resume = new();
+        internal int NoteOns;
         public void Dispose() { Entered.Dispose(); Resume.Dispose(); }
         public void ResetVoices() { }
         public void Process(long start, int frames, ReadOnlySpan<InstrumentEvent> events,
                 ReadOnlySpan<InstrumentAudioBus> inputs, ReadOnlySpan<InstrumentAudioBus> output) {
-            if (start >= InstrumentStreamWriter.Reserve) {
+            foreach (var e in events) if (e.On) NoteOns++;
+            if (start >= stallAt) {
                 Entered.Set();
                 if (!Resume.Wait(TimeSpan.FromSeconds(5))) throw new TimeoutException();
             }
@@ -209,6 +211,53 @@ public class InstrumentStreamTests(ITestOutputHelper log) {
                 Assert.Equal(.125f, output[0]);
                 Assert.Equal(-.125f, output[^1]);
             }
+            Assert.False(consumer.Failed(1));
+        } finally { instrument.Resume.Set(); }
+    }
+
+    [Fact]
+    public void UnchangedScoreToleratesAStalledWorkerAndReturnsToShortLookaheadOnEdit() {
+        if (!OperatingSystem.IsWindows()) return;
+        string name = Key();
+        using var consumer = new InstrumentStream(name, false);
+        using var producer = new InstrumentStream(name, true);
+        const int stable = 48 * 1024;
+        const int cushion = 8192;
+        var job = new InstrumentStreamRequest(1, 0, 180000, [], Clock(), Revisable: true);
+        using var instrument = new Stall(stable + cushion);
+        using var writer = new InstrumentStreamWriter(producer, instrument, job);
+        writer.Start();
+        int cursor = 0;
+        var samples = new float[2 * 1024];
+        void Consume() {
+            Assert.Equal(1024, consumer.Read(1, cursor, samples));
+            cursor += 1024;
+            Assert.Equal(.125f, samples[0]);
+            Assert.Equal(-.125f, samples[^1]);
+        }
+        void AdvanceToSteadyPlayback() {
+            for (int i = 0; i < stable; i += 1024) {
+                Assert.True(SpinWait.SpinUntil(() => consumer.BufferedFrames(1) >= job.Ahead, 5000));
+                Consume();
+            }
+            Assert.True(SpinWait.SpinUntil(() => consumer.BufferedFrames(1) >= cushion, 5000));
+            Assert.Equal(cushion, consumer.BufferedFrames(1));
+        }
+        try {
+            Assert.Equal(job.Ahead, consumer.BufferedFrames(1));
+            AdvanceToSteadyPlayback();
+            Consume();
+            Assert.True(instrument.Entered.Wait(5000));
+            // The next seven blocks must play even with the producer fully
+            // blocked. An edit arrives before it can resume the old schedule.
+            for (int i = 1; i < cushion / 1024; i++) Consume();
+            Assert.True(writer.UpdateScore(1, [new(0, cursor + 1024, cursor + 3072, 62, .7f)]));
+            instrument.Resume.Set();
+            Assert.True(SpinWait.SpinUntil(() => consumer.BufferedFrames(1) >= job.Ahead &&
+                producer.WriterParked, 5000));
+            Assert.Equal(job.Ahead, consumer.BufferedFrames(1));
+            Assert.Equal(1, instrument.NoteOns);
+            AdvanceToSteadyPlayback();
             Assert.False(consumer.Failed(1));
         } finally { instrument.Resume.Set(); }
     }

@@ -21,6 +21,9 @@ internal sealed class InstrumentStreamWriter : IDisposable {
     // and inserts are downstream and remain interactive. An editor draft has a
     // different latency budget and stays close to the read cursor.
     internal const int Reserve = 48 * 1024;
+    // Keep one more 4096-frame window in reserve once a score has
+    // played for a second without edits. Live keys have a separate stream.
+    const int SteadyScoreFrames = 8192;
     readonly InstrumentStream target;
     readonly InstrumentStreamRequest request;
     readonly IVstInstrumentProcessor processor;
@@ -142,6 +145,8 @@ internal sealed class InstrumentStreamWriter : IDisposable {
     void Fill(int generation) {
         int position = request.First;
         int ahead = request.Ahead;
+        var observedSchedule = player;
+        long steadyAt = (long)position + InstrumentRender.Rate;
         bool firstFill = true;
         target.Begin(generation, position);
         PrimeLatency(position);
@@ -154,6 +159,18 @@ internal sealed class InstrumentStreamWriter : IDisposable {
             if (read >= end || position >= end) {
                 if (Interlocked.CompareExchange(ref streamEnd, 0, end) == end) return;
                 continue;
+            }
+            if (request.Revisable && !request.Interactive) {
+                // A replacement can arrive in the middle of a fill. Detect
+                // both queued and already adopted changes. Let buffered audio
+                // drain naturally without interrupting voices or rewinding DSP.
+                if (player != observedSchedule || Volatile.Read(ref pending) != null) {
+                    observedSchedule = player;
+                    steadyAt = (long)read + InstrumentRender.Rate;
+                    ahead = request.Ahead;
+                } else if (read >= steadyAt) {
+                    ahead = Math.Max(ahead, SteadyScoreFrames);
+                }
             }
             if (read > position) {
                 // Recover on the actual clock. A short underrun keeps envelopes
@@ -194,10 +211,7 @@ internal sealed class InstrumentStreamWriter : IDisposable {
                     // Do not make Play/Seek wait for this extra reserve, and
                     // do not compete with the device callback at high priority.
                     thread.Priority = ThreadPriority.Normal;
-                    // Limit editable tracks to the initial lookahead (4096 frames at 44.1 kHz).
-                    // If a producer ever falls behind it can still expand its
-                    // reserve, independently of every other track.
-                    ahead = request.Revisable ? request.Ahead : Reserve;
+                    if (!request.Revisable) ahead = Reserve;
                     continue;
                 }
             }
