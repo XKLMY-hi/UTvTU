@@ -9,6 +9,7 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using OpenUtau.App.ViewModels;
+using OpenUtau.App.Controls;
 using OpenUtau.Core.Ustx;
 using UTvTU.Next;
 
@@ -16,6 +17,7 @@ namespace OpenUtau.App.Views;
 
 /// <summary>One visit to the project home. The document and the editor stay owned by MainWindow.</summary>
 public partial class StudioHome : UserControl, IDisposable {
+    readonly MotionSurface voicePicker;
     SingerPickerViewModel? singers;
     ProjectBrowser? browser;
     bool disposed;
@@ -28,6 +30,7 @@ public partial class StudioHome : UserControl, IDisposable {
 
     public StudioHome() {
         InitializeComponent();
+        voicePicker = new(VoiceColumn, MotionKind.Pane);
         SizeChanged += (_, e) => ArrangeHome(e.NewSize);
         ArrangeHome(new Size(1200, 700));
         Picker.ConvertsToNewTrack = true;
@@ -131,23 +134,28 @@ public partial class StudioHome : UserControl, IDisposable {
     void OnVocal(object? sender, RoutedEventArgs args) {
         if (disposed || singers != null) return;
         browser?.DismissSearch();
+        var origin = MotionOrigin.Capture(this, source: Vocal);
+        if (voicePicker.Motion.Leaving) voicePicker.Motion.Finish();
         singers = new SingerPickerViewModel(null);
         Picker.DataContext = singers;
         singers.Open();
         StartColumn.IsVisible = false;
-        VoiceColumn.IsVisible = true;
+        voicePicker.Show(origin);
         Dispatcher.UIThread.Post(() => {
             if (singers != null && VoiceColumn.IsEffectivelyVisible) Picker.FocusSearch();
         }, DispatcherPriority.Loaded);
     }
 
     void DismissPicker() {
-        singers?.Dispose();
+        var previous = singers;
         singers = null;
-        Picker.DataContext = null;
-        VoiceColumn.IsVisible = false;
+        voicePicker.Hide(() => {
+            Picker.DataContext = null;
+            previous?.Dispose();
+        });
+        if (disposed) { voicePicker.Motion.Finish(); return; }
         StartColumn.IsVisible = true;
-        if (!disposed) Vocal.Focus();
+        Vocal.Focus();
     }
 
     void OnOpen(object? sender, RoutedEventArgs args) => OpenProject?.Invoke();

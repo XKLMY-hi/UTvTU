@@ -83,6 +83,7 @@ internal sealed class WorkspaceMotion {
     readonly MatrixTransform transform = new();
     readonly Action<TimeSpan> tick;
     Action? closed;
+    internal Action? Settled { get; set; }
     IDisposable? deadline;
     double from, duration;
     long start;
@@ -212,5 +213,49 @@ internal sealed class WorkspaceMotion {
         surface.Opacity = 1;
         if (scrim != null) scrim.Opacity = 1;
         after?.Invoke();
+        Settled?.Invoke();
+    }
+}
+
+// Logical navigation is synchronous. The outgoing surface may remain painted for
+// a few frames but cannot take focus, intercept input or run stale cleanup.
+internal sealed class MotionSurface {
+    readonly Control host;
+    internal WorkspaceMotion Motion { get; }
+    internal bool Active => host.IsVisible && !Motion.Leaving;
+    internal bool Entering => Motion.IsRunning && !Motion.Leaving;
+    WeakReference<InputElement>? previousFocus;
+
+    internal MotionSurface(Control host, MotionKind kind, Control? content = null, Control? scrim = null) {
+        this.host = host;
+        Motion = new WorkspaceMotion(content ?? host, kind, scrim, host);
+    }
+
+    internal void Show(MotionOrigin origin) {
+        if (Active) return;
+        var top = TopLevel.GetTopLevel(host);
+        previousFocus = top?.FocusManager?.GetFocusedElement() is InputElement focus ? new(focus) : null;
+        host.IsVisible = true;
+        host.IsHitTestVisible = true;
+        if (Motion.Leaving) Motion.Return();
+        else Motion.Enter(origin);
+    }
+
+    internal void Hide(Action? released = null) {
+        if (!Active) return;
+        host.IsHitTestVisible = false;
+        var top = TopLevel.GetTopLevel(host);
+        if (host.IsKeyboardFocusWithin) top?.Focus();
+        Motion.Leave(() => {
+            host.IsVisible = false;
+            released?.Invoke();
+        });
+    }
+
+    internal void RestoreFocus(Control fallback) {
+        if (previousFocus == null || !previousFocus.TryGetTarget(out var target) || !target.IsEffectivelyVisible ||
+            !target.IsEffectivelyEnabled || TopLevel.GetTopLevel(target) != TopLevel.GetTopLevel(fallback) ||
+            !target.Focus()) fallback.Focus();
+        previousFocus = null;
     }
 }

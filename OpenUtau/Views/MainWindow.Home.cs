@@ -16,14 +16,16 @@ namespace OpenUtau.App.Views;
 
 public partial class MainWindow {
     // Visiting home does not replace the document, undo history, scroll position or editing surface.
-    internal StudioHome? Home => StudioHomeHost.Content as StudioHome;
+    internal StudioHome? Home => homePage?.Motion.Leaving == true ? null : StudioHomeHost.Content as StudioHome;
     bool homeBusy;
 
     internal void ShowStudioHome(bool initial = false, Task<RecentProject[]>? catalog = null) {
-        if (shellDisposed || homeBusy || ToolDialogHost.IsBlocking || OverlayLayer.IsVisible ||
+        if (shellDisposed || homeBusy || ToolDialogHost.IsBlocking || overlayPage.Active ||
                 renderTool?.IsRendering == true || Home != null) return;
-        if (PreferencesHost.IsVisible && !PreferencesHost.TryLeavePage()) return;
-        if (ToolWorkspaceHost.IsVisible) HideToolWorkspace();
+        var origin = MotionOrigin.Capture(this, new MotionOrigin(.04, .03));
+        if (homePage.Motion.Leaving) homePage.Motion.Finish();
+        if (preferencesPage.Active && !PreferencesHost.TryLeavePage()) return;
+        if (toolsPage.Active) HideToolWorkspace();
         PauseClipInput();
         FinishPartEdit();
         pianoRoll?.CancelActiveInput();
@@ -42,6 +44,7 @@ public partial class MainWindow {
             OpenDemo = () => RunHome(OpenDemoAsync),
         };
         StudioHomeHost.Content = home;
+        homePage.Show(origin);
         home.SetSession(initial ? null : viewModel.ProjectTitle, viewModel.AppVersion,
             viewModel.TemplateFiles.Select(t => t.PathName), path => RunHome(() => OpenHomeFiles([path], template: true)),
             initial ? null : DocManager.Inst.Project);
@@ -93,8 +96,10 @@ public partial class MainWindow {
 
     internal void ExitStudioHome(bool resetView = false) {
         if (Home is not { } home) return;
-        StudioHomeHost.Content = null;
-        home.Dispose();
+        homePage.Hide(() => {
+            StudioHomeHost.Content = null;
+            home.Dispose();
+        });
         if (resetView) viewModel.ViewSwitcher.SwitchToWorkspace();
         SetChromeForView(viewModel.ViewSwitcher.Chrome);
         if (viewModel.ViewSwitcher.ShowPianoRoll && pianoRollWindow == null) pianoRoll?.Focus();
@@ -103,7 +108,7 @@ public partial class MainWindow {
 
     async void RunHome(Func<Task> action) {
         if (homeBusy || Home is not { } home || shellDisposed || !StudioHomeHost.IsVisible ||
-            ToolDialogHost.HasDialogs || OverlayLayer.IsVisible) return;
+            ToolDialogHost.HasDialogs || overlayPage.Active) return;
         homeBusy = true;
         try {
             await action();
@@ -129,7 +134,7 @@ public partial class MainWindow {
 
     internal void ShowEngineSettings() {
         ShowPreferences();
-        if (PreferencesHost.IsVisible) PreferencesHost.ShowEngines();
+        if (preferencesPage.Active) PreferencesHost.ShowEngines();
     }
 
     internal async Task WriteFromResourceAsync(USinger? singer) {

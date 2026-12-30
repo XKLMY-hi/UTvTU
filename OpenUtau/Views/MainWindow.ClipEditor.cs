@@ -34,8 +34,8 @@ public partial class MainWindow {
 
     void RevealClipEditor() {
         if (shellDisposed || clipEditor == null) return;
-        if (PreferencesHost.IsVisible && !PreferencesHost.TryLeavePage()) return;
-        if (ToolWorkspaceHost.IsVisible) HideToolWorkspace();
+        if (preferencesPage.Active && !PreferencesHost.TryLeavePage()) return;
+        if (toolsPage.Active) HideToolWorkspace();
         if (Home != null) ExitStudioHome();
         FinishPartEdit();
         pianoRoll?.CancelActiveInput();

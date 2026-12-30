@@ -40,8 +40,11 @@ namespace OpenUtau.App.Views {
         int attachmentGeneration;
         volatile PreferencesViewModel? activeSession;
 
+        readonly WorkspaceMotion sectionMotion;
+
         public PreferencesView() {
             InitializeComponent();
+            sectionMotion = new(SettingsScroll, MotionKind.Detail);
             NewVstPath.TextChanged += (_, _) => InvalidVstPath.IsVisible = false;
             SettingsSearch.TextChanged += OnSettingsSearchChanged;
             MidiInput.DropDownOpened += (_, _) => LoadMidiInputs();
@@ -90,6 +93,7 @@ namespace OpenUtau.App.Views {
         }
 
         public void ReleaseSession() {
+            sectionMotion.Finish();
             ++inspectionGeneration;
             RestoreDisclosures();
             ObserveBrowser(null);
@@ -172,6 +176,8 @@ namespace OpenUtau.App.Views {
         }
 
         private void ShowPage(Button selected) {
+            var terms = SearchTerms();
+            bool transition = !selected.Classes.Contains("selected") && terms.Length == 0 && IsEffectivelyVisible;
             SettingsScroll.Offset = default;
             SettingsNoResults.IsVisible = false;
             SettingsHeader.IsVisible = true;
@@ -194,7 +200,9 @@ namespace OpenUtau.App.Views {
             if (PageShortcuts.IsVisible && PageShortcuts.Content == null)
                 PageShortcuts.Content = new ShortcutOverviewWindow { Width = double.NaN };
             selected.BringIntoView();
-            RevealResults(SearchTerms());
+            RevealResults(terms);
+            if (transition) sectionMotion.Enter(MotionOrigin.Capture(this, source: selected));
+            else sectionMotion.Finish();
         }
 
         protected override void OnKeyDown(KeyEventArgs e) {

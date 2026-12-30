@@ -101,6 +101,11 @@ namespace OpenUtau.App.Views {
         internal MainWindow(bool skipWelcome, (string Name, ProjectAlbum Album)? creation = null, bool checkForUpdates = true) {
             Log.Information("Creating main window.");
             InitializeComponent();
+            homePage = new(StudioHomeHost, MotionKind.Page);
+            preferencesPage = new(PreferencesHost, MotionKind.Page);
+            toolsPage = new(ToolWorkspaceHost, MotionKind.Page);
+            overlayPage = new(OverlayLayer, MotionKind.Dialog, OverlayCard, OverlayBackdrop);
+            preferencesPage.Motion.Settled = toolsPage.Motion.Settled = SyncHomeVisibility;
             OpenUtau.Theming.WorkspaceTheme.Attach(this, MainGrid);
             OpenUtau.Theming.WorkspaceTheme.Attach(this, ToolWorkspaceHost);
             OpenUtau.Theming.WorkspaceTheme.Attach(this, PreferencesHost);
@@ -560,7 +565,7 @@ namespace OpenUtau.App.Views {
 
         internal void ShowPluginSettings() {
             ShowPreferences();
-            if (PreferencesHost.IsVisible) PreferencesHost.ShowPlugIns();
+            if (preferencesPage.Active) PreferencesHost.ShowPlugIns();
         }
 
         async void OnMenuUtvConvert(object sender, RoutedEventArgs args) {
@@ -1040,13 +1045,14 @@ namespace OpenUtau.App.Views {
         private void SetChromeForView(ViewChrome chrome) {
             UpdateCaptionHeight();
             // ProjectTitle stays visible across workspace views; the selected view tab supplies context.
-            bool page = PreferencesHost.IsVisible || ToolWorkspaceHost.IsVisible;
+            bool page = preferencesPage.Active || toolsPage.Active;
             WelcomeHost.Opacity = page ? 0 : 1;
             WelcomeHost.IsEnabled = !page;
             WelcomeHost.IsHitTestVisible = !page;
             bool home = Home != null;
             bool editing = !page && !home;
-            StudioHomeHost.IsVisible = home && !page;
+            MainLayout.IsHitTestVisible = editing;
+            SyncHomeVisibility();
             WorkspaceHeader.HomeMode = home;
             WorkspaceHeader.PageMode = page;
             EditorMenu.IsVisible = !home;
@@ -1067,7 +1073,7 @@ namespace OpenUtau.App.Views {
             // Welcome's 24 DIP top inset puts its 40 DIP search field at center Y=44.
             // The shared 36 DIP title row starts at Y=16.
             double height = WelcomeHost.IsVisible &&
-                !PreferencesHost.IsVisible && !ToolWorkspaceHost.IsVisible ? 88d : 52d;
+                !preferencesPage.Active && !toolsPage.Active ? 88d : 52d;
             // Replacing even an equal resource makes every DynamicResource in
             // every retained editor re-evaluate on each dock tab switch.
             if (!Resources.TryGetValue("Md3WorkspaceCaptionHeight", out var active) || !height.Equals(active))
@@ -1078,8 +1084,8 @@ namespace OpenUtau.App.Views {
         // a separate operation from revealing the lower pane.
         /// <summary>切到某个工作视图（卷帘 / 混音台的宿主控件由调用方保证已就绪）。</summary>
         private void SwitchToView(AppSurface view) {
-            if (PreferencesHost.IsVisible && !PreferencesHost.TryLeavePage()) return;
-            if (ToolWorkspaceHost.IsVisible) HideToolWorkspace();
+            if (preferencesPage.Active && !PreferencesHost.TryLeavePage()) return;
+            if (toolsPage.Active) HideToolWorkspace();
             FinishPartEdit();
             if (view != AppSurface.PianoRoll) pianoRoll?.CancelActiveInput();
             if (view != AppSurface.PianoRoll) ++pianoRollOpenGeneration;
@@ -1214,11 +1220,14 @@ namespace OpenUtau.App.Views {
         /// <summary>偏好设置（全屏视图，设计稿 6-Preferences）。</summary>
         public void ShowPreferences() {
             if (renderTool?.IsRendering == true) return;
-            if (ToolWorkspaceHost.IsVisible) HideToolWorkspace();
+            var origin = MotionOrigin.Capture(this, MotionOrigin.Toolbar);
+            if (toolsPage.Active) HideToolWorkspace();
             FinishPartEdit();
             pianoRoll?.CancelActiveInput();
             ++pianoRollOpenGeneration;
-            if (PreferencesHost.IsVisible && PreferencesHost.DataContext is PreferencesViewModel active && !active.IsDisposed) {
+            if ((preferencesPage.Active || preferencesPage.Motion.Leaving) &&
+                    PreferencesHost.DataContext is PreferencesViewModel active && !active.IsDisposed) {
+                preferencesPage.Show(origin);
                 SetChromeForView(ViewSwitcherPolicy.ChromeFor(AppSurface.Preferences));
                 return;
             }
@@ -1236,24 +1245,25 @@ namespace OpenUtau.App.Views {
             PreferencesHost.DataContext = dataContext;
             PreferencesHost.SingersDataContext = sidebarViewModel;
             PreferencesHost.ShowDefaultPage();
-            PreferencesHost.IsVisible = true;
+            preferencesPage.Show(origin);
+            PreferencesHost.NavAudio.Focus();
             // 顶栏屏名切成「偏好设置」，并亮出「完成」按钮（顶栏在偏好视图之上，不被遮）
             SetChromeForView(ViewSwitcherPolicy.ChromeFor(AppSurface.Preferences));
         }
 
         /// <summary>退出偏好设置（淡出后隐藏）。</summary>
         public void HidePreferences() {
-            if (!PreferencesHost.IsVisible) {
+            if (!preferencesPage.Active) {
                 return;
             }
-            PreferencesHost.IsVisible = false;
+            preferencesPage.Hide(PreferencesHost.ReleaseSession);
             RefreshHomeSources();
             pianoRoll?.RefreshVocalStatus(recheckRuntime: true);
-            PreferencesHost.ReleaseSession();
             bool backToWelcome = WelcomeHost.IsVisible;
             SetChromeForView(backToWelcome
                 ? ViewSwitcherPolicy.ChromeFor(AppSurface.Welcome)
                 : viewModel.ViewSwitcher.Chrome);
+            preferencesPage.RestoreFocus(this);
         }
 
         /// <summary>恢复默认设置（二次确认 → 重置 → 重开偏好页）。</summary>
@@ -1826,7 +1836,7 @@ namespace OpenUtau.App.Views {
         private void HandleGlobalShortcut(KeyEventArgs args) {
             if (pianoRoll?.IsTaking == true) return;
             if (Home != null) return;
-            if (ToolDialogHost.IsBlocking || ToolWorkspaceHost.IsVisible || ContextToolHost.IsKeyboardFocusWithin || renderTool?.IsRendering == true) return;
+            if (ToolDialogHost.IsBlocking || toolsPage.Active || ContextToolHost.IsKeyboardFocusWithin || renderTool?.IsRendering == true) return;
             if ((ClipEditorHost.IsKeyboardFocusWithin || pianoRoll?.TypingLyrics == true) &&
                 args.Key is not (Key.M or Key.S or Key.D1 or Key.D2 or Key.D3)) return;
             // W47：隧道路径同样先做焦点让位判定（对 Ctrl 组合是空操作，纯为把规则收在一处）
@@ -1855,19 +1865,19 @@ namespace OpenUtau.App.Views {
 
         void OnKeyDown(object sender, KeyEventArgs args) {
             if (ToolDialogHost.IsBlocking) return;
-            if (PreferencesHost.IsVisible && !OverlayLayer.IsVisible && args.Key == Key.Escape && !args.Handled) {
+            if (preferencesPage.Active && !overlayPage.Active && args.Key == Key.Escape && !args.Handled) {
                 args.Handled = true;
                 PreferencesHost.TryLeavePage();
                 return;
             }
-            if (ToolWorkspaceHost.IsVisible) {
+            if (toolsPage.Active) {
                 if (args.Key == Key.Escape) { HideToolWorkspace(); args.Handled = true; }
                 return;
             }
             if (ContextToolHost.IsKeyboardFocusWithin) return;
             if (renderTool?.IsRendering == true) { args.Handled = true; return; }
             // Modal overlay open — block shortcuts, Esc dismisses
-            if (OverlayLayer.IsVisible) {
+            if (overlayPage.Active) {
                 if (args.Key == Key.Escape) {
                     CloseOverlay();
                 }
@@ -1876,7 +1886,7 @@ namespace OpenUtau.App.Views {
             }
 
             if (Home != null) {
-                if (!PreferencesHost.IsVisible && !args.Handled) HandleHomeKey(args);
+                if (!preferencesPage.Active && !args.Handled) HandleHomeKey(args);
                 return;
             }
             if (ClipOwnsKey(args)) return;
@@ -1937,7 +1947,7 @@ namespace OpenUtau.App.Views {
         }
 
         void OnPointerPressed(object? sender, PointerPressedEventArgs args) {
-            if (Home != null || ToolDialogHost.IsBlocking || ToolWorkspaceHost.IsVisible || ContextToolPanel.IsPointerOver || ClipEditorHost.IsPointerOver || RightInspector.IsPointerOver || PreferencesHost.IsVisible) return;
+            if (Home != null || ToolDialogHost.IsBlocking || toolsPage.Active || ContextToolPanel.IsPointerOver || ClipEditorHost.IsPointerOver || RightInspector.IsPointerOver || preferencesPage.Active) return;
             // 卷帘正在显示时点它内部不该抢走焦点；其余视图点空白一律把焦点收回窗口
             bool pianoRollShown = viewModel.ViewSwitcher.ShowPianoRoll && PianoRollContainer.IsPointerOver;
             if (!pianoRollShown && !args.Handled && args.ClickCount == 1) {
@@ -1946,8 +1956,8 @@ namespace OpenUtau.App.Views {
         }
 
         async void OnDrop(object? sender, DragEventArgs args) {
-            if (ToolDialogHost.IsBlocking || ToolWorkspaceHost.IsVisible || PreferencesHost.IsVisible ||
-                OverlayLayer.IsVisible || homeBusy || renderTool?.IsRendering == true) { args.Handled = true; return; }
+            if (ToolDialogHost.IsBlocking || toolsPage.Active || preferencesPage.Active ||
+                overlayPage.Active || homeBusy || renderTool?.IsRendering == true) { args.Handled = true; return; }
             if (args.DataTransfer.TryGetValue(LibraryFormat) is { } asset) {
                 args.Handled = true;
                 HideLibraryTarget();
@@ -3102,6 +3112,7 @@ namespace OpenUtau.App.Views {
         void OnShellClosed(object? sender, EventArgs e) {
             if (shellDisposed) return;
             shellDisposed = true;
+            FinishPageMotion();
             Home?.Dispose();
             StudioHomeHost.Content = null;
             FinishPartEdit();
@@ -3125,6 +3136,7 @@ namespace OpenUtau.App.Views {
         // ── In-window modal overlay host ─────────────────────────
         private void ShowOverlayContent(Control content, bool closable = true, double sizeFraction = 0, string? headerTitle = null) {
             FinishPartEdit();
+            if (overlayPage.Motion.Leaving) overlayPage.Motion.Finish();
             OverlayContent.Content = content;
             overlaySizeFraction = sizeFraction;
             if (headerTitle != null) {
@@ -3137,12 +3149,12 @@ namespace OpenUtau.App.Views {
                 OverlayCloseButton.IsVisible = closable;
             }
             UpdateOverlayCardSize();
-            OverlayLayer.IsVisible = true;
+            overlayPage.Show(MotionOrigin.Capture(this));
             ToolDialogHost.SetExternalModalVisible(true);
         }
 
         internal void CloseOverlay() {
-            if (!OverlayLayer.IsVisible) {
+            if (!overlayPage.Active) {
                 return;
             }
             if (OverlayContent.Content is UpdaterDialog updater) {
@@ -3152,9 +3164,9 @@ namespace OpenUtau.App.Views {
         }
 
         private void HideOverlayNow() {
-            OverlayLayer.IsVisible = false;
+            overlayPage.Hide(() => OverlayContent.Content = null);
             ToolDialogHost.SetExternalModalVisible(false);
-            OverlayContent.Content = null;
+            overlayPage.RestoreFocus(this);
         }
 
         private void OnOverlayCloseClicked(object? sender, RoutedEventArgs e) {
@@ -3164,7 +3176,7 @@ namespace OpenUtau.App.Views {
         private double overlaySizeFraction;
 
         private void OnWindowSizeChanged(object? sender, SizeChangedEventArgs e) {
-            if (OverlayLayer.IsVisible) {
+            if (overlayPage.Active) {
                 UpdateOverlayCardSize();
             }
         }
@@ -3213,7 +3225,7 @@ namespace OpenUtau.App.Views {
                 viewModel.ViewSwitcher.SwitchToWorkspace();
                 cleanCopy?.Cancel();
                 if (Home != null) ExitStudioHome(resetView: true);
-                if (PreferencesHost.IsVisible) PreferencesHost.TryLeavePage();
+                if (preferencesPage.Active) PreferencesHost.TryLeavePage();
                 ResetProjectTools();
                 FinishPartEdit();
             } else if (cmd is ErrorMessageNotification notif) {

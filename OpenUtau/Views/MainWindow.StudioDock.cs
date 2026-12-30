@@ -35,11 +35,15 @@ public partial class MainWindow {
             viewModel.PersistPanelLayout();
         };
         var views = viewModel.ViewSwitcher;
+        var contentMotion = new WorkspaceMotion(DockContent, MotionKind.Pane);
         views.PropertyChanged += (_, e) => {
             if (e.PropertyName == nameof(ViewSwitcherState.ShowClip) && !views.ShowClip) PauseClipInput();
             if (e.PropertyName == nameof(ViewSwitcherState.ShowContext)) {
                 ArrangeStudioDock();
                 UpdateDockTitle();
+                if (views.ShowWorkspace || Home != null || preferencesPage.Active || toolsPage.Active)
+                    contentMotion.Finish();
+                else contentMotion.Enter(MotionOrigin.Capture(this, MotionOrigin.Bottom));
             }
         };
         viewModel.PianoRollNavigation.PropertyChanged += (_, e) => {

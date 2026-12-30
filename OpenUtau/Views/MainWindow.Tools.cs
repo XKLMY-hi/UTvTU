@@ -68,13 +68,14 @@ public partial class MainWindow : IWorkspaceToolHost {
         ToolWorkspaceHost.Content = toolPages;
     }
     void EnterToolWorkspace(string page) {
-        if (PreferencesHost.IsVisible && !PreferencesHost.TryLeavePage()) return;
+        var origin = MotionOrigin.Capture(this, MotionOrigin.Toolbar);
+        if (preferencesPage.Active && !PreferencesHost.TryLeavePage()) return;
         FinishPartEdit();
         pianoRoll?.CancelActiveInput();
         ++pianoRollOpenGeneration;
         EnsureToolPages();
         toolPages!.ShowPage(page, Home != null || WelcomeHost.IsVisible);
-        ToolWorkspaceHost.IsVisible = true;
+        toolsPage.Show(origin);
         SetChromeForView(viewModel.ViewSwitcher.Chrome);
         ToolWorkspaceHost.Focus();
     }
@@ -158,11 +159,12 @@ public partial class MainWindow : IWorkspaceToolHost {
         else Focus();
     }
     internal void HideToolWorkspace() {
-        ToolWorkspaceHost.IsVisible = false;
+        if (!toolsPage.Active) return;
+        toolsPage.Hide();
         if (shellDisposed) return;
         RefreshHomeSources();
         SetChromeForView(WelcomeHost.IsVisible ? ViewSwitcherPolicy.ChromeFor(AppSurface.Welcome) : viewModel.ViewSwitcher.Chrome);
-        Focus();
+        toolsPage.RestoreFocus(this);
     }
     void RefreshDeliveryStatus() {
         toolPages?.SetJobStatus(renderTool?.Status);

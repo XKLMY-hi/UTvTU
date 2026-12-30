@@ -65,8 +65,8 @@ public partial class MainWindow {
 
     bool CanDropLibraryItem => CanTargetArrangement && !DocManager.Inst.HasOpenUndoGroup;
 
-    bool CanTargetArrangement => !shellDisposed && !ToolDialogHost.IsBlocking && !ToolWorkspaceHost.IsVisible &&
-        !PreferencesHost.IsVisible && !OverlayLayer.IsVisible && !homeBusy && renderTool?.IsRendering != true &&
+    bool CanTargetArrangement => !shellDisposed && !ToolDialogHost.IsBlocking && !toolsPage.Active &&
+        !preferencesPage.Active && !overlayPage.Active && !homeBusy && renderTool?.IsRendering != true &&
         !PlaybackManager.Inst.IsRecording;
 
     internal LibraryTarget? LibraryTargetAt(Point position, bool sample) =>
