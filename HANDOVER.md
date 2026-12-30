@@ -1,5 +1,19 @@
 # HANDOVER — 新会话交接（2026-12-30）
 
+## 2026-12-30 共用乐谱与常驻乐器
+
+当前分支 `codex/utvocal-21`，程序提交 `d42e512a`。先核实盘符、目录、`git remote -v`、`git status --short`。本机 SDK 9.0.321、.NET 8。当前 Windows 试用版在 `work/UTvTU-Studio-Ready-Win64/OpenUtau.exe`，版本 `UTvTU-26.12.30-152129`。同目录的 `utvocal.home` 指向当前机器上的 2.1 运行环境。目录不包含外部插件、声库或 .NET 运行时。不要提交 `work/`。之前的 `Studio-Win64`、`Studio-Scores-Win64` 和 `Studio-Live-Win64` 都是旧版。
+
+- 所有新歌声和乐器片段共用 `UVoicePart`、`UNote` 和原钢琴窗。`UTrack.Sound` 决定演唱、演奏或采样，未赋值的旧轨按原有内容判断。采样轨保留乐谱但停用发声，三种轨道上的音频剪辑均可播放。乐器音符默认歌词为 `a`，原有歌词等字段保留。`NotePerformance` 记录力度、通道和以刻度计的淡入淡出。UTV 按需启用第 30 版撤销历史。仅保留 USTXP 到 UTV 的迁移和 USTX、UST 基础交换。
+- 所有建轨按钮走 `MainWindow.ChooseTrackAsync` 和内嵌的 `TrackSoundDialog`。轨道头可以反复换源。乐器及采样的搜索与试听独立于素材库。乐器试听实例可交给该轨。素材库用能承载图标和文本的 `DawButtonTheme`，避免把控件名显示成乐器名。空模板也可能已有音源、路由或轨名，复用首轨只走 `TrackSoundEditing.InitialTrack`。
+- 钢琴窗支持手绘、力度栏、多选属性、双端淡入淡出、键盘与 MIDI 录入、鼓点、MIDI 导入导出。拖整段到另一轨，或拖一组选音到目标轨头和时间网格。查看 `NoteTrackTransfer` 和 `TrackSoundEditing`。旧版乐器的音频和数据在打开时保留。主动转换时按音色分组、保留裁剪、支持整批撤销。不要将旧的冻结弹窗重新接回入口。
+- `LiveInstrumentPlan.CaptureScores` 从轨道乐谱调度常驻实例。预览缓存大乐谱的调度表，不保存乐器音频。普通演奏编辑可更新尚未合成的音频块，开始或编辑时预备 4,096 帧，稳定播放一秒后增加到 8,192 帧。琴键首块单独预备 1,024 帧。切换音源、改路由、增减独立包络层时可能重新准备播放。VST3 的独立重叠包络会增加实例数。导出使用独立实例，第三方乐器默认按实时模式完整运行，允许手选离线。处理到截止和指定尾音，选区之前的发声也会送入插件。
+- Windows 上取消导出要先等工作进程实际退出、释放管道，再处理临时 WAV 和报告。`InstrumentRender.ReleaseWorkerFiles` 只对短时共享冲突有限重试，目录中还有其他文件就保留。涉及临时媒体的测试，在删除目录前等待每次重开的解码完成，见 `UtvLabelTests`。
+- Windows 交互路径使用 `CallbackTrackedSampleProvider.NeedsShortBuffer`。带乐器的编曲、音色试听、琴键和录入通过 `NAudioOutput.OutputQueue` 请求 20 ms，普通播放保持 WASAPI 的 200 ms 和 WaveOut 的 300 ms。首批读取要看整个设备队列，不能只看一次处理块大小。在 44.1 kHz 下，原有配置能在第一轮就耗尽可编辑乐器的预备音频。
+- `MiniAudioOutput` 用最近的设备块长度准备实际使用的重采样器，未知时按 128 帧。正确验证包括无预读、0 输入、非零偏移、末尾短块和变长回调。请同时观察首四块的 `startupBytes`、稳态的 `alloc`、超时 `late`、音源缺帧 `drops` 和设备短读 `short`，`UTVTU_PERF_STREAMS=1` 逐轨记录剩余量及首次缺帧前后的变化。用 `UTVTU_PERF_CYCLES=1` 记录设备线程周期数。还需以实体设备补充测量。
+- 本机示例 `work/UTvTU-换轨验证/换轨与撤销.utv` 无外部媒体。打开时有 3 步撤销、1 步重做。先按 Ctrl+Y 移回歌手检查「声」和 `a`，再按 Ctrl+Z 回到 Soft Pad。
+- 交付目录 167 个文件核对通过。Release 全量 2,307 项通过、0 失败，另有 2 项跳过，分别依赖 ENUNU 服务与 HiFi 对照模型。串行压测 42 轮，55,640 次读取，4 次处理超时、0 次乐器供给不足、0 次设备短读，超时都发生在内置乐器 128 帧组。256 帧内置组和全部 Vital 组通过严格时限。详见[本次验证](docs/STUDIO-VALIDATION.md)、[操作说明](docs/STUDIO-NEXT.md)和[乐器说明](docs/VST-INSTRUMENTS.md)。本机原始记录在 `work/daw-dec30/sound6*.trx` 和同目录的 `guarded-*.trx`。未做实体声卡、外接 MIDI 键盘、第三方插件原生窗口或人工视觉验收，按约定未截屏。
+
 ## 2026-12-30 UTV 工程、轨头与混音交付
 
 分支 `codex/utvocal-21`。先核对实际盘符、`git remote -v` 与工作区。UTV 是唯一原生工作格式。USTXP 仅余单向迁移，USTX 和 UST 限基础交换。继续使用 SDK 9，实测为 9.0.321。不要把测试输出、插件、声库、本机运行路径或 `work/` 加进提交。
