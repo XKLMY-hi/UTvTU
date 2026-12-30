@@ -53,12 +53,14 @@ internal sealed partial class LiveInstrumentRack {
         long retireAt;
         Task pending = Task.CompletedTask;
         readonly float gain;
+        readonly bool recording;
         bool started;
         InstrumentAudition? session;
         ISignalSource? source;
         int cursor;
 
-        internal Keyboard(LiveInstrumentRack owner, Slot slot, LiveInstrumentPlan plan, float gain) {
+        internal Keyboard(LiveInstrumentRack owner, Slot slot, LiveInstrumentPlan plan, float gain, bool recording) {
+            this.recording = recording;
             this.owner = owner;
             this.slot = slot;
             Plan = plan;
@@ -98,13 +100,17 @@ internal sealed partial class LiveInstrumentRack {
         }
 
         void ScheduleExpiry(int ms) {
+            if (recording) return;
             retireAt = Environment.TickCount64 + ms;
             idle.Change(ms, Timeout.Infinite);
         }
 
         internal int Render(int position, float[] buffer, int index, int count) {
             var current = Volatile.Read(ref source);
-            if (current == null || token.IsCancellationRequested || cursor > int.MaxValue - count) return 0;
+            if (token.IsCancellationRequested || cursor > int.MaxValue - count) return 0;
+            // An armed input is a live source even through an initial rest.
+            // TakeRange may otherwise stop polling the silent backing forever.
+            if (current == null) return recording ? position + count : 0;
             current.Mix(cursor, buffer, index, count);
             cursor += count;
             return position + count;
@@ -145,22 +151,36 @@ internal sealed partial class LiveInstrumentRack {
         }
     }
 
+    Keyboard GetKeyboard(UProject project, UTrack track, bool playing, bool recording) {
+        var sound = LiveSound.ForTrack(track, playing ? MonitorLane : 0);
+        if (keyboard != null && (keyboard.Plan.Sound != sound || !slots.TryGetValue(sound, out var current) || current.Lost))
+            EndKeys();
+        if (keyboard == null) {
+            var plan = LiveInstrumentPlan.ForAssignment(project, track) with {
+                Sound = sound, Draft = true, End = int.MaxValue / 2 - 1
+            };
+            var slot = Get(plan, CancellationToken.None);
+            Volatile.Write(ref keyboard, new Keyboard(this, slot, plan, (float)project.Master.Gain, recording));
+        }
+        return keyboard;
+    }
+
+    // Wait for plug-in startup before the first count-in beat. Keep the
+    // auxiliary synth warm through rests until the recording transport ends.
+    internal async Task ArmKeyboard(UProject project, UTrack track, CancellationToken token) {
+        Task<InstrumentAudition> ready;
+        lock (gate) {
+            token.ThrowIfCancellationRequested();
+            var keys = GetKeyboard(project, track, playing: true, recording: true);
+            ready = slots[keys.Plan.Sound].Instrument;
+        }
+        await ready.WaitAsync(token).ConfigureAwait(false);
+    }
+
     internal IDisposable Press(UProject project, UTrack track, bool playing, int key, int velocity, int channel) {
         if (key is < 0 or > 127 || velocity is < 1 or > 127 || channel is < 1 or > 16)
             throw new ArgumentOutOfRangeException();
-        var sound = LiveSound.ForTrack(track, playing ? MonitorLane : 0);
-        lock (gate) {
-            if (keyboard != null && (keyboard.Plan.Sound != sound || !slots.TryGetValue(sound, out var current) || current.Lost))
-                EndKeys();
-            if (keyboard == null) {
-                var plan = LiveInstrumentPlan.ForAssignment(project, track) with {
-                    Sound = sound, Draft = true, End = int.MaxValue / 2 - 1
-                };
-                var slot = Get(plan, CancellationToken.None);
-                Volatile.Write(ref keyboard, new Keyboard(this, slot, plan, (float)project.Master.Gain));
-            }
-            return keyboard.Press(key, velocity, channel);
-        }
+        lock (gate) return GetKeyboard(project, track, playing, recording: false).Press(key, velocity, channel);
     }
 
     internal Task PendingKeys { get { lock (gate) return keyboard?.Pending ?? Task.CompletedTask; } }

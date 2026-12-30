@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using OpenUtau.Core;
+using OpenUtau.Core.SignalChain;
 using OpenUtau.Core.Ustx;
 using OpenUtau.Core.Vst;
 using OpenUtau.Test.TestSupport;
@@ -97,6 +98,76 @@ public sealed class InstrumentKeysTests(ITestOutputHelper log) {
             Assert.Null(player.PressInstrumentKey(project, track, 60));
             Assert.Equal(0, player.LiveInstruments.Count);
         } finally {
+            player.StopPlayback();
+            await player.ReleaseInstrumentsAsync();
+            player.AudioOutput = previous.AudioOutput;
+            Load(previous.Project, previous.playPosTick);
+            doc.Recovered = previous.Recovered;
+            doc.EnableUtvRecovery = previous.EnableUtvRecovery;
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RecordingAnEmptyTrackCanStartWithARestAndNeverTakesOverTheDevice(bool native) {
+        using var synth = native ? new LocalSynth() : null;
+        var project = OpenUtau.Core.Format.Ustx.Create();
+        var track = project.tracks[0];
+        track.Sound = UTrackSound.Instrument(synth?.Entry.Uid ?? BuiltinInstruments.Piano, "Armed");
+        var part = InstrumentScore.CreatePart(project, 0, 0, "Empty", []);
+        project.parts.Add(part);
+        var other = new UTrack(project) { TrackNo = 1, Sound = UTrackSound.Instrument(BuiltinInstruments.Pad, "Other") };
+        project.tracks.Add(other);
+        var doc = DocManager.Inst;
+        var player = PlaybackManager.Inst;
+        var previous = (doc.Project, doc.playPosTick, doc.Recovered, doc.EnableUtvRecovery, player.AudioOutput);
+        var device = new LiveInstrumentPlaybackTests.Device();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);
+        Task? recording = null;
+        void Load(UProject p, int tick) {
+            using var ui = DocManagerTestSetup.EnterScopedDispatcher(installScheduler: false);
+            doc.ExecuteCmd(new LoadProjectNotification(p));
+            doc.ExecuteCmd(new SetPlayPosTickNotification(tick));
+        }
+        try {
+            doc.EnableUtvRecovery = false;
+            player.AudioOutput = device;
+            Load(project, 0);
+            var revision = doc.Revision;
+            var clock = new RecordClock(project, 0, false, false);
+            recording = player.RecordInstrumentAsync(project, track, clock, _ => { }, request.Token);
+            await Task.WhenAny(recording, device.Started.WaitAsync(timeout.Token));
+            if (recording.IsCompleted) await recording;
+            timeout.Token.ThrowIfCancellationRequested();
+            var output = device.Output;
+            var buffer = new float[512];
+            Assert.True(player.IsRecording);
+            Assert.Null(player.PressInstrumentKey(project, other, 60));
+            for (int i = 0; i < 400; i++) {
+                Assert.Equal(buffer.Length, output.Read(buffer, 0, buffer.Length));
+                device.Position += buffer.Length * sizeof(float);
+                Assert.DoesNotContain(buffer, s => s != 0);
+            }
+            int stops = device.Stops;
+            player.Play(project, 480);
+            using var key = player.PressInstrumentKey(project, track, 65, 98);
+            Assert.NotNull(key);
+            await player.LiveInstruments.PendingKeys.WaitAsync(timeout.Token);
+            Assert.Equal(buffer.Length, output.Read(buffer, 0, buffer.Length));
+            Assert.Contains(buffer, s => Math.Abs(s) > 1e-5);
+            Assert.Equal(stops, device.Stops);
+            Assert.Same(output, device.Output);
+            Assert.Empty(part.notes);
+            Assert.Equal(revision, doc.Revision);
+            request.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => recording);
+            Assert.False(player.IsRecording);
+            Assert.Equal(0, player.LiveInstruments.Count);
+        } finally {
+            request.Cancel();
+            if (recording != null) try { await recording; } catch (OperationCanceledException) { }
             player.StopPlayback();
             await player.ReleaseInstrumentsAsync();
             player.AudioOutput = previous.AudioOutput;

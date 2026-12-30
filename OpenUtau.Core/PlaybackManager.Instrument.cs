@@ -14,6 +14,7 @@ public partial class PlaybackManager {
     internal LiveInstrumentRack LiveInstruments { get; } = new();
     bool instrumentArrangementChanged;
     int playingTrack = -1, playingEnd = -1;
+    UTrack? midiMonitor;
 
     // Takes ownership of the preview session only on success. A warmed session
     // stays with the track after the editor has closed.
@@ -41,7 +42,9 @@ public partial class PlaybackManager {
     public IDisposable? PressInstrumentKey(UProject project, UTrack track, int key, int velocity = 100, int channel = 1) {
         if (!ReferenceEquals(project, DocManager.Inst.Project) || !track.IsInstrument ||
                 (uint)track.TrackNo >= project.tracks.Count || project.tracks[track.TrackNo] != track ||
-                IsRecording || key is < 0 or > 127) return null;
+                key is < 0 or > 127) return null;
+        if (IsRecording) return Volatile.Read(ref midiMonitor) == track && OutputActive
+            ? LiveInstruments.Press(project, track, true, key, velocity, channel) : null;
         if (!PlayingMaster) {
             if (AudioOutput.PlaybackState == PlaybackState.Paused) StopPlayback();
             if (!editingOutput || !OutputActive) {
@@ -151,8 +154,18 @@ public partial class PlaybackManager {
 
     /// <summary>Play the current backing for a dry microphone take. The recording
     /// is never mixed into the speakers. Empty bars keep the same sample clock.</summary>
-    public async Task RecordBackingAsync(UProject project, RecordClock clock, int endTick,
+    public Task RecordBackingAsync(UProject project, RecordClock clock, int endTick,
+            Action<double> reportTick, CancellationToken cancellation) =>
+        RecordBackingAsync(project, clock, endTick, reportTick, cancellation, null);
+
+    public Task RecordInstrumentAsync(UProject project, UTrack track, RecordClock clock,
             Action<double> reportTick, CancellationToken cancellation) {
+        if (!track.IsInstrument || !project.tracks.Contains(track)) throw new ArgumentException(nameof(track));
+        return RecordBackingAsync(project, clock, -1, reportTick, cancellation, track);
+    }
+
+    async Task RecordBackingAsync(UProject project, RecordClock clock, int endTick,
+            Action<double> reportTick, CancellationToken cancellation, UTrack? monitor) {
         cancellation.ThrowIfCancellationRequested();
         int end = endTick < 0 ? clock.LimitTick : Math.Min(endTick, clock.LimitTick);
         if (clock.Axis != project.timeAxis || end <= clock.Start || !ReferenceEquals(project, DocManager.Inst.Project))
@@ -160,15 +173,17 @@ public partial class PlaybackManager {
         if (Interlocked.CompareExchange(ref recordingSession, 2, 0) != 0)
             throw new InvalidOperationException("Another recording is active.");
         try {
-            await PlayRangeAsync(project, clock.Start, end, reportTick, cancellation, null, false, clock);
+            await PlayRangeAsync(project, clock.Start, end, reportTick, cancellation, null, false, clock, monitor: monitor);
         } finally {
+            Volatile.Write(ref midiMonitor, null);
             Volatile.Write(ref recordingSession, 0);
         }
     }
 
     async Task PlayRangeAsync(UProject project, int startTick, int end,
             Action<double> reportTick, CancellationToken cancellation, InstrumentMixDraft? draft,
-            bool repeat, RecordClock? recording, VocalMixDraft? voice = null, InstrumentPatchPreview? patch = null) {
+            bool repeat, RecordClock? recording, VocalMixDraft? voice = null, InstrumentPatchPreview? patch = null,
+            UTrack? monitor = null) {
         bool backing = draft == null && recording != null;
         var revision = DocManager.Inst.Revision;
         using var hold = HoldPreRender();
@@ -197,6 +212,11 @@ public partial class PlaybackManager {
             faders = result.Item2;
             var input = recording == null ? null : new RecordOutput(provider, mix, recording);
             InitOutput((ISampleProvider?)input ?? provider);
+            if (monitor != null) {
+                await LiveInstruments.ArmKeyboard(project, monitor, token);
+                if (!IsCurrent()) return;
+                Volatile.Write(ref midiMonitor, monitor);
+            }
             token.ThrowIfCancellationRequested();
             AudioOutput.Play();
             while (IsCurrent()) {

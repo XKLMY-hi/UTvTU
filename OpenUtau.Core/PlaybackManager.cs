@@ -589,6 +589,7 @@ namespace OpenUtau.Core {
         }
 
         public void Play(UProject project, int tick, int endTick = -1, int trackNo = -1) {
+            if (IsRecording) return;
             LiveInstruments.EndKeys();
             if (AudioOutput.PlaybackState == PlaybackState.Paused) {
                 PlayingMaster = true;
