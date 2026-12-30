@@ -7,7 +7,11 @@ namespace OpenUtau.Core.Vst;
 
 internal sealed record InstrumentStreamRequest(int Generation, int First, int End,
     InstrumentNote[] Notes, InstrumentClock Clock, int Ahead = 4096, PlaybackLoop? Loop = null,
-    bool Interactive = false, bool ReuseScore = false);
+    bool Interactive = false, bool ReuseScore = false) {
+    // Only local built-in processors consume this. Keep the private VST pipe
+    // and its packed MIDI records unchanged.
+    internal InstrumentEnvelope[]? VoiceFades { get; init; }
+}
 
 // A worker owns the plug-in for the whole project session. Only its transport is
 // replaced on stop/seek. A dedicated producer is independent of ThreadPool starvation.

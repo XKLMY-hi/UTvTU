@@ -26,6 +26,7 @@ internal sealed partial record LiveInstrumentPlan {
         foreach (var group in parts.GroupBy(p => p.trackNo)) {
             var track = project.tracks[group.Key];
             var notes = new List<InstrumentNote>();
+            Dictionary<int, InstrumentEnvelope>? fades = null;
             int first = int.MaxValue, end = 0;
             foreach (var part in group.OrderBy(p => p.position)) {
                 lock (part) {
@@ -38,6 +39,10 @@ internal sealed partial record LiveInstrumentPlan {
                         int off = Frame(axis, checked(tick + note.duration));
                         if (off <= on) continue;
                         var performance = note.Playing;
+                        if (performance.FadeInTicks > 0 || performance.FadeOutTicks > 0) {
+                            var fade = InstrumentEnvelope.Capture(axis, tick, note.duration, on, off, performance);
+                            if (fade.Active) (fades ??= new()).Add(notes.Count, fade);
+                        }
                         notes.Add(new(notes.Count, on, off, note.tone, performance.Velocity / 127f, performance.Channel - 1));
                         first = Math.Min(first, on);
                         end = Math.Max(end, off);
@@ -48,7 +53,9 @@ internal sealed partial record LiveInstrumentPlan {
             end = checked(end + InstrumentTiming.TailSeconds * Rate);
             if (end <= start) continue;
             if (end > int.MaxValue / 2) throw new InvalidDataException("Instrument timeline is too long.");
-            plans.Add(ForAssignment(project, track) with { First = first, End = end, Notes = notes.ToArray() });
+            var plan = ForAssignment(project, track) with { First = first, End = end, Notes = notes.ToArray() };
+            if (fades == null) plans.Add(plan);
+            else plans.AddRange(plan.WithFades(fades).Where(p => p.End > start));
         }
         return plans.ToArray();
     }

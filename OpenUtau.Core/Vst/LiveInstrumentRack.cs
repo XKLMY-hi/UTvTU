@@ -134,12 +134,20 @@ internal sealed class LiveInstrumentRack {
         Scores.Clear();
         if (Count == 0) return Task.CompletedTask;
         HashSet<LiveSound> keep;
+        HashSet<UTrack?> layered;
+        lock (gate) layered = slots.Keys.Where(k => k.ScoreLane > 0).Select(k => k.Track).ToHashSet();
         lock (project) {
             keep = project.parts.OfType<UWavePart>()
                 .Where(p => p.IsLiveInstrument && p.trackNo >= 0 && p.trackNo < project.tracks.Count)
                 .Select(p => LiveSound.For(project, p)).ToHashSet();
-            foreach (var track in project.tracks)
-                if (track.IsInstrument) keep.Add(LiveSound.ForTrack(track));
+            foreach (var track in project.tracks) {
+                if (!track.IsInstrument) continue;
+                keep.Add(LiveSound.ForTrack(track));
+                if (layered.Contains(track)) {
+                    foreach (var plan in LiveInstrumentPlan.CaptureScores(project, trackNo: track.TrackNo))
+                        keep.Add(plan.Sound);
+                }
+            }
         }
         return ReleaseExcept(keep);
     }

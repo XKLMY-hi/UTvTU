@@ -157,7 +157,9 @@ public sealed partial class InstrumentAudition : IAsyncDisposable {
         int first = plan.Loop.HasValue ? start : Math.Max(plan.First, start);
         var source = new LiveInstrumentSource(plan, Stream, ticket, first);
         await StartStreamAsync(new(ticket, first, plan.Loop?.End ?? plan.End, plan.Notes, plan.Clock,
-            Ahead: plan.Draft ? 2048 : 4096, Loop: plan.Loop, Interactive: plan.Draft), token)
+            Ahead: plan.Draft ? 2048 : 4096, Loop: plan.Loop, Interactive: plan.Draft) {
+                VoiceFades = plan.VoiceFades
+            }, token)
             .ConfigureAwait(false);
         // The render lease is retained by the transport until stop/replacement.
         // Registration also runs immediately if cancellation raced the prefill.

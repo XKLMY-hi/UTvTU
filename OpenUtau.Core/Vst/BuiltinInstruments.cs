@@ -51,6 +51,7 @@ internal sealed class BuiltinSynth : IVstInstrumentProcessor {
     const int Limit = 64;
     static readonly float[] sine = BuildSine();
     readonly Voice[] voices = new Voice[Limit];
+    internal InstrumentEnvelope[]? VoiceFades { get; set; }
     readonly Tone[] tones = new Tone[128];
     readonly string uid;
     int count;
@@ -60,6 +61,7 @@ internal sealed class BuiltinSynth : IVstInstrumentProcessor {
 
     struct Voice {
         public int Id, Key, Age;
+        public InstrumentEnvelope GainShape;
         public float Level, Envelope, Left, Right, Transient;
         public uint Phase, Second, Third, Bell;
         public bool Released;
@@ -125,6 +127,7 @@ internal sealed class BuiltinSynth : IVstInstrumentProcessor {
         float pan = drum ? e.Key switch { 42 or 44 or 46 => -.16f, 49 or 51 => .18f, _ => 0 }
             : uid == BuiltinInstruments.Bass ? 0 : Math.Clamp((e.Key - 60) * .004f, -.16f, .16f);
         voices[slot] = new Voice {
+            GainShape = VoiceFades is { } fades && (uint)e.Id < fades.Length ? fades[e.Id] : default,
             Id = e.Id, Key = e.Key, Level = (drum ? .44f : .16f) * e.Velocity * (.5f + .5f * e.Velocity),
             Transient = e.Velocity, Left = 1 - pan, Right = 1 + pan
         };
@@ -138,14 +141,14 @@ internal sealed class BuiltinSynth : IVstInstrumentProcessor {
         r.Clear();
         int start = 0;
         foreach (ref readonly var e in events) {
-            if (e.Offset > start) Mix(l, r, start, e.Offset);
+            if (e.Offset > start) Mix(l, r, start, e.Offset, (int)samplePosition);
             Trigger(e);
             start = e.Offset;
         }
-        if (start < frames) Mix(l, r, start, frames);
+        if (start < frames) Mix(l, r, start, frames, (int)samplePosition);
     }
 
-    void Mix(Span<float> left, Span<float> right, int start, int end) {
+    void Mix(Span<float> left, Span<float> right, int start, int end, int position) {
         for (int k = count - 1; k >= 0; k--) {
             ref var v = ref voices[k];
             bool done;
@@ -153,6 +156,7 @@ internal sealed class BuiltinSynth : IVstInstrumentProcessor {
                 var hit = Kit.Samples[v.Key];
                 for (int i = start; i < end && v.Age < hit.Length; i++) {
                     float x = hit[v.Age++] * v.Level;
+                    if (v.GainShape.Active) x *= v.GainShape.Gain(position + i);
                     left[i] += x * v.Left;
                     right[i] += x * v.Right;
                     if (v.Released) v.Level *= .992f;
@@ -167,6 +171,7 @@ internal sealed class BuiltinSynth : IVstInstrumentProcessor {
                         sine[v.Second >> Shift] * t.Overtones * (.42f + .58f * v.Transient) +
                         sine[v.Third >> Shift] * t.Detune + sine[v.Bell >> Shift] * t.Strike * v.Transient)
                         * v.Level * v.Envelope;
+                    if (v.GainShape.Active) x *= v.GainShape.Gain(position + i);
                     left[i] += x * v.Left;
                     right[i] += x * v.Right;
                     v.Phase += t.Fundamental;

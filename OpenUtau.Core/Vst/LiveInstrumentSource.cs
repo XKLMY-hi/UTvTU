@@ -17,6 +17,7 @@ internal sealed class LiveInstrumentSource : ISignalSource {
     int loopCursor;
     float left, right;
     int missing, recovering;
+    int envelopeIndex;
     int carryPosition = -1;
     float carry;
 
@@ -39,6 +40,22 @@ internal sealed class LiveInstrumentSource : ISignalSource {
     internal bool Failed => ring?.Failed(generation) == true;
     internal void Retire() => ring?.Retire(generation);
     public bool IsReady(int position, int count) => true;
+
+    // Search only at an envelope boundary. A loop or seek
+    // may put the next buffer anywhere in the score.
+    float NoteGain(InstrumentEnvelope[] shapes, int frame) {
+        if (frame < shapes[envelopeIndex].Start ||
+                envelopeIndex + 1 < shapes.Length && shapes[envelopeIndex + 1].Start <= frame) {
+            int low = 0, high = shapes.Length;
+            while (low + 1 < high) {
+                int mid = low + (high - low) / 2;
+                if (shapes[mid].Start <= frame) low = mid;
+                else high = mid;
+            }
+            envelopeIndex = low;
+        }
+        return shapes[envelopeIndex].Gain(frame);
+    }
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public int Mix(int position, float[] buffer, int index, int count) {
@@ -68,7 +85,7 @@ internal sealed class LiveInstrumentSource : ISignalSource {
 
             int stop = frame + length;
             int dest = index + 2 * frame - position;
-            if (ready == length && missing == 0 && recovering == 0 &&
+            if (plan.OutputFades == null && ready == length && missing == 0 && recovering == 0 &&
                     2 * frame >= first && 2 * stop <= end &&
                     frame - plan.First >= plan.FadeIn && plan.End - stop >= plan.FadeOut) {
                 int n = 2 * length;
@@ -90,7 +107,7 @@ internal sealed class LiveInstrumentSource : ISignalSource {
                         left = right = 0;
                         continue;
                     }
-                    float gain = 1;
+                    float gain = plan.OutputFades is { } shapes ? NoteGain(shapes, frame) : 1;
                     if (frame - plan.First < plan.FadeIn) gain *= (float)(frame - plan.First) / plan.FadeIn;
                     if (plan.End - frame <= plan.FadeOut) gain *= (float)(plan.End - frame - 1) / plan.FadeOut;
                     if (recovering > 0) gain *= 1 - (float)--recovering / RampFrames;

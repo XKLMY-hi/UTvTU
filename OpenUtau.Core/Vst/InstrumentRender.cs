@@ -15,7 +15,9 @@ namespace OpenUtau.Core.Vst {
         internal const int Rate = 44100;
         internal const int Block = 512;
         internal sealed record Request(string Path,string Uid,string? State,InstrumentNote[] Notes,
-            InstrumentClock? Clock = null, int First = 0, int? End = null);
+            InstrumentClock? Clock = null, int First = 0, int? End = null) {
+            internal InstrumentEnvelope[]? VoiceFades { get; init; }
+        }
         public sealed record Report(string? State,double StartupMs,double RenderMs,double AudioSeconds,
             double BlockP95Ms,double BlockMaxMs,int LateBlocks,long AllocatedBytes,long PeakWorkingSet,float Peak);
         public sealed record Result(string Wave, Report Stats);
@@ -34,7 +36,7 @@ namespace OpenUtau.Core.Vst {
                 CancellationToken token) {
             var entry = plan.Sound.Resolve(plan.Name);
             var request = new Request(entry.Path, entry.Uid, plan.Sound.State, plan.Notes,
-                plan.Clock, plan.First, plan.End);
+                plan.Clock, plan.First, plan.End) { VoiceFades = plan.VoiceFades };
             var result = await RunWorker(request, Path.GetTempPath(), token).ConfigureAwait(false);
             try {
                 token.ThrowIfCancellationRequested();
@@ -127,7 +129,8 @@ namespace OpenUtau.Core.Vst {
             var timer = Stopwatch.StartNew();
             using var instrument = BuiltinInstruments.Contains(job.Uid) ? null : new NativeInstrument(job.Path,job.Uid,Rate,Block,
                 job.State == null ? null : Convert.FromBase64String(job.State),true,job.Clock);
-            IVstInstrumentProcessor processor = instrument is null ? new BuiltinSynth(job.Uid) : instrument;
+            IVstInstrumentProcessor processor = instrument is null
+                ? new BuiltinSynth(job.Uid) { VoiceFades = job.VoiceFades } : instrument;
             var player = new InstrumentPlayer(processor,job.Notes);
             var state = job.End.HasValue ? null : instrument?.SaveState();
             int latency = instrument?.LatencyFrames ?? 0;

@@ -10,6 +10,7 @@ public sealed partial class InstrumentAudition {
     sealed class Endpoint : IDisposable {
         readonly Setup setup;
         readonly NativeInstrument? native;
+        readonly BuiltinSynth? builtin;
         readonly InstrumentPcm? monitor;
         readonly InstrumentStream? stream;
         readonly VstThread? ui;
@@ -25,6 +26,7 @@ public sealed partial class InstrumentAudition {
                 InstrumentStream? stream, VstThread? ui = null, Thread? controller = null) {
             this.setup = setup;
             this.native = instrument as NativeInstrument;
+            builtin = instrument as BuiltinSynth;
             this.monitor = monitor;
             this.stream = stream;
             this.ui = ui;
@@ -46,6 +48,7 @@ public sealed partial class InstrumentAudition {
             producer.Dispose();
             producer = null;
             source.Streaming = false;
+            if (builtin != null) builtin.VoiceFades = null;
             native?.SetClock(setup.Clock);
         }
         void StopAudio() {
@@ -89,6 +92,7 @@ public sealed partial class InstrumentAudition {
                     if (stream == null || command.Stream is not { } job) return new Reply(false);
                     StopAudio();
                     native?.SetClock(job.Clock);
+                    if (builtin != null) builtin.VoiceFades = job.VoiceFades;
                     source.Streaming = true;
                     if (job.ReuseScore) {
                         if (schedule == null || job.Interactive) return new Reply(false);

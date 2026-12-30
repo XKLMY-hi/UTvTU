@@ -9,7 +9,7 @@ namespace OpenUtau.Core.Vst;
 
 // Track identity survives reordering. Share a synth when more than one clip uses
 // the same sound on a track. A trimmed/faded clip needs its own audio envelope.
-internal readonly record struct LiveSound(UTrack? Track, string Uid, string? State, Guid Layer) {
+internal readonly record struct LiveSound(UTrack? Track, string Uid, string? State, Guid Layer, int ScoreLane = -1) {
     internal static LiveSound For(UProject project, UWavePart part, bool draft = false) {
         var clip = part.instrument!;
         bool isolated = draft || part.skip != 0 || part.trim != 0 || part.fadein != 0 || part.fadeout != 0;
@@ -22,13 +22,12 @@ internal readonly record struct LiveSound(UTrack? Track, string Uid, string? Sta
     internal static LiveSound ForTrack(UTrack track, int lane = 0) {
         if (track.Sound is not { Role: TrackSoundRole.Instrument } sound)
             throw new InvalidOperationException("This track has no instrument.");
-        return new(track, sound.PluginUid!, sound.StateBase64,
-            new Guid(lane, 0, 0, 0, 0, 0, 0, 0x55, 0x54, 0x56, 0x49));
+        return new(track, sound.PluginUid!, sound.StateBase64, Guid.Empty, lane);
     }
 
     // Presets can be megabytes. Compare strings on equality, avoid hashing pages
     // of identical base64 when rebuilding a transport on the same project.
-    public override int GetHashCode() => HashCode.Combine(Track, Uid, State?.Length, Layer);
+    public override int GetHashCode() => HashCode.Combine(Track, Uid, State?.Length, Layer, ScoreLane);
 
     internal VstPluginEntry Resolve(string name) =>
         BuiltinInstruments.Resolve(Uid, name, requireFile: true);
