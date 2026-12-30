@@ -142,4 +142,62 @@ public sealed partial class StudioHomeTests {
         Doc.Undo();
         Assert.Equal(live, Assert.IsType<UWavePart>(Assert.Single(Doc.Project.parts)).IsLiveInstrument);
     }
+
+    [AvaloniaTheory]
+    [InlineData(800, 480)]
+    [InlineData(1366, 800)]
+    public async Task EmbeddedSoundPickerHasThreeChoicesIndependentSearchAndNoSideEffects(int width, int height) {
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = width, Height = height };
+        void Layout() { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
+        using var library = new SidebarViewModel();
+        try {
+            window.Show();
+            var vm = window.ViewModel;
+            vm.PluginBrowser.InstrumentSearch = "bass";
+            library.Samples.Clear();
+            var first = AudioFile("brush.wav");
+            library.Samples.Add(new SampleItem(first));
+            library.Samples.Add(new SampleItem(AudioFile("kick.wav")));
+            library.SampleQuery = "kick";
+            var picker = new TrackSoundDialog(Doc.Project, null, vm.PluginBrowser, library);
+            var pending = picker.ShowDialog(window);
+            Layout();
+            Assert.True(picker.Kinds.IsEffectivelyVisible);
+            Assert.False(picker.Picker.IsEffectivelyVisible);
+            foreach (var button in new[] { picker.KindInstrument, picker.KindSinger, picker.KindSample }) {
+                Assert.True(button.IsEffectivelyVisible);
+                Assert.True(button.Bounds.Width >= 300 && button.Bounds.Height >= 48, button.Bounds.ToString());
+                Assert.Contains(button.GetVisualDescendants().OfType<TextBlock>(), t => !string.IsNullOrWhiteSpace(t.Text));
+            }
+            Click(picker.KindInstrument);
+            Layout();
+            Assert.True(picker.SoundList.IsEffectivelyVisible);
+            Assert.True(picker.SoundList.Bounds.Height >= 85, picker.SoundList.Bounds.ToString());
+            Assert.True(picker.SoundList.ItemCount >= 5);
+            picker.Query.Text = "studio piano";
+            Layout();
+            var piano = Assert.IsType<TrackSoundRow>(picker.SoundList.SelectedItem);
+            Assert.Equal(BuiltinInstruments.Piano, piano.Sound.PluginUid);
+            Assert.Equal("bass", vm.PluginBrowser.InstrumentSearch);
+            Assert.Contains(picker.SoundList.GetVisualDescendants().OfType<TextBlock>(), t =>
+                t.Text == "Studio Piano" && t.Bounds.Width > 48 && t.IsEffectivelyVisible);
+            Click(picker.TabSinger);
+            Layout();
+            Assert.True(picker.Voices.IsEffectivelyVisible);
+            Assert.False(picker.Browser.IsEffectivelyVisible);
+            Click(picker.TabSample);
+            picker.Query.Text = "brus";
+            Layout();
+            Assert.Single(picker.SoundList.Items.Cast<TrackSoundRow>());
+            Assert.Equal("kick", library.SampleQuery);
+            Assert.True(picker.Confirm.IsEnabled && picker.Confirm.IsEffectivelyVisible);
+            Click(picker.Confirm);
+            await pending;
+            Assert.Equal(first, picker.Result?.Sample);
+            Assert.Equal(UTrackSound.Sample, picker.Result?.Sound);
+            Assert.Single(Doc.Project.tracks);
+            Assert.Empty(Doc.Project.parts);
+            Assert.False(Doc.GetUndoState(out _));
+        } finally { CloseTestShell(window); }
+    }
 }

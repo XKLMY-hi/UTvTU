@@ -936,11 +936,8 @@ namespace OpenUtau.App.ViewModels {
         }
 
         void FilterInstruments() {
-            string query = InstrumentSearch?.Trim() ?? string.Empty;
             Instruments.Clear();
-            foreach (var instrument in builtins.Concat(allInstruments)) {
-                if (Matches(instrument, query)) Instruments.Add(instrument);
-            }
+            foreach (var instrument in FindInstruments(InstrumentSearch)) Instruments.Add(instrument);
             NoInstruments = !IsScanning && InstrumentCount == 0;
             NoInstrumentMatch = InstrumentCount > 0 && Instruments.Count == 0;
         }
@@ -967,6 +964,11 @@ namespace OpenUtau.App.ViewModels {
             ShowNoPlugins = !IsScanning && allPlugins.Count == 0;
             ShowNoMatch = allPlugins.Count > 0 && Plugins.Count == 0;
             ShowCount = allPlugins.Count > 0 && !IsScanning;
+        }
+
+        internal IEnumerable<VstPluginItem> FindInstruments(string? query) {
+            string filter = query?.Trim() ?? string.Empty;
+            return builtins.Concat(allInstruments).Where(item => Matches(item, filter));
         }
 
         // An effect slot has its own search. Never overwrite a filter in the visible library.

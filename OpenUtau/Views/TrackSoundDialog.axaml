@@ -1,0 +1,146 @@
+<c:WorkspaceToolView xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:c="using:OpenUtau.App.Controls" xmlns:views="using:OpenUtau.App.Views"
+    x:Class="OpenUtau.App.Views.TrackSoundDialog" Classes="refinedTool" Width="410"
+    Title="{DynamicResource track.sound.add}">
+  <c:WorkspaceToolView.Styles>
+    <Style Selector="Button.soundChoice">
+      <Setter Property="Padding" Value="12,6"/>
+      <Setter Property="Margin" Value="0"/>
+      <Setter Property="MinHeight" Value="64"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="CornerRadius" Value="{DynamicResource Next.ControlRadius}"/>
+      <Setter Property="Background" Value="{DynamicResource Next.StudioTab}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
+    </Style>
+    <Style Selector="Button.soundTab">
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="Margin" Value="0"/>
+      <Setter Property="Padding" Value="4,0"/>
+    </Style>
+    <Style Selector="Button.soundTab.active">
+      <Setter Property="Background" Value="{DynamicResource Next.Selection}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.OnSelection}"/>
+    </Style>
+    <Style Selector="TextBlock.soundName">
+      <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+    </Style>
+    <Style Selector="TextBlock.soundInfo">
+      <Setter Property="Foreground" Value="{DynamicResource Next.StudioMuted}"/>
+      <Setter Property="FontSize" Value="{DynamicResource Next.CaptionSize}"/>
+    </Style>
+    <Style Selector="ListBox#SoundList ListBoxItem">
+      <Setter Property="Padding" Value="8,2"/>
+      <Setter Property="Margin" Value="0,1"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="CornerRadius" Value="{DynamicResource Next.ControlRadius}"/>
+    </Style>
+    <Style Selector="ListBox#SoundList ListBoxItem:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Next.StudioTool}"/>
+    </Style>
+    <Style Selector="ListBox#SoundList ListBoxItem:selected">
+      <Setter Property="Background" Value="{DynamicResource Next.Selection}"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.OnSelection}"/>
+    </Style>
+    <Style Selector="ListBox#SoundList ListBoxItem:selected TextBlock.soundName, ListBox#SoundList ListBoxItem:selected TextBlock.soundInfo">
+      <Setter Property="Foreground" Value="{DynamicResource Next.OnSelection}"/>
+    </Style>
+  </c:WorkspaceToolView.Styles>
+  <Grid RowDefinitions="*,Auto" RowSpacing="10">
+    <StackPanel Name="Kinds" Spacing="7">
+      <Button Name="KindInstrument" Classes="nextAction soundChoice" Theme="{StaticResource DawButtonTheme}"
+              Click="ChooseKind" AutomationProperties.Name="{DynamicResource track.sound.instrument}">
+        <Grid ColumnDefinitions="30,*,14" ColumnSpacing="10">
+          <Viewbox Width="22" Height="22"><Path Data="{StaticResource next-icon-track-piano}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/></Viewbox>
+          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+            <TextBlock Classes="soundName" Text="{DynamicResource track.sound.instrument}"/>
+            <TextBlock Classes="soundInfo" Text="{DynamicResource track.sound.instrument.hint}" TextWrapping="Wrap"/>
+          </StackPanel>
+          <c:DawIcon Grid.Column="2" Width="12" Height="12" Data="{StaticResource icon-chevron-right}" Fill="{Binding $parent[Button].Foreground}"/>
+        </Grid>
+      </Button>
+      <Button Name="KindSinger" Classes="nextAction soundChoice" Theme="{StaticResource DawButtonTheme}"
+              Click="ChooseKind" AutomationProperties.Name="{DynamicResource track.sound.singer}">
+        <Grid ColumnDefinitions="30,*,14" ColumnSpacing="10">
+          <Viewbox Width="22" Height="22"><Path Data="{StaticResource next-icon-track-mic-vocal}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/></Viewbox>
+          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+            <TextBlock Classes="soundName" Text="{DynamicResource track.sound.singer}"/>
+            <TextBlock Classes="soundInfo" Text="{DynamicResource track.sound.singer.hint}" TextWrapping="Wrap"/>
+          </StackPanel>
+          <c:DawIcon Grid.Column="2" Width="12" Height="12" Data="{StaticResource icon-chevron-right}" Fill="{Binding $parent[Button].Foreground}"/>
+        </Grid>
+      </Button>
+      <Button Name="KindSample" Classes="nextAction soundChoice" Theme="{StaticResource DawButtonTheme}"
+              Click="ChooseKind" AutomationProperties.Name="{DynamicResource track.sound.sample}">
+        <Grid ColumnDefinitions="30,*,14" ColumnSpacing="10">
+          <Viewbox Width="22" Height="22"><Path Data="{StaticResource next-icon-track-audio-lines}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/></Viewbox>
+          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+            <TextBlock Classes="soundName" Text="{DynamicResource track.sound.sample}"/>
+            <TextBlock Classes="soundInfo" Text="{DynamicResource track.sound.sample.hint}" TextWrapping="Wrap"/>
+          </StackPanel>
+          <c:DawIcon Grid.Column="2" Width="12" Height="12" Data="{StaticResource icon-chevron-right}" Fill="{Binding $parent[Button].Foreground}"/>
+        </Grid>
+      </Button>
+    </StackPanel>
+    <Grid Name="Picker" RowDefinitions="Auto,*,Auto" RowSpacing="8" Height="446" IsVisible="False">
+      <Grid Name="Tabs" ColumnDefinitions="*,*,*" ColumnSpacing="6">
+        <Button Name="TabInstrument" Grid.Column="0" Classes="nextAction compact soundTab" Click="ChooseKind" Content="{DynamicResource track.sound.instrument}"/>
+        <Button Name="TabSinger" Grid.Column="1" Classes="nextAction compact soundTab" Click="ChooseKind" Content="{DynamicResource track.sound.singer}"/>
+        <Button Name="TabSample" Grid.Column="2" Classes="nextAction compact soundTab" Click="ChooseKind" Content="{DynamicResource track.sound.sample}"/>
+      </Grid>
+      <c:SingerPicker Name="Voices" Grid.Row="1" IsVisible="False" HorizontalAlignment="Stretch"/>
+      <Grid Name="Browser" Grid.Row="1" RowDefinitions="Auto,*,Auto" RowSpacing="8" Margin="0,2,0,0">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
+          <TextBox Name="Query" MinWidth="0" Height="36" Classes="studioSearch" TextChanged="FilterChanged"
+                   Background="{DynamicResource Next.StudioKey}" Foreground="{DynamicResource Next.StudioText}"
+                   CornerRadius="{DynamicResource Next.ControlRadius}"/>
+          <Button Name="Reload" Classes="nextAction compact" Grid.Column="1" Width="36" Height="36" Padding="0"
+                  Theme="{StaticResource DawButtonTheme}" Click="RefreshClicked" AutomationProperties.Name="{DynamicResource frontend.library.refreshsamples}">
+            <c:DawIcon Width="15" Height="15" Data="{StaticResource icon-refresh-cw}" Fill="{Binding $parent[Button].Foreground}"/>
+          </Button>
+        </Grid>
+        <Grid Grid.Row="1">
+          <ListBox Name="SoundList" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                   AutoScrollToSelectedItem="True" Background="Transparent" BorderThickness="0">
+            <ListBox.ItemsPanel><ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate></ListBox.ItemsPanel>
+            <ListBox.ItemTemplate>
+              <DataTemplate x:DataType="views:TrackSoundRow">
+                <Grid ColumnDefinitions="50,*,Auto,32" ColumnSpacing="8" Height="46" Background="Transparent"
+                      Tapped="RowTapped" ToolTip.Tip="{Binding Tooltip}">
+                  <TextBlock Classes="soundInfo" Text="{Binding Badge}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Classes="soundName" Text="{Binding Name}"/>
+                    <TextBlock Classes="soundInfo" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" TextTrimming="CharacterEllipsis"/>
+                  </StackPanel>
+                  <TextBlock Grid.Column="2" Classes="soundName" Text="✓" IsVisible="{Binding Current}"
+                             ToolTip.Tip="{DynamicResource track.sound.current}" VerticalAlignment="Center"/>
+                  <Button Grid.Column="3" Width="30" Height="30" Padding="0" Theme="{StaticResource DawButtonTheme}"
+                          Classes="nextAction compact quiet" ToolTip.Tip="{DynamicResource track.sound.preview}"
+                          AutomationProperties.Name="{DynamicResource track.sound.preview}" Click="PreviewClicked">
+                    <c:DawIcon Data="{StaticResource icon-play}" Width="13" Height="13" Fill="{Binding $parent[Button].Foreground}"/>
+                  </Button>
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+          <TextBlock Name="NoResults" Classes="nextHint" TextWrapping="Wrap" Margin="12"
+                     HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Grid>
+        <Grid Grid.Row="2" ColumnDefinitions="*,Auto" ColumnSpacing="6">
+          <Button Name="Browse" Classes="nextAction compact" Padding="8,0" HorizontalAlignment="Stretch" Click="BrowseClicked"/>
+          <Button Name="EmptySample" Grid.Column="1" Classes="nextAction compact" Padding="8,0"
+                  Content="{DynamicResource track.sound.sample.blank}" Click="EmptySampleClicked"/>
+        </Grid>
+      </Grid>
+      <TextBlock Name="Hint" Grid.Row="2" Classes="nextHint" TextWrapping="Wrap" IsVisible="False"/>
+    </Grid>
+    <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+      <TextBlock Name="Summary" Classes="nextHint" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+      <Button Grid.Column="1" Name="CancelButton" Classes="nextAction compact" Content="{DynamicResource button.cancel}" Click="CancelClicked"/>
+      <Button Grid.Column="2" Name="Confirm" Classes="nextAction compact primary" IsVisible="False"
+              Content="{DynamicResource button.select}" Click="ChooseSelected"/>
+    </Grid>
+  </Grid>
+</c:WorkspaceToolView>
