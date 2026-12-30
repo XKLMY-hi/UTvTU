@@ -13,6 +13,8 @@ namespace OpenUtau.Core;
 public partial class PlaybackManager {
     internal LiveInstrumentRack LiveInstruments { get; } = new();
     bool instrumentArrangementChanged;
+    // null until a command affects synthesis. -1 for structural or multi-track changes.
+    int? changedScoreTrack;
     int playingTrack = -1, playingEnd = -1;
     UTrack? midiMonitor;
 
@@ -77,23 +79,66 @@ public partial class PlaybackManager {
     void UpdateInstruments(UCommand command) {
         if (command is LoadProjectNotification) {
             instrumentArrangementChanged = false;
+            changedScoreTrack = null;
             _ = ReleaseInstrumentsAsync();
-        } else if (ChangesInstrumentScore(command) || command is PartCommand { part: UWavePart { IsLiveInstrument: true } } ||
-                command is ReplacePartCommand { newPart: UWavePart { IsLiveInstrument: true } } ||
-                command is TrackCommand { AffectsSynthesis: true } or ProjectCommand { ChangesTiming: true } &&
-                    LiveInstruments.Count != 0) {
-            instrumentArrangementChanged = true;
-        } else if (command is PreRenderNotification && instrumentArrangementChanged) {
+        } else if (command is PreRenderNotification) {
             // Validation, a whole undo group and any track renumbering have now finished.
+            int single = changedScoreTrack ?? -1;
+            changedScoreTrack = null;
+            if (!instrumentArrangementChanged) return;
             instrumentArrangementChanged = false;
-            var doc = DocManager.Inst;
+            var project = DocManager.Inst.Project;
             if (!IsRecording && PlayingMaster) {
-                Play(doc.Project, doc.playPosTick, playingEnd, playingTrack < doc.Project.tracks.Count ? playingTrack : -1);
+                if (single < 0 || !TryUpdateRunningScore(project, single))
+                    RestartInstruments(project);
             } else if (AudioOutput?.PlaybackState == PlaybackState.Paused) {
                 // A paused graph contains its previous note schedule.
                 StopPlayback();
             }
-            _ = LiveInstruments.Reconcile(doc.Project);
+            _ = LiveInstruments.Reconcile(project);
+        } else if (command is not UNotification && command.AffectsSynthesis) {
+            int index = command is NoteCommand note ? note.Part.trackNo : -1;
+            changedScoreTrack = changedScoreTrack == null || changedScoreTrack == index ? index : -1;
+            instrumentArrangementChanged |= ChangesInstrumentScore(command) ||
+                command is PartCommand { part: UWavePart { IsLiveInstrument: true } } ||
+                command is ReplacePartCommand { newPart: UWavePart { IsLiveInstrument: true } } ||
+                command is TrackCommand or ProjectCommand { ChangesTiming: true } && LiveInstruments.Count != 0;
+        }
+    }
+
+    void RestartInstruments(UProject project) => Play(project, DocManager.Inst.playPosTick, playingEnd,
+        playingTrack < project.tracks.Count ? playingTrack : -1);
+
+    bool TryUpdateRunningScore(UProject project, int track) {
+        if (StartingToPlay || renderCancellation is not { IsCancellationRequested: false } lifetime)
+            return false;
+        if (playingTrack >= 0 && playingTrack != track) return true;
+        int epoch = Volatile.Read(ref renderEpoch);
+        try {
+            var token = lifetime.Token;
+            var revision = LiveInstruments.ReviseScore(project, track, playingEnd, token);
+            if (revision == null) return false;
+            _ = WatchRevision(revision, token);
+            return true;
+        } catch (Exception error) {
+            Serilog.Log.Warning(error, "Could not prepare the current instrument score");
+            return false;
+        }
+
+        async Task WatchRevision(Task revision, CancellationToken token) {
+            try { await revision.ConfigureAwait(false); }
+            catch (Exception error) {
+                // Do not let an old rejection interrupt a seek or the next project.
+                if (token.IsCancellationRequested) return;
+                Serilog.Log.Warning(error, "The instrument stream could not accept an edit");
+                var doc = DocManager.Inst;
+                doc.PostOnUIThread?.Invoke(() => {
+                    if (token.IsCancellationRequested || epoch != Volatile.Read(ref renderEpoch) ||
+                            !ReferenceEquals(doc.Project, project) || IsRecording) return;
+                    if (PlayingMaster) RestartInstruments(project);
+                    else if (AudioOutput?.PlaybackState == PlaybackState.Paused) StopPlayback();
+                });
+            }
         }
     }
 

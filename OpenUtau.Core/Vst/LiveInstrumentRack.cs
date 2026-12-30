@@ -130,6 +130,28 @@ internal sealed partial class LiveInstrumentRack {
         return source;
     }
 
+    // A note-only edit cannot invalidate the mixer, voice phrases, clock or
+    // transport. Reuse the active producer only while the same graph bounds
+    // and instrument layer are still valid. A return of null requests a rebuild.
+    internal Task? ReviseScore(UProject project, int index, int endTick, CancellationToken token) {
+        if ((uint)index >= project.tracks.Count || !project.tracks[index].IsInstrument) return null;
+        var track = project.tracks[index];
+        LiveInstrumentPlan[] plans;
+        lock (project)
+            plans = LiveInstrumentPlan.CaptureScores(project, endTick: endTick, trackNo: index, cache: Scores);
+        if (plans is not [var next]) return null;
+        InstrumentAudition instrument;
+        int ticket;
+        lock (gate) {
+            if (slots.Keys.Any(k => k.Track == track && k.ScoreLane > 0) ||
+                    !slots.TryGetValue(next.Sound, out var slot) || !slot.Instrument.IsCompletedSuccessfully ||
+                    slot.Lost || slot.Source is not { } source || !source.CanRevise(next)) return null;
+            instrument = slot.Instrument.Result;
+            ticket = source.Generation;
+        }
+        return instrument.ReviseAsync(ticket, next.Notes, token);
+    }
+
     internal Task Reconcile(UProject project) {
         Scores.ClearLegacy();
         if (Count == 0) return Task.CompletedTask;

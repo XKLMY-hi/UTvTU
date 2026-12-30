@@ -49,6 +49,80 @@ public sealed class LiveInstrumentPlaybackTests(ITestOutputHelper log) {
         Assert.Same(project, DocManager.Inst.Project);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EditingPianoNotesAndUndoKeepTheSamePlayingDeviceAndProcessor(bool vst) {
+        using var synth = vst ? new LocalSynth() : null;
+        var project = SharedScorePlaybackTests.Project(synth?.Entry.Uid ?? BuiltinInstruments.Piano);
+        var track = project.tracks[0];
+        var part = (UVoicePart)project.parts.Single();
+        var note = part.notes.Single(n => n.tone == 64);
+        var player = PlaybackManager.Inst;
+        var doc = DocManager.Inst;
+        var previous = (doc.Project, doc.playPosTick, doc.Recovered, doc.EnableUtvRecovery, player.AudioOutput);
+        var device = new Device();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        var key = LiveSound.ForTrack(track);
+        async Task Started() {
+            await device.Started.WaitAsync(timeout.Token);
+            while (player.StartingToPlay) await Task.Delay(1, timeout.Token);
+        }
+        void Apply(UCommand cmd) {
+            doc.StartUndoGroup();
+            doc.ExecuteCmd(cmd);
+            doc.EndUndoGroup();
+        }
+        try {
+            doc.EnableUtvRecovery = false;
+            player.AudioOutput = device;
+            Load(project);
+            player.Play(project, 0);
+            await Started();
+            int pid = player.LiveInstruments.Status(key).Pid;
+            int stops = device.Stops;
+            var master = device.Output;
+            var buffer = new float[1024];
+            Assert.Equal(buffer.Length, master.Read(buffer, 0, buffer.Length));
+            using (DocManagerTestSetup.EnterScopedDispatcher(installScheduler: false)) {
+                Apply(new MoveNoteCommand(part, note, 24, 1));
+                Apply(new SetNotePerformanceCommand(part, [note], p => p with { Velocity = 123 }));
+                var added = project.CreateNote(68, 240, 120);
+                Apply(new AddNoteCommand(part, added));
+                Apply(new RemoveNoteCommand(part, added));
+                doc.Undo();
+                Assert.Contains(added, part.notes);
+                Assert.Equal((65, 123), (note.tone, note.Playing.Velocity));
+            }
+            float peak = 0;
+            for (int block = 0; block < 36; block++) {
+                await Task.Delay(12, timeout.Token);
+                Assert.Equal(buffer.Length, master.Read(buffer, 0, buffer.Length));
+                peak = Math.Max(peak, buffer.Max(Math.Abs));
+            }
+            Assert.True(peak > .0001f);
+            Assert.Same(master, device.Output);
+            Assert.Equal(stops, device.Stops);
+            Assert.True(player.PlayingMaster);
+            Assert.Equal((pid, 0, false), player.LiveInstruments.Status(key));
+            // A new source really does require a different graph.
+            using (DocManagerTestSetup.EnterScopedDispatcher(installScheduler: false)) {
+                Apply(new SetTrackSoundCommand(project, track, UTrackSound.Instrument(BuiltinInstruments.Pad, "Pad")));
+            }
+            await Started();
+            Assert.NotSame(master, device.Output);
+            Assert.True(device.Stops > stops);
+            Assert.True(player.PlayingMaster);
+        } finally {
+            player.StopPlayback();
+            await player.ReleaseInstrumentsAsync();
+            player.AudioOutput = previous.AudioOutput;
+            Load(previous.Project, previous.playPosTick);
+            doc.Recovered = previous.Recovered;
+            doc.EnableUtvRecovery = previous.EnableUtvRecovery;
+        }
+    }
+
     [Fact]
     public async Task DraggingTheRulerRepositionsOnceAndResumesOnlyAnActiveTransport() {
         using var synth = new LocalSynth();

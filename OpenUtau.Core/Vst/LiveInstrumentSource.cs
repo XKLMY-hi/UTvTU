@@ -36,11 +36,20 @@ internal sealed class LiveInstrumentSource : ISignalSource {
         if (samples.Length != 2 * (plan.End - plan.First)) throw new ArgumentException(nameof(samples));
     }
 
+    int retired;
     internal int Generation => generation;
+    internal bool CanRevise(LiveInstrumentPlan next) =>
+        ring != null && Volatile.Read(ref retired) == 0 && !Failed &&
+        plan.Revisable && next.Revisable && next.Sound == plan.Sound &&
+        next.TrackNo == plan.TrackNo && next.First >= plan.First && next.End == plan.End &&
+        plan.Clock.Changes.AsSpan().SequenceEqual(next.Clock.Changes);
     internal bool FromScore => plan.Sound.ScoreLane >= 0;
     internal int Underruns => Volatile.Read(ref underruns);
     internal bool Failed => ring?.Failed(generation) == true;
-    internal void Retire() => ring?.Retire(generation);
+    internal void Retire() {
+        Interlocked.Exchange(ref retired, 1);
+        ring?.Retire(generation);
+    }
     public bool IsReady(int position, int count) => true;
 
     // Search only at an envelope boundary. A loop or seek

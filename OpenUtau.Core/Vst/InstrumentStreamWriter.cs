@@ -179,7 +179,7 @@ internal sealed class InstrumentStreamWriter : IDisposable {
                     // Do not make Play/Seek wait for this extra reserve, and
                     // do not compete with the device callback at high priority.
                     thread.Priority = ThreadPriority.Normal;
-                    // Keep editable track latency near two host callbacks.
+                    // Limit editable tracks to the initial lookahead (4096 frames at 44.1 kHz).
                     // If a producer ever falls behind it can still expand its
                     // reserve, independently of every other track.
                     ahead = request.Revisable ? request.Ahead : Reserve;
