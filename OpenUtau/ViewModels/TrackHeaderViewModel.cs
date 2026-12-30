@@ -60,9 +60,9 @@ namespace OpenUtau.App.ViewModels {
             get {
                 if (IsMixedTrack) return string.Format(ThemeManager.GetString("studio.track.mixed"), source.Count);
                 if (ShowSinger) return Singer?.Name ?? ThemeManager.GetString("tracks.selectsinger");
-                if (IsAudioTrack && source.Count == 0) return ThemeManager.GetString("track.sound.sample");
-                if (IsAudioTrack) return source.Count == 1 ? source.Label ?? ThemeManager.GetString("studio.track.audioName")
-                    : string.Format(ThemeManager.GetString("studio.track.audioCount"), source.Count);
+                if (IsAudioTrack && source.SampleCount == 0) return ThemeManager.GetString("track.sound.sample");
+                if (IsAudioTrack) return source.SampleCount == 1 ? source.Label ?? ThemeManager.GetString("studio.track.audioName")
+                    : string.Format(ThemeManager.GetString("studio.track.audioCount"), source.SampleCount);
                 var plugin = string.IsNullOrWhiteSpace(source.Label) ? ThemeManager.GetString("studio.track.synths") : source.Label;
                 return source.Sounds > 1 ? string.Format(ThemeManager.GetString("studio.track.sounds"), plugin, source.Sounds) : plugin;
             }

@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using OpenUtau.App;
 using OpenUtau.App.Controls;
 using OpenUtau.App.ViewModels;
 using OpenUtau.App.Views;
@@ -94,6 +95,11 @@ public sealed partial class StudioHomeTests {
         Assert.Equal(240, sample.position);
         Assert.Equal(UTrackSound.Sample, track.Sound);
         Assert.True(TrackSourceInfo.Read(p, track).RedirectPencil);
+        using var header = new TrackHeaderViewModel(track);
+        Assert.Equal(2, header.ClipCount);
+        Assert.Equal(sample.DisplayName, header.SourceLabel);
+        Assert.Contains(ThemeManager.GetString("track.sound.inactive"),
+            TrackHeader.Sources(p, track).Single(item => item.Part == part).Label);
         Assert.Same(track, vm.SetTrackSource(sound, track, 0));
         Assert.Same(part, p.parts.OfType<UVoicePart>().Single());
         Assert.Same(sample, p.parts.OfType<UWavePart>().Single());
@@ -253,6 +259,7 @@ public sealed partial class StudioHomeTests {
             await WaitFor(() => track.Sound == UTrackSound.Sample);
             Assert.Same(part, Assert.Single(project.parts));
             Assert.True(header.ClipSourceButton.IsVisible);
+            Assert.Equal(ThemeManager.GetString("track.sound.sample"), header.ViewModel!.SourceLabel);
             Doc.Undo();
             Assert.True(track.UsesSinger);
             Doc.Undo();

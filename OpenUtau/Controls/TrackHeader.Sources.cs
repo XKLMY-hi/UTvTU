@@ -21,6 +21,7 @@ public partial class TrackHeader {
                     ThemeManager.GetString(clip.Live ? "studio.track.live" : "studio.track.frozen"),
                 UWavePart => ThemeManager.GetString("studio.track.audioName"),
                 _ when track.IsInstrument => track.Sound!.Name!,
+                _ when !track.UsesSinger => ThemeManager.GetString("track.sound.inactive"),
                 _ => track.Singer?.Name ?? ThemeManager.GetString("studio.track.vocal"),
             };
             return $"{bar + 1:00}.{beat + 1}    {part.DisplayName}    ·    {source}";

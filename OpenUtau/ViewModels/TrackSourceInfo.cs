@@ -7,7 +7,7 @@ namespace OpenUtau.App.ViewModels;
 // tracks without an assignment need a projection over their clips.
 internal enum TrackSourceKind { Empty, Voice, Audio, Instrument, Mixed }
 
-internal readonly record struct TrackSourceInfo(TrackSourceKind Kind, string? Label, int Count, int Sounds, bool HasVoice, bool Assigned = false) {
+internal readonly record struct TrackSourceInfo(TrackSourceKind Kind, string? Label, int Count, int Sounds, bool HasVoice, bool Assigned = false, int SampleCount = 0) {
     public bool RedirectPencil => Kind == TrackSourceKind.Audio || Kind == TrackSourceKind.Instrument && !Assigned;
 
     public static TrackSourceInfo Read(UProject project, UTrack track) {
@@ -37,7 +37,7 @@ internal readonly record struct TrackSourceInfo(TrackSourceKind Kind, string? La
         if (track.Sound is { } selection) {
             return selection.Role switch {
                 TrackSoundRole.Instrument => new(TrackSourceKind.Instrument, selection.Name, total, 1, false, true),
-                TrackSoundRole.Sample => new(TrackSourceKind.Audio, audio == 1 ? firstFile : null, total, 0, false, true),
+                TrackSoundRole.Sample => new(TrackSourceKind.Audio, audio == 1 ? firstFile : null, total, 0, false, true, audio),
                 _ => new(TrackSourceKind.Voice, null, total, 0, true, true),
             };
         }
@@ -48,7 +48,7 @@ internal readonly record struct TrackSourceInfo(TrackSourceKind Kind, string? La
         if (instruments > 0)
             return new(TrackSourceKind.Instrument, differentPlugins ? null : sound, instruments, sounds!.Count, assigned);
         if (audio > 0)
-            return new(TrackSourceKind.Audio, audio == 1 ? firstFile : null, audio, 0, assigned);
+            return new(TrackSourceKind.Audio, audio == 1 ? firstFile : null, audio, 0, assigned, SampleCount: audio);
         return voices > 0 || assigned ? new(TrackSourceKind.Voice, null, voices, 0, true) : default;
     }
 }
