@@ -300,6 +300,9 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
     public Task PacedSharedNativeScore() => PacedMaster(false, shared: true);
 
     [Fact]
+    public Task PacedSharedRoutedNativeScore() => PacedMaster(false, routed: true, shared: true);
+
+    [Fact]
     public Task PacedSharedRoutedBuiltinScore() => PacedMaster(true, routed: true, shared: true);
 
     async Task PacedMaster(bool builtin, bool routed = false, bool shared = false) {
