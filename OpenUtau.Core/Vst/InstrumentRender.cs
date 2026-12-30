@@ -60,9 +60,7 @@ namespace OpenUtau.Core.Vst {
                 int skip = 2 * (Math.Clamp(startFrame, plan.First, plan.End) - plan.First);
                 return new(plan, new InstrumentSnapshot(stream, count, skip, token));
             } finally {
-                File.Delete(result.Wave);
-                string folder = Path.GetDirectoryName(result.Wave)!;
-                if (!Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder);
+                await ReleaseWorkerFiles(Path.GetDirectoryName(result.Wave)!).ConfigureAwait(false);
             }
         }
 
@@ -82,7 +80,6 @@ namespace OpenUtau.Core.Vst {
                 RedirectStandardInput=true, StandardInputEncoding=new UTF8Encoding(false)
             };
             start.ArgumentList.Add("--instrument-worker");
-            using var proc = new Process { StartInfo=start };
             bool keep = false;
             try {
                 if (BuiltinInstruments.Contains(request.Uid)) {
@@ -92,11 +89,13 @@ namespace OpenUtau.Core.Vst {
                     keep = true;
                     return new Result(wave, local);
                 }
+                // Dispose the process and its pipes before cleaning the working directory.
+                using var proc = new Process { StartInfo=start };
                 if (!proc.Start()) throw new IOException("Instrument worker failed to start.");
+                var exited = proc.WaitForExitAsync();
                 try {
                     await JsonSerializer.SerializeAsync(proc.StandardInput.BaseStream,request,cancellationToken:timeout.Token).ConfigureAwait(false);
                     proc.StandardInput.Close();
-                    var exited = proc.WaitForExitAsync(timeout.Token);
                     if (progress != null && request.Realtime && request.End is { } limit) {
                         // Read actual output length, never estimate progress from elapsed
                         // time. The child's private WAV is closed before it is consumed.
@@ -116,11 +115,13 @@ namespace OpenUtau.Core.Vst {
                             if (frames > 0) progress((int)Math.Min(frames, limit - request.First - 1L));
                         }
                     }
-                    await exited.ConfigureAwait(false);
+                    await exited.WaitAsync(timeout.Token).ConfigureAwait(false);
                 } finally {
-                    if (!proc.HasExited) {
-                        proc.Kill(entireProcessTree:true);
-                        await proc.WaitForExitAsync().ConfigureAwait(false);
+                    // Cancelling the wait cannot stand in for observing the worker exit.
+                    if (!exited.IsCompleted) {
+                        try { proc.Kill(entireProcessTree:true); }
+                        catch (InvalidOperationException) when (proc.HasExited) { }
+                        await exited.ConfigureAwait(false);
                     }
                 }
                 if (proc.ExitCode != 0 || !File.Exists(wave) || !File.Exists(report))
@@ -132,10 +133,26 @@ namespace OpenUtau.Core.Vst {
             } catch (OperationCanceledException) when (!token.IsCancellationRequested) {
                 throw new TimeoutException("VST3 render timed out.");
             } finally {
-                File.Delete(report);
-                if (!keep) {
-                    File.Delete(wave);
-                    if (!Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder);
+                await ReleaseWorkerFiles(folder, keep).ConfigureAwait(false);
+            }
+        }
+
+        // Windows can briefly retain a sharing lock on a terminated worker's
+        // current directory. Only remove the two files that we create there.
+        // Never recurse into files left by a plug-in, or cancel cleanup halfway.
+        internal static async Task ReleaseWorkerFiles(string folder, bool keepWave = false) {
+            for (int attempt = 0; ; attempt++) {
+                try {
+                    File.Delete(Path.Combine(folder, "result.json"));
+                    if (!keepWave) {
+                        File.Delete(Path.Combine(folder, "instrument.wav"));
+                        if (!Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder);
+                    }
+                    return;
+                } catch (DirectoryNotFoundException) {
+                    return;
+                } catch (IOException error) when (attempt < 6 && (error.HResult & 0xffff) is 32 or 33) {
+                    await Task.Delay(10 << attempt).ConfigureAwait(false);
                 }
             }
         }

@@ -204,6 +204,55 @@ public sealed class InstrumentDeliveryTests {
         } finally { directory.Delete(true); }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WorkerCleanupWaitsForLockedOutputAndKeepsUnrelatedFiles(bool keepWave) {
+        var directory = Directory.CreateTempSubdirectory("worker-cleanup-");
+        try {
+            string wave = Path.Combine(directory.FullName, "instrument.wav");
+            string report = Path.Combine(directory.FullName, "result.json");
+            string unrelated = Path.Combine(directory.FullName, "unrelated.txt");
+            File.WriteAllText(unrelated, "untouched");
+            File.WriteAllText(wave, "output");
+            File.WriteAllText(report, "{}");
+            Task cleanup;
+            using (File.OpenRead(keepWave ? report : wave)) {
+                cleanup = InstrumentRender.ReleaseWorkerFiles(directory.FullName, keepWave);
+                Assert.False(cleanup.IsCompleted);
+            }
+            await cleanup;
+            Assert.Equal(keepWave, File.Exists(wave));
+            Assert.False(File.Exists(report));
+            Assert.Equal("untouched", File.ReadAllText(unrelated));
+            File.Delete(unrelated);
+            await InstrumentRender.ReleaseWorkerFiles(directory.FullName);
+            Assert.False(Directory.Exists(directory.FullName));
+        } finally {
+            if (Directory.Exists(directory.FullName)) directory.Delete(true);
+        }
+    }
+
+    [Fact]
+    public async Task CancellingAfterTheFirstOutputBlockWaitsForTheWorkerAndCleansItsFiles() {
+        using var synth = new LocalSynth();
+        var project = SharedScorePlaybackTests.Project(synth.Entry.Uid);
+        var plan = Assert.Single(LiveInstrumentPlan.CaptureScores(project));
+        var request = InstrumentRender.DeliveryRequest(plan.ForDelivery(InstrumentRender.Rate * 5, 0), true);
+        var temp = Directory.CreateTempSubdirectory("playing-worker-");
+        try {
+            using var cancel = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            int written = 0;
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                InstrumentRender.RunWorker(request, temp.FullName, cancel.Token, frames => {
+                    written = frames;
+                    cancel.Cancel();
+                }));
+            Assert.InRange(written, 1, request.End!.Value - 1);
+            Assert.Empty(temp.GetFileSystemInfos());
+        } finally { temp.Delete(true); }
+    }
+
     [Fact]
     public async Task PacedWorkerUsesTheSampleClockAndCancellationCleansItsPrivateOutput() {
         using var synth = new LocalSynth();
@@ -215,8 +264,8 @@ public sealed class InstrumentDeliveryTests {
             var result = await InstrumentRender.RunWorker(request, temp.FullName, default);
             Assert.True(result.Stats.RenderMs >= result.Stats.AudioSeconds * 960);
             Assert.True(result.Stats.Peak > 0);
-            File.Delete(result.Wave);
-            Directory.Delete(Path.GetDirectoryName(result.Wave)!);
+            await InstrumentRender.ReleaseWorkerFiles(Path.GetDirectoryName(result.Wave)!);
+            Assert.Empty(temp.GetFileSystemInfos());
             using var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(120));
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
                 InstrumentRender.RunWorker(request, temp.FullName, cancel.Token));
