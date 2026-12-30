@@ -17,6 +17,7 @@ public sealed class DrumGrid : Control {
     double CellHeight => (Bounds.Height - Top) / DrumPattern.Keys.Length;
     int row, col, playing = -1;
     int? stroke;
+    IPointer? strokePointer;
     public event Action? Edited;
     public event Action? PlayRequested;
     public event Action<int, int>? Hit;
@@ -30,6 +31,16 @@ public sealed class DrumGrid : Control {
     internal void Initialize(InstrumentDraft model, int resolution) {
         draft = model;
         Pattern = new DrumPattern(model, resolution);
+    }
+
+    internal void BindScore(DrumScore? view) {
+        stroke = null;
+        if (strokePointer?.Captured == this) strokePointer.Capture(null);
+        strokePointer = null;
+        draft = view?.Draft!;
+        Pattern = view?.Pattern!;
+        playing = -1;
+        InvalidateVisual();
     }
 
     internal void Follow(double? tick) {
@@ -93,7 +104,7 @@ public sealed class DrumGrid : Control {
     protected override void OnPointerPressed(PointerPressedEventArgs e) {
         base.OnPointerPressed(e);
         var p = e.GetCurrentPoint(this);
-        if (stroke.HasValue || !(p.Properties.IsLeftButtonPressed || p.Properties.IsRightButtonPressed)) return;
+        if (Pattern == null || CellWidth < 5 || CellHeight < 5 || stroke.HasValue || !(p.Properties.IsLeftButtonPressed || p.Properties.IsRightButtonPressed)) return;
         var (r, c) = Cell(p.Position);
         if (r < 0 || r >= sounds.Length || c >= DrumPattern.Steps) return;
         Focus();
@@ -104,6 +115,7 @@ public sealed class DrumGrid : Control {
             ? 127 : Pattern[r, c] == null ? 98 : 0;
         draft.Begin();
         Change(stroke.Value);
+        strokePointer = e.Pointer;
         e.Pointer.Capture(this);
         e.Handled = true;
     }
@@ -124,6 +136,7 @@ public sealed class DrumGrid : Control {
     void EndStroke() {
         if (!stroke.HasValue) return;
         stroke = null;
+        strokePointer = null;
         draft.Commit();
         Edited?.Invoke();
     }
@@ -143,7 +156,7 @@ public sealed class DrumGrid : Control {
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e) {
         base.OnPointerWheelChanged(e);
-        if (stroke.HasValue || e.Delta.Y == 0) return;
+        if (Pattern == null || CellWidth < 5 || CellHeight < 5 || stroke.HasValue || e.Delta.Y == 0) return;
         var (r, c) = Cell(e.GetPosition(this));
         if (r < 0 || r >= sounds.Length || c < 0 || c >= DrumPattern.Steps || Pattern[r, c] is not { } hit) return;
         row = r;
@@ -157,7 +170,7 @@ public sealed class DrumGrid : Control {
 
     protected override void OnKeyDown(KeyEventArgs e) {
         base.OnKeyDown(e);
-        if (stroke.HasValue || e.Handled) return;
+        if (Pattern == null || stroke.HasValue || e.Handled) return;
         switch (e.Key) {
             case Key.Left: col = Math.Max(0, col - 1); break;
             case Key.Right: col = Math.Min(DrumPattern.Steps - 1, col + 1); break;

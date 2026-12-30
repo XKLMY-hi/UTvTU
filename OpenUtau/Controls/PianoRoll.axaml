@@ -401,6 +401,8 @@
                     IsVisible="{Binding NotesViewModel.IsInstrument}">
               <Button.Flyout>
                 <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                  <MenuItem Name="ScoreStepsMenu" Header="{DynamicResource score.steps}" Click="OpenSteps"/>
+                  <Separator/>
                   <MenuItem Tag="Layer" Header="{DynamicResource score.midi.layer}" Click="TransferScoreMidi"/>
                   <MenuItem Tag="Append" Header="{DynamicResource score.midi.append}" Click="TransferScoreMidi"/>
                   <MenuItem Tag="Replace" Header="{DynamicResource score.midi.replace}" Click="TransferScoreMidi"/>
@@ -591,6 +593,31 @@
         <c:VelocityLane Name="VelocityEditor" IsVisible="{Binding NotesViewModel.IsInstrument}" ClipToBounds="True" Focusable="True"
                         AutomationProperties.Name="{DynamicResource note.playing.velocity}" ToolTip.Tip="{DynamicResource note.playing.help}"/>
       </Grid>
+      <Border Name="StepPanel" Grid.Row="3" Grid.RowSpan="3" Grid.Column="1" Grid.ColumnSpan="4"
+              Background="{DynamicResource Next.StudioCanvas}" IsVisible="False" ClipToBounds="True" ZIndex="12">
+        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+          <Grid RowDefinitions="Auto,*" MinWidth="480" MinHeight="200" Margin="8,4,8,8">
+            <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto,Auto" Margin="0,0,0,6">
+              <Button Name="PrevSteps" Classes="nextAction compact" Content="{DynamicResource instrument.panel.prevpage}"
+                      Height="28" MinHeight="0" Padding="8,0" Click="NavigateSteps"/>
+              <TextBlock Name="StepNumber" Grid.Column="1" TextAlignment="Center" VerticalAlignment="Center" Margin="8,0"/>
+              <Button Name="NextSteps" Grid.Column="2" Classes="nextAction compact" Content="{DynamicResource instrument.panel.nextpage}"
+                      Height="28" MinHeight="0" Padding="8,0" Click="NavigateSteps"/>
+              <Button Name="CopySteps" Grid.Column="3" Classes="nextAction compact" Margin="8,0,0,0" Padding="8,0"
+                      Content="{DynamicResource instrument.panel.copypage}" ToolTip.Tip="{DynamicResource instrument.panel.copyhint}"
+                      Height="28" MinHeight="0" Click="NavigateSteps"/>
+              <TextBlock Grid.Column="4" Classes="nextHint" Text="{DynamicResource score.steps.channel}"
+                         VerticalAlignment="Center" Margin="10,0" TextTrimming="CharacterEllipsis"/>
+              <TextBlock Grid.Column="5" Text="{DynamicResource instrument.panel.swing}" Margin="4,0,6,0" VerticalAlignment="Center"/>
+              <ComboBox Grid.Column="6" Name="StepSwing" Width="86" Height="28" MinHeight="0" SelectionChanged="SwingChanged"/>
+              <Button Grid.Column="7" Name="ReturnToKeys" Height="28" MinHeight="0" Margin="8,0,0,0" Padding="8,0"
+                      Classes="nextAction compact" Click="BackToKeys" Content="{DynamicResource score.steps.back}"/>
+            </Grid>
+            <c:DrumGrid Name="StepGrid" Grid.Row="1" AutomationProperties.Name="{DynamicResource score.steps}"
+                        ToolTip.Tip="{DynamicResource instrument.panel.stephint}"/>
+          </Grid>
+        </ScrollViewer>
+      </Border>
       <Border Name="NoteInspector" Grid.Column="5" Grid.Row="1" Grid.RowSpan="6"
               IsVisible="False"
               BorderBrush="{DynamicResource Next.Line}" BorderThickness="1,0,0,0" ClipToBounds="True">

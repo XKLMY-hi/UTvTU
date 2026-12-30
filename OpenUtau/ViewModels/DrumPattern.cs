@@ -22,9 +22,12 @@ internal sealed class DrumPattern {
     public bool CanCopy { get; private set; }
     public UInstrumentNote? this[int row, int column] => cells[row, column];
 
-    public DrumPattern(InstrumentDraft draft, int resolution) {
+    public DrumPattern(InstrumentDraft draft, int resolution, int page = 0, int swing = 50) {
         this.draft = draft;
         Step = Math.Max(1, resolution / 4);
+        if (!CanNavigate(page)) throw new ArgumentOutOfRangeException(nameof(page));
+        Page = page;
+        Swing = Math.Clamp(swing, 50, 70);
         Refresh();
     }
 

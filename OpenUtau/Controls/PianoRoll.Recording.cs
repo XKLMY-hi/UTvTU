@@ -24,6 +24,7 @@ public partial class PianoRoll {
         args.Handled = true;
         if (ScoreRecordBar.IsVisible) { CloseScoreRecorder(); return; }
         if (!ViewModel.NotesViewModel.IsInstrument) return;
+        HideSteps();
         ScoreRecord.Classes.Set("active", true);
         ScoreRecordBar.IsVisible = true;
         ScoreTakeStatus.Text = ThemeManager.GetString("score.record.hint");

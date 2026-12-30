@@ -152,6 +152,7 @@ namespace OpenUtau.App.Controls {
             InitializeComponent();
             DataContext = ViewModel = model;
             SetupLyricRibbon();
+            SetupSteps();
             messageSubs.Add(model.NotesViewModel.WhenAnyValue(vm => vm.ShowNoteParams)
                 .Subscribe(_ => UpdateInspector(Bounds.Width)));
             InspectorContent.VocalPitchRequested += GenerateVocalPitch;
@@ -348,6 +349,7 @@ namespace OpenUtau.App.Controls {
                 return;
             }
             disposed = true;
+            HideSteps();
             voicePicker?.Hide();
             DetachInputWindow();
             CancelActiveInput();
@@ -1990,6 +1992,14 @@ namespace OpenUtau.App.Controls {
 
         void OnKeyDown(object? sender, KeyEventArgs args) {
             if (TypingLyrics) return;
+            if (StepPanel.IsVisible) {
+                if (args.Key == Key.Escape) {
+                    BackToKeys(this, args);
+                    return;
+                }
+                // Let the grid own cursor, space and delete while it is visible.
+                if (args.Key is not (Key.Z or Key.Y) || !args.KeyModifiers.HasFlag(KeyModifiers.Control)) return;
+            }
             var notesVm = ViewModel.NotesViewModel;
             if (notesVm.Part == null) {
                 args.Handled = false;
@@ -2603,6 +2613,7 @@ namespace OpenUtau.App.Controls {
             var track = ActiveVoiceTrack(DocManager.Inst.Project, part);
             if (visibleVoicePart != part || visibleVoiceTrack != track || track?.IsInstrument != true) {
                 voicePicker?.Hide();
+                HideSteps();
                 CloseScoreRecorder();
             }
             visibleVoicePart = part;
@@ -2689,6 +2700,7 @@ namespace OpenUtau.App.Controls {
         void OnNextCore(UCommand cmd, bool isUndo) {
             if (disposed) return;
             LyricDocumentChanged(cmd);
+            if (steps != null) StepDocumentChanged(cmd);
             if (cmd is LoadProjectNotification || cmd is LoadPartNotification ||
                 (cmd is RemovePartCommand remove && ReferenceEquals(remove.part, ViewModel.NotesViewModel.Part))) {
                 CancelActiveInput();

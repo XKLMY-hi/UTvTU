@@ -2285,6 +2285,9 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="score.record.discarded">Take discarded.</system:String>
   <system:String x:Key="context.note.movetrack">Move notes to track</system:String>
   <system:String x:Key="track.sound.saved">Last saved preset</system:String>
+  <system:String x:Key="score.steps">Drum sequencer</system:String>
+  <system:String x:Key="score.steps.back">Piano roll</system:String>
+  <system:String x:Key="score.steps.channel">16 sixteenths  ·  New hits on channel 10</system:String>
   <system:String x:Key="instrument.panel.ready">Press the keys to audition. Drag to draw, move or resize. Right-click to erase.</system:String>
   <system:String x:Key="instrument.panel.loading">Starting the instrument…</system:String>
   <system:String x:Key="instrument.panel.monitor">Playing MIDI through the instrument.</system:String>

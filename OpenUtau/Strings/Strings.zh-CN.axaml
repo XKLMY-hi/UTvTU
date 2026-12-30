@@ -2413,6 +2413,9 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="score.record.discarded">已丢弃本次录入。</system:String>
   <system:String x:Key="context.note.movetrack">将音符移至轨道</system:String>
   <system:String x:Key="track.sound.saved">上次保存的音色</system:String>
+  <system:String x:Key="score.steps">步进鼓组</system:String>
+  <system:String x:Key="score.steps.back">返回钢琴窗</system:String>
+  <system:String x:Key="score.steps.channel">16 步 × 十六分音符  ·  新鼓点写入通道 10</system:String>
   <system:String x:Key="instrument.panel.ready">按琴键试听。拖动绘制或移动，拖住音符右端调整时长，右键删除。</system:String>
   <system:String x:Key="instrument.panel.loading">正在加载乐器…</system:String>
   <system:String x:Key="instrument.panel.monitor">正在通过乐器试听 MIDI。</system:String>
