@@ -2387,6 +2387,13 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="track.sound.pick.sample">选择采样</system:String>
   <system:String x:Key="track.sound.pick.singer">选择歌手</system:String>
   <system:String x:Key="track.sound.convert">旧乐器片段会转为可编辑音符，可撤销。</system:String>
+  <system:String x:Key="note.playing.length">时值（tick）</system:String>
+  <system:String x:Key="note.playing.velocity">力度</system:String>
+  <system:String x:Key="note.playing.channel">MIDI 通道</system:String>
+  <system:String x:Key="note.playing.fadein">淡入</system:String>
+  <system:String x:Key="note.playing.fadeout">淡出</system:String>
+  <system:String x:Key="note.playing.mixed">所选音符的数值不同。只会统一你改动的那一项。</system:String>
+  <system:String x:Key="note.playing.fades">淡入和淡出以 tick 计。两者之和超过时值时，播放时会按比例缩短。</system:String>
   <system:String x:Key="instrument.panel.ready">按琴键试听。拖动绘制或移动，拖住音符右端调整时长，右键删除。</system:String>
   <system:String x:Key="instrument.panel.loading">正在加载乐器…</system:String>
   <system:String x:Key="instrument.panel.monitor">正在通过乐器试听 MIDI。</system:String>

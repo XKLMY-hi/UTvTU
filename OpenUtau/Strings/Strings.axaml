@@ -2259,6 +2259,13 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="track.sound.pick.sample">Choose a sample</system:String>
   <system:String x:Key="track.sound.pick.singer">Choose a singer</system:String>
   <system:String x:Key="track.sound.convert">Editing converts the MIDI in these clips to notes. You can undo this change.</system:String>
+  <system:String x:Key="note.playing.length">Length (ticks)</system:String>
+  <system:String x:Key="note.playing.velocity">Velocity</system:String>
+  <system:String x:Key="note.playing.channel">MIDI channel</system:String>
+  <system:String x:Key="note.playing.fadein">Fade in</system:String>
+  <system:String x:Key="note.playing.fadeout">Fade out</system:String>
+  <system:String x:Key="note.playing.mixed">Values differ. Only the edited field changes for all selected notes.</system:String>
+  <system:String x:Key="note.playing.fades">Fades use ticks. When the two fades exceed the note length, they scale to fit.</system:String>
   <system:String x:Key="instrument.panel.ready">Press the keys to audition. Drag to draw, move or resize. Right-click to erase.</system:String>
   <system:String x:Key="instrument.panel.loading">Starting the instrument…</system:String>
   <system:String x:Key="instrument.panel.monitor">Playing MIDI through the instrument.</system:String>

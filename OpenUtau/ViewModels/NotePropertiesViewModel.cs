@@ -32,6 +32,28 @@ namespace OpenUtau.App.ViewModels {
             : $"{ThemeManager.GetString("noteproperty")} · {selectedNotes.Count}";
         public UTVEngineCapabilities? VocalEngine { get; private set; }
         public bool IsVocal => VocalEngine != null;
+        [Reactive] public bool IsInstrument { get; private set; }
+        [Reactive] public bool UsesSinger { get; private set; } = true;
+        public bool ShowPhonemizer => UsesSinger && !IsVocal;
+        [Reactive] public int MidiVelocity { get; private set; } = 100;
+        [Reactive] public int MidiChannel { get; private set; } = 1;
+        [Reactive] public int LengthTicks { get; private set; }
+        [Reactive] public int FadeInTicks { get; private set; }
+        [Reactive] public int FadeOutTicks { get; private set; }
+        [Reactive] public int FadeLimit { get; private set; } = 1;
+        [Reactive] public bool MixedPlaying { get; private set; }
+
+        void RefreshPlaying() {
+            var first = selectedNotes.FirstOrDefault();
+            var playing = first?.Playing ?? NotePerformance.Default;
+            LengthTicks = first?.duration ?? 0;
+            MidiVelocity = playing.Velocity;
+            MidiChannel = playing.Channel;
+            FadeLimit = Math.Max(1, LengthTicks);
+            FadeInTicks = playing.FadeInTicks;
+            FadeOutTicks = playing.FadeOutTicks;
+            MixedPlaying = selectedNotes.Any(n => n.Playing != playing || n.duration != LengthTicks);
+        }
         [Reactive] public bool CanResetPerformance { get; private set; }
         [Reactive] public string Lyric { get; set; } = string.Empty;
         [Reactive] public string Tone { get; set; } = string.Empty;
@@ -183,6 +205,7 @@ namespace OpenUtau.App.ViewModels {
 
         private void OnSelectNotesCore(bool resetSelectionMetadata) {
             this.RaisePropertyChanged(nameof(Title));
+            RefreshPlaying();
             if (resetSelectionMetadata) {
                 ApplyPortamentoPreset = null;
                 ApplyVibratoPreset = null;
@@ -260,8 +283,10 @@ namespace OpenUtau.App.ViewModels {
                 selectedNotes.RemoveWhere(note => !this.Part!.notes.Contains(note));
                 IsNoteSelected = selectedNotes.Count > 0;
                 var track = DocManager.Inst.Project.tracks[part.trackNo];
-                VocalEngine = (track.Singer as UTVSinger)?.Capabilities;
-                foreach (var descriptor in track.GetSupportedExps(DocManager.Inst.Project)) {
+                IsInstrument = track.IsInstrument;
+                UsesSinger = track.UsesSinger;
+                VocalEngine = UsesSinger ? (track.Singer as UTVSinger)?.Capabilities : null;
+                foreach (var descriptor in UsesSinger ? track.GetSupportedExps(DocManager.Inst.Project) : []) {
                     if (descriptor.type is UExpressionType.Numerical or UExpressionType.Options) {
                         var viewModel = new NotePropertyExpViewModel(descriptor, this);
                         if (descriptor.abbr == Ustx.CLR) {
@@ -274,12 +299,16 @@ namespace OpenUtau.App.ViewModels {
                     }
                 }
                 AttachExpressions();
-                if (!IsVocal) RefreshPhonemizers();
+                if (ShowPhonemizer) RefreshPhonemizers();
             } else {
+                IsInstrument = false;
+                UsesSinger = true;
                 this.Part = null;
                 selectedNotes.Clear();
                 IsNoteSelected = false;
             }
+            RefreshPlaying();
+            this.RaisePropertyChanged(nameof(ShowPhonemizer));
             this.RaisePropertyChanged(nameof(IsVocal));
             this.RaisePropertyChanged(nameof(Title));
         }
@@ -431,6 +460,10 @@ namespace OpenUtau.App.ViewModels {
 
             if (cmd is IRestoredNoteEdit restored && restored.AffectedPart == Part) {
                 RefreshInputs();
+                return;
+            }
+            if (cmd is SetNotePerformanceCommand or ResizeNoteCommand) {
+                if (((NoteCommand)cmd).Part == Part) RefreshPlaying();
                 return;
             }
             if (cmd is NoteCommand) {
@@ -834,8 +867,43 @@ namespace OpenUtau.App.ViewModels {
                 return Execute(new SetNotesSameExpressionCommand(project, targetTrack, part!, notes, expression.abbr, value));
             }
 
+            bool ApplyPlaying(string tag, object? input) {
+                if (track?.IsInstrument != true || part == null) return false;
+                int value;
+                if (input == null) {
+                    value = tag switch { nameof(MidiChannel) => 1, nameof(MidiVelocity) => 100, _ => 0 };
+                } else if (input is float or double) {
+                    double raw = Convert.ToDouble(input);
+                    if (!double.IsFinite(raw) || raw < 0 || raw > int.MaxValue) return false;
+                    value = (int)Math.Round(raw);
+                } else if (!int.TryParse(input.ToString(), out value)) return false;
+                if (tag == nameof(LengthTicks)) {
+                    if (value < 1 || notes.Any(n => (long)n.position + part.position + value + project.resolution * 4L > int.MaxValue))
+                        return false;
+                    foreach (var durations in notes.Where(n => n.duration != value).GroupBy(n => n.duration)) {
+                        if (!Execute(new ResizeNoteCommand(part, durations.OrderBy(n => n.position).ToList(), value - durations.Key)))
+                            return false;
+                    }
+                    return true;
+                }
+                if (value < 0 || tag == nameof(MidiVelocity) && value is < 1 or > 127 ||
+                    tag == nameof(MidiChannel) && value is < 1 or > 16) return false;
+                NotePerformance Change(NotePerformance p) => tag switch {
+                    nameof(MidiVelocity) => p with { Velocity = value },
+                    nameof(MidiChannel) => p with { Channel = value },
+                    nameof(FadeInTicks) => p with { FadeInTicks = value },
+                    nameof(FadeOutTicks) => p with { FadeOutTicks = value },
+                    _ => p
+                };
+                var changed = notes.Where(n => n.Playing != Change(n.Playing)).ToArray();
+                return changed.Length == 0 || Execute(new SetNotePerformanceCommand(part, changed, Change));
+            }
+
             internal bool ApplyParameter(string tag, object? input) {
                 if (!IsCurrent || owner.IsRefreshingInputs || NoteLoading) return false;
+                if (tag is nameof(MidiChannel) or nameof(MidiVelocity) or nameof(FadeInTicks) or nameof(FadeOutTicks) or nameof(LengthTicks))
+                    return ApplyPlaying(tag, input);
+                if (track?.UsesSinger == false && tag != nameof(Tone)) return false;
                 if (tag != "Lyric" && tag != "Tone" && tag != "PhonemizerOverride" && tag != "PortamentoPreset" && input != null &&
                     !string.IsNullOrWhiteSpace(input.ToString()) &&
                     (!float.TryParse(input.ToString(), out var number) || !float.IsFinite(number))) return false;

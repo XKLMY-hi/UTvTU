@@ -91,6 +91,30 @@ namespace OpenUtau.App.ViewModels {
         [Reactive] public double ExpHeightMin { get; set; }
         [Reactive] public double ExpHeightMax { get; set; }
         [Reactive] public UVoicePart? Part { get; set; }
+        public UTrack? SourceTrack => Part != null && (uint)Part.trackNo < Project.tracks.Count
+            ? Project.tracks[Part.trackNo] : null;
+        public bool IsInstrument => SourceTrack?.IsInstrument == true;
+        public bool HasSingingPart => SourceTrack?.UsesSinger == true;
+        public bool ShowVocalTools => SourceTrack?.UsesSinger != false;
+        public bool PhonemesVisible => ShowVocalTools && ShowPhoneme;
+
+        // A drag or sound change keeps the very same part and selection loaded.
+        void RefreshSource() {
+            this.RaisePropertyChanged(nameof(SourceTrack));
+            this.RaisePropertyChanged(nameof(IsInstrument));
+            this.RaisePropertyChanged(nameof(HasSingingPart));
+            this.RaisePropertyChanged(nameof(ShowVocalTools));
+            this.RaisePropertyChanged(nameof(PhonemesVisible));
+        }
+
+        UNote CreateScoreNote(int tone, int tick, int length) {
+            var note = Project.CreateNote(tone, tick, length);
+            if (IsInstrument) {
+                note.lyric = "a";
+                note.Performance = NotePerformance.Default;
+            }
+            return note;
+        }
         [Reactive] public Bitmap? Avatar { get; set; }
         [Reactive] public Bitmap? Portrait { get; set; }
         [Reactive] public IBrush? PortraitMask { get; set; }
@@ -277,6 +301,7 @@ namespace OpenUtau.App.ViewModels {
             ShowPhoneme = Preferences.Default.ShowPhoneme;
             this.WhenAnyValue(x => x.ShowPhoneme)
             .Subscribe(showPhoneme => {
+                this.RaisePropertyChanged(nameof(PhonemesVisible));
                 Preferences.Default.ShowPhoneme = showPhoneme;
                 Preferences.Save();
             }).DisposeWith(subscriptions);
@@ -314,6 +339,7 @@ namespace OpenUtau.App.ViewModels {
 
             this.WhenAnyValue(x => x.Part)
                 .Subscribe(p => {
+                    RefreshSource();
                     Reference.Refresh();
                     MessageBus.Current.SendMessage(new PianoRollOpenPartChangedEvent(p));
                     PublishPianoRollViewport();
@@ -512,7 +538,7 @@ namespace OpenUtau.App.ViewModels {
                 return null;
             }
             int snappedTick = (int)Math.Floor((double)tick / snapUnit) * snapUnit;
-            UNote note = project.CreateNote(tone, snappedTick,
+            UNote note = CreateScoreNote(tone, snappedTick,
                 useLastLength ? _lastNoteLength : IsSnapOn ? snapUnit : 15);
             return execute(new AddNoteCommand(Part, note)) ? note : null;
         }
@@ -579,7 +605,8 @@ namespace OpenUtau.App.ViewModels {
                 Avatar = null;
                 oldAvatar?.Dispose();
             }
-            var singer = project.tracks[part.trackNo].Singer;
+            var track = project.tracks[part.trackNo];
+            var singer = track.UsesSinger ? track.Singer : null;
             lock (portraitLock) {
                 if (disposed) return;
                 if (singer?.AvatarData != null && Preferences.Default.ShowIcon) {
@@ -845,7 +872,7 @@ namespace OpenUtau.App.ViewModels {
             int tick = fromNote?.RightBound ?? Math.Max(0, (int)TickOffset);
             int dur = fromNote?.duration ?? snapUnit;
             DocManager.Inst.StartUndoGroup("command.note.add");
-            UNote note = DocManager.Inst.Project.CreateNote(tone, tick, dur);
+            UNote note = CreateScoreNote(tone, tick, dur);
             DocManager.Inst.ExecuteCmd(new AddNoteCommand(Part, note));
             SelectNote(note);
             DocManager.Inst.EndUndoGroup();
@@ -1358,7 +1385,14 @@ namespace OpenUtau.App.ViewModels {
                     }
                 } else if (cmd is ResizeVoicePartCommand) {
                     OnPartModified();
-                } else if (cmd is MovePartCommand) {
+                } else if (cmd is MovePartCommand move) {
+                    if (move.oldTrackNo != move.newTrackNo) {
+                        RefreshSource();
+                        LoadPortrait(Part, Project);
+                        LoadWindowTitle(Part, Project);
+                        LoadTrackColor(Part, Project);
+                        PrimaryKeyNotSupported = !IsExpSupported(PrimaryKey);
+                    }
                     OnPartModified();
                 } else if (cmd is RenamePartCommand) {
                     LoadWindowTitle(Part, Project);
@@ -1395,10 +1429,10 @@ namespace OpenUtau.App.ViewModels {
                     }
                 }
                 MessageBus.Current.SendMessage(new NotesRefreshEvent());
-                if (cmd is TrackChangeSingerCommand trackChangeSinger) {
-                    if (Part != null && trackChangeSinger.track.TrackNo == Part.trackNo) {
-                        LoadPortrait(Part, Project);
-                    }
+                if (cmd is SetTrackSoundCommand or TrackChangeSingerCommand &&
+                    ReferenceEquals(((TrackCommand)cmd).track, SourceTrack)) {
+                    RefreshSource();
+                    LoadPortrait(Part, Project);
                 }
                 PrimaryKeyNotSupported = !IsExpSupported(PrimaryKey);
             }

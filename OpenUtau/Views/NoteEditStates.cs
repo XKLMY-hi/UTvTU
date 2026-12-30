@@ -581,6 +581,11 @@ namespace OpenUtau.App.Views {
             if (newNote == null) {
                 return;
             }
+            if (notesVm.IsInstrument) {
+                if (note.Playing != newNote.Playing)
+                    ExecuteCmd(new SetNotePerformanceCommand(part, [newNote], _ => note.Playing));
+                return;
+            }
             // 切出来的新音符**继承源音符的表达式**（上游 `59000b1c`）：按 index 升序逐条写入，
             // 顺序与取值都与源音符一致，撤销即逐条回退。
             foreach (var exp in note.phonemeExpressions.OrderBy(exp => exp.index)) {

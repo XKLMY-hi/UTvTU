@@ -233,6 +233,11 @@ namespace OpenUtau.App.Controls {
                 "Lyric" => ViewModel.Lyric,
                 "Tone" => ViewModel.Tone,
                 "Tuning" => ViewModel.Tuning,
+                "LengthTicks" => ViewModel.LengthTicks,
+                "MidiVelocity" => ViewModel.MidiVelocity,
+                "MidiChannel" => ViewModel.MidiChannel,
+                "FadeInTicks" => ViewModel.FadeInTicks,
+                "FadeOutTicks" => ViewModel.FadeOutTicks,
                 "PortamentoLength_TextBox" => ViewModel.PortamentoLength,
                 "PortamentoStart_TextBox" => ViewModel.PortamentoStart,
                 "VibratoLength" => ViewModel.VibratoLength,
@@ -419,10 +424,12 @@ namespace OpenUtau.App.Controls {
             } else if (cmd is TrackCommand) {
                 if (cmd is RemoveTrackCommand removeTrack && ViewModel.Part != null && removeTrack.removedParts.Contains(ViewModel.Part)) {
                     LoadPart(null);
-                } else if (cmd is TrackCommand change && (cmd is TrackChangeRenderSettingCommand or TrackChangeSingerCommand)
+                } else if (cmd is TrackCommand change && (cmd is TrackChangeRenderSettingCommand or TrackChangeSingerCommand or SetTrackSoundCommand)
                         && ViewModel.Part != null && change.track.TrackNo == ViewModel.Part.trackNo) {
                     LoadPart(ViewModel.Part);
                 }
+            } else if (cmd is MovePartCommand move && move.part == ViewModel.Part && move.oldTrackNo != move.newTrackNo) {
+                LoadPart(ViewModel.Part);
             } else if (cmd is ConfigureExpressionsCommand && ViewModel.Part != null) {
                 LoadPart(ViewModel.Part);
             }
