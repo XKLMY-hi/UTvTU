@@ -59,6 +59,7 @@ namespace OpenUtau.App.ViewModels {
             get {
                 if (IsMixedTrack) return string.Format(ThemeManager.GetString("studio.track.mixed"), source.Count);
                 if (ShowSinger) return Singer?.Name ?? ThemeManager.GetString("tracks.selectsinger");
+                if (IsAudioTrack && source.Count == 0) return ThemeManager.GetString("track.sound.sample");
                 if (IsAudioTrack) return source.Count == 1 ? source.Label ?? ThemeManager.GetString("studio.track.audioName")
                     : string.Format(ThemeManager.GetString("studio.track.audioCount"), source.Count);
                 var plugin = string.IsNullOrWhiteSpace(source.Label) ? ThemeManager.GetString("studio.track.synths") : source.Label;
@@ -68,7 +69,7 @@ namespace OpenUtau.App.ViewModels {
 
         public string SourceDetails => HasClips
             ? string.Format(ThemeManager.GetString("studio.track.sourcesTip"), SourceLabel, source.Count)
-            : ThemeManager.GetString("tracks.selectsinger");
+            : ThemeManager.GetString("track.sound.change");
 
         public string SymbolResource => "next-icon-track-" + (source.Kind switch {
             TrackSourceKind.Voice => Singer?.Found == true ? "mic-vocal" : "triangle-alert",
@@ -541,6 +542,7 @@ namespace OpenUtau.App.ViewModels {
                         (track.TrackNo == move.oldTrackNo || track.TrackNo == move.newTrackNo),
                     ReplacePartCommand change => change.part.trackNo == track.TrackNo || change.newPart.trackNo == track.TrackNo,
                     AddPartCommand or RemovePartCommand or RenamePartCommand => ((PartCommand)cmd).part.trackNo == track.TrackNo,
+                    SetTrackSoundCommand sound => ReferenceEquals(sound.track, track),
                     TrackChangeSingerCommand assign => ReferenceEquals(assign.track, track),
                     _ => false,
                 };

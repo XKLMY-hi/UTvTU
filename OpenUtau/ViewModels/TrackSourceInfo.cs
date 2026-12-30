@@ -3,14 +3,12 @@ using OpenUtau.Core.Ustx;
 
 namespace OpenUtau.App.ViewModels;
 
-// A projection over the clips. Do not split mixed tracks, change instruments or
-// infer their preset names from the name of the first plug-in.
+// Explicit sound assignments survive empty tracks and mixed media. Only older
+// tracks without an assignment need a projection over their clips.
 internal enum TrackSourceKind { Empty, Voice, Audio, Instrument, Mixed }
 
-internal readonly record struct TrackSourceInfo(TrackSourceKind Kind, string? Label, int Count, int Sounds, bool HasVoice) {
-    // Drawing with the pencil on a blank or mixed track still creates a
-    // vocal part. Only a dedicated wave/instrument track redirects the gesture.
-    public bool RedirectPencil => Kind is TrackSourceKind.Audio or TrackSourceKind.Instrument;
+internal readonly record struct TrackSourceInfo(TrackSourceKind Kind, string? Label, int Count, int Sounds, bool HasVoice, bool Assigned = false) {
+    public bool RedirectPencil => Kind == TrackSourceKind.Audio || Kind == TrackSourceKind.Instrument && !Assigned;
 
     public static TrackSourceInfo Read(UProject project, UTrack track) {
         int index = track.TrackNo;
@@ -34,6 +32,14 @@ internal readonly record struct TrackSourceInfo(TrackSourceKind Kind, string? La
                 audio++;
                 firstFile ??= wave.DisplayName;
             }
+        }
+        int total = voices + instruments + audio;
+        if (track.Sound is { } selection) {
+            return selection.Role switch {
+                TrackSoundRole.Instrument => new(TrackSourceKind.Instrument, selection.Name, total, 1, false, true),
+                TrackSoundRole.Sample => new(TrackSourceKind.Audio, audio == 1 ? firstFile : null, total, 0, false, true),
+                _ => new(TrackSourceKind.Voice, null, total, 0, true, true),
+            };
         }
         int types = (voices > 0 ? 1 : 0) + (audio > 0 ? 1 : 0) + (instruments > 0 ? 1 : 0);
         bool assigned = track.Singer is { } singer && (singer.Found || !string.IsNullOrEmpty(singer.Name));

@@ -2366,6 +2366,8 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="render.delivery.silent">导出的 WAV 没有声音。</system:String>
   <system:String x:Key="render.delivery.clipped">PCM 削波 {0:N0} 个采样点</system:String>
   <system:String x:Key="render.delivery.invalid">已将 {0:N0} 个无效采样点置零</system:String>
+  <system:String x:Key="track.sound.change">更换轨道音源</system:String>
+  <system:String x:Key="track.sound.sample">采样</system:String>
   <system:String x:Key="instrument.panel.ready">按琴键试听。拖动绘制或移动，拖住音符右端调整时长，右键删除。</system:String>
   <system:String x:Key="instrument.panel.loading">正在加载乐器…</system:String>
   <system:String x:Key="instrument.panel.monitor">正在通过乐器试听 MIDI。</system:String>

@@ -554,7 +554,7 @@ namespace OpenUtau.App.ViewModels {
             return ReferenceEquals(project, doc.Project) && !doc.HasOpenUndoGroup && doc.ChangesSaved &&
                 !doc.GetUndoState(out _) && !doc.GetRedoState(out _) && string.IsNullOrEmpty(project.FilePath) &&
                 project.parts.Count == 0 && project.tracks.Count == 1 &&
-                project.tracks[0].Singer == null && project.tracks[0].VstSlots.Count == 0;
+                project.tracks[0].Sound == null && project.tracks[0].Singer == null && project.tracks[0].VstSlots.Count == 0;
         }
 
         static UWavePart[] ImportWaveParts(UProject project, string[] files, bool initial, int tick, UTrack? destination = null) {
@@ -604,7 +604,7 @@ namespace OpenUtau.App.ViewModels {
         // Configure a new track before publishing it. The complete sound then travels with AddTrack
         // in the UTV step log, even on versions without standalone singer-change gestures.
         static UTrack PrepareVoiceTrack(UProject project, USinger? singer) {
-            var track = new UTrack(project) { TrackNo = project.tracks.Count };
+            var track = new UTrack(project) { TrackNo = project.tracks.Count, Sound = UTrackSound.Singer };
             if (singer == null) return track;
             track.Singer = singer;
             if (!string.IsNullOrWhiteSpace(singer.LocalizedName)) track.TrackName = singer.LocalizedName;
@@ -628,7 +628,7 @@ namespace OpenUtau.App.ViewModels {
                 Duration = length > 0 ? length : project.timeAxis.BarBeatToTickPos(bar + 4, 0) - start,
             };
             if (melody != null) {
-                foreach (var note in melody) part.notes.Add(project.CreateNote(note.Key, note.Tick, note.Length));
+                foreach (var note in melody) part.notes.Add(InstrumentScore.CreateNote(project, note));
                 part.Duration = Math.Max(part.Duration, part.GetMinDurTick(project));
             }
             manager.StartUndoGroup("command.part.add");
@@ -636,6 +636,8 @@ namespace OpenUtau.App.ViewModels {
                 if (track != placeholder) {
                     manager.ExecuteCmd(new AddTrackCommand(project, track));
                     if (placeholder != null) manager.ExecuteCmd(new RemoveTrackCommand(project, placeholder));
+                } else if (track.Sound == null) {
+                    manager.ExecuteCmd(new SetTrackSoundCommand(project, track, UTrackSound.Singer));
                 }
                 part.trackNo = track.TrackNo;
                 manager.ExecuteCmd(new AddPartCommand(project, part));

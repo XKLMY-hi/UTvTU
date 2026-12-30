@@ -7,7 +7,11 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using OpenUtau.App.ViewModels;
 using OpenUtau.App.Views;
+using OpenUtau.Core;
+using OpenUtau.Core.Ustx;
 using OpenUtau.Core.Vst;
+using System.IO;
+using System.Threading.Tasks;
 using Xunit;
 
 namespace OpenUtau.Test.App;
@@ -30,5 +34,112 @@ public sealed partial class StudioHomeTests {
             Assert.Equal("Synth", StudioInstruments.DisplayName(" ", @"D:\Plugins\Synth.vst3\", "placeholder"));
             Assert.Equal("Grand", StudioInstruments.DisplayName(" Grand ", null, "uid"));
         } finally { CloseTestShell(window); }
+    }
+
+    [AvaloniaFact]
+    public void EmptyTrackSourceStaysAssignedAndChangesInPlaceThroughUndoAndReload() {
+        using var vm = new MainWindowViewModel();
+        vm.NewProject();
+        var p = Doc.Project;
+        var track = p.tracks[0];
+        using var head = new TrackHeaderViewModel(track);
+        var sound = UTrackSound.Instrument(BuiltinInstruments.Piano, "Studio Piano");
+        Assert.Same(track, vm.SetTrackSource(sound, track, 0));
+        Assert.True(head.IsInstrumentTrack);
+        Assert.False(head.HasVocalControls);
+        Assert.False(TrackSourceInfo.Read(p, track).RedirectPencil);
+        Assert.Equal("Studio Piano", head.SourceLabel);
+        Assert.Empty(p.parts);
+        var part = vm.StartInstrumentPart(sound, 960, track, notes: [
+            new UInstrumentNote { Key = 64, Length = 240, Velocity = 45, Channel = 5 }
+        ])!;
+        Assert.Equal(960, part.position);
+        Assert.Same(part, Assert.Single(p.parts));
+        Assert.Single(p.tracks);
+        Assert.True(TrackVoiceSelection.Select(p, track, null));
+        Assert.True(track.UsesSinger && head.HasVocalControls);
+        Assert.Same(part, Assert.Single(p.parts));
+        Assert.Equal("a", part.notes.Single().lyric);
+        Assert.Equal(5, part.notes.Single().Playing.Channel);
+        Assert.Equal((3, 0, 0), Doc.GetUtvCopyCounts());
+        var path = Path.Combine(folder.FullName, "sound.utv");
+        Assert.True(vm.SaveProject(path));
+        vm.OpenProject([path]);
+        Doc.Undo();
+        Assert.Equal(sound, Doc.Project.tracks[0].Sound);
+        Assert.Equal(45, ((UVoicePart)Doc.Project.parts.Single()).notes.Single().Playing.Velocity);
+        Doc.Undo();
+        Assert.Empty(Doc.Project.parts);
+        Assert.Equal(sound, Doc.Project.tracks[0].Sound);
+        Doc.Undo();
+        Assert.Null(Doc.Project.tracks[0].Sound);
+    }
+
+    [AvaloniaFact]
+    public async Task SampleSwitchKeepsTheOriginalNotesAndAudioAndInvalidFileDoesNotEdit() {
+        using var vm = new MainWindowViewModel();
+        vm.NewProject();
+        var p = Doc.Project;
+        var track = p.tracks[0];
+        var sound = UTrackSound.Instrument(BuiltinInstruments.Bass, "Bass");
+        var part = vm.StartInstrumentPart(sound, 0, track)!;
+        Assert.ThrowsAny<Exception>(() => vm.SetTrackSource(UTrackSound.Sample, track, 0,
+            sample: Path.Combine(folder.FullName, "missing.wav")));
+        Assert.Equal(sound, track.Sound);
+        Assert.Equal((1, 0, 0), Doc.GetUtvCopyCounts());
+        Assert.Same(track, vm.SetTrackSource(UTrackSound.Sample, track, 240, sample: AudioFile("kick.wav")));
+        var sample = Assert.Single(p.parts.OfType<UWavePart>());
+        await sample.Peaks;
+        Assert.Equal(240, sample.position);
+        Assert.Equal(UTrackSound.Sample, track.Sound);
+        Assert.True(TrackSourceInfo.Read(p, track).RedirectPencil);
+        Assert.Same(track, vm.SetTrackSource(sound, track, 0));
+        Assert.Same(part, p.parts.OfType<UVoicePart>().Single());
+        Assert.Same(sample, p.parts.OfType<UWavePart>().Single());
+        Doc.Undo();
+        Doc.Undo();
+        Assert.Same(part, Assert.Single(p.parts));
+        Assert.Equal(sound, track.Sound);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task LegacyMusicMigratesOnlyOnEditAndUndoRestoresOriginalWave(bool live) {
+        using var vm = new MainWindowViewModel();
+        vm.NewProject();
+        var p = Doc.Project;
+        var clip = new UInstrumentClip {
+            Live = live, PluginUid = BuiltinInstruments.Pad, PluginName = "Soft Pad",
+            Notes = [new() { Tick = 60, Length = 420, Velocity = 76, Key = 60, Channel = 2 },
+                new() { Tick = 120, Length = 420, Velocity = 100, Key = 67, Channel = 3 }]
+        };
+        var wave = new UWavePart { instrument = clip, trackNo = 0, position = 480, skip = 120, fadein = 10 };
+        if (!live) wave.FilePath = AudioFile("legacy.wav");
+        wave.Load(p);
+        if (!live) await wave.Peaks;
+        Doc.StartUndoGroup();
+        Doc.ExecuteCmd(new AddPartCommand(p, wave));
+        Doc.EndUndoGroup();
+        var part = vm.UpgradeInstrumentClip(wave)!;
+        Assert.True(p.tracks[0].IsInstrument);
+        Assert.Same(part, Assert.Single(p.parts));
+        Assert.Equal(480, part.position);
+        Assert.Equal(2, part.notes.Count);
+        Assert.All(part.notes, n => Assert.Equal((0, "a", 10), (n.position, n.lyric, n.Playing.FadeInTicks)));
+        Assert.Equal(360, part.notes.Single(n => n.tone == 60).duration);
+        Assert.Equal(76, part.notes.Single(n => n.tone == 60).Playing.Velocity);
+        Assert.Equal(3, part.notes.Single(n => n.tone == 67).Playing.Channel);
+        Assert.Equal((2, 0, 0), Doc.GetUtvCopyCounts());
+        Doc.Undo();
+        Assert.Same(wave, Assert.Single(p.parts));
+        Assert.Same(clip, wave.instrument);
+        Assert.Null(p.tracks[0].Sound);
+        Doc.Redo();
+        var file = Path.Combine(folder.FullName, "upgrade.utv");
+        Assert.True(vm.SaveProject(file));
+        vm.OpenProject([file]);
+        Doc.Undo();
+        Assert.Equal(live, Assert.IsType<UWavePart>(Assert.Single(Doc.Project.parts)).IsLiveInstrument);
     }
 }
