@@ -87,7 +87,8 @@ public sealed class LiveInstrumentPlaybackTests(ITestOutputHelper log) {
             using (DocManagerTestSetup.EnterScopedDispatcher(installScheduler: false)) {
                 Apply(new MoveNoteCommand(part, note, 24, 1));
                 Apply(new SetNotePerformanceCommand(part, [note], p => p with { Velocity = 123 }));
-                var added = project.CreateNote(68, 240, 120);
+                // Extend past the old final release, shorten and then extend again.
+                var added = project.CreateNote(68, 960, 120);
                 Apply(new AddNoteCommand(part, added));
                 Apply(new RemoveNoteCommand(part, added));
                 doc.Undo();

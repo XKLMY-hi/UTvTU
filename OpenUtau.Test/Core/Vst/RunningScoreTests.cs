@@ -26,7 +26,7 @@ public sealed class RunningScoreTests {
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         var token = deadline.Token;
         var plan = Assert.Single(LiveInstrumentPlan.CaptureScores(project)) with {
-            Notes = [new InstrumentNote(0, 12000, 20000, 63, .8f)], First = 0
+            Notes = [new InstrumentNote(0, 12000, 20000, 63, .8f)], First = 0, End = 31000
         };
         await using var session = await InstrumentAudition.OpenAsync(InstrumentScore.ToClip(track, part),
             project, 0, token, InstrumentOutput.Resident);
@@ -41,8 +41,11 @@ public sealed class RunningScoreTests {
         var buffer = new float[1024];
         float removed = 0, inserted = 0;
         for (int frame = 0; frame < 42000; frame += 512) {
-            if (frame == 20480)
-                await session.ReviseAsync(source.Generation, [new InstrumentNote(0, 31744, 41100, 70, .8f)], token);
+            if (frame == 20480) {
+                // The inserted note starts beyond the original end of the stream.
+                source.MoveEnd(52000);
+                await session.ReviseAsync(source.Generation, [new InstrumentNote(0, 31744, 41100, 70, .8f)], token, 52000);
+            }
             Array.Clear(buffer);
             source.Mix(frame * 2, buffer, 0, buffer.Length);
             Assert.True(buffer.All(float.IsFinite));

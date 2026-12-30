@@ -13,6 +13,7 @@ internal sealed class LiveInstrumentSource : ISignalSource {
     readonly InstrumentStream? ring;
     readonly float[] data;
     readonly int generation;
+    int scoreEnd;
     int underruns;
     int loopCursor;
     float left, right;
@@ -23,6 +24,7 @@ internal sealed class LiveInstrumentSource : ISignalSource {
 
     internal LiveInstrumentSource(LiveInstrumentPlan plan, InstrumentStream ring, int generation, int start = 0) {
         this.plan = plan;
+        scoreEnd = plan.End;
         loopCursor = start;
         this.ring = ring;
         this.generation = generation;
@@ -32,6 +34,7 @@ internal sealed class LiveInstrumentSource : ISignalSource {
     // An independent offline render uses the exact same positions and gain envelope.
     internal LiveInstrumentSource(LiveInstrumentPlan plan, float[] samples) {
         this.plan = plan;
+        scoreEnd = plan.End;
         data = samples;
         if (samples.Length != 2 * (plan.End - plan.First)) throw new ArgumentException(nameof(samples));
     }
@@ -41,8 +44,9 @@ internal sealed class LiveInstrumentSource : ISignalSource {
     internal bool CanRevise(LiveInstrumentPlan next) =>
         ring != null && Volatile.Read(ref retired) == 0 && !Failed &&
         plan.Revisable && next.Revisable && next.Sound == plan.Sound &&
-        next.TrackNo == plan.TrackNo && next.First >= plan.First && next.End == plan.End &&
+        next.TrackNo == plan.TrackNo && next.First >= plan.First &&
         plan.Clock.Changes.AsSpan().SequenceEqual(next.Clock.Changes);
+    internal void MoveEnd(int end) => Volatile.Write(ref scoreEnd, end);
     internal bool FromScore => plan.Sound.ScoreLane >= 0;
     internal int Underruns => Volatile.Read(ref underruns);
     internal bool Failed => ring?.Failed(generation) == true;
@@ -70,9 +74,10 @@ internal sealed class LiveInstrumentSource : ISignalSource {
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     public int Mix(int position, float[] buffer, int index, int count) {
+        int lastFrame = Volatile.Read(ref scoreEnd);
         bool looping = plan.Loop.HasValue;
         int first = looping ? position : Math.Max(position, plan.First * 2);
-        int end = looping ? position + count : Math.Min(position + count, plan.End * 2);
+        int end = looping ? position + count : Math.Min(position + count, lastFrame * 2);
         if (first >= end) return end;
         if ((first & 1) != 0 && first == carryPosition) {
             buffer[index + first - position] += carry;
@@ -98,7 +103,7 @@ internal sealed class LiveInstrumentSource : ISignalSource {
             int dest = index + 2 * frame - position;
             if (plan.OutputFades == null && ready == length && missing == 0 && recovering == 0 &&
                     2 * frame >= first && 2 * stop <= end &&
-                    frame - plan.First >= plan.FadeIn && plan.End - stop >= plan.FadeOut) {
+                    frame - plan.First >= plan.FadeIn && lastFrame - stop >= plan.FadeOut) {
                 int n = 2 * length;
                 MixBuffer.Sum(data, offset, buffer, dest, n);
                 left = data[offset + n - 2];
@@ -114,13 +119,13 @@ internal sealed class LiveInstrumentSource : ISignalSource {
                         missing = 0;
                         recovering = RampFrames;
                     }
-                    if (frame < plan.First || frame >= plan.End) {
+                    if (frame < plan.First || frame >= lastFrame) {
                         left = right = 0;
                         continue;
                     }
                     float gain = plan.OutputFades is { } shapes ? NoteGain(shapes, frame) : 1;
                     if (frame - plan.First < plan.FadeIn) gain *= (float)(frame - plan.First) / plan.FadeIn;
-                    if (plan.End - frame <= plan.FadeOut) gain *= (float)(plan.End - frame - 1) / plan.FadeOut;
+                    if (lastFrame - frame <= plan.FadeOut) gain *= (float)(lastFrame - frame - 1) / plan.FadeOut;
                     if (recovering > 0) gain *= 1 - (float)--recovering / RampFrames;
                     left = l = data[offset] * gain;
                     right = r = data[offset + 1] * gain;

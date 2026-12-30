@@ -18,7 +18,7 @@ public sealed partial class InstrumentAudition : IAsyncDisposable {
     enum Action { Press, Release, Play, Stop, Editor, Capture, Render, Stream, UpdateScore }
     sealed record Command(Action Operation, int Key = 0, int Velocity = 0, InstrumentNote[]? Score = null, int Frames = 0,
         InstrumentStreamRequest? Stream = null, int Generation = 0, int NoteCount = 0, int Channel = 1,
-        bool RequireUpdate = false);
+        bool RequireUpdate = false, int ScoreEnd = 0);
     sealed record Reply(bool Success = true, string? State = null, double Duration = 0, long Sequence = 0);
 
     readonly string name = "utvtu-midi-" + Guid.NewGuid().ToString("N");
@@ -152,10 +152,11 @@ public sealed partial class InstrumentAudition : IAsyncDisposable {
             Score: LiveInstrumentPlan.EditedScore(project.timeAxis, draft, notes), Generation: ticket), token);
     }
 
-    internal Task ReviseAsync(int ticket, InstrumentNote[] notes, CancellationToken token) {
+    internal Task ReviseAsync(int ticket, InstrumentNote[] notes, CancellationToken token, int end = 0) {
         if (ticket == 0 || ticket != Volatile.Read(ref generation))
             return Task.FromException(new InvalidOperationException("The active instrument stream changed."));
-        return SendAsync(new Command(Action.UpdateScore, Score: notes, Generation: ticket, RequireUpdate: true), token);
+        return SendAsync(new Command(Action.UpdateScore, Score: notes, Generation: ticket,
+            RequireUpdate: true, ScoreEnd: end), token);
     }
 
     internal async Task<LiveInstrumentSource> PrepareAsync(LiveInstrumentPlan plan, int start, CancellationToken token,

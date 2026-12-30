@@ -131,8 +131,8 @@ internal sealed partial class LiveInstrumentRack {
     }
 
     // A note-only edit cannot invalidate the mixer, voice phrases, clock or
-    // transport. Reuse the active producer only while the same graph bounds
-    // and instrument layer are still valid. A return of null requests a rebuild.
+    // transport. A later release can extend the stream. A new layer or an
+    // earlier start needs a rebuild, indicated by a null result.
     internal Task? ReviseScore(UProject project, int index, int endTick, CancellationToken token) {
         if ((uint)index >= project.tracks.Count || !project.tracks[index].IsInstrument) return null;
         var track = project.tracks[index];
@@ -148,8 +148,9 @@ internal sealed partial class LiveInstrumentRack {
                     slot.Lost || slot.Source is not { } source || !source.CanRevise(next)) return null;
             instrument = slot.Instrument.Result;
             ticket = source.Generation;
+            source.MoveEnd(next.End);
         }
-        return instrument.ReviseAsync(ticket, next.Notes, token);
+        return instrument.ReviseAsync(ticket, next.Notes, token, next.End);
     }
 
     internal Task Reconcile(UProject project) {

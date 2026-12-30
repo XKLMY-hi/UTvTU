@@ -109,7 +109,7 @@ public sealed partial class InstrumentAudition {
                     producer.Start();
                     break;
                 case Action.UpdateScore:
-                    bool changed = command.Score != null && producer?.UpdateScore(command.Generation, command.Score) == true;
+                    bool changed = command.Score != null && producer?.UpdateScore(command.Generation, command.Score, command.ScoreEnd) == true;
                     if (!changed && command.RequireUpdate) return new Reply(false);
                     break;
                 case Action.Capture:

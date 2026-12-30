@@ -33,6 +33,9 @@ internal sealed class InstrumentStreamWriter : IDisposable {
     int[] next = Array.Empty<int>();
     int nextNoteId;
     int releaseCapacity;
+    // The control thread can move the final release while the producer fills.
+    // Zero means that this generation can no longer accept a new schedule.
+    int streamEnd;
     readonly int latency;
     readonly float[] stereo = new float[Block * 2];
     readonly InstrumentAudioBus[] output = { new(new[] { new float[Block], new float[Block] }) };
@@ -49,6 +52,7 @@ internal sealed class InstrumentStreamWriter : IDisposable {
             request.Loop is { } loop && (loop.First < 0 || loop.First > request.First || loop.End != request.End) ||
             request.Clock.Rate != InstrumentRender.Rate || latency is < 0 or > InstrumentRender.Rate * 10)
             throw new ArgumentException("Invalid instrument stream range.");
+        streamEnd = request.Loop.HasValue ? int.MaxValue - InstrumentStream.Capacity : request.End;
         this.target = target;
         this.request = request;
         this.latency = latency;
@@ -69,9 +73,12 @@ internal sealed class InstrumentStreamWriter : IDisposable {
         };
     }
 
-    internal bool UpdateScore(int generation, InstrumentNote[] notes) {
+    internal bool UpdateScore(int generation, InstrumentNote[] notes, int end = 0) {
         if (!(request.Interactive || request.Revisable) || generation != request.Generation || stopping) return false;
-        if (request.Revisable && !thread.IsAlive) return false;
+        int before = Volatile.Read(ref streamEnd);
+        if (before == 0 || request.Revisable && !thread.IsAlive) return false;
+        if (end == 0 || request.Loop.HasValue) end = before;
+        else if (!request.Revisable || end <= request.First || end > int.MaxValue / 2) return false;
         // Deleting one event renumbers the editor's array. Retain IDs for
         // unchanged voices even after reordering, including overlapping keys.
         static (long, int, int, int) Identity(InstrumentNote n) => (n.Start, n.Key, n.Channel, n.Bus);
@@ -103,7 +110,8 @@ internal sealed class InstrumentStreamWriter : IDisposable {
         releaseCapacity = Math.Max(releaseCapacity, replacement.PeakVoices);
         currentNotes = score;
         Interlocked.Exchange(ref pending, replacement);
-        return true;
+        // If Fill won the race to the final block, the host must prepare a new stream.
+        return Interlocked.CompareExchange(ref streamEnd, end, before) == before;
     }
 
     internal void Start() {
@@ -125,12 +133,14 @@ internal sealed class InstrumentStreamWriter : IDisposable {
         } catch (Exception ex) {
             failure = ex;
             target.Fail(generation);
-        } finally { primed.Set(); }
+        } finally {
+            Volatile.Write(ref streamEnd, 0);
+            primed.Set();
+        }
     }
 
     void Fill(int generation) {
         int position = request.First;
-        int end = request.Loop.HasValue ? int.MaxValue - InstrumentStream.Capacity : request.End;
         int ahead = request.Ahead;
         bool firstFill = true;
         target.Begin(generation, position);
@@ -139,7 +149,12 @@ internal sealed class InstrumentStreamWriter : IDisposable {
         long lastMove = Environment.TickCount64;
         while (!stopping) {
             int read = target.Requested(generation);
-            if (read == int.MaxValue || read >= end) break;
+            if (read == int.MaxValue) return;
+            int end = Volatile.Read(ref streamEnd);
+            if (read >= end || position >= end) {
+                if (Interlocked.CompareExchange(ref streamEnd, 0, end) == end) return;
+                continue;
+            }
             if (read > position) {
                 // Recover on the actual clock. A short underrun keeps envelopes
                 // intact. For a large jump chase held notes instead of rendering the gap.
@@ -186,7 +201,7 @@ internal sealed class InstrumentStreamWriter : IDisposable {
                     continue;
                 }
             }
-            if (stopping || position >= end) return;
+            if (stopping || position >= end) continue;
             // A full arrangement buffer can sleep through multiple device
             // periods. Interactive instruments still respond within a block.
             target.WaitForRead(generation, read, ahead < 2048 || Environment.TickCount64 - lastMove > 250,
