@@ -354,7 +354,7 @@ namespace OpenUtau.Core.Render {
                         source = await rack.PrepareAsync(plan, start, token, draft).ConfigureAwait(false);
                     } else {
                         await offline.WaitAsync(token).ConfigureAwait(false);
-                        try { source = await InstrumentRender.RenderSnapshot(plan, token, realtime).ConfigureAwait(false); }
+                        try { source = await InstrumentRender.RenderSnapshot(plan, token, realtime, start).ConfigureAwait(false); }
                         finally { offline.Release(); }
                     }
                     return new(plan, source, null);

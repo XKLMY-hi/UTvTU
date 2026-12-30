@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -45,7 +44,7 @@ namespace OpenUtau.Core.Vst {
         }
 
         internal static async Task<LiveInstrumentSource> RenderSnapshot(LiveInstrumentPlan plan,
-                CancellationToken token, bool realtime = false) {
+                CancellationToken token, bool realtime = false, int startFrame = 0) {
             var request = DeliveryRequest(plan, realtime);
             var result = await RunWorker(request, Path.GetTempPath(), token).ConfigureAwait(false);
             try {
@@ -56,12 +55,10 @@ namespace OpenUtau.Core.Vst {
                         stream.WaveFormat.Encoding != WaveFormatEncoding.IeeeFloat ||
                         stream.Length != (long)count * sizeof(float))
                     throw new InvalidDataException("Invalid instrument snapshot.");
-                var samples = GC.AllocateUninitializedArray<float>(count);
-                for (int i = 0; i < count; i += 65536) {
-                    token.ThrowIfCancellationRequested();
-                    stream.ReadExactly(MemoryMarshal.AsBytes(samples.AsSpan(i, Math.Min(65536, count - i))));
-                }
-                return new(plan, samples);
+                // The worker has already run the pre-roll to feed its delay
+                // lines. Only keep the frames that the mixer can consume.
+                int skip = 2 * (Math.Clamp(startFrame, plan.First, plan.End) - plan.First);
+                return new(plan, new InstrumentSnapshot(stream, count, skip, token));
             } finally {
                 File.Delete(result.Wave);
                 string folder = Path.GetDirectoryName(result.Wave)!;

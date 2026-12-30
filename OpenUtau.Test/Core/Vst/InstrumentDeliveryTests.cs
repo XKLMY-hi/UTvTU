@@ -53,6 +53,64 @@ public sealed class InstrumentDeliveryTests {
     }
 
     [Fact]
+    public void LongSelectionKeepsLateEchoesAndSkipsOnlyExactSilenceAndPreroll() {
+        const int page = InstrumentSnapshot.PageSamples;
+        const int count = page * 128 + 82;
+        const int skip = page + 20;
+        var samples = new float[count];
+        // Non-silent pre-roll and a long gap, then an extremely quiet
+        // left/right echo across a page boundary and a partial final page.
+        Array.Fill(samples, .5f, 0, skip);
+        samples[skip] = .125f;
+        samples[page * 100 - 1] = 1e-20f;
+        samples[page * 100] = -1e-22f;
+        samples[^2] = .25f;
+        samples[^1] = .75f;
+        var bytes = new byte[count * sizeof(float)];
+        Buffer.BlockCopy(samples, 0, bytes, 0, bytes.Length);
+        using var input = new MemoryStream(bytes);
+        long initial = GC.GetAllocatedBytesForCurrentThread();
+        var snapshot = new InstrumentSnapshot(input, count, skip, default);
+        long stored = GC.GetAllocatedBytesForCurrentThread() - initial;
+        TestContext.Current.TestOutputHelper!.WriteLine($"Instrument snapshot raw={bytes.Length} allocated={stored}");
+        Assert.InRange(stored, 4L * page * sizeof(float), bytes.Length / 8);
+        Assert.Equal(input.Length, input.Position);
+        var plan = Assert.Single(LiveInstrumentPlan.CaptureScores(SharedScorePlaybackTests.Project()))
+            with { First = 17, End = 17 + count / 2 };
+        var source = new LiveInstrumentSource(plan, snapshot);
+        Array.Clear(samples, 0, skip);
+        var actual = new float[count];
+        // Include a non-zero origin, irregular callbacks, odd halves of a
+        // stereo pair, and reads that cross more than one stored page.
+        for (int i = 0; i < actual.Length; i += page * 2 - 3) {
+            int take = Math.Min(page * 2 - 3, actual.Length - i);
+            Assert.Equal(34 + i + take, source.Mix(34 + i, actual, i, take));
+        }
+        Assert.True(samples.AsSpan().SequenceEqual(actual));
+        input.Position = 0;
+        Assert.Throws<OperationCanceledException>(() =>
+            new InstrumentSnapshot(input, count, 0, new CancellationToken(true)));
+        Assert.Throws<EndOfStreamException>(() => new InstrumentSnapshot(input, count + 2, 0, default));
+    }
+
+    [Fact]
+    public async Task BoundedSnapshotRunsTheSynthBeforeTheSelectedStartButKeepsOnlyTheRange() {
+        var project = SharedScorePlaybackTests.Project();
+        var plan = Assert.Single(LiveInstrumentPlan.CaptureScores(project));
+        var reference = await InstrumentRender.RenderSnapshot(plan, default);
+        const int start = 12345;
+        var selected = await InstrumentRender.RenderSnapshot(plan, default, startFrame: start);
+        var samples = new float[40000];
+        var original = new float[samples.Length];
+        reference.Mix(0, original, 0, original.Length);
+        selected.Mix(0, samples, 0, samples.Length);
+        Assert.Contains(original.Take(2 * start), x => x != 0);
+        Assert.All(samples.Take(2 * start), x => Assert.Equal(0, x));
+        Assert.Contains(samples.Skip(2 * start), x => x != 0);
+        Assert.True(original.AsSpan(2 * start).SequenceEqual(samples.AsSpan(2 * start)));
+    }
+
+    [Fact]
     public void PluginEffectsRemainActiveThroughTheLastBarAndIntoALaterExportRange() {
         const int rate = InstrumentRender.Rate;
         var project = SharedScorePlaybackTests.Project("test:long-delay");

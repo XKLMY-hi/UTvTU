@@ -12,6 +12,7 @@ internal sealed class LiveInstrumentSource : ISignalSource {
     readonly LiveInstrumentPlan plan;
     readonly InstrumentStream? ring;
     readonly float[] data;
+    readonly InstrumentSnapshot? snapshot;
     readonly int generation;
     int scoreEnd;
     int underruns;
@@ -37,6 +38,14 @@ internal sealed class LiveInstrumentSource : ISignalSource {
         scoreEnd = plan.End;
         data = samples;
         if (samples.Length != 2 * (plan.End - plan.First)) throw new ArgumentException(nameof(samples));
+    }
+
+    internal LiveInstrumentSource(LiveInstrumentPlan plan, InstrumentSnapshot snapshot) {
+        if (snapshot.Count != 2 * (plan.End - plan.First)) throw new ArgumentException(nameof(snapshot));
+        this.plan = plan;
+        scoreEnd = plan.End;
+        this.snapshot = snapshot;
+        data = [];
     }
 
     int retired;
@@ -87,16 +96,21 @@ internal sealed class LiveInstrumentSource : ISignalSource {
         int last = (end + 1) / 2;
         bool shortBlock = false;
         while (frame < last) {
-            int length = Math.Min(last - frame, data.Length / 2);
-            int offset = 0, ready = length;
+            int offset = 0;
+            float[] block = data;
+            if (ring == null) {
+                int sample = 2 * (frame - plan.First);
+                if (snapshot == null) offset = sample;
+                else block = snapshot.Read(sample, out offset);
+            }
+            int length = Math.Min(last - frame, (block.Length - offset) / 2);
+            int ready = length;
             if (ring != null) {
                 // The shared cursor is monotonic even when the project position
                 // wraps in the middle of the output buffer.
                 ready = ring.Read(generation, looping ? loopCursor : frame, data.AsSpan(0, 2 * length));
                 if (looping) loopCursor += length;
                 shortBlock |= ready < length;
-            } else {
-                offset = 2 * (frame - plan.First);
             }
 
             int stop = frame + length;
@@ -105,9 +119,9 @@ internal sealed class LiveInstrumentSource : ISignalSource {
                     2 * frame >= first && 2 * stop <= end &&
                     frame - plan.First >= plan.FadeIn && lastFrame - stop >= plan.FadeOut) {
                 int n = 2 * length;
-                MixBuffer.Sum(data, offset, buffer, dest, n);
-                left = data[offset + n - 2];
-                right = data[offset + n - 1];
+                MixBuffer.Sum(block, offset, buffer, dest, n);
+                left = block[offset + n - 2];
+                right = block[offset + n - 1];
                 frame = stop;
                 continue;
             }
@@ -127,8 +141,8 @@ internal sealed class LiveInstrumentSource : ISignalSource {
                     if (frame - plan.First < plan.FadeIn) gain *= (float)(frame - plan.First) / plan.FadeIn;
                     if (lastFrame - frame <= plan.FadeOut) gain *= (float)(lastFrame - frame - 1) / plan.FadeOut;
                     if (recovering > 0) gain *= 1 - (float)--recovering / RampFrames;
-                    left = l = data[offset] * gain;
-                    right = r = data[offset + 1] * gain;
+                    left = l = block[offset] * gain;
+                    right = r = block[offset + 1] * gain;
                 } else {
                     missing = Math.Min(RampFrames, missing + 1);
                     float gain = 1 - (float)missing / RampFrames;
