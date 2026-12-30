@@ -989,6 +989,7 @@ namespace OpenUtau.App.ViewModels {
             if (disposed) return Task.CompletedTask;
             if (startupChecked || PendingScan != null) return scan ?? Task.CompletedTask;
             startupChecked = true;
+            if (!Preferences.Default.CheckVstAtStartup) return Task.CompletedTask;
             return scan = RunScan(refresh ?? VstPluginRegistry.Inst.RefreshAtStartupAsync);
         }
 

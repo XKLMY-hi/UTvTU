@@ -361,6 +361,15 @@ namespace OpenUtau.Core.Util {
             public bool ShowPlaybackNoteBounce = false;
             public EditTool EditTool = new EditTool();
             public bool PlayTone = true;
+            // Defaults for new input only. Existing UTV notes and incoming MIDI keep their performance.
+            public int InstrumentVelocity = 100;
+            public int InstrumentChannel = 1;
+            public string MidiInput = string.Empty;
+            public bool ScoreCountIn = true;
+            public bool ScoreClick;
+            public bool ScoreQuantize;
+            public bool CheckVstAtStartup = true;
+            public bool RealtimeInstrumentExport = true;
             public bool PlaySineWhenNoSinger = true;
             public bool ShowVibrato = true;
             public bool ShowPitch = true;

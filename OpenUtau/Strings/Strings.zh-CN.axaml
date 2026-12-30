@@ -509,7 +509,7 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="prefs.cache.diffsingertensorcache">DiffSinger 张量缓存</system:String>
   <system:String x:Key="prefs.caption">使用偏好</system:String>
   <!-- Plus: 全屏偏好设置（2026-09-25，设计稿 6-Preferences） -->
-  <system:String x:Key="prefs.nav.audio">音频</system:String>
+  <system:String x:Key="prefs.nav.audio">音频与 MIDI</system:String>
   <system:String x:Key="prefs.nav.library">音源与素材库</system:String>
   <system:String x:Key="prefs.nav.midi">MIDI 设备</system:String>
   <system:String x:Key="prefs.page.sub">音频引擎、音源素材库与界面外观。</system:String>
@@ -1240,7 +1240,7 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="prefs.next.create">新建主题</system:String>
   <system:String x:Key="prefs.next.edit">编辑主题</system:String>
   <system:String x:Key="prefs.next.general">合成引擎</system:String>
-  <system:String x:Key="prefs.next.editor">编辑与渲染</system:String>
+  <system:String x:Key="prefs.next.editor">编辑器</system:String>
   <system:String x:Key="prefs.next.appearance">主题与显示</system:String>
   <system:String x:Key="prefs.next.playback">回放与节拍器</system:String>
   <system:String x:Key="themeeditor.title">主题编辑器</system:String>
@@ -1665,11 +1665,11 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="prefs.motion.reduce">减少界面动效</system:String>
   <x:String x:Key="prefs.color.seed.placeholder">#RRGGBB</x:String>
   <!-- Preferences category descriptions and concise option labels. -->
-  <system:String x:Key="prefs.description.audio">选择播放设备、音频后端并测试输出。</system:String>
+  <system:String x:Key="prefs.description.audio">选择播放设备和 MIDI 输入，测试声音输出。</system:String>
   <system:String x:Key="prefs.description.playback">调整预览滚动、播放位置与节拍器。</system:String>
   <system:String x:Key="prefs.description.library">管理音源与伴奏文件夹，查看已检测到的音源。</system:String>
   <system:String x:Key="prefs.description.appearance">设置主题、配色、语言与钢琴窗显示。</system:String>
-  <system:String x:Key="prefs.description.editor">调整歌词编辑、最近文件与渲染选项。</system:String>
+  <system:String x:Key="prefs.description.editor">设置音符试听、新音符的演奏参数与歌词编辑方式。</system:String>
   <system:String x:Key="prefs.description.general">检查 UTVocal 环境，配置 UTAU 工具与 DiffSinger。</system:String>
   <system:String x:Key="prefs.description.midi">查看当前版本的 MIDI 设备支持信息。</system:String>
   <system:String x:Key="prefs.description.shortcuts">查找命令、快捷键与手势冲突。</system:String>
@@ -2418,9 +2418,27 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="score.steps.channel">16 步 × 十六分音符  ·  新鼓点写入通道 10</system:String>
   <system:String x:Key="track.sound.novocals">歌手轨道中没有音符。可先为乐谱选择歌手，或将乐器音符导出为 MIDI。</system:String>
   <system:String x:Key="render.phase.instruments">正在渲染 VST3 乐器…</system:String>
-  <system:String x:Key="render.processing.instrument">VST3 乐器默认按实时速度演奏。选「离线」可加快导出。VST 效果器开关只控制插入效果。</system:String>
+  <system:String x:Key="render.processing.instrument">实时模式适合带实时效果的乐器，离线模式可加快导出。效果器开关仅控制插入效果。</system:String>
   <system:String x:Key="render.validation.instrumentChecking">正在检测「{0}」的乐器「{1}」，其他轨道仍可导出。</system:String>
   <system:String x:Key="render.validation.instrumentMissing">找不到「{0}」的乐器「{1}」。可重新扫描、更换音源或取消勾选该轨道。</system:String>
+  <system:String x:Key="prefs.next.render">渲染与导出</system:String>
+  <system:String x:Key="prefs.description.render">调整歌声合成、渲染缓存与乐器导出方式。</system:String>
+  <system:String x:Key="prefs.score.record">乐器录入</system:String>
+  <system:String x:Key="prefs.score.hint">打开钢琴窗录入栏时采用这些默认值，可在录入前临时调整。</system:String>
+  <system:String x:Key="prefs.score.input">MIDI 输入设备</system:String>
+  <system:String x:Key="prefs.midi.fallback">MIDI 设备不可用，录入时将使用电脑键盘。</system:String>
+  <system:String x:Key="prefs.score.countin">录入前预备拍</system:String>
+  <system:String x:Key="prefs.score.click">录入时播放节拍器</system:String>
+  <system:String x:Key="prefs.score.quantize">将录入的音符对齐到钢琴窗网格</system:String>
+  <system:String x:Key="prefs.score.audition">绘制和移动音符时试听</system:String>
+  <system:String x:Key="prefs.score.new">新建乐器音符</system:String>
+  <system:String x:Key="prefs.score.newhint">用于绘制音符、屏幕琴键和电脑键盘。保留外接 MIDI 输入和已有音符的演奏参数。</system:String>
+  <system:String x:Key="prefs.score.velocity">默认力度</system:String>
+  <system:String x:Key="prefs.score.channel">MIDI 通道</system:String>
+  <system:String x:Key="prefs.score.export">以实时速度导出 VST3 乐器</system:String>
+  <system:String x:Key="prefs.score.exporthint">适合有实时效果的乐器。每次导出时仍可切换为离线模式。</system:String>
+  <system:String x:Key="prefs.vst.startup">启动时检查插件变化</system:String>
+  <system:String x:Key="prefs.vst.startuphint">关闭后使用上次的扫描结果，新增或移除插件后请手动重新扫描。</system:String>
   <system:String x:Key="instrument.panel.ready">按琴键试听。拖动绘制或移动，拖住音符右端调整时长，右键删除。</system:String>
   <system:String x:Key="instrument.panel.loading">正在加载乐器…</system:String>
   <system:String x:Key="instrument.panel.monitor">正在通过乐器试听 MIDI。</system:String>

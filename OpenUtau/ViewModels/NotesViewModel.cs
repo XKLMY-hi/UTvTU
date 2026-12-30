@@ -111,7 +111,7 @@ namespace OpenUtau.App.ViewModels {
             var note = Project.CreateNote(tone, tick, length);
             if (IsInstrument) {
                 note.lyric = "a";
-                note.Performance = NotePerformance.Default;
+                note.Performance = PerformanceDefaults.NewNote;
             }
             return note;
         }
@@ -269,11 +269,10 @@ namespace OpenUtau.App.ViewModels {
             KeyText = string.Empty;
 
             PlayTone = Preferences.Default.PlayTone;
-            this.WhenAnyValue(x => x.PlayTone)
-             .Subscribe(playTone => {
-                 Preferences.Default.PlayTone = playTone;
-                 Preferences.Save();
-             }).DisposeWith(subscriptions);
+            this.WhenAnyValue(x => x.PlayTone).Skip(1)
+                .Subscribe(PerformanceDefaults.SetAudition).DisposeWith(subscriptions);
+            MessageBus.Current.Listen<AuditionChanged>()
+                .Subscribe(change => PlayTone = change.Enabled).DisposeWith(subscriptions);
             ShowVibrato = Preferences.Default.ShowVibrato;
             this.WhenAnyValue(x => x.ShowVibrato)
             .Subscribe(showVibrato => {

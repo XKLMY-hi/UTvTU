@@ -294,6 +294,12 @@
                 <TextBlock FontSize="{Binding $parent[Button].FontSize}" Foreground="{Binding $parent[Button].Foreground}" UseLayoutRounding="False" Text="{DynamicResource prefs.next.editor}" VerticalAlignment="Center"/>
               </StackPanel>
             </Button>
+            <Button x:Name="NavRender" Classes="navItem" Click="OnNavClicked" Tag="render">
+              <StackPanel Orientation="Horizontal" Spacing="12">
+                <c:DawIcon Data="{StaticResource icon-download}" Width="16" Height="16" VerticalAlignment="Center" Fill="{Binding $parent[Button].Foreground}"/>
+                <TextBlock FontSize="{Binding $parent[Button].FontSize}" Foreground="{Binding $parent[Button].Foreground}" UseLayoutRounding="False" Text="{DynamicResource prefs.next.render}" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
             <Button x:Name="NavGeneral" Classes="navItem" Click="OnNavClicked" Tag="general">
               <StackPanel Orientation="Horizontal" Spacing="12">
                 <c:DawIcon Data="{StaticResource icon-cpu}" Width="16" Height="16" VerticalAlignment="Center" Fill="{Binding $parent[Button].Foreground}"/>
@@ -400,6 +406,38 @@
           <Button Classes="nextAction primary" Margin="0,14,0,0" HorizontalAlignment="Right" MinWidth="112"
                         Content="{DynamicResource prefs.playback.test}"
                         Command="{Binding TestAudioOutputDevice}"/>
+          <StackPanel Spacing="0">
+            <Border Classes="settingsSection">
+              <StackPanel Spacing="0">
+                <TextBlock Classes="sectionTitle" Text="{DynamicResource prefs.score.record}"/>
+                <TextBlock Classes="sectionDescription" Text="{DynamicResource prefs.score.hint}"/>
+                <c:SettingsRow>
+                  <TextBlock Classes="fieldLabel" Text="{DynamicResource prefs.score.input}"/>
+                  <ComboBox Name="MidiInput" Classes="selectField" AutomationProperties.Name="{DynamicResource prefs.score.input}"/>
+                </c:SettingsRow>
+                <TextBlock Name="MidiUnavailable" Classes="nextHint" TextWrapping="Wrap" IsVisible="False" Text="{DynamicResource prefs.midi.fallback}"/>
+                <Border Classes="rowSeparator"/>
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="fieldLabel" VerticalAlignment="Center" Text="{DynamicResource prefs.score.countin}"/>
+                  <ToggleSwitch Grid.Column="1" Name="ScoreCountInSwitch" IsChecked="{Binding ScoreCountIn}"
+                                AutomationProperties.Name="{DynamicResource prefs.score.countin}"/>
+                </Grid>
+                <Border Classes="rowSeparator"/>
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="fieldLabel" VerticalAlignment="Center" Text="{DynamicResource prefs.score.click}"/>
+                  <ToggleSwitch Grid.Column="1" Name="ScoreClickSwitch" IsChecked="{Binding ScoreClick}"
+                                AutomationProperties.Name="{DynamicResource prefs.score.click}"/>
+                </Grid>
+                <Border Classes="rowSeparator"/>
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="fieldLabel" VerticalAlignment="Center" Text="{DynamicResource prefs.score.quantize}"/>
+                  <ToggleSwitch Grid.Column="1" Name="ScoreQuantizeSwitch" IsChecked="{Binding ScoreQuantize}"
+                                AutomationProperties.Name="{DynamicResource prefs.score.quantize}"/>
+                </Grid>
+                <Border Classes="rowSeparator"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
         </c:AdaptiveColumns>
 
         <!-- ══ 播放页 ══ -->
@@ -797,6 +835,33 @@
           <StackPanel Grid.Column="0" Spacing="0">
             <Border Classes="settingsSection">
               <StackPanel Spacing="0">
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="fieldLabel" VerticalAlignment="Center" Text="{DynamicResource prefs.score.audition}"/>
+                  <ToggleSwitch Grid.Column="1" Name="AuditionNotesSwitch" IsChecked="{Binding AuditionNotes}"
+                                AutomationProperties.Name="{DynamicResource prefs.score.audition}"/>
+                </Grid>
+                <Border Classes="rowSeparator"/>
+                <TextBlock Classes="sectionTitle" Text="{DynamicResource prefs.score.new}"/>
+                <TextBlock Classes="sectionDescription" Text="{DynamicResource prefs.score.newhint}"/>
+                <c:SettingsRow>
+                  <TextBlock Classes="fieldLabel" Text="{DynamicResource prefs.score.velocity}"/>
+                  <Grid ColumnDefinitions="*,36" ColumnSpacing="8">
+                    <Slider Name="NoteVelocity" Classes="rowSlider" Minimum="1" Maximum="127" TickFrequency="1" IsSnapToTickEnabled="True"
+                            Value="{Binding InstrumentVelocity}" AutomationProperties.Name="{DynamicResource prefs.score.velocity}"/>
+                    <TextBlock Grid.Column="1" Classes="valueText" VerticalAlignment="Center" HorizontalAlignment="Right" Text="{Binding InstrumentVelocity}"/>
+                  </Grid>
+                </c:SettingsRow>
+                <Border Classes="rowSeparator"/>
+                <c:SettingsRow>
+                  <TextBlock Classes="fieldLabel" Text="{DynamicResource prefs.score.channel}"/>
+                  <ComboBox Name="NoteChannel" Classes="selectField" ItemsSource="{Binding Channels}" SelectedItem="{Binding InstrumentChannel}"
+                            AutomationProperties.Name="{DynamicResource prefs.score.channel}"/>
+                </c:SettingsRow>
+                <Border Classes="rowSeparator"/>
+              </StackPanel>
+            </Border>
+            <Border Classes="settingsSection">
+              <StackPanel Spacing="0">
                 <c:SettingsRow>
                   <TextBlock Classes="fieldLabel" Text="{DynamicResource prefs.advanced.lyricshelper}"/>
                   <ComboBox Classes="selectField" ItemsSource="{Binding LyricsHelpers}" SelectedItem="{Binding LyricsHelper}"/>
@@ -836,7 +901,10 @@
               </StackPanel>
             </Border>
           </StackPanel>
-          <StackPanel Grid.Column="1" Spacing="0">
+        </c:AdaptiveColumns>
+
+        <c:AdaptiveColumns x:Name="PageRender" IsVisible="False" MaximumColumns="1" MaxWidth="880" HorizontalAlignment="Left" Spacing="0">
+          <StackPanel Spacing="0">
             <Border Classes="settingsSection">
               <StackPanel Spacing="0">
                 <TextBlock Classes="sectionTitle" Text="{DynamicResource prefs.rendering}"/>
@@ -846,6 +914,15 @@
                     <TextBlock Classes="nextHint" TextWrapping="Wrap" Text="{DynamicResource studio.voice.preparehint}"/>
                   </StackPanel>
                   <ToggleSwitch Grid.Column="1" IsChecked="{Binding PreRender}"/>
+                </Grid>
+                <Border Classes="rowSeparator"/>
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <StackPanel VerticalAlignment="Center" Margin="0,6,14,6" Spacing="4">
+                    <TextBlock Classes="fieldLabel" VerticalAlignment="Center" Text="{DynamicResource prefs.score.export}"/>
+                    <TextBlock Classes="nextHint" TextWrapping="Wrap" Text="{DynamicResource prefs.score.exporthint}"/>
+                  </StackPanel>
+                  <ToggleSwitch Grid.Column="1" Name="RealtimeInstrumentExportSwitch" IsChecked="{Binding RealtimeInstrumentExport}"
+                                AutomationProperties.Name="{DynamicResource prefs.score.export}"/>
                 </Grid>
                 <Border Classes="rowSeparator"/>
                 <StackPanel Spacing="{DynamicResource Next.Gap}">
@@ -1046,6 +1123,15 @@
 
         <c:AdaptiveColumns x:Name="PagePlugins" IsVisible="False" MaximumColumns="1" MaxWidth="880" HorizontalAlignment="Left" Spacing="0">
           <StackPanel Spacing="0">
+                <Grid Classes="settingRow" ColumnDefinitions="*,Auto">
+                  <StackPanel VerticalAlignment="Center" Margin="0,6,14,6" Spacing="4">
+                    <TextBlock Classes="fieldLabel" VerticalAlignment="Center" Text="{DynamicResource prefs.vst.startup}"/>
+                    <TextBlock Classes="nextHint" TextWrapping="Wrap" Text="{DynamicResource prefs.vst.startuphint}"/>
+                  </StackPanel>
+                  <ToggleSwitch Grid.Column="1" Name="CheckVstAtStartupSwitch" IsChecked="{Binding CheckVstAtStartup}"
+                                AutomationProperties.Name="{DynamicResource prefs.vst.startup}"/>
+                </Grid>
+                <Border Classes="rowSeparator"/>
             <Border x:Name="VstSettingsSection" Classes="settingsSection">
               <StackPanel Spacing="{DynamicResource Next.Gap}">
                 <TextBlock Classes="nextHeading" Text="{DynamicResource prefs.vst.title}" TextWrapping="Wrap"/>

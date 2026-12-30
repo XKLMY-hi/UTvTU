@@ -29,7 +29,7 @@ namespace OpenUtau.App.ViewModels {
         }
     }
 
-    public class PreferencesViewModel : ViewModelBase, IDisposable {
+    public partial class PreferencesViewModel : ViewModelBase, IDisposable {
         readonly CompositeDisposable subscriptions = new();
         bool syncingVstPaths;
         public bool IsDisposed { get; private set; }
@@ -168,6 +168,7 @@ namespace OpenUtau.App.ViewModels {
         [Reactive] public bool DefaultSnapCurve { get; set; }
 
         public PreferencesViewModel() {
+            BindPerformancePreferences();
             try {
                 var audioOutput = PlaybackManager.Inst.AudioOutput;
                 if (audioOutput != null) {
@@ -753,6 +754,7 @@ namespace OpenUtau.App.ViewModels {
             if (IsDisposed) return;
             IsDisposed = true;
             subscriptions.Dispose();
+            if (performanceDirty) Preferences.Save();
             if (_vstScanPaths != null) _vstScanPaths.CollectionChanged -= OnVstScanPathsChanged;
         }
 

@@ -178,7 +178,7 @@ namespace OpenUtau.App.Views {
                 break;
             }
             if (refreshing) {
-                if (!manualProcessing && OS.IsWindows()) ProcessingModeCombo.SelectedIndex = hosted ? 1 : 0;
+                if (!manualProcessing && OS.IsWindows()) ProcessingModeCombo.SelectedIndex = hosted && Preferences.Default.RealtimeInstrumentExport ? 1 : 0;
                 ProcessingHint[!TextBlock.TextProperty] = new DynamicResourceExtension(hosted
                     ? "render.processing.instrument" : "render.processing.hint");
             }

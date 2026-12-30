@@ -21,7 +21,7 @@ namespace OpenUtau.App.Views {
             if (tone is < 0 or > 127) return null;
             var player = PlaybackManager.Inst;
             if (vm.SourceTrack is { IsInstrument: true } track) {
-                var playing = note?.Playing ?? NotePerformance.Default;
+                var playing = note?.Playing ?? PerformanceDefaults.NewNote;
                 return player.PressInstrumentKey(vm.Project, track, tone, playing.Velocity, playing.Channel);
             }
             if (!vm.ShowVocalTools) return null;

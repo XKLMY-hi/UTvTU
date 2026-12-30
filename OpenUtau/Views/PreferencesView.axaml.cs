@@ -42,6 +42,14 @@ namespace OpenUtau.App.Views {
             InitializeComponent();
             NewVstPath.TextChanged += (_, _) => InvalidVstPath.IsVisible = false;
             SettingsSearch.TextChanged += OnSettingsSearchChanged;
+            MidiInput.DropDownOpened += (_, _) => LoadMidiInputs();
+            MidiInput.SelectionChanged += (_, _) => {
+                if (loadingInputs || ViewModel == null || MidiInput.SelectedIndex < 0 ||
+                    MidiInput.SelectedItem is not string name) return;
+                Preferences.Default.MidiInput = MidiInput.SelectedIndex == 0 ? string.Empty : name;
+                MidiUnavailable.IsVisible = false;
+                Preferences.Save();
+            };
         }
 
         /// <summary>挂载即开始监听插件库变更（另一侧改了扫描路径时同步过来）。</summary>
@@ -114,12 +122,32 @@ namespace OpenUtau.App.Views {
         private Window? HostWindow => Host as Window;
 
         // One route list keeps navigation, search, and workspace shortcuts in sync.
+        bool loadingInputs;
+        void LoadMidiInputs() {
+            if (ViewModel == null) return;
+            var inputs = PerformanceDefaults.Inputs(out var error);
+            string selected = Preferences.Default.MidiInput;
+            int index = PerformanceDefaults.FindInput(inputs, selected);
+            bool missing = index == 0 && !string.IsNullOrEmpty(selected);
+            if (missing) {
+                index = inputs.Count;
+                inputs.Add(selected);
+            }
+            loadingInputs = true;
+            try {
+                MidiInput.ItemsSource = inputs;
+                MidiInput.SelectedIndex = index;
+                MidiUnavailable.IsVisible = missing || error != null;
+            } finally { loadingInputs = false; }
+        }
+
         private (Button Nav, Control Page, string Label)[] Categories() => new[] {
             (NavAudio, (Control)PageAudio, "prefs.nav.audio"),
             (NavLibrary, PageLibrary, "prefs.nav.library"),
             (NavPlayback, PagePlayback, "prefs.next.playback"),
             (NavAppearance, PageAppearance, "prefs.next.appearance"),
             (NavEditor, PageEditor, "prefs.next.editor"),
+            (NavRender, PageRender, "prefs.next.render"),
             (NavGeneral, PageGeneral, "prefs.next.general"),
             (NavPlugins, PagePlugins, "prefs.next.plugins"),
             (NavShortcuts, PageShortcuts, "shortcut.caption"),
@@ -152,6 +180,7 @@ namespace OpenUtau.App.Views {
                 PageDescription[!TextBlock.TextProperty] = new DynamicResourceExtension("prefs.description." + nav.Tag);
                 PageHeading[!TextBlock.TextProperty] = new DynamicResourceExtension(label);
             }
+            if (PageAudio.IsVisible) LoadMidiInputs();
             if (PageGeneral.IsVisible) _ = CheckRuntimeAsync();
             if (PagePlugins.IsVisible) {
                 ObserveBrowser((Host?.DataContext as MainWindowViewModel)?.PluginBrowser);

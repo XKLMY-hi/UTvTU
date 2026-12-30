@@ -679,7 +679,7 @@ Warning: this option removes custom presets.</system:String>
   <system:String x:Key="prefs.cache.diffsingertensorcache">DiffSinger Tensor Cache</system:String>
   <system:String x:Key="prefs.caption">Preferences</system:String>
   <!-- Plus: 全屏偏好设置（2026-09-25，设计稿 6-Preferences） -->
-  <system:String x:Key="prefs.nav.audio">Audio</system:String>
+  <system:String x:Key="prefs.nav.audio">Audio &amp; MIDI</system:String>
   <system:String x:Key="prefs.nav.library">Voicebanks &amp; Libraries</system:String>
   <system:String x:Key="prefs.nav.midi">MIDI Devices</system:String>
   <system:String x:Key="prefs.page.sub">Audio engine, voicebank libraries and appearance.</system:String>
@@ -959,7 +959,7 @@ The voicebank may not work on another OS.</system:String>
   <system:String x:Key="prefs.next.create">Create theme</system:String>
   <system:String x:Key="prefs.next.edit">Edit theme</system:String>
   <system:String x:Key="prefs.next.general">Synthesis engines</system:String>
-  <system:String x:Key="prefs.next.editor">Editing &amp; rendering</system:String>
+  <system:String x:Key="prefs.next.editor">Editing</system:String>
   <system:String x:Key="prefs.next.appearance">Theme &amp; display</system:String>
   <system:String x:Key="prefs.next.playback">Playback &amp; metronome</system:String>
   <system:String x:Key="themeeditor.title">Theme Editor</system:String>
@@ -1537,11 +1537,11 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="prefs.motion.reduce">Reduce interface motion</system:String>
   <x:String x:Key="prefs.color.seed.placeholder">#RRGGBB</x:String>
   <!-- Preferences category descriptions and concise option labels. -->
-  <system:String x:Key="prefs.description.audio">Choose your playback device, audio backend and output test.</system:String>
+  <system:String x:Key="prefs.description.audio">Choose playback and input devices, then test the output.</system:String>
   <system:String x:Key="prefs.description.playback">Adjust preview scrolling, playback position and the metronome.</system:String>
   <system:String x:Key="prefs.description.library">Manage voicebank and sample folders, and view detected singers.</system:String>
   <system:String x:Key="prefs.description.appearance">Customize themes, colors, language and piano roll visuals.</system:String>
-  <system:String x:Key="prefs.description.editor">Configure lyric editing, recent file formats and rendering.</system:String>
+  <system:String x:Key="prefs.description.editor">Set how notes are drawn, auditioned and edited.</system:String>
   <system:String x:Key="prefs.description.general">Check UTVocal and configure UTAU tools and DiffSinger.</system:String>
   <system:String x:Key="prefs.description.midi">View MIDI device support in this version.</system:String>
   <system:String x:Key="prefs.description.shortcuts">Find commands, keyboard shortcuts and gesture conflicts.</system:String>
@@ -2290,9 +2290,27 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="score.steps.channel">16 sixteenths  ·  New hits on channel 10</system:String>
   <system:String x:Key="track.sound.novocals">No singer track contains notes. Choose a singer or export your instrument parts as MIDI.</system:String>
   <system:String x:Key="render.phase.instruments">Rendering VST3 instruments…</system:String>
-  <system:String x:Key="render.processing.instrument">VST3 instruments play in real time by default. Choose Offline for a faster pass. The VST effects switch only controls inserts.</system:String>
+  <system:String x:Key="render.processing.instrument">Real time preserves time-dependent effects. Offline can be faster. The effects switch only controls inserts.</system:String>
   <system:String x:Key="render.validation.instrumentChecking">Checking instrument “{1}” on “{0}”. Other tracks can still be exported.</system:String>
   <system:String x:Key="render.validation.instrumentMissing">Instrument “{1}” on “{0}” is unavailable. Rescan, change the sound or deselect this track.</system:String>
+  <system:String x:Key="prefs.next.render">Rendering &amp; export</system:String>
+  <system:String x:Key="prefs.description.render">Set up voice synthesis, cache and instrument export.</system:String>
+  <system:String x:Key="prefs.score.record">Instrument recording</system:String>
+  <system:String x:Key="prefs.score.hint">Defaults when you open the recorder. Change them for a single take in the piano roll.</system:String>
+  <system:String x:Key="prefs.score.input">MIDI input</system:String>
+  <system:String x:Key="prefs.midi.fallback">MIDI input unavailable. Using the computer keyboard.</system:String>
+  <system:String x:Key="prefs.score.countin">Count in before recording</system:String>
+  <system:String x:Key="prefs.score.click">Metronome while recording</system:String>
+  <system:String x:Key="prefs.score.quantize">Quantize to the piano roll grid</system:String>
+  <system:String x:Key="prefs.score.audition">Audition notes when drawing or moving</system:String>
+  <system:String x:Key="prefs.score.new">New instrument notes</system:String>
+  <system:String x:Key="prefs.score.newhint">Applies to drawn notes and the on-screen and computer keyboards. MIDI performances and existing notes keep their values.</system:String>
+  <system:String x:Key="prefs.score.velocity">Velocity</system:String>
+  <system:String x:Key="prefs.score.channel">MIDI channel</system:String>
+  <system:String x:Key="prefs.score.export">Export VST3 instruments in real time</system:String>
+  <system:String x:Key="prefs.score.exporthint">Preserves time-dependent effects. You can override this for each export.</system:String>
+  <system:String x:Key="prefs.vst.startup">Check for plug-in changes at startup</system:String>
+  <system:String x:Key="prefs.vst.startuphint">When off, the library uses the last scan until you rescan manually.</system:String>
   <system:String x:Key="instrument.panel.ready">Press the keys to audition. Drag to draw, move or resize. Right-click to erase.</system:String>
   <system:String x:Key="instrument.panel.loading">Starting the instrument…</system:String>
   <system:String x:Key="instrument.panel.monitor">Playing MIDI through the instrument.</system:String>

@@ -17,6 +17,7 @@ using OpenUtau.App.Views;
 using OpenUtau.Core;
 using OpenUtau.Core.Format;
 using OpenUtau.Core.Ustx;
+using OpenUtau.Core.Util;
 using OpenUtau.Core.Vst;
 using Xunit;
 
@@ -573,6 +574,8 @@ public sealed partial class StudioHomeTests {
             Layout();
             piano = Assert.Single(window.GetVisualDescendants().OfType<PianoRoll>());
             var before = Doc.GetUtvCopyCounts();
+            Preferences.Default.InstrumentChannel = 11;
+            Preferences.Default.InstrumentVelocity = 93;
             Click(piano.ScoreRecord);
             Layout();
             Assert.True(piano.ScoreRecordBar.IsEffectivelyVisible && piano.ScoreTakeStart.IsEffectivelyVisible);
@@ -597,6 +600,7 @@ public sealed partial class StudioHomeTests {
             Assert.Contains(original, part.notes);
             Assert.Equal(new[] { 60, 64 }, part.notes.Except([original]).Select(n => n.tone).Order().ToArray());
             Assert.All(part.notes.Except([original]), n => {
+                Assert.Equal((93, 11), (n.Playing.Velocity, n.Playing.Channel));
                 Assert.InRange(n.position, 240, 370);
                 Assert.True(n.duration > 0);
                 Assert.Equal("a", n.lyric);

@@ -5,7 +5,7 @@ using System.Reactive.Disposables;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using NAudio.Midi;
+using OpenUtau.Core.Util;
 using OpenUtau.App.ViewModels;
 using OpenUtau.Core;
 using OpenUtau.Core.Vst;
@@ -28,20 +28,27 @@ public partial class PianoRoll {
         ScoreRecord.Classes.Set("active", true);
         ScoreRecordBar.IsVisible = true;
         ScoreTakeStatus.Text = ThemeManager.GetString("score.record.hint");
-        RefreshDevices();
+        var prefs = Preferences.Default;
+        ScoreCountIn.IsChecked = prefs.ScoreCountIn;
+        ScoreClick.IsChecked = prefs.ScoreClick;
+        ScoreQuantize.IsChecked = prefs.ScoreQuantize;
+        SetDevices(prefs.MidiInput);
         ScoreInput.DropDownOpened += RefreshDevices;
     }
 
     void RefreshDevices(object? sender = null, EventArgs? e = null) {
         if (IsTaking) return;
-        string? selected = ScoreInput.SelectedItem as string;
-        var devices = new List<string> { RecordingText("keyboard") };
-        try {
-            int count = MidiIn.NumberOfDevices;
-            for (int n = 0; n < count; ++n) devices.Add(ScoreRecording.InputName(n));
-        } catch (Exception error) { ScoreTakeStatus.Text = error.Message; }
+        SetDevices(ScoreInput.SelectedItem as string);
+    }
+
+    void SetDevices(string? selected) {
+        var devices = PerformanceDefaults.Inputs(out var error);
+        int index = PerformanceDefaults.FindInput(devices, selected);
         ScoreInput.ItemsSource = devices;
-        ScoreInput.SelectedIndex = selected == null ? 0 : Math.Max(0, devices.IndexOf(selected));
+        ScoreInput.SelectedIndex = index;
+        if (error != null) ScoreTakeStatus.Text = error;
+        else if (index == 0 && !string.IsNullOrEmpty(selected) && selected != devices[0])
+            ScoreTakeStatus.Text = ThemeManager.GetString("prefs.midi.fallback");
     }
 
     void CloseScoreRecorder() {
@@ -124,9 +131,11 @@ public partial class PianoRoll {
 
     IDisposable? PressTakeKey(int key) {
         if (scoreTake is not { Local: true, Stopping: false } take) return null;
-        take.Receive(Stopwatch.GetTimestamp(), 0x90, key, 100);
+        var playing = PerformanceDefaults.NewNote;
+        int channel = playing.Channel - 1;
+        take.Receive(Stopwatch.GetTimestamp(), 0x90 | channel, key, playing.Velocity);
         return Disposable.Create(() => {
-            if (scoreTake == take) take.Receive(Stopwatch.GetTimestamp(), 0x80, key, 0);
+            if (scoreTake == take) take.Receive(Stopwatch.GetTimestamp(), 0x80 | channel, key, 0);
         });
     }
 
