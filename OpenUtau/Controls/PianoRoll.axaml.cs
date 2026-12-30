@@ -1358,6 +1358,7 @@ namespace OpenUtau.App.Controls {
                             CommandParameter = hitInfo,
                             InputGesture = new KeyGesture(Key.Delete),
                         });
+                        if (MoveNotesMenu() is { } destinations) ViewModel.NotesContextMenuItems.Add(destinations);
                         if (!ViewModel.NotesViewModel.ShowVocalTools) {
                             shouldOpenNotesContextMenu = true;
                             return;
@@ -1417,6 +1418,30 @@ namespace OpenUtau.App.Controls {
                 editState = new NoteEraseEditState(control, ViewModel, this, MouseButton.Right);
                 Cursor = ViewConstants.cursorNo;
             }
+        }
+
+        internal MenuItemViewModel? MoveNotesMenu() {
+            var roll = ViewModel.NotesViewModel;
+            if (IsTaking || HasLyricChanges || roll.Part is not { } part ||
+                    NoteTrackTransfer.Capture(roll) is not { } move) return null;
+            var project = roll.Project;
+            var revision = DocManager.Inst.Revision;
+            var list = new List<MenuItemViewModel>();
+            foreach (var track in project.tracks) {
+                if (!NoteTrackTransfer.Accepts(project, part, track)) continue;
+                string? sound = track.IsInstrument ? track.Sound?.Name : track.Singer?.Name;
+                string extra = !string.IsNullOrWhiteSpace(sound) && sound != track.TrackName ? $"  ·  {sound}" : "";
+                list.Add(new MenuItemViewModel {
+                    Header = $"{track.TrackNo + 1:00}   {track.TrackName}{extra}",
+                    Command = ReactiveCommand.Create(() => {
+                        if (!disposed && !IsTaking && !HasLyricChanges && roll.Part == part &&
+                                project == roll.Project && revision == DocManager.Inst.Revision) move.Move(track);
+                    })
+                });
+            }
+            return list.Count == 0 ? null : new MenuItemViewModel {
+                Header = ThemeManager.GetString("context.note.movetrack"), Items = list
+            };
         }
 
         public void NotesCanvasPointerMoved(object sender, PointerEventArgs args) {

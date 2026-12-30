@@ -209,7 +209,10 @@ namespace OpenUtau.App.Views {
     class NoteMoveEditState : NoteEditState {
         public UNote note;
         private double xOffset;
+        private readonly int initialPosition, initialTone;
         private bool duplicated = true;
+        MainWindow? arrangement;
+        LibraryTarget? target;
         private int? previewTone;
         IDisposable? sound;
         private void Preview(int tone) {
@@ -219,6 +222,9 @@ namespace OpenUtau.App.Views {
             sound = ScoreAudition.Press(vm.NotesViewModel, tone, note);
         }
         public override void Cancel() {
+            arrangement?.HideLibraryTarget();
+            arrangement = null;
+            target = null;
             previewTone = null;
             sound?.Dispose();
             sound = null;
@@ -235,6 +241,8 @@ namespace OpenUtau.App.Views {
             UNote note,
             bool duplicate = false) : base(control, vm, valueTip) {
             this.note = note;
+            initialPosition = note.position;
+            initialTone = note.tone;
             if (duplicate) {
                 this.duplicated = false;
                 commandNameKeyLocal = "command.note.duplicate";
@@ -256,6 +264,11 @@ namespace OpenUtau.App.Views {
         }
         public override void Update(IPointer pointer, Point point) {
             if (!CanEditGesture) { Cancel(); return; }
+            if (point.Y >= 0 && arrangement != null) {
+                arrangement.HideLibraryTarget();
+                arrangement = null;
+                target = null;
+            }
             var delta = point - startPoint;
             if (Math.Abs(delta.X) + Math.Abs(delta.Y) < 4) {
                 return;
@@ -267,6 +280,23 @@ namespace OpenUtau.App.Views {
                 return;
             }
 
+            if (point.Y < 0 && TopLevel.GetTopLevel(control) is MainWindow main &&
+                    valueTip is PianoRoll { IsTaking: false, HasLyricChanges: false }) {
+                // Crossing the keyboard on the way to the arrangement must not
+                // transpose or quantize the selection. Restore its original grip.
+                if (arrangement == null) {
+                    sound?.Dispose();
+                    sound = null;
+                    previewTone = null;
+                    if ((note.position != initialPosition || note.tone != initialTone) &&
+                            !ExecuteCmd(new MoveNoteCommand(part, notesVm.Selection.ToList(),
+                                initialPosition - note.position, initialTone - note.tone))) return;
+                }
+                arrangement = main;
+                target = notesVm.Selection.IsEmpty ? null :
+                    main.NoteTargetAt(control, point, part, part.position + notesVm.Selection.Min(n => n.position));
+                return;
+            }
             int deltaTone = notesVm.PointToTone(point) - note.tone;
             int minDeltaTone;
             int maxDeltaTone;
@@ -317,6 +347,13 @@ namespace OpenUtau.App.Views {
             } else {
                 ExecuteCmd(new MoveNoteCommand(part, notes, deltaTick, deltaTone));
             }
+        }
+
+        public override void End(IPointer pointer, Point point) {
+            try {
+                if (CanEditGesture && target is { Track: { } track } destination)
+                    NoteTrackTransfer.Capture(vm.NotesViewModel)?.Place(track, destination.Tick, !duplicated, ExecuteCmd);
+            } finally { Cancel(); }
         }
     }
 

@@ -63,18 +63,23 @@ public partial class MainWindow {
         } finally { HideLibraryTarget(); }
     }
 
-    bool CanDropLibraryItem => !shellDisposed && !ToolDialogHost.IsBlocking && !ToolWorkspaceHost.IsVisible &&
-        !PreferencesHost.IsVisible && !OverlayLayer.IsVisible && !homeBusy && renderTool?.IsRendering != true &&
-        !PlaybackManager.Inst.IsRecording && !DocManager.Inst.HasOpenUndoGroup;
+    bool CanDropLibraryItem => CanTargetArrangement && !DocManager.Inst.HasOpenUndoGroup;
 
-    internal LibraryTarget? LibraryTargetAt(Point position, bool sample) {
-        if (!CanDropLibraryItem) return null;
+    bool CanTargetArrangement => !shellDisposed && !ToolDialogHost.IsBlocking && !ToolWorkspaceHost.IsVisible &&
+        !PreferencesHost.IsVisible && !OverlayLayer.IsVisible && !homeBusy && renderTool?.IsRendering != true &&
+        !PlaybackManager.Inst.IsRecording;
+
+    internal LibraryTarget? LibraryTargetAt(Point position, bool sample) =>
+        CanDropLibraryItem ? ArrangementTargetAt(position, sample) : null;
+
+    LibraryTarget? ArrangementTargetAt(Point position, bool sample, int? headerTick = null) {
+        if (!CanTargetArrangement) return null;
         var tracks = viewModel.TracksViewModel;
         bool Inside(Control control, out Point point) {
             point = this.TranslatePoint(position, control) ?? new Point(-1, -1);
             return control.IsEffectivelyVisible && new Rect(control.Bounds.Size).Contains(point);
         }
-        int tick = Math.Max(0, DocManager.Inst.playPosTick);
+        int tick = headerTick ?? Math.Max(0, DocManager.Inst.playPosTick);
         if (Inside(partsCanvas, out var row)) {
             if (sample) tick = Math.Max(0, tracks.PointToTick(row));
             else tracks.PointToLineTick(row, out tick, out _);
@@ -84,7 +89,21 @@ public partial class MainWindow {
         return new(track, tick);
     }
 
-    void HideLibraryTarget() => LibraryDropFeedback.IsVisible = false;
+    // An embedded piano roll owns its own pointer and undo group. Resolve the
+    // same scrolling surfaces as a library drag, without a nested OS drag loop.
+    internal LibraryTarget? NoteTargetAt(Control canvas, Point local, UVoicePart source, int firstTick) {
+        var project = DocManager.Inst.Project;
+        if (canvas.TranslatePoint(local, this) is { } point &&
+                ArrangementTargetAt(point, false, firstTick) is { Track: { } track } target &&
+                NoteTrackTransfer.Accepts(project, source, track)) {
+            ShowArrangementTarget(target, true);
+            return target;
+        }
+        HideLibraryTarget();
+        return null;
+    }
+
+    internal void HideLibraryTarget() => LibraryDropFeedback.IsVisible = false;
     void OnLibraryDragLeave(object? sender, RoutedEventArgs args) => HideLibraryTarget();
 
     void OnLibraryDragOver(object? sender, DragEventArgs args) {
@@ -97,11 +116,15 @@ public partial class MainWindow {
             return;
         }
         args.DragEffects = DragDropEffects.Copy;
+        ShowArrangementTarget(target, sample);
+    }
+
+    void ShowArrangementTarget(LibraryTarget target, bool showStart) {
         var tracks = viewModel.TracksViewModel;
-        var point = tracks.TickTrackToPoint(target.Tick, target.Track?.TrackNo ?? item.Project.tracks.Count);
+        var point = tracks.TickTrackToPoint(target.Tick, target.Track?.TrackNo ?? DocManager.Inst.Project.tracks.Count);
         TargetChannel.Margin = new Thickness(0, point.Y, 0, 0);
         TargetChannel.Height = TargetSample.Height = tracks.TrackHeight;
-        TargetSample.IsVisible = sample;
+        TargetSample.IsVisible = showStart;
         TargetSample.Margin = new Thickness(point.X, point.Y, 0, 0);
         LibraryDropFeedback.IsVisible = true;
     }

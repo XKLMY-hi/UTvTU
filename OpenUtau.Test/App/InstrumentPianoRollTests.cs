@@ -831,4 +831,91 @@ public sealed partial class StudioHomeTests {
         Doc.Undo();
         Assert.Same(note, Assert.Single(part.notes));
     }
+
+    [AvaloniaFact]
+    public async Task DragPickedNotesOntoAnotherTrackAndReturnByMenuWithLyricsAndHistoryIntact() {
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 1590, Height = 1100 };
+        void Layout() { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
+        var vm = window.ViewModel;
+        try {
+            window.Show();
+            var project = Doc.Project;
+            var part = vm.StartInstrumentPart(PianoSource, 173, project.tracks[0], notes: [
+                new() { Key = 60, Tick = 111, Length = 240, Channel = 5, Velocity = 84 },
+                new() { Key = 62, Tick = 411, Length = 180, Channel = 9, Velocity = 60 },
+                new() { Key = 56, Tick = 0, Length = 865, Channel = 1, Velocity = 42 }
+            ])!;
+            var selected = part.notes.Skip(1).ToList();
+            Doc.StartUndoGroup();
+            Doc.ExecuteCmd(new ChangeNoteLyricCommand(part, selected[0], "云"));
+            Doc.ExecuteCmd(new SetNotePerformanceCommand(part, selected, a => a with { FadeOutTicks = 40 }));
+            Doc.EndUndoGroup();
+            var voice = vm.SetTrackSource(UTrackSound.Singer, null, 0)!;
+            vm.SetTrackSource(UTrackSound.Sample, null, 0);
+            await window.OpenPartFromLyrics(part);
+            Layout();
+            var piano = Assert.Single(window.GetVisualDescendants().OfType<PianoRoll>());
+            var roll = piano.ViewModel.NotesViewModel;
+            var canvas = Assert.Single(piano.GetVisualDescendants().OfType<NotesCanvas>());
+            var header = window.FindControl<Control>("ArrangementHeaders")!;
+            var feedback = window.FindControl<Control>("LibraryDropFeedback")!;
+            var tracks = vm.TracksViewModel;
+            tracks.TrackOffset = 0;
+            tracks.TickOffset = 0;
+            tracks.TrackHeight = 64;
+            piano.ViewModel.ToolIndex = 0;
+            roll.PlayTone = false;
+            roll.TickWidth = .25;
+            roll.TrackHeight = 18;
+            roll.TrackOffset = 60;
+            roll.TickOffset = 0;
+            roll.SelectNote(selected[0]);
+            roll.SelectNote(selected[1], false);
+            Layout();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Layout();
+            Assert.Single(piano.MoveNotesMenu()!.Items!); // sample and source are excluded
+            var start = canvas.TranslatePoint(roll.TickToneToPoint(200, 60) + new Point(0, roll.TrackHeight / 2), window)!.Value;
+            Assert.Same(canvas, window.InputHitTest(start));
+            var dest = header.TranslatePoint(new Point(25, (voice.TrackNo + .5) * tracks.TrackHeight), window)!.Value;
+            window.MouseMove(start);
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(start + new Point(18, -25), RawInputModifiers.LeftMouseButton);
+            window.MouseMove(dest, RawInputModifiers.LeftMouseButton);
+            Assert.True(feedback.IsVisible);
+            window.MouseUp(dest, MouseButton.Left);
+            Layout();
+            Assert.False(feedback.IsVisible);
+            Assert.False(Doc.HasOpenUndoGroup);
+            Assert.Equal(56, Assert.Single(part.notes).tone);
+            var target = project.parts.OfType<UVoicePart>().Single(p => p.trackNo == voice.TrackNo);
+            Assert.Equal(284, target.position);
+            Assert.Equal(new[] { "云", "a" }, target.notes.Select(n => n.lyric));
+            Assert.Equal(new[] { (0, 60), (300, 62) }, target.notes.Select(n => (n.position, n.tone)));
+            Assert.Equal((5, 84, 40), (target.notes.First().Playing.Channel, target.notes.First().Playing.Velocity,
+                target.notes.First().Playing.FadeOutTicks));
+            await window.OpenPartFromLyrics(target);
+            roll.SelectNote(target.notes.First());
+            roll.SelectNote(target.notes.Last(), false);
+            var menu = Assert.Single(piano.MoveNotesMenu()!.Items!);
+            Assert.Contains(PianoSource.Name!, menu.Header);
+            menu.Command!.Execute(null);
+            Layout();
+            Assert.Empty(target.notes);
+            Assert.Equal(new[] { (0, 56), (111, 60), (411, 62) }, part.notes.Select(n => (n.position, n.tone)));
+            string path = Path.Combine(folder.FullName, "picked-notes.utv");
+            Assert.True(vm.SaveProject(path));
+            vm.OpenProject([path]);
+            var loaded = Doc.Project.parts.OfType<UVoicePart>().Single(p => p.trackNo == 0);
+            Doc.Undo();
+            Assert.Single(loaded.notes);
+            Doc.Undo();
+            Assert.Same(loaded, Assert.Single(Doc.Project.parts));
+            Assert.Equal(new[] { (0, 56), (111, 60), (411, 62) }, loaded.notes.Select(n => (n.position, n.tone)));
+            Assert.Equal("云", loaded.notes.ElementAt(1).lyric);
+            Doc.Redo();
+            Doc.Redo();
+            Assert.Equal(40, loaded.notes.Last().Playing.FadeOutTicks);
+        } finally { CloseTestShell(window); }
+    }
 }
