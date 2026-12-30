@@ -21,7 +21,7 @@ public partial class PlaybackManager {
         var request = new PreviewMonitor.Request(path);
         var previous = preview.Replace(request);
         try {
-            if (!PlayingMaster && !(editingOutput && OutputActive)) {
+            if (!PlayingMaster && !ReuseEditingOutput()) {
                 AudioOutput.Stop();
                 WaitForCallbackDrain();
                 InitOutput(preview);

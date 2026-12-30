@@ -38,7 +38,7 @@ public sealed partial class InstrumentAudition {
         void StartAudio() {
             if (block != null || producer != null) return;
             if (!initialized) {
-                output.Init(source);
+                output.Init(new Audio.DeviceWaveProvider(source));
                 initialized = true;
             }
             if (output.PlaybackState != PlaybackState.Playing) output.Play();

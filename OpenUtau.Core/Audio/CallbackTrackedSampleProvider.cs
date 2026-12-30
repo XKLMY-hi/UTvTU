@@ -1,3 +1,4 @@
+using System;
 using System.Threading;
 using NAudio.Wave;
 
@@ -24,6 +25,14 @@ namespace OpenUtau.Audio {
         // before the first frame plays, not just one engine processing block.
         public bool NeedsShortBuffer { get; internal init; }
 
+        // A new key may arrive between the last silent read and the device
+        // reporting Stopped. Either that read stays alive for the next key,
+        // or the producer knows it must reopen the device.
+        internal bool Editing { get; init; }
+        int activity;
+        internal bool Drained => Volatile.Read(ref activity) < 0;
+        internal bool RenewEditing() => Editing && Interlocked.Increment(ref activity) > 0;
+
         /// <summary>True while the audio callback thread is inside Read.</summary>
         public bool InCallback => Volatile.Read(ref inCallback) != 0;
 
@@ -45,7 +54,14 @@ namespace OpenUtau.Audio {
         public int Read(float[] buffer, int offset, int count) {
             Interlocked.Exchange(ref inCallback, 1);
             try {
-                return inner.Read(buffer, offset, count);
+                if (!Editing || count == 0) return inner.Read(buffer, offset, count);
+                int generation = Volatile.Read(ref activity);
+                if (generation < 0) return 0;
+                int n = inner.Read(buffer, offset, count);
+                if (n > 0 || Interlocked.CompareExchange(ref activity, int.MinValue, generation) == generation)
+                    return n;
+                buffer.AsSpan(offset, count).Clear();
+                return count;
             } finally {
                 Interlocked.Exchange(ref inCallback, 0);
             }

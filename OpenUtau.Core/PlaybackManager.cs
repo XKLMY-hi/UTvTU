@@ -137,15 +137,16 @@ namespace OpenUtau.Core {
 
         public int Mix(int position, float[] buffer, int offset, int count) {
             lock (_lockObj) {
+                if (activeFrequencies.Count == 0 && inactiveFrequencies.Count == 0) return 0;
                 foreach (var freqEntry in activeFrequencies) {
                     if (freqEntry.Value.isPlaying) {
                         freqEntry.Value.Read(buffer, offset, count);
                     }
                 }
-                foreach (var generator in inactiveFrequencies) {
-                    if (generator.isPlaying) {
-                        generator.Read(buffer, offset, count);
-                    }
+                for (int i = inactiveFrequencies.Count - 1; i >= 0; --i) {
+                    var generator = inactiveFrequencies[i];
+                    if (generator.isPlaying) generator.Read(buffer, offset, count);
+                    if (!generator.isPlaying) inactiveFrequencies.RemoveAt(i);
                 }
             }
 
@@ -362,6 +363,7 @@ namespace OpenUtau.Core {
             editingOutput = ReferenceEquals(provider, editingMix);
             if (editingOutput == false && !PlayingMaster) LiveInstruments.EndKeys();
             var tracked = new Audio.CallbackTrackedSampleProvider(provider) {
+                Editing = editingOutput,
                 NeedsShortBuffer = liveInstruments || editingOutput || ReferenceEquals(provider, preview),
             };
             trackedProvider = tracked;
@@ -441,7 +443,7 @@ namespace OpenUtau.Core {
                 CreateMetronomePreviewTone(Preferences.Default.MetronomeHighFrequency, TimeSpan.Zero),
                 CreateMetronomePreviewTone(Preferences.Default.MetronomeLowFrequency, TimeSpan.FromMilliseconds(300)),
             }) {
-                ReadFully = true,
+                ReadFully = false,
             });
             AudioOutput.Play();
         }
@@ -475,12 +477,18 @@ namespace OpenUtau.Core {
             }
             toneGenerator.StartTone(freq);
 
-            // If nothing is playing, start editing mix
-            if (!OutputActive) {
-                AudioOutput.Stop();
-                InitOutput(editingMix);
-                AudioOutput.Play();
-            }
+            if (!PlayingMaster && !IsRecording) EnsureEditingOutput();
+        }
+
+        bool ReuseEditingOutput() => editingOutput && OutputActive &&
+            trackedProvider?.RenewEditing() == true;
+
+        void EnsureEditingOutput() {
+            if (ReuseEditingOutput()) return;
+            AudioOutput.Stop();
+            WaitForCallbackDrain();
+            InitOutput(editingMix);
+            AudioOutput.Play();
         }
 
         public void EndTone(double freq) {
@@ -671,6 +679,11 @@ namespace OpenUtau.Core {
         public void UpdatePlayPos() => UpdatePlayPos(true);
 
         public void UpdatePlayPos(bool publish = true) {
+            if (!PlayingMaster && editingOutput && trackedProvider?.Drained == true &&
+                    AudioOutput.TryGetPlaybackPosition(out var monitorState, out _) && monitorState == PlaybackState.Stopped) {
+                editingOutput = false;
+                RunDeferredPreRender();
+            }
             if (!PlayingMaster || StartingToPlay || AudioOutput == null ||
                 !AudioOutput.TryGetPlaybackPosition(out var state, out var position)) return;
             var master = masterMix;

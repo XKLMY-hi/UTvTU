@@ -115,7 +115,7 @@ namespace OpenUtau.App {
                     }
                     wasapiOut = new WasapiOut(AudioClientShareMode.Shared, queue.Milliseconds);
                     wasapiOut.PlaybackStopped += OnWasapiPlaybackStopped;
-                    wasapiOut.Init(sampleProvider);
+                    wasapiOut.Init(new DeviceWaveProvider(sampleProvider));
                 } else {
                     if (waveOutEvent != null) {
                         waveOutEvent.Stop();
@@ -126,7 +126,7 @@ namespace OpenUtau.App {
                         NumberOfBuffers = queue.Buffers,
                         DeviceNumber = deviceNumber,
                     };
-                    waveOutEvent.Init(sampleProvider);
+                    waveOutEvent.Init(new DeviceWaveProvider(sampleProvider));
                 }
             }
         }

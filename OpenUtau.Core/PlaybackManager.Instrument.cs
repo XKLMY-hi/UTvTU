@@ -47,16 +47,17 @@ public partial class PlaybackManager {
                 key is < 0 or > 127) return null;
         if (IsRecording) return Volatile.Read(ref midiMonitor) == track && OutputActive
             ? LiveInstruments.Press(project, track, true, key, velocity, channel) : null;
-        if (!PlayingMaster) {
-            if (AudioOutput.PlaybackState == PlaybackState.Paused) StopPlayback();
-            if (!editingOutput || !OutputActive) {
-                AudioOutput.Stop();
-                WaitForCallbackDrain();
-                InitOutput(editingMix);
-                AudioOutput.Play();
-            }
+        if (!PlayingMaster && AudioOutput.PlaybackState == PlaybackState.Paused) StopPlayback();
+        bool playing = PlayingMaster;
+        var handle = LiveInstruments.Press(project, track, playing, key, velocity, channel);
+        try {
+            // Publish the pending key before a device can request its first buffer.
+            if (!playing) EnsureEditingOutput();
+            return handle;
+        } catch {
+            handle.Dispose();
+            throw;
         }
-        return LiveInstruments.Press(project, track, PlayingMaster, key, velocity, channel);
     }
 
     public LiveInstrumentStatus InstrumentStatus => LiveInstruments.Snapshot();

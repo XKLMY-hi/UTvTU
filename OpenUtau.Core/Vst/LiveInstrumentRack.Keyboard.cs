@@ -110,7 +110,9 @@ internal sealed partial class LiveInstrumentRack {
             if (token.IsCancellationRequested || cursor > int.MaxValue - count) return 0;
             // An armed input is a live source even through an initial rest.
             // TakeRange may otherwise stop polling the silent backing forever.
-            if (current == null) return recording ? position + count : 0;
+            // The standalone device can issue the first read while the
+            // instrument is still loading. Silence here is not end of stream.
+            if (current == null) return recording || Route == null ? position + count : 0;
             current.Mix(cursor, buffer, index, count);
             cursor += count;
             return position + count;
