@@ -92,14 +92,7 @@ namespace OpenUtau.App.Views {
         private readonly ReactiveCommand<UPart, Unit> EditAudioCommand;
         private readonly ReactiveCommand<UPart, Unit> CrossfadeAudioCommand;
 
-        // 阶段 E4：侧栏素材库（Avalonia 12 进程内自定义拖拽格式）
-        static readonly DataFormat<USinger> SingerDragFormat = DataFormat.CreateInProcessFormat<USinger>("OpenUtau.Singer");
-        static readonly DataFormat<string> AudioDragFormat = DataFormat.CreateInProcessFormat<string>("OpenUtau.Audio");
         private readonly SidebarViewModel sidebarViewModel;
-        private Point sidebarDragStart;
-        private PointerPressedEventArgs? sidebarPressedArgs;
-        private SingerItem? sidebarDragSinger;
-        private SampleItem? sidebarDragSample;
 
         readonly string pendingRecovery = Preferences.Default.RecoveryPath;
 
@@ -194,6 +187,9 @@ namespace OpenUtau.App.Views {
             CrossfadeAudioCommand = ReactiveCommand.CreateFromTask<UPart>(CrossfadeAudio);
 
             AddHandler(DragDrop.DropEvent, OnDrop);
+            AddHandler(DragDrop.DragOverEvent, OnLibraryDragOver);
+            AddHandler(DragDrop.DragLeaveEvent, OnLibraryDragLeave);
+            MidiPanel.AddHandler(PointerPressedEvent, OnSidebarPointerPressed, RoutingStrategies.Tunnel);
 
             // Global keyboard handler — catches keys even when child controls have focus
             AddHandler(KeyDownEvent, OnWindowKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel | Avalonia.Interactivity.RoutingStrategies.Bubble, handledEventsToo: true);
@@ -1405,7 +1401,7 @@ namespace OpenUtau.App.Views {
             }
         }
 
-        /// <summary>双击直接开始写歌声，拖动仍只添加轨道。</summary>
+        /// <summary>双击直接开始写歌声。拖到轨道时保留原有音符。</summary>
         private void ConvertSinger(object? sender, TappedEventArgs e) {
             if (sender is Control {DataContext:SingerItem item} view)
                 OpenUtau.App.Controls.UTVConvertDialog.Menu(view, item.Singer, e, singer => _ = WriteFromResourceAsync(singer), true);
@@ -1416,40 +1412,6 @@ namespace OpenUtau.App.Views {
                 e.Handled = true;
                 await WriteFromResourceAsync(item.Singer);
             }
-        }
-
-        /// <summary>侧栏卡片按下：记录起点、按下事件与拖拽载荷（歌手/伴奏）。</summary>
-        private void OnSidebarPointerPressed(object? sender, PointerPressedEventArgs args) {
-            if (!args.GetCurrentPoint(this).Properties.IsLeftButtonPressed ||
-                sender is not Border { DataContext: { } data }) {
-                return;
-            }
-            sidebarDragStart = args.GetPosition(this);
-            sidebarPressedArgs = args;
-            sidebarDragSinger = data as SingerItem;
-            sidebarDragSample = data as SampleItem;
-        }
-
-        /// <summary>侧栏卡片移动超过阈值 → 发起拖拽（进程内自定义格式）。</summary>
-        private async void OnSidebarPointerMoved(object? sender, PointerEventArgs args) {
-            if (sidebarPressedArgs == null || (sidebarDragSinger == null && sidebarDragSample == null)) {
-                return;
-            }
-            var delta = args.GetPosition(this) - sidebarDragStart;
-            if (Math.Abs(delta.X) < 5 && Math.Abs(delta.Y) < 5) {
-                return;
-            }
-            var data = new DataTransfer();
-            if (sidebarDragSinger != null) {
-                data.Add(DataTransferItem.Create(SingerDragFormat, sidebarDragSinger.Singer));
-            } else {
-                data.Add(DataTransferItem.Create(AudioDragFormat, sidebarDragSample!.Path));
-            }
-            var pressed = sidebarPressedArgs;
-            sidebarPressedArgs = null;
-            sidebarDragSinger = null;
-            sidebarDragSample = null;
-            await DragDrop.DoDragDropAsync(pressed, data, DragDropEffects.Copy);
         }
 
         /// <summary>刷新歌手列表（重扫歌手库 → 通知侧栏刷新）。</summary>
@@ -1984,20 +1946,11 @@ namespace OpenUtau.App.Views {
         async void OnDrop(object? sender, DragEventArgs args) {
             if (ToolDialogHost.IsBlocking || ToolWorkspaceHost.IsVisible || PreferencesHost.IsVisible ||
                 OverlayLayer.IsVisible || homeBusy || renderTool?.IsRendering == true) { args.Handled = true; return; }
-            // 阶段 E4：侧栏素材库拖拽——自定义数据格式优先（歌手 / 伴奏）
-            var dragSinger = args.DataTransfer.TryGetValue(SingerDragFormat);
-            if (dragSinger != null) {
-                viewModel.AddSingerTrack(dragSinger);
-                return;
-            }
-            var dragAudio = args.DataTransfer.TryGetValue(AudioDragFormat);
-            if (dragAudio != null && File.Exists(dragAudio)) {
-                try {
-                    viewModel.ImportAudio(dragAudio);
-                } catch (Exception e) {
-                    Log.Error(e, "Failed to import audio");
-                    _ = await MessageBox.ShowError(this, new MessageCustomizableException("Failed to import audio", "<translate:errors.failed.importaudio>", e));
-                }
+            if (args.DataTransfer.TryGetValue(LibraryFormat) is { } asset) {
+                args.Handled = true;
+                HideLibraryTarget();
+                if (LibraryTargetAt(args.GetPosition(this), asset.Sample != null) is { } target)
+                    await DropLibraryItem(asset, target);
                 return;
             }
             var files = args.DataTransfer.TryGetFiles()?.Select(i => i.Path.LocalPath).ToArray() ?? Array.Empty<string>();

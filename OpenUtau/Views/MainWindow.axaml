@@ -389,6 +389,12 @@
                       </ContextMenu>
                     </c:PartsCanvas.ContextMenu>
                   </c:PartsCanvas>
+                  <Grid Name="LibraryDropFeedback" Grid.Row="3" Grid.Column="0" ClipToBounds="True"
+                        IsHitTestVisible="False" IsVisible="False">
+                    <Border Name="TargetChannel" VerticalAlignment="Top" Background="{DynamicResource Next.ChannelAccent}" Opacity=".13"/>
+                    <Border Name="TargetSample" Width="2" VerticalAlignment="Top" HorizontalAlignment="Left"
+                            Background="{DynamicResource Next.ChannelAccent}"/>
+                  </Grid>
                   <Border Grid.Row="0" Grid.RowSpan="4" Grid.Column="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Background="Transparent" ClipToBounds="True" IsHitTestVisible="False">
                     <Border HorizontalAlignment="Center" VerticalAlignment="Center" Padding="10,5" IsVisible="{Binding TracksViewModel.PlayPosWaitingRendering}" Background="{DynamicResource BackgroundBrushSemi}">
                       <TextBlock Text="{DynamicResource progress.waitingrendering}" FontSize="{DynamicResource Next.HeadingSize}"/>
@@ -459,7 +465,7 @@
                             </ListBox.Styles>
                             <ListBox.ItemTemplate>
                               <DataTemplate x:DataType="vm:SingerItem">
-                                <Border Classes="sideItem singer" ToolTip.Tip="{DynamicResource studio.voice.gesture}" RightTapped="ConvertSinger" DoubleTapped="OnSingerDoubleTap" PointerPressed="OnSidebarPointerPressed" PointerMoved="OnSidebarPointerMoved">
+                                <Border Classes="sideItem singer" ToolTip.Tip="{DynamicResource studio.voice.gesture}" RightTapped="ConvertSinger" DoubleTapped="OnSingerDoubleTap" PointerPressed="OnSidebarPointerPressed">
                                   <Grid ColumnDefinitions="34,*" ColumnSpacing="8">
                                     <Border Width="28" Height="30" CornerRadius="6" ClipToBounds="True"
                                             Background="{DynamicResource Next.StudioTab}" VerticalAlignment="Center">
@@ -509,7 +515,7 @@
                           <ListBox Grid.Row="1" ItemsSource="{Binding VisibleSamples}" Background="Transparent" BorderThickness="0" IsVisible="{Binding HasSamples}">
                             <ListBox.ItemTemplate>
                               <DataTemplate x:DataType="vm:SampleItem">
-                                <Border Classes="sideItem small" DoubleTapped="OnSampleDoubleTap" PointerPressed="OnSidebarPointerPressed" PointerMoved="OnSidebarPointerMoved">
+                                <Border Classes="sideItem small" DoubleTapped="OnSampleDoubleTap" PointerPressed="OnSidebarPointerPressed">
                                   <Grid ColumnDefinitions="26,8,*,Auto,4,Auto" Background="Transparent">
                                     <Border Grid.Column="0" Width="26" Height="26" CornerRadius="5" Background="{DynamicResource Next.StudioTab}" HorizontalAlignment="Left">
                                       <c:DawIcon Data="{StaticResource icon-music}" Width="13" Height="13" Fill="{DynamicResource Next.StudioMuted}" HorizontalAlignment="Center" VerticalAlignment="Center"/>

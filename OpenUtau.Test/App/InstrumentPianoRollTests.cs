@@ -368,13 +368,26 @@ public sealed partial class StudioHomeTests {
             roll.TickWidth = .18;
             roll.TrackHeight = 18;
             roll.TrackOffset = 57;
+            // InputHitTest reads the last composed scene. Flush the transition
+            // from the empty voice shell to the instrument score before aiming.
             Layout();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Layout();
+            Assert.True(roll.IsInstrument);
             Point At(int tick, int key) {
                 var at = roll.TickToneToPoint(tick, key) + new Point(0, roll.TrackHeight / 2);
                 return canvas.TranslatePoint(at, window)!.Value;
             }
             void Drag(Point start, Point end) {
-                Assert.Same(canvas, window.InputHitTest(start));
+                var hit = window.InputHitTest(start) as Visual;
+                if (hit != canvas) {
+                    string chain = hit == null ? "none" : string.Join(" > ", hit.GetSelfAndVisualAncestors()
+                        .Select(v => $"{v.GetType().Name}#{v.Name} {v.Bounds}"));
+                    log.WriteLine($"At {start}, canvas={canvas.TranslatePoint(default, window)} " +
+                        $"{canvas.Bounds}, zoom={roll.TickWidth}/{roll.TrackHeight}, " +
+                        $"offset={roll.TickOffset}/{roll.TrackOffset}, hit={chain}");
+                }
+                Assert.Same(canvas, hit);
                 window.MouseDown(start, MouseButton.Left);
                 window.MouseMove(end, RawInputModifiers.LeftMouseButton);
                 window.MouseUp(end, MouseButton.Left);
@@ -614,6 +627,83 @@ public sealed partial class StudioHomeTests {
             player.StopPlayback();
             await player.ReleaseInstrumentsAsync();
             player.AudioOutput = previousAudio;
+            CloseTestShell(window);
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task LibraryDropsRespectScrolledHeadersPlayheadAndSamplePositionsWithoutReplacingLyrics() {
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 1400, Height = 800 };
+        var vm = window.ViewModel;
+        var singer = UTVocalTests.CreateWorkspaceBank(folder.FullName);
+        void Layout() { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
+        try {
+            window.Show();
+            var project = Doc.Project;
+            var track = project.tracks.Single();
+            var part = vm.StartInstrumentPart(PianoSource, 840, track, notes: [
+                new() { Key = 50, Length = 200, Velocity = 53, Channel = 2 }
+            ])!;
+            var note = part.notes.Single();
+            Doc.StartUndoGroup();
+            Doc.ExecuteCmd(new ChangeNoteLyricCommand(part, note, "桥"));
+            Doc.EndUndoGroup();
+            var canvas = window.FindControl<PartsCanvas>("partsCanvas")!;
+            var header = window.FindControl<Control>("ArrangementHeaders")!;
+            var tracks = vm.TracksViewModel;
+            tracks.TrackHeight = 84;
+            tracks.TickOffset = tracks.TrackOffset = 0;
+            Doc.ExecuteCmd(new SetPlayPosTickNotification(173));
+            Layout();
+            var atHeader = window.LibraryTargetAt(header.TranslatePoint(new Point(18, 22), window)!.Value, false)!;
+            Assert.Equal(new LibraryTarget(track, 173), atHeader);
+            var voice = new LibraryAsset(project, Singer: singer);
+            await window.DropLibraryItem(voice, atHeader);
+            Assert.True(track.UsesSinger);
+            Assert.Same(singer, track.Singer);
+            var plugin = new LibraryAsset(project, PluginUid: BuiltinInstruments.Pad);
+            await window.DropLibraryItem(plugin, atHeader);
+            Assert.Equal(BuiltinInstruments.Pad, track.Sound!.PluginUid);
+            Assert.Equal("桥", note.lyric);
+            Assert.Same(part, Assert.Single(project.parts));
+            Assert.Single(project.tracks);
+            var audio = new LibraryAsset(project, Sample: AudioFile("sample.wav"));
+            var point = tracks.TickTrackToPoint(761, 0) + new Point(.01 * tracks.TickWidth, 38);
+            var location = window.LibraryTargetAt(canvas.TranslatePoint(point, window)!.Value, true)!;
+            Assert.Equal(new LibraryTarget(track, 761), location);
+            await window.DropLibraryItem(audio, location);
+            var wave = Assert.Single(project.parts.OfType<UWavePart>());
+            await wave.Peaks;
+            Assert.True(track.IsInstrument);
+            Assert.Equal((0, 761), (wave.trackNo, wave.position));
+            Assert.Single(project.tracks);
+            Doc.Undo();
+            Doc.Undo();
+            Assert.True(track.UsesSinger && track.Singer == singer);
+            Doc.Undo();
+            Assert.Equal(PianoSource, track.Sound);
+            Assert.Same(note, Assert.Single(part.notes));
+            Assert.Equal(("桥", 53, 2), (note.lyric, note.Playing.Velocity, note.Playing.Channel));
+            Assert.Null(window.LibraryTargetAt(new Point(-1, -1), false));
+            var after = window.LibraryTargetAt(canvas.TranslatePoint(new Point(10, tracks.TrackHeight + 8), window)!.Value, false)!;
+            Assert.Null(after.Track);
+            await window.DropLibraryItem(plugin, after);
+            Assert.Equal(BuiltinInstruments.Pad, project.tracks.Last().Sound!.PluginUid);
+            Assert.Equal(2, project.tracks.Count);
+            for (int i = 0; i < 10; i++) vm.SetTrackSource(UTrackSound.Sample, null, 0);
+            Layout();
+            tracks.TrackOffset = 2.25;
+            Layout();
+            var fromList = window.LibraryTargetAt(header.TranslatePoint(new Point(18, 90), window)!.Value, false)!;
+            var fromGrid = window.LibraryTargetAt(canvas.TranslatePoint(new Point(40, 90), window)!.Value, false)!;
+            Assert.Same(project.tracks[3], fromList.Track);
+            Assert.Same(fromList.Track, fromGrid.Track);
+            var before = Doc.GetUtvCopyCounts();
+            await window.DropLibraryItem(plugin with { PluginUid = "test:foreign-uid" }, fromGrid);
+            await window.DropLibraryItem(voice with { Project = Ustx.Create() }, fromGrid);
+            Assert.Equal(before, Doc.GetUtvCopyCounts());
+        } finally {
+            await PlaybackManager.Inst.ReleaseInstrumentsAsync();
             CloseTestShell(window);
         }
     }

@@ -332,7 +332,7 @@ public sealed partial class StudioHomeTests {
             Assert.True(dialog.IsClosed, dialog.FindControl<TextBlock>("Status")!.Text);
             await shown;
             Assert.Equal([BuiltinInstruments.Piano, BuiltinInstruments.Bass],
-                project.tracks.Select(t => t.Sound!.PluginUid).ToArray());
+                project.tracks.Select(t => t.Sound!.PluginUid!).ToArray());
             Assert.All(project.tracks, t => Assert.Equal((-5d, 0.25d), (t.Volume, t.Pan)));
             Assert.Equal([0, 1, 0], project.parts.OrderBy(part => part.position).Select(part => part.trackNo).ToArray());
             Assert.Equal([60, 61, 62], project.parts.OfType<UVoicePart>().OrderBy(p => p.position)

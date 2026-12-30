@@ -1817,7 +1817,7 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="studio.instrument.search">Find an instrument or maker</system:String>
   <system:String x:Key="studio.instrument.add">New instrument clip</system:String>
   <system:String x:Key="studio.instrument.edit">Open in piano roll</system:String>
-  <system:String x:Key="studio.instrument.hint">Choose a sound to start writing at the playhead.</system:String>
+  <system:String x:Key="studio.instrument.hint">Click to start writing. Drop on a track to change its instrument.</system:String>
   <system:String x:Key="studio.instrument.none">No VST3 instruments found</system:String>
   <system:String x:Key="studio.instrument.setup">Check the plug-in folders in Preferences, then scan again.</system:String>
   <system:String x:Key="studio.instrument.paths">Plug-in settings</system:String>
@@ -2411,7 +2411,7 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="studio.midi.project">Open as a vocal project</system:String>
   <system:String x:Key="studio.midi.projectHint">Start a separate vocal arrangement using the MIDI tempo and time signatures.</system:String>
   <system:String x:Key="studio.track.blank">Empty track</system:String>
-  <system:String x:Key="studio.voice.gesture">Double-click to start writing. Drag to add a track.</system:String>
+  <system:String x:Key="studio.voice.gesture">Double-click to start writing. Drop on a track to change its voice, or below the tracks to add one.</system:String>
   <system:String x:Key="studio.voice.track">{0} · Change the singer for this track</system:String>
   <system:String x:Key="instrument.timing.undo">Refresh frozen instruments</system:String>
   <system:String x:Key="instrument.timing.pending">Convert · {0} clips</system:String>

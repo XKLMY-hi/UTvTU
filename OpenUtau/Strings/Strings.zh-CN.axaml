@@ -1945,7 +1945,7 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="studio.instrument.search">搜索乐器或厂商</system:String>
   <system:String x:Key="studio.instrument.add">新建乐器片段</system:String>
   <system:String x:Key="studio.instrument.edit">在钢琴窗编辑</system:String>
-  <system:String x:Key="studio.instrument.hint">选择音色，在播放头处开始写音符。</system:String>
+  <system:String x:Key="studio.instrument.hint">点击写音符，拖到轨道更换乐器。</system:String>
   <system:String x:Key="studio.instrument.none">未找到 VST3 乐器</system:String>
   <system:String x:Key="studio.instrument.setup">在偏好设置检查插件目录，再重新扫描。</system:String>
   <system:String x:Key="studio.instrument.paths">插件设置</system:String>
@@ -2539,7 +2539,7 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="studio.midi.project">作为歌声工程打开</system:String>
   <system:String x:Key="studio.midi.projectHint">按 MIDI 速度和拍号打开独立的歌声编排。</system:String>
   <system:String x:Key="studio.track.blank">空白轨道</system:String>
-  <system:String x:Key="studio.voice.gesture">双击写歌声，拖入编排可添加空轨。</system:String>
+  <system:String x:Key="studio.voice.gesture">双击写歌声，拖到轨道更换歌手，拖到下方空白处新建轨道。</system:String>
   <system:String x:Key="studio.voice.track">{0} · 更换本轨所有片段的歌手</system:String>
   <system:String x:Key="instrument.timing.undo">更新乐器冻结音频</system:String>
   <system:String x:Key="instrument.timing.pending">转换旧乐器 · {0} 段</system:String>
