@@ -14,7 +14,7 @@
       <Grid Name="ThemeForm" RowDefinitions="*,auto" Background="{DynamicResource Next.StudioPanel}" RowSpacing="14">
         <ScrollViewer Grid.Row="0" Padding="20,12,20,0">
           <StackPanel Spacing="14">
-            <TextBlock Text="{Binding Name}" FontSize="18" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding Name}" FontSize="{DynamicResource Next.TitleSize}" FontWeight="SemiBold"/>
             <Panel>
               <TextBlock VerticalAlignment="Center" Text="{DynamicResource themeeditor.dark}"/>
               <ToggleSwitch Name="DarkSwitch" HorizontalAlignment="Right" IsChecked="{Binding IsDarkMode}"/>

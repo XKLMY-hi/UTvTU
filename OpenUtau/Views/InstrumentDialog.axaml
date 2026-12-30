@@ -33,11 +33,19 @@
             </DataTemplate>
           </ComboBox.ItemTemplate>
         </ComboBox>
-        <Button Grid.Column="1" Name="ScanInstruments" Classes="nextAction" Content="{DynamicResource prefs.vst.rescan}"/>
+        <Button Grid.Column="1" Name="ScanInstruments" Classes="nextAction icon" AutomationProperties.Name="{DynamicResource prefs.vst.rescan}" ToolTip.Tip="{DynamicResource prefs.vst.rescan}">
+          <controls:DawIcon Data="{StaticResource icon-refresh-cw}" Width="{DynamicResource Next.GlyphSize}" Height="{DynamicResource Next.GlyphSize}" Fill="{Binding $parent[Button].Foreground}"/>
+        </Button>
         <Button Grid.Column="1" Name="EditPlugin" Classes="nextAction" Content="{DynamicResource instrument.panel.editor}"/>
-        <Button Grid.Column="2" Name="ResetSound" Classes="nextAction quiet" Content="{DynamicResource instrument.panel.reset}"/>
-        <Button Grid.Column="3" Name="PreviewPlay" Classes="nextAction" Content="{DynamicResource instrument.panel.audition}"/>
-        <Button Grid.Column="4" Name="PreviewStop" Classes="nextAction quiet" Content="{DynamicResource instrument.panel.stop}"/>
+        <Button Grid.Column="2" Name="ResetSound" Classes="nextAction quiet icon" AutomationProperties.Name="{DynamicResource instrument.panel.reset}" ToolTip.Tip="{DynamicResource instrument.panel.reset}">
+          <Path Width="16" Height="16" Stretch="None" Data="{StaticResource next-icon-rotate-ccw}" Fill="{Binding $parent[Button].Foreground}"/>
+        </Button>
+        <Button Grid.Column="3" Name="PreviewPlay" Classes="nextAction icon" AutomationProperties.Name="{DynamicResource instrument.panel.audition}" ToolTip.Tip="{DynamicResource instrument.panel.audition}">
+          <controls:DawIcon Data="{StaticResource icon-play}" Width="{DynamicResource Next.GlyphSize}" Height="{DynamicResource Next.GlyphSize}" Fill="{Binding $parent[Button].Foreground}"/>
+        </Button>
+        <Button Grid.Column="4" Name="PreviewStop" Classes="nextAction quiet icon" AutomationProperties.Name="{DynamicResource instrument.panel.stop}" ToolTip.Tip="{DynamicResource instrument.panel.stop}">
+          <controls:DawIcon Data="{StaticResource icon-square}" Width="{DynamicResource Next.GlyphSize}" Height="{DynamicResource Next.GlyphSize}" Fill="{Binding $parent[Button].Foreground}"/>
+        </Button>
         <Button Grid.Column="5" Name="FileToggle" Classes="nextAction" IsVisible="False"
                 ToolTip.Tip="{DynamicResource instrument.panel.files}" AutomationProperties.Name="{DynamicResource instrument.panel.files}">
           <StackPanel Orientation="Horizontal" Spacing="4">
@@ -66,22 +74,30 @@
           <Button Name="Fit" Classes="nextAction quiet" Content="{DynamicResource instrument.panel.fit}"/>
         </StackPanel>
         <StackPanel Grid.Column="1" Name="StepTools" Orientation="Horizontal" Spacing="6" IsVisible="False" HorizontalAlignment="Center">
-          <Button Name="StepBack" Classes="nextAction quiet" Content="‹" AutomationProperties.Name="{DynamicResource instrument.panel.prevpage}"/>
+          <Button Name="StepBack" Classes="nextAction quiet icon" AutomationProperties.Name="{DynamicResource instrument.panel.prevpage}" ToolTip.Tip="{DynamicResource instrument.panel.prevpage}">
+            <controls:DawIcon Data="{StaticResource icon-chevron-left}" Width="{DynamicResource Next.GlyphSize}" Height="{DynamicResource Next.GlyphSize}" Fill="{Binding $parent[Button].Foreground}"/>
+          </Button>
           <TextBlock Name="StepPage" Classes="nextHint" VerticalAlignment="Center"/>
-          <Button Name="StepNext" Classes="nextAction quiet" Content="›" AutomationProperties.Name="{DynamicResource instrument.panel.nextpage}"/>
+          <Button Name="StepNext" Classes="nextAction quiet icon" AutomationProperties.Name="{DynamicResource instrument.panel.nextpage}" ToolTip.Tip="{DynamicResource instrument.panel.nextpage}">
+            <controls:DawIcon Data="{StaticResource icon-chevron-right}" Width="{DynamicResource Next.GlyphSize}" Height="{DynamicResource Next.GlyphSize}" Fill="{Binding $parent[Button].Foreground}"/>
+          </Button>
           <Button Name="StepCopy" Classes="nextAction" Content="{DynamicResource instrument.panel.copypage}"
                   ToolTip.Tip="{DynamicResource instrument.panel.copyhint}"/>
         </StackPanel>
         <StackPanel Grid.Column="1" Name="ListTools" Orientation="Horizontal" Spacing="6" IsVisible="False" HorizontalAlignment="Center">
-          <Button Name="Add" Classes="nextAction" Content="{DynamicResource instrument.add}"/>
-          <Button Name="Remove" Classes="nextAction quiet" Content="{DynamicResource button.remove}"/>
+          <Button Name="Add" Classes="nextAction icon" AutomationProperties.Name="{DynamicResource instrument.add}" ToolTip.Tip="{DynamicResource instrument.add}">
+            <controls:DawIcon Data="{StaticResource icon-plus}" Width="{DynamicResource Next.GlyphSize}" Height="{DynamicResource Next.GlyphSize}" Fill="{Binding $parent[Button].Foreground}"/>
+          </Button>
+          <Button Name="Remove" Classes="nextAction quiet icon" AutomationProperties.Name="{DynamicResource button.remove}" ToolTip.Tip="{DynamicResource button.remove}">
+            <controls:DawIcon Data="{StaticResource icon-trash}" Width="{DynamicResource Next.GlyphSize}" Height="{DynamicResource Next.GlyphSize}" Fill="{Binding $parent[Button].Foreground}"/>
+          </Button>
         </StackPanel>
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
-          <Button Name="UndoEdit" Classes="nextAction quiet" MinWidth="30" Width="32" Padding="0"
+          <Button Name="UndoEdit" Classes="nextAction quiet icon"
                   AutomationProperties.Name="{DynamicResource instrument.panel.undo}" ToolTip.Tip="Ctrl+Z">
             <Path Width="16" Height="16" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-undo}" Fill="{Binding $parent[Button].Foreground}"/>
           </Button>
-          <Button Name="RedoEdit" Classes="nextAction quiet" MinWidth="30" Width="32" Padding="0"
+          <Button Name="RedoEdit" Classes="nextAction quiet icon"
                   AutomationProperties.Name="{DynamicResource instrument.panel.redo}" ToolTip.Tip="Ctrl+Y">
             <Path Width="16" Height="16" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-redo}" Fill="{Binding $parent[Button].Foreground}"/>
           </Button>

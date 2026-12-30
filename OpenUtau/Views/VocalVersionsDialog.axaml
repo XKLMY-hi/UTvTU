@@ -35,7 +35,7 @@
               <controls:VocalVersionPreview Name="Preview" Grid.Row="1" Grid.ColumnSpan="3"
                         AutomationProperties.Name="{DynamicResource takes.preview}"/>
               <TextBlock Grid.Row="2" Text="{DynamicResource takes.b}" Foreground="{DynamicResource Next.StudioAction}"
-                         FontSize="12" VerticalAlignment="Center"/>
+                         FontSize="{DynamicResource Next.CaptionSize}" VerticalAlignment="Center"/>
               <TextBlock Name="SavedWords" Grid.Row="2" Grid.Column="1" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
               <Button Name="PlaySaved" Grid.Row="2" Grid.Column="2" Classes="nextAction compact" Height="27" MinHeight="0"
                       Click="OnPlaySaved" Content="{DynamicResource takes.listenB}"/>

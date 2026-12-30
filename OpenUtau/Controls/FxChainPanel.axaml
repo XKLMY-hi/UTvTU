@@ -49,7 +49,7 @@
             <DataTemplate>
               <Grid ColumnDefinitions="18,28,*,Auto,28" ColumnSpacing="4" Background="Transparent">
                 <TextBlock Text="{Binding Order, StringFormat={}{0:00}}" VerticalAlignment="Center"
-                           Foreground="{DynamicResource Next.StudioMuted}" FontSize="10"/>
+                           Foreground="{DynamicResource Next.StudioMuted}" FontSize="{DynamicResource Next.LabelSize}"/>
                 <Button Grid.Column="1" Name="SlotPower" Classes="slotIcon" Classes.bypassed="{Binding !IsPowered}"
                         Command="{Binding TogglePowerCommand}" AutomationProperties.Name="{DynamicResource fxchain.power.tip}"
                         ToolTip.Tip="{DynamicResource fxchain.power.tip}">
@@ -57,16 +57,16 @@
                 </Button>
                 <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2" Classes.bypassed="{Binding !IsPowered}"
                             Background="Transparent" DoubleTapped="OnSlotDoubleTapped" ToolTip.Tip="{Binding Name}">
-                  <TextBlock Text="{Binding Name}" Foreground="{DynamicResource Next.StudioText}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="12"/>
+                  <TextBlock Text="{Binding Name}" Foreground="{DynamicResource Next.StudioText}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" FontSize="{DynamicResource Next.CaptionSize}"/>
                   <Grid ColumnDefinitions="Auto,*">
-                    <TextBlock IsVisible="{Binding !IsBuiltIn}" Text="{Binding Status}" FontSize="10" Margin="0,0,6,0"
+                    <TextBlock IsVisible="{Binding !IsBuiltIn}" Text="{Binding Status}" FontSize="{DynamicResource Next.LabelSize}" Margin="0,0,6,0"
                                Foreground="{DynamicResource Next.StudioMuted}" MaxWidth="92" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Status}"/>
-                    <TextBlock Grid.Column="1" Text="{Binding Detail}" Foreground="{DynamicResource Next.StudioMuted}" TextTrimming="CharacterEllipsis" FontSize="10" ToolTip.Tip="{Binding Detail}"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Detail}" Foreground="{DynamicResource Next.StudioMuted}" TextTrimming="CharacterEllipsis" FontSize="{DynamicResource Next.LabelSize}" ToolTip.Tip="{Binding Detail}"/>
                   </Grid>
                 </StackPanel>
                 <Button Grid.Column="3" Name="OpenPlugin" IsVisible="{Binding !IsBuiltIn}" Click="OnOpenPlugin"
                         Theme="{StaticResource DawButtonTheme}" Content="{DynamicResource rack.open}"
-                        VerticalAlignment="Center" Height="28" Padding="8,0" CornerRadius="6" FontSize="11"
+                        VerticalAlignment="Center" Height="28" Padding="8,0" CornerRadius="6" FontSize="{DynamicResource Next.LabelSize}"
                         Background="{DynamicResource Next.StudioAction}" Foreground="{DynamicResource Next.OnPrimary}"/>
                 <Button Grid.Column="4" Name="SlotMenu" Classes="slotIcon" Click="OnSlotMenu"
                         AutomationProperties.Name="{DynamicResource tracks.more}" ToolTip.Tip="{DynamicResource tracks.more}">
@@ -87,8 +87,8 @@
   <Border Name="ChainRoot" Background="{DynamicResource Next.StudioPanel}" Padding="12,8,12,10" ClipToBounds="True">
     <Grid RowDefinitions="Auto,*" RowSpacing="8">
       <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-        <TextBlock Text="{DynamicResource rack.signal}" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource Next.StudioMuted}"/>
-        <TextBlock Name="HeaderName" Grid.Column="1" Text="{Binding HeaderText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="16" Foreground="{DynamicResource Next.StudioText}"/>
+        <TextBlock Text="{DynamicResource rack.signal}" VerticalAlignment="Center" FontSize="{DynamicResource Next.LabelSize}" Foreground="{DynamicResource Next.StudioMuted}"/>
+        <TextBlock Name="HeaderName" Grid.Column="1" Text="{Binding HeaderText}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="{DynamicResource Next.PanelTitleSize}" Foreground="{DynamicResource Next.StudioText}"/>
         <Button Name="AddButton" Background="{DynamicResource Next.StudioTab}" Foreground="{DynamicResource Next.StudioText}" CornerRadius="7" Grid.Column="2" Theme="{StaticResource DawButtonTheme}" Content="{DynamicResource rack.add}" Click="OnAddClick" IsEnabled="{Binding HasTrack}" Height="30" MinHeight="30" Margin="0" Padding="12,0"/>
       </Grid>
       <Grid Grid.Row="1">
@@ -101,8 +101,8 @@
         <Border Name="EmptyChain" IsVisible="{Binding ShowEmptyHint}" VerticalAlignment="Top"
                 Background="{DynamicResource Next.StudioCanvas}" CornerRadius="8" Padding="16" IsHitTestVisible="False">
           <StackPanel Spacing="6">
-            <TextBlock Text="{DynamicResource rack.empty}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Next.StudioText}" TextWrapping="Wrap"/>
-            <TextBlock Text="{DynamicResource fxchain.empty}" FontSize="11" Foreground="{DynamicResource Next.StudioMuted}" TextWrapping="Wrap"/>
+            <TextBlock Text="{DynamicResource rack.empty}" FontSize="{DynamicResource Next.BodySize}" FontWeight="SemiBold" Foreground="{DynamicResource Next.StudioText}" TextWrapping="Wrap"/>
+            <TextBlock Text="{DynamicResource fxchain.empty}" FontSize="{DynamicResource Next.LabelSize}" Foreground="{DynamicResource Next.StudioMuted}" TextWrapping="Wrap"/>
           </StackPanel>
         </Border>
       </Grid>

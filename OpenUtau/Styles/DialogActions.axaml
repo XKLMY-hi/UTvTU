@@ -10,7 +10,7 @@
   <Style Selector="Button.dialogAction, Button.nextAction">
     <Setter Property="Height" Value="{DynamicResource Next.ControlHeight}"/>
     <Setter Property="MinHeight" Value="{DynamicResource Next.ControlHeight}"/>
-    <Setter Property="MinWidth" Value="64"/>
+    <Setter Property="MinWidth" Value="{DynamicResource Next.ActionWidth}"/>
     <Setter Property="Margin" Value="0"/>
     <Setter Property="Padding" Value="14,0"/>
     <Setter Property="BorderThickness" Value="0"/>
@@ -40,9 +40,19 @@
   <Style Selector="Button.nextAction.compact">
     <Setter Property="Height" Value="{DynamicResource Next.CompactHeight}"/>
     <Setter Property="MinHeight" Value="{DynamicResource Next.CompactHeight}"/>
-    <Setter Property="MinWidth" Value="{DynamicResource Next.CompactHeight}"/>
+    <Setter Property="MinWidth" Value="{DynamicResource Next.CompactActionWidth}"/>
     <Setter Property="Padding" Value="8,0"/>
     <Setter Property="FontSize" Value="{DynamicResource Next.CaptionSize}"/>
+  </Style>
+  <!-- Icons, including those in compact toolbars, have square hit areas. -->
+  <Style Selector="Button.nextAction.icon">
+    <Setter Property="Width" Value="{DynamicResource Next.ControlHeight}"/>
+    <Setter Property="MinWidth" Value="{DynamicResource Next.ControlHeight}"/>
+    <Setter Property="Padding" Value="0"/>
+  </Style>
+  <Style Selector="Button.nextAction.compact.icon">
+    <Setter Property="Width" Value="{DynamicResource Next.CompactHeight}"/>
+    <Setter Property="MinWidth" Value="{DynamicResource Next.CompactHeight}"/>
   </Style>
   <Style Selector="Button.nextAction TextBlock">
     <Setter Property="Foreground" Value="{Binding $parent[Button].Foreground}"/>
@@ -75,8 +85,8 @@
   </Style>
   <Style Selector="Button.dialogClose">
     <Setter Property="Theme" Value="{StaticResource DawButtonTheme}"/>
-    <Setter Property="Width" Value="32"/><Setter Property="Height" Value="32"/>
-    <Setter Property="MinWidth" Value="32"/><Setter Property="MinHeight" Value="32"/>
+    <Setter Property="Width" Value="{DynamicResource Next.ToolSide}"/><Setter Property="Height" Value="{DynamicResource Next.ToolSide}"/>
+    <Setter Property="MinWidth" Value="{DynamicResource Next.ToolSide}"/><Setter Property="MinHeight" Value="{DynamicResource Next.ToolSide}"/>
     <Setter Property="Padding" Value="0"/><Setter Property="Margin" Value="0"/>
     <Setter Property="CornerRadius" Value="{DynamicResource Next.ControlRadius}"/>
     <Setter Property="Foreground" Value="{DynamicResource Next.StudioMuted}"/>

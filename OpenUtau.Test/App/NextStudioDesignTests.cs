@@ -3,6 +3,7 @@ using System;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Automation;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Styling;
@@ -30,6 +31,30 @@ public sealed class NextStudioDesignTests {
     }
 
     [AvaloniaFact]
+    public void SettingsIconsAreSquareFocusTargetsWithNamesAndTooltipsInBothThemes() {
+        var view = new PreferencesView();
+        var window = new Window { Width = 800, Height = 512, Content = view };
+        try {
+            window.Show();
+            foreach (var mode in new[] { ThemeVariant.Light, ThemeVariant.Dark }) {
+                window.RequestedThemeVariant = mode;
+                view.ShowPlugIns();
+                view.VstPathsDetails.IsExpanded = true;
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                var browse = view.VstPathsDetails.GetVisualDescendants().OfType<Button>()
+                    .Single(b => b.Classes.Contains("icon"));
+                Assert.Equal(new Size(34, 34), browse.Bounds.Size);
+                Assert.True(browse.Focusable);
+                Assert.False(string.IsNullOrWhiteSpace(AutomationProperties.GetName(browse)));
+                Assert.Equal(AutomationProperties.GetName(browse), ToolTip.GetTip(browse));
+                Assert.NotNull(browse.GetVisualDescendants().OfType<Avalonia.Controls.Shapes.Path>().Single().Data);
+                Assert.True(browse.TranslatePoint(new Point(browse.Bounds.Width, 0), view)!.Value.X <= 800);
+            }
+        } finally { window.Close(); view.ReleaseSession(); }
+    }
+
+    [AvaloniaFact]
     public void RichActionContentAndDialogLabelsShareMetricsInBothModes() {
         var label = new TextBlock { Text = "转制" };
         var action = new Button { Content = new StackPanel { Children = { label } }, Classes = { "nextAction", "primary" } };
@@ -51,6 +76,11 @@ public sealed class NextStudioDesignTests {
                 window.UpdateLayout();
                 Assert.True(label.Bounds.Width > 0);
                 Assert.Equal(34, action.Bounds.Height);
+                Assert.Equal(88, action.MinWidth);
+                Assert.Equal(88, dialog.MinWidth);
+                Assert.Equal(64, small.MinWidth);
+                Assert.Equal(13, action.FontSize);
+                Assert.Equal(12, small.FontSize);
                 Assert.Equal(dialog.Bounds.Height, action.Bounds.Height);
                 Assert.Equal(new CornerRadius(6), action.CornerRadius);
                 Assert.Equal(28, small.Bounds.Height);

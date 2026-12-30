@@ -30,34 +30,34 @@
     <Setter Property="MinHeight" Value="24"/>
   </Style>
   <Style Selector="Button.tpBtn">
-    <Setter Property="Width" Value="38"/>
-    <Setter Property="Height" Value="36"/>
-    <Setter Property="MinHeight" Value="36"/>
+    <Setter Property="Width" Value="{DynamicResource Next.TransportSide}"/>
+    <Setter Property="Height" Value="{DynamicResource Next.TransportSide}"/>
+    <Setter Property="MinHeight" Value="{DynamicResource Next.TransportSide}"/>
     <Setter Property="Background" Value="{DynamicResource Next.StudioKey}"/>
   </Style>
   <Style Selector="ToggleButton.tpBtn:not(.metronome)">
-    <Setter Property="Width" Value="38"/>
-    <Setter Property="Height" Value="36"/>
-    <Setter Property="MinHeight" Value="36"/>
+    <Setter Property="Width" Value="{DynamicResource Next.TransportSide}"/>
+    <Setter Property="Height" Value="{DynamicResource Next.TransportSide}"/>
+    <Setter Property="MinHeight" Value="{DynamicResource Next.TransportSide}"/>
     <Setter Property="Background" Value="{DynamicResource Next.StudioKey}"/>
   </Style>
   <Style Selector="Button.tpPlay">
-    <Setter Property="Width" Value="42"/>
-    <Setter Property="Height" Value="36"/>
-    <Setter Property="MinHeight" Value="36"/>
+    <Setter Property="Width" Value="{DynamicResource Next.TransportSide}"/>
+    <Setter Property="Height" Value="{DynamicResource Next.TransportSide}"/>
+    <Setter Property="MinHeight" Value="{DynamicResource Next.TransportSide}"/>
     <Setter Property="Background" Value="{DynamicResource Next.StudioAction}"/>
     <Setter Property="Foreground" Value="{DynamicResource Next.OnPrimary}"/>
   </Style>
   <Style Selector="Button.topBtn,ToggleButton.metronome">
-    <Setter Property="Width" Value="34"/>
-    <Setter Property="Height" Value="32"/>
-    <Setter Property="MinHeight" Value="32"/>
+    <Setter Property="Width" Value="{DynamicResource Next.ToolSide}"/>
+    <Setter Property="Height" Value="{DynamicResource Next.ToolSide}"/>
+    <Setter Property="MinHeight" Value="{DynamicResource Next.ToolSide}"/>
     <Setter Property="Background" Value="{DynamicResource Next.StudioTool}"/>
   </Style>
   <Style Selector="Button.topBtn.shellPrimary">
     <Setter Property="Width" Value="NaN"/>
-    <Setter Property="MinWidth" Value="86"/>
-    <Setter Property="Height" Value="34"/>
+    <Setter Property="MinWidth" Value="{DynamicResource Next.ActionWidth}"/>
+    <Setter Property="Height" Value="{DynamicResource Next.ControlHeight}"/>
     <Setter Property="Padding" Value="12,0"/>
   </Style>
   <Style Selector="Button.topBtn.shellPrimary,ToggleButton.tpBtn:checked">
@@ -71,7 +71,7 @@
     <Setter Property="Margin" Value="0"/>
     <Setter Property="Padding" Value="8,0"/>
     <Setter Property="CornerRadius" Value="4"/>
-    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="FontSize" Value="{DynamicResource Next.CaptionSize}"/>
   </Style>
   <Style Selector="Button.viewTab.dockIcon">
     <Setter Property="Width" Value="27"/>

@@ -23,7 +23,7 @@
         </Grid>
         <TextBox Name="DIALOG_Box" AutomationProperties.Name="{DynamicResource lyrics.caption}" Classes="lyricsEditor"
                  AcceptsReturn="True" AcceptsTab="False" TextWrapping="Wrap" Text="{Binding Text}"
-                 Height="NaN" MinHeight="130" MaxHeight="240" Padding="12" FontSize="15"
+                 Height="NaN" MinHeight="130" MaxHeight="240" Padding="12" FontSize="{DynamicResource Next.HeadingSize}"
                  ScrollViewer.VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"/>
         <WrapPanel Orientation="Horizontal" ItemSpacing="6" LineSpacing="6">
           <TextBlock Classes="toolCaption" Text="{DynamicResource lyrics.separators}" VerticalAlignment="Center"/>

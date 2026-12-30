@@ -107,7 +107,7 @@
                   </MenuItem>
                 </Menu>
               </StackPanel>
-              <TextBlock x:Name="ScreenTitle" Text="{Binding ProjectTitle}" ToolTip.Tip="{Binding Title}" FontSize="12"
+              <TextBlock x:Name="ScreenTitle" Text="{Binding ProjectTitle}" ToolTip.Tip="{Binding Title}" FontSize="{DynamicResource Next.CaptionSize}"
                          TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource Next.StudioMuted}"/>
               <Grid x:Name="TransportGroup" chrome:WindowDecorationProperties.ElementRole="User" VerticalAlignment="Center"
                     ColumnDefinitions="Auto,178*,78*,78*,Auto" ColumnSpacing="6" MaxWidth="646">
@@ -134,18 +134,18 @@
                 <Viewbox Grid.Column="1" x:Name="TimeReadout" VerticalAlignment="Center" StretchDirection="DownOnly" HorizontalAlignment="Stretch">
                   <StackPanel>
                     <TextBlock Text="{Binding PlaybackViewModel.MusicalPosition}" Classes="clock" FontWeight="Bold" FontSize="25" Foreground="{DynamicResource Next.StudioText}"/>
-                    <TextBlock Text="{Binding PlaybackViewModel.ElapsedTime}" FontSize="10" Foreground="{DynamicResource Next.StudioMuted}"/>
+                    <TextBlock Text="{Binding PlaybackViewModel.ElapsedTime}" FontSize="{DynamicResource Next.ReadoutSize}" Foreground="{DynamicResource Next.StudioMuted}"/>
                   </StackPanel>
                 </Viewbox>
                 <Viewbox Grid.Column="2" x:Name="TempoReadout" VerticalAlignment="Center" PointerPressed="OnEditBpm" Cursor="Hand" StretchDirection="DownOnly" HorizontalAlignment="Stretch">
                   <StackPanel>
-                    <TextBlock Text="{Binding PlaybackViewModel.Bpm, StringFormat={}{0:0.0#}}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource Next.StudioText}"/>
-                    <TextBlock Text="BPM" FontSize="10" Foreground="{DynamicResource Next.StudioMuted}"/>
+                    <TextBlock Text="{Binding PlaybackViewModel.Bpm, StringFormat={}{0:0.0#}}" FontSize="{DynamicResource Next.TitleSize}" FontWeight="Bold" Foreground="{DynamicResource Next.StudioText}"/>
+                    <TextBlock Text="BPM" FontSize="{DynamicResource Next.ReadoutSize}" Foreground="{DynamicResource Next.StudioMuted}"/>
                   </StackPanel>
                 </Viewbox>
                 <Viewbox Grid.Column="3" VerticalAlignment="Center" PointerPressed="OnEditTimeSignature" Cursor="Hand" StretchDirection="DownOnly" HorizontalAlignment="Stretch">
                   <StackPanel>
-                    <TextBlock FontSize="18" FontWeight="Bold" Foreground="{DynamicResource Next.StudioText}">
+                    <TextBlock FontSize="{DynamicResource Next.TitleSize}" FontWeight="Bold" Foreground="{DynamicResource Next.StudioText}">
                       <TextBlock.Text>
                         <MultiBinding StringFormat="{}{0} / {1}">
                           <Binding Path="PlaybackViewModel.BeatPerBar"/>
@@ -153,7 +153,7 @@
                         </MultiBinding>
                       </TextBlock.Text>
                     </TextBlock>
-                    <TextBlock Text="{DynamicResource dialogs.timesig.caption}" TextTrimming="CharacterEllipsis" FontSize="10" Foreground="{DynamicResource Next.StudioMuted}"/>
+                    <TextBlock Text="{DynamicResource dialogs.timesig.caption}" TextTrimming="CharacterEllipsis" FontSize="{DynamicResource Next.ReadoutSize}" Foreground="{DynamicResource Next.StudioMuted}"/>
                   </StackPanel>
                 </Viewbox>
                 <ToggleButton Grid.Column="4" Classes="tpBtn metronome" IsChecked="{Binding PlaybackViewModel.Metronome}" AutomationProperties.Name="{DynamicResource prefs.playback.metronome}" ToolTip.Tip="{DynamicResource prefs.playback.metronome}">
@@ -173,7 +173,7 @@
                 <Button x:Name="ShellRenderButton" Classes="topBtn shellPrimary" Click="OnMenuRender" AutomationProperties.Name="{DynamicResource menu.file.render}" ToolTip.Tip="{DynamicResource menu.file.render}">
                   <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                     <Path Width="16" Height="16" Stretch="None" VerticalAlignment="Center" Data="{StaticResource next-icon-render}" Fill="{Binding $parent[Button].Foreground}"/>
-                    <TextBlock Text="{DynamicResource next.render}" TextTrimming="CharacterEllipsis" MaxWidth="88" VerticalAlignment="Center" FontSize="12" FontWeight="Bold" Foreground="{Binding $parent[Button].Foreground}"/>
+                    <TextBlock Text="{DynamicResource next.render}" TextTrimming="CharacterEllipsis" MaxWidth="88" VerticalAlignment="Center" FontSize="{DynamicResource Next.CaptionSize}" FontWeight="Bold" Foreground="{Binding $parent[Button].Foreground}"/>
                   </StackPanel>
                 </Button>
               </StackPanel>
@@ -279,8 +279,8 @@
                   <Grid RowDefinitions="34,16,Auto,*">
                     <Grid Name="TrackColumnBar" Grid.Row="0" ColumnDefinitions="*,42,Auto,24,24" Margin="8,0,4,0" ColumnSpacing="2">
                       <Grid ColumnDefinitions="*,Auto" Margin="0,0,4,0" VerticalAlignment="Center" MaxWidth="74" HorizontalAlignment="Left">
-                        <TextBlock Text="{DynamicResource tracks.panel.title}" FontSize="12" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Next.StudioMuted}"/>
-                        <TextBlock Grid.Column="1" Margin="4,0,0,0" Text="{Binding TracksViewModel.Tracks.Count}" FontSize="11" FontFamily="{DynamicResource PlusFontFamilyMono}" Foreground="{DynamicResource Next.StudioAction}" VerticalAlignment="Center"/>
+                        <TextBlock Text="{DynamicResource tracks.panel.title}" FontSize="{DynamicResource Next.CaptionSize}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Next.StudioMuted}"/>
+                        <TextBlock Grid.Column="1" Margin="4,0,0,0" Text="{Binding TracksViewModel.Tracks.Count}" FontSize="{DynamicResource Next.LabelSize}" FontFamily="{DynamicResource PlusFontFamilyMono}" Foreground="{DynamicResource Next.StudioAction}" VerticalAlignment="Center"/>
                       </Grid>
                       <Button Name="TrackDensity" Grid.Column="1" Height="24" Theme="{StaticResource DawButtonTheme}"
                               CornerRadius="3" HorizontalAlignment="Stretch" AutomationProperties.Name="{DynamicResource tracks.density}"
@@ -293,7 +293,7 @@
                           </MenuFlyout>
                         </Button.Flyout>
                         <StackPanel Orientation="Horizontal" Spacing="3">
-                          <TextBlock VerticalAlignment="Center" FontSize="11" FontFamily="{DynamicResource PlusFontFamilyMono}"
+                          <TextBlock VerticalAlignment="Center" FontSize="{DynamicResource Next.LabelSize}" FontFamily="{DynamicResource PlusFontFamilyMono}"
                                      Text="{Binding TracksViewModel.TrackHeight, StringFormat='{}{0:0}'}"/>
                           <Path Data="{StaticResource next-icon-track-chevron-down}" Width="13" Height="13" VerticalAlignment="Center" Stretch="None" Fill="{Binding $parent[Button].Foreground}"/>
                         </StackPanel>
@@ -414,7 +414,7 @@
                       <Border Grid.Row="0" BorderThickness="0">
                         <Grid ColumnDefinitions="*,Auto,Auto" Margin="12,0">
                           <Grid ColumnDefinitions="*,Auto" Margin="0,0,6,0">
-                            <TextBlock Text="{DynamicResource sidebar.library}" FontSize="14" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Next.StudioText}"/>
+                            <TextBlock Text="{DynamicResource sidebar.library}" FontSize="{DynamicResource Next.HeadingSize}" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Next.StudioText}"/>
                             <Button Grid.Column="1" Name="LibraryProperties" Click="OnLibraryProperties" Classes="libTab"
                                     Content="{DynamicResource noteproperty}" IsVisible="{Binding ViewSwitcher.ShowPianoRoll}"/>
                           </Grid>
@@ -467,15 +467,15 @@
                                             Background="{DynamicResource Next.StudioTab}" VerticalAlignment="Center">
                                       <Panel>
                                         <Image Source="{Binding Avatar}" Stretch="UniformToFill"/>
-                                        <TextBlock Text="{Binding AvatarFallback}" FontSize="14" FontWeight="SemiBold"
+                                        <TextBlock Text="{Binding AvatarFallback}" FontSize="{DynamicResource Next.HeadingSize}" FontWeight="SemiBold"
                                                    Foreground="{DynamicResource Next.StudioText}" HorizontalAlignment="Center"
                                                    VerticalAlignment="Center" IsVisible="{Binding ShowAvatarFallback}"/>
                                       </Panel>
                                     </Border>
                                     <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                                      <TextBlock FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource Next.StudioText}"
+                                      <TextBlock FontSize="{DynamicResource Next.CaptionSize}" FontWeight="SemiBold" Foreground="{DynamicResource Next.StudioText}"
                                                  Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
-                                      <TextBlock FontSize="10" Foreground="{DynamicResource Next.StudioMuted}"
+                                      <TextBlock FontSize="{DynamicResource Next.ReadoutSize}" Foreground="{DynamicResource Next.StudioMuted}"
                                                  Text="{Binding SingerTypeText}" TextTrimming="CharacterEllipsis"/>
                                     </StackPanel>
                                   </Grid>
@@ -492,8 +492,8 @@
                                     <Border CornerRadius="8" Width="32" Height="32" Background="{DynamicResource Next.StudioKey}" HorizontalAlignment="Stretch" IsHitTestVisible="False"/>
                                     <c:DawIcon Data="{StaticResource icon-mic}" Width="16" Height="16" Fill="{DynamicResource Next.StudioMuted}" HorizontalAlignment="Center" Margin="0" VerticalAlignment="Center"/>
                                   </Grid>
-                                  <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioText}" Text="{DynamicResource sidebar.singers.empty}" FontWeight="SemiBold"/>
-                                  <TextBlock Text="{DynamicResource frontend.library.hint}" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource Next.StudioMuted}"/>
+                                  <TextBlock FontSize="{DynamicResource Next.BodySize}" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioText}" Text="{DynamicResource sidebar.singers.empty}" FontWeight="SemiBold"/>
+                                  <TextBlock Text="{DynamicResource frontend.library.hint}" TextWrapping="Wrap" FontSize="{DynamicResource Next.LabelSize}" Foreground="{DynamicResource Next.StudioMuted}"/>
                                   <Button Classes="libraryAction" Content="{DynamicResource frontend.library.resources}" Click="OnOpenResources" HorizontalAlignment="Stretch"/>
                                 </StackPanel>
                               </Border>
@@ -540,8 +540,8 @@
                                     <Border CornerRadius="8" Width="32" Height="32" Background="{DynamicResource Next.StudioKey}" HorizontalAlignment="Stretch" IsHitTestVisible="False"/>
                                     <c:DawIcon Data="{StaticResource icon-music}" Width="16" Height="16" Fill="{DynamicResource Next.StudioMuted}" HorizontalAlignment="Center" Margin="0" VerticalAlignment="Center"/>
                                   </Grid>
-                                  <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioText}" Text="{DynamicResource sidebar.samples.empty}" FontWeight="SemiBold"/>
-                                  <TextBlock Text="{DynamicResource frontend.library.hint}" TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource Next.StudioMuted}"/>
+                                  <TextBlock FontSize="{DynamicResource Next.BodySize}" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioText}" Text="{DynamicResource sidebar.samples.empty}" FontWeight="SemiBold"/>
+                                  <TextBlock Text="{DynamicResource frontend.library.hint}" TextWrapping="Wrap" FontSize="{DynamicResource Next.LabelSize}" Foreground="{DynamicResource Next.StudioMuted}"/>
                                   <Button Classes="libraryAction" Content="{DynamicResource menu.file.importaudio}" Click="OnMenuImportAudio" HorizontalAlignment="Stretch"/>
                                 </StackPanel>
                               </Border>
@@ -553,21 +553,21 @@
                           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                             <TextBox Classes="studioSearch" Height="36" Padding="10,0" VerticalContentAlignment="Center"
                                      Text="{Binding InstrumentSearch, Mode=TwoWay}" PlaceholderText="{DynamicResource studio.instrument.search}"/>
-                            <Button Grid.Column="1" Classes="libraryAction" Theme="{StaticResource DawButtonTheme}" Width="36" Height="36" IsEnabled="{Binding !IsScanning}"
+                            <Button Grid.Column="1" Classes="nextAction icon" Theme="{StaticResource DawButtonTheme}" IsEnabled="{Binding !IsScanning}"
                                     AutomationProperties.Name="{DynamicResource prefs.vst.rescan}" ToolTip.Tip="{DynamicResource prefs.vst.rescan}" Click="OnRescanVstFromLibrary">
                               <c:DawIcon Data="{StaticResource icon-refresh-cw}" Width="14" Height="14" Fill="{Binding $parent[Button].Foreground}"/>
                             </Button>
                           </Grid>
                           <Grid Grid.Row="1">
-                            <TextBlock Text="{DynamicResource studio.instrument.hint}" IsVisible="{Binding !IsScanning}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioMuted}"/>
-                            <TextBlock Text="{DynamicResource sidebar.effects.scanning}" IsVisible="{Binding IsScanning}" FontSize="12" Foreground="{DynamicResource Next.StudioMuted}"/>
+                            <TextBlock Text="{DynamicResource studio.instrument.hint}" IsVisible="{Binding !IsScanning}" FontSize="{DynamicResource Next.CaptionSize}" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioMuted}"/>
+                            <TextBlock Text="{DynamicResource sidebar.effects.scanning}" IsVisible="{Binding IsScanning}" FontSize="{DynamicResource Next.CaptionSize}" Foreground="{DynamicResource Next.StudioMuted}"/>
                           </Grid>
                           <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                             <StackPanel Spacing="6">
                               <Border IsVisible="{Binding NoInstruments}" Classes="libraryEmpty">
                                 <StackPanel Spacing="8">
                                   <TextBlock Text="{DynamicResource studio.instrument.none}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource Next.StudioText}"/>
-                                  <TextBlock Text="{DynamicResource studio.instrument.setup}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Next.StudioMuted}"/>
+                                  <TextBlock Text="{DynamicResource studio.instrument.setup}" TextWrapping="Wrap" FontSize="{DynamicResource Next.CaptionSize}" Foreground="{DynamicResource Next.StudioMuted}"/>
                                   <Button Classes="libraryAction" Content="{DynamicResource studio.instrument.paths}" HorizontalAlignment="Stretch" Click="OnInstrumentSettings"/>
                                 </StackPanel>
                               </Border>
@@ -580,7 +580,7 @@
                                       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                                         <StackPanel Spacing="2" VerticalAlignment="Center">
                                           <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" Foreground="{Binding $parent[Button].Foreground}"/>
-                                          <TextBlock Text="{Binding Vendor}" IsVisible="{Binding HasVendor}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Next.StudioMuted}" FontSize="11"/>
+                                          <TextBlock Text="{Binding Vendor}" IsVisible="{Binding HasVendor}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Next.StudioMuted}" FontSize="{DynamicResource Next.LabelSize}"/>
                                         </StackPanel>
                                         <c:DawIcon Grid.Column="1" Data="{StaticResource icon-plus}" Width="14" Height="14" Fill="{Binding $parent[Button].Foreground}"/>
                                       </Grid>
@@ -648,7 +648,7 @@
                                 <Border Classes="libraryEmpty">
                                   <StackPanel Spacing="{DynamicResource Next.Gap}">
                                     <c:DawIcon Data="{StaticResource icon-sliders}" Width="14" Height="14" Fill="{DynamicResource Next.StudioMuted}" HorizontalAlignment="Left" Margin="0,0,0,8"/>
-                                    <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioText}" Text="{DynamicResource sidebar.effects.empty}" FontWeight="SemiBold"/>
+                                    <TextBlock FontSize="{DynamicResource Next.BodySize}" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioText}" Text="{DynamicResource sidebar.effects.empty}" FontWeight="SemiBold"/>
                                     <Button Height="28" MinHeight="28" FontSize="{DynamicResource Next.LabelSize}" Padding="10,0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="{DynamicResource sidebar.effects.addstandard}" Click="OnAddStandardVstPathsFromLibrary"/>
                                   </StackPanel>
                                 </Border>
@@ -660,7 +660,7 @@
                                 <Border Classes="libraryEmpty">
                                   <StackPanel>
                                     <c:DawIcon Data="{StaticResource icon-search}" Width="14" Height="14" Fill="{DynamicResource Next.StudioMuted}" HorizontalAlignment="Left" Margin="0,0,0,6"/>
-                                    <TextBlock FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioText}" Text="{DynamicResource sidebar.effects.nomatch}" FontWeight="SemiBold"/>
+                                    <TextBlock FontSize="{DynamicResource Next.BodySize}" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioText}" Text="{DynamicResource sidebar.effects.nomatch}" FontWeight="SemiBold"/>
                                   </StackPanel>
                                 </Border>
                               </ScrollViewer>
@@ -765,7 +765,7 @@
             <Grid ColumnDefinitions="*,*,Auto,Auto,Auto,Auto" Margin="16,0">
               <Grid Grid.Column="0" ColumnDefinitions="Auto,*" ColumnSpacing="{DynamicResource Next.Gap}">
                 <Border Width="7" Height="7" CornerRadius="4" VerticalAlignment="Center" Background="{DynamicResource Next.StudioAction}"/>
-                <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="11" Foreground="{DynamicResource Next.StudioMuted}" MaxWidth="400" TextTrimming="CharacterEllipsis" Text="{Binding ProgressText}"/>
+                <TextBlock Grid.Column="1" VerticalAlignment="Center" FontSize="{DynamicResource Next.LabelSize}" Foreground="{DynamicResource Next.StudioMuted}" MaxWidth="400" TextTrimming="CharacterEllipsis" Text="{Binding ProgressText}"/>
               </Grid>
               <ProgressBar Grid.Column="1" Height="4" VerticalAlignment="Center" Margin="16,0" Minimum="0" Maximum="100" Value="{Binding Progress}" Background="Transparent"/>
               <Button Name="DeliveryStatusButton" Grid.Column="2" Classes="toolAction" IsVisible="False" Height="28" MinHeight="28" Margin="8,0" Click="OnReturnToDelivery">

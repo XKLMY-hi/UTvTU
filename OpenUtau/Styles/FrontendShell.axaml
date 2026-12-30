@@ -4,7 +4,7 @@
     <Setter Property="Background" Value="Transparent"/>
   </Style>
   <Style Selector="Menu.studioMenu > MenuItem">
-    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="FontSize" Value="{DynamicResource Next.CaptionSize}"/>
     <Setter Property="Foreground" Value="{DynamicResource Next.StudioMuted}"/>
     <Setter Property="Padding" Value="12,4"/>
     <Setter Property="Height" Value="32"/>
@@ -12,10 +12,10 @@
   <!-- Six transport keys at 800 DIP. Reserve space for the musical clock,
        tempo and meter before clipping the readouts. -->
   <Style Selector="c|WorkspaceHeader.compact StackPanel#TransportKeys Button.tpBtn,c|WorkspaceHeader.compact StackPanel#TransportKeys ToggleButton.tpBtn">
-    <Setter Property="Width" Value="32"/>
+    <Setter Property="Width" Value="{DynamicResource Next.ToolSide}"/>
   </Style>
   <Style Selector="c|WorkspaceHeader.compact Button.tpPlay">
-    <Setter Property="Width" Value="36"/>
+    <Setter Property="Width" Value="{DynamicResource Next.ToolSide}"/>
   </Style>
   <Style Selector="c|WorkspaceHeader.compact Button.topBtn.shellPrimary TextBlock">
     <Setter Property="Width" Value="46"/>
@@ -44,7 +44,7 @@
     <Setter Property="Theme" Value="{StaticResource DawTextButtonTheme}"/>
     <Setter Property="Height" Value="32"/><Setter Property="MinHeight" Value="32"/>
     <Setter Property="Margin" Value="0"/><Setter Property="Padding" Value="10,0"/><Setter Property="CornerRadius" Value="10"/>
-    <Setter Property="FontSize" Value="11"/><Setter Property="Background" Value="{DynamicResource Next.StudioTab}"/>
+    <Setter Property="FontSize" Value="{DynamicResource Next.CaptionSize}"/><Setter Property="Background" Value="{DynamicResource Next.StudioTab}"/>
     <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
   </Style>
   <Style Selector="Button.libraryAction:focus-visible"><Setter Property="BorderThickness" Value="1"/><Setter Property="BorderBrush" Value="{DynamicResource Next.Selection}"/></Style>
@@ -56,7 +56,7 @@
     <Setter Property="Theme" Value="{StaticResource DawButtonTheme}"/>
     <Setter Property="Foreground" Value="{DynamicResource Next.Ink}"/>
     <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="FontSize" Value="{DynamicResource Next.CaptionSize}"/>
     <Setter Property="MinWidth" Value="28"/>
     <Setter Property="Height" Value="32"/>
     <Setter Property="MinHeight" Value="32"/>
@@ -73,6 +73,6 @@
     <Setter Property="Height" Value="32"/>
     <Setter Property="Padding" Value="10,0"/>
     <Setter Property="VerticalContentAlignment" Value="Center"/>
-    <Setter Property="FontSize" Value="11"/>
+    <Setter Property="FontSize" Value="{DynamicResource Next.CaptionSize}"/>
   </Style>
 </Styles>

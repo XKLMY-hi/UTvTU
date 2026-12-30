@@ -600,8 +600,9 @@
                       <TextBlock Classes="fieldLabel" Foreground="{DynamicResource Next.StudioText}" Text="{DynamicResource prefs.paths.singer}"/>
                       <TextBlock FontSize="{DynamicResource Next.CaptionSize}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Next.StudioMuted}" Text="{Binding SingerPath}"/>
                     </StackPanel>
-                    <Button Grid.Column="3" Classes="nextAction" VerticalAlignment="Center"
-                            Content="{DynamicResource button.open}" Click="OnOpenSingerFolder"/>
+                    <Button Grid.Column="3" Classes="nextAction icon" VerticalAlignment="Center" Click="OnOpenSingerFolder" AutomationProperties.Name="{DynamicResource button.open}" ToolTip.Tip="{DynamicResource button.open}">
+                      <Viewbox Width="16" Height="16"><Path Width="14" Height="14" Stretch="None" Data="{StaticResource next-icon-folder-open}" Fill="{Binding $parent[Button].Foreground}"/></Viewbox>
+                    </Button>
                   </Grid>
                 </Border>
                 <Border Classes="folderRow">
@@ -619,10 +620,12 @@
                   </Grid>
                 </Border>
                 <UniformGrid Columns="2">
-                  <Button Classes="nextAction" Margin="0,0,4,0" HorizontalAlignment="Stretch"
-                          Content="{DynamicResource button.reset}" Click="OnResetAddlSingersPath"/>
-                  <Button Classes="nextAction" Margin="4,0,0,0" HorizontalAlignment="Stretch"
-                          Content="{DynamicResource singers.refresh}" Click="OnReloadSingers"/>
+                  <Button Classes="nextAction icon" Margin="0,0,4,0" HorizontalAlignment="Stretch" Click="OnResetAddlSingersPath" AutomationProperties.Name="{DynamicResource button.reset}" ToolTip.Tip="{DynamicResource button.reset}">
+                    <Path Width="16" Height="16" Stretch="None" Data="{StaticResource next-icon-rotate-ccw}" Fill="{Binding $parent[Button].Foreground}"/>
+                  </Button>
+                  <Button Classes="nextAction icon" Margin="4,0,0,0" HorizontalAlignment="Stretch" Click="OnReloadSingers" AutomationProperties.Name="{DynamicResource singers.refresh}" ToolTip.Tip="{DynamicResource singers.refresh}">
+                    <c:DawIcon Data="{StaticResource icon-refresh-cw}" Width="{DynamicResource Next.GlyphSize}" Height="{DynamicResource Next.GlyphSize}" Fill="{Binding $parent[Button].Foreground}"/>
+                  </Button>
                 </UniformGrid>
                 <Border Classes="folderRow">
                   <Grid ColumnDefinitions="Auto,12,*,Auto">
@@ -639,10 +642,12 @@
                   </Grid>
                 </Border>
                 <UniformGrid Columns="2">
-                  <Button Classes="nextAction" Margin="0,0,4,0" HorizontalAlignment="Stretch"
-                          Content="{DynamicResource button.reset}" Click="OnResetSamplesPath"/>
-                  <Button Classes="nextAction" Margin="4,0,0,0" HorizontalAlignment="Stretch"
-                          Content="{DynamicResource button.open}" Click="OnOpenSamplesFolder"/>
+                  <Button Classes="nextAction icon" Margin="0,0,4,0" HorizontalAlignment="Stretch" Click="OnResetSamplesPath" AutomationProperties.Name="{DynamicResource button.reset}" ToolTip.Tip="{DynamicResource button.reset}">
+                    <Path Width="16" Height="16" Stretch="None" Data="{StaticResource next-icon-rotate-ccw}" Fill="{Binding $parent[Button].Foreground}"/>
+                  </Button>
+                  <Button Classes="nextAction icon" Margin="4,0,0,0" HorizontalAlignment="Stretch" Click="OnOpenSamplesFolder" AutomationProperties.Name="{DynamicResource button.open}" ToolTip.Tip="{DynamicResource button.open}">
+                    <Viewbox Width="16" Height="16"><Path Width="14" Height="14" Stretch="None" Data="{StaticResource next-icon-folder-open}" Fill="{Binding $parent[Button].Foreground}"/></Viewbox>
+                  </Button>
                 </UniformGrid>
               </StackPanel>
             </Border>
@@ -773,7 +778,9 @@
                         <TextBlock FontSize="{DynamicResource Next.CaptionSize}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Next.StudioMuted}" Text="{Binding UiFontPathDisplay}"/>
                       </StackPanel>
                       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Next.Gap}" VerticalAlignment="Center">
-                        <Button Classes="nextAction" Content="{DynamicResource button.reset}" Click="OnResetUiFont"/>
+                        <Button Classes="nextAction icon" Click="OnResetUiFont" AutomationProperties.Name="{DynamicResource button.reset}" ToolTip.Tip="{DynamicResource button.reset}">
+                          <Path Width="16" Height="16" Stretch="None" Data="{StaticResource next-icon-rotate-ccw}" Fill="{Binding $parent[Button].Foreground}"/>
+                        </Button>
                         <Button Classes="nextAction" Content="{DynamicResource button.select}" Click="OnSelectUiFont"/>
                       </StackPanel>
                     </Grid>
@@ -1061,8 +1068,12 @@
                                      Foreground="{DynamicResource Next.StudioText}" TextWrapping="Wrap"/>
                 <TextBlock x:Name="RuntimeFolderHint" Classes="nextHint" TextWrapping="Wrap"/>
                 <WrapPanel ItemSpacing="{DynamicResource Next.Gap}" LineSpacing="6">
-                  <Button x:Name="ChooseRuntime" Classes="nextAction" Content="{DynamicResource button.browse}" Click="OnChooseRuntime"/>
-                  <Button x:Name="ResetRuntime" Classes="nextAction quiet" Content="{DynamicResource button.reset}" Click="OnResetRuntime"/>
+                  <Button x:Name="ChooseRuntime" Classes="nextAction icon" Click="OnChooseRuntime" AutomationProperties.Name="{DynamicResource button.browse}" ToolTip.Tip="{DynamicResource button.browse}">
+                    <Viewbox Width="16" Height="16"><Path Width="14" Height="14" Stretch="None" Data="{StaticResource next-icon-folder-open}" Fill="{Binding $parent[Button].Foreground}"/></Viewbox>
+                  </Button>
+                  <Button x:Name="ResetRuntime" Classes="nextAction quiet icon" Click="OnResetRuntime" AutomationProperties.Name="{DynamicResource button.reset}" ToolTip.Tip="{DynamicResource button.reset}">
+                    <Path Width="16" Height="16" Stretch="None" Data="{StaticResource next-icon-rotate-ccw}" Fill="{Binding $parent[Button].Foreground}"/>
+                  </Button>
                 </WrapPanel>
               </StackPanel>
             </Border>
@@ -1100,7 +1111,9 @@
                         <TextBlock FontSize="{DynamicResource Next.CaptionSize}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Next.StudioMuted}" Text="{Binding VLabelerPath}"/>
                       </StackPanel>
                       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Next.Gap}" VerticalAlignment="Center">
-                        <Button Classes="nextAction" Content="{DynamicResource button.reset}" Click="OnResetVLabelerPath"/>
+                        <Button Classes="nextAction icon" Click="OnResetVLabelerPath" AutomationProperties.Name="{DynamicResource button.reset}" ToolTip.Tip="{DynamicResource button.reset}">
+                          <Path Width="16" Height="16" Stretch="None" Data="{StaticResource next-icon-rotate-ccw}" Fill="{Binding $parent[Button].Foreground}"/>
+                        </Button>
                         <Button Classes="nextAction" Content="{DynamicResource button.select}" Click="OnSelectVLabelerPath"/>
                       </StackPanel>
                     </Grid>
@@ -1112,7 +1125,9 @@
                         <TextBlock FontSize="{DynamicResource Next.CaptionSize}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Next.StudioMuted}" Text="{Binding SetParamPath}"/>
                       </StackPanel>
                       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Next.Gap}" VerticalAlignment="Center">
-                        <Button Classes="nextAction" Content="{DynamicResource button.reset}" Click="OnResetSetParamPath"/>
+                        <Button Classes="nextAction icon" Click="OnResetSetParamPath" AutomationProperties.Name="{DynamicResource button.reset}" ToolTip.Tip="{DynamicResource button.reset}">
+                          <Path Width="16" Height="16" Stretch="None" Data="{StaticResource next-icon-rotate-ccw}" Fill="{Binding $parent[Button].Foreground}"/>
+                        </Button>
                         <Button Classes="nextAction" Content="{DynamicResource button.select}" Click="OnSelectSetParamPath"/>
                       </StackPanel>
                     </Grid>
@@ -1124,7 +1139,9 @@
                         <TextBlock FontSize="{DynamicResource Next.CaptionSize}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Next.StudioMuted}" Text="{Binding WinePath}"/>
                       </StackPanel>
                       <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="{DynamicResource Next.Gap}" VerticalAlignment="Center">
-                        <Button Classes="nextAction" Content="{DynamicResource button.reset}" Click="OnResetWinePath"/>
+                        <Button Classes="nextAction icon" Click="OnResetWinePath" AutomationProperties.Name="{DynamicResource button.reset}" ToolTip.Tip="{DynamicResource button.reset}">
+                          <Path Width="16" Height="16" Stretch="None" Data="{StaticResource next-icon-rotate-ccw}" Fill="{Binding $parent[Button].Foreground}"/>
+                        </Button>
                         <Button Classes="nextAction" Content="{DynamicResource button.select}" Click="OnSelectWinePath"/>
                         <Button Classes="nextAction" Content="{DynamicResource prefs.paths.detect}" Click="OnDetectWinePath"/>
                       </StackPanel>
@@ -1209,7 +1226,9 @@
                   <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                     <TextBox Classes="field" Name="NewVstPath" PlaceholderText="{DynamicResource sidebar.effects.paths.watermark}"
                              KeyDown="OnPathKeyDown" AutomationProperties.Name="{DynamicResource prefs.vst.scanpaths}"/>
-                    <Button Grid.Column="1" Classes="nextAction" Content="{DynamicResource button.browse}" Click="OnBrowseVstPath"/>
+                    <Button Grid.Column="1" Classes="nextAction icon" Click="OnBrowseVstPath" AutomationProperties.Name="{DynamicResource button.browse}" ToolTip.Tip="{DynamicResource button.browse}">
+                      <Viewbox Width="16" Height="16"><Path Width="14" Height="14" Stretch="None" Data="{StaticResource next-icon-folder-open}" Fill="{Binding $parent[Button].Foreground}"/></Viewbox>
+                    </Button>
                   </Grid>
                   <TextBlock Name="InvalidVstPath" IsVisible="False" Text="{DynamicResource prefs.next.invalidFolder}" TextWrapping="Wrap"
                              Foreground="{DynamicResource Next.Warning}" FontSize="{DynamicResource Next.CaptionSize}"/>

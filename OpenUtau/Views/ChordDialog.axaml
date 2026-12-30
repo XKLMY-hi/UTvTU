@@ -12,9 +12,9 @@
           <TextBlock Name="Target" Grid.Column="4" Classes="nextHint" VerticalAlignment="Center" Margin="4,0,0,0"/>
         </Grid>
         <Border Background="{DynamicResource Next.StudioCanvas}" CornerRadius="5" Padding="10,5">
-          <TextBlock Name="Existing" TextTrimming="CharacterEllipsis" FontSize="12" Foreground="{DynamicResource Next.StudioMuted}"/>
+          <TextBlock Name="Existing" TextTrimming="CharacterEllipsis" FontSize="{DynamicResource Next.CaptionSize}" Foreground="{DynamicResource Next.StudioMuted}"/>
         </Border>
-        <TextBox Name="Entry" FontSize="15" FontFamily="{DynamicResource PlusFontFamilyMono}"
+        <TextBox Name="Entry" FontSize="{DynamicResource Next.HeadingSize}" FontFamily="{DynamicResource PlusFontFamilyMono}"
                  KeyDown="OnEntryKey" MaxLength="2048" PlaceholderText="{DynamicResource chords.keep}"
                  AutomationProperties.Name="{DynamicResource chords.symbols}"/>
         <TextBlock Text="{DynamicResource chords.guide}" Classes="nextHint" TextWrapping="Wrap" Margin="0,-4,0,0"/>
@@ -24,7 +24,7 @@
           <TextBlock Text="{DynamicResource chords.sevenths}" Grid.Row="1" Classes="nextHint" VerticalAlignment="Center"/>
           <UniformGrid Name="Sevenths" Grid.Row="1" Grid.Column="1" Rows="1" Columns="7"/>
         </Grid>
-        <TextBlock Name="Status" TextTrimming="CharacterEllipsis" FontSize="12" Foreground="{DynamicResource Next.StudioAction}"/>
+        <TextBlock Name="Status" TextTrimming="CharacterEllipsis" FontSize="{DynamicResource Next.CaptionSize}" Foreground="{DynamicResource Next.StudioAction}"/>
       </StackPanel>
     </ScrollViewer>
     <Grid Grid.Row="1" ColumnDefinitions="Auto,*" ColumnSpacing="8">

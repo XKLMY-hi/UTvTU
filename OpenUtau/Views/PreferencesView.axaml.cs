@@ -227,6 +227,7 @@ namespace OpenUtau.App.Views {
             Expander { Header: string header } => header,
             TextBlock text => text.Text,
             ContentControl { Content: string caption } => caption,
+            Button button => Avalonia.Automation.AutomationProperties.GetName(button),
             _ => null,
         };
 

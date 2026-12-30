@@ -42,12 +42,12 @@
     <Grid RowSpacing="6" RowDefinitions="252,*,26,16">
       <Grid RowDefinitions="3,14,78,46,54,27" RowSpacing="6">
         <Border Height="3" Background="{DynamicResource Next.ChannelAccent}"/>
-        <TextBlock Name="BusName" Grid.Row="1" FontSize="12" LineHeight="14" FontWeight="SemiBold"
+        <TextBlock Name="BusName" Grid.Row="1" FontSize="{DynamicResource Next.CaptionSize}" LineHeight="14" FontWeight="SemiBold"
                    Foreground="{DynamicResource Next.StudioText}" TextTrimming="CharacterEllipsis"/>
         <Button Name="Routing" Grid.Row="2" Classes="bus" Height="78" Click="OnRouting"
                 ToolTip.Tip="{DynamicResource routing.bus.help}" AutomationProperties.Name="{DynamicResource routing.title}">
           <StackPanel Spacing="4" Width="76">
-            <TextBlock Name="Kind" FontSize="12" FontWeight="SemiBold" TextAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            <TextBlock Name="Kind" FontSize="{DynamicResource Next.CaptionSize}" FontWeight="SemiBold" TextAlignment="Center" TextTrimming="CharacterEllipsis"/>
             <TextBlock Name="Parameter" Classes="meta"/>
             <TextBlock Name="InputCount" Classes="meta"/>
           </StackPanel>
@@ -64,7 +64,7 @@
                     BorderThickness="0.75" BoxShadow="{DynamicResource Next.DialShadow}" Background="{DynamicResource Next.PanDial}">
               <Path Name="PanPointer" Width="30" Height="30" Data="M15 4 V13" Stroke="{DynamicResource Next.StudioText}" StrokeThickness="2"/>
             </Border>
-            <TextBlock Name="PanLabel" FontSize="10" HorizontalAlignment="Center" Foreground="{DynamicResource Next.StudioMuted}"/>
+            <TextBlock Name="PanLabel" FontSize="{DynamicResource Next.ReadoutSize}" HorizontalAlignment="Center" Foreground="{DynamicResource Next.StudioMuted}"/>
           </StackPanel>
         </Button>
         <Grid Grid.Row="5" ColumnDefinitions="*,*" ColumnSpacing="6">
@@ -88,16 +88,16 @@
           <Border Name="FaderTick3" Width="8" Height="1" Canvas.Left="17" Canvas.Top="170" Background="{DynamicResource Next.Line}"/>
           <Border Name="FaderTick5" Width="8" Height="1" Canvas.Left="17" Canvas.Top="330" Background="{DynamicResource Next.Line}"/>
           <Border Name="FaderTick7" Width="8" Height="1" Canvas.Left="17" Canvas.Top="490" Background="{DynamicResource Next.Line}"/>
-          <TextBlock Text="+12" FontSize="9" FontFamily="{DynamicResource PlusFontFamilyMono}" Foreground="{DynamicResource Next.StudioMuted}" IsHitTestVisible="False" Canvas.Left="0" Canvas.Top="4" Name="FaderLabel1" LineHeight="12"/>
-          <TextBlock Text="0" FontSize="9" FontFamily="{DynamicResource PlusFontFamilyMono}" Foreground="{DynamicResource Next.StudioMuted}" IsHitTestVisible="False" Canvas.Left="0" Canvas.Top="164" Name="FaderLabel3" LineHeight="12"/>
-          <TextBlock Text="−12" FontSize="9" FontFamily="{DynamicResource PlusFontFamilyMono}" Foreground="{DynamicResource Next.StudioMuted}" IsHitTestVisible="False" Canvas.Left="0" Canvas.Top="324" Name="FaderLabel5" LineHeight="12"/>
-          <TextBlock Text="−24" FontSize="9" FontFamily="{DynamicResource PlusFontFamilyMono}" Foreground="{DynamicResource Next.StudioMuted}" IsHitTestVisible="False" Canvas.Left="0" Canvas.Top="484" Name="FaderLabel7" LineHeight="12"/>
+          <TextBlock Text="+12" FontSize="{DynamicResource Next.ReadoutSize}" FontFamily="{DynamicResource PlusFontFamilyMono}" Foreground="{DynamicResource Next.StudioMuted}" IsHitTestVisible="False" Canvas.Left="0" Canvas.Top="4" Name="FaderLabel1" LineHeight="12"/>
+          <TextBlock Text="0" FontSize="{DynamicResource Next.ReadoutSize}" FontFamily="{DynamicResource PlusFontFamilyMono}" Foreground="{DynamicResource Next.StudioMuted}" IsHitTestVisible="False" Canvas.Left="0" Canvas.Top="164" Name="FaderLabel3" LineHeight="12"/>
+          <TextBlock Text="−12" FontSize="{DynamicResource Next.ReadoutSize}" FontFamily="{DynamicResource PlusFontFamilyMono}" Foreground="{DynamicResource Next.StudioMuted}" IsHitTestVisible="False" Canvas.Left="0" Canvas.Top="324" Name="FaderLabel5" LineHeight="12"/>
+          <TextBlock Text="−24" FontSize="{DynamicResource Next.ReadoutSize}" FontFamily="{DynamicResource PlusFontFamilyMono}" Foreground="{DynamicResource Next.StudioMuted}" IsHitTestVisible="False" Canvas.Left="0" Canvas.Top="484" Name="FaderLabel7" LineHeight="12"/>
           <Border Name="FaderTick10" Width="8" Height="1" Canvas.Left="17" Canvas.Top="490" Background="{DynamicResource Next.Line}"/>
-          <TextBlock Text="−36" FontSize="9" FontFamily="{DynamicResource PlusFontFamilyMono}" Foreground="{DynamicResource Next.StudioMuted}" IsHitTestVisible="False" Canvas.Left="0" Canvas.Top="484" Name="FaderLabel10" LineHeight="12"/>
+          <TextBlock Text="−36" FontSize="{DynamicResource Next.ReadoutSize}" FontFamily="{DynamicResource PlusFontFamilyMono}" Foreground="{DynamicResource Next.StudioMuted}" IsHitTestVisible="False" Canvas.Left="0" Canvas.Top="484" Name="FaderLabel10" LineHeight="12"/>
           <Border Name="FaderTick11" Width="8" Height="1" Canvas.Left="17" Canvas.Top="490" Background="{DynamicResource Next.Line}"/>
-          <TextBlock Text="−48" FontSize="9" FontFamily="{DynamicResource PlusFontFamilyMono}" Foreground="{DynamicResource Next.StudioMuted}" IsHitTestVisible="False" Canvas.Left="0" Canvas.Top="484" Name="FaderLabel11" LineHeight="12"/>
+          <TextBlock Text="−48" FontSize="{DynamicResource Next.ReadoutSize}" FontFamily="{DynamicResource PlusFontFamilyMono}" Foreground="{DynamicResource Next.StudioMuted}" IsHitTestVisible="False" Canvas.Left="0" Canvas.Top="484" Name="FaderLabel11" LineHeight="12"/>
           <Border Name="FaderTick12" Width="8" Height="1" Canvas.Left="17" Canvas.Top="490" Background="{DynamicResource Next.Line}"/>
-          <TextBlock Text="−60" FontSize="9" FontFamily="{DynamicResource PlusFontFamilyMono}" Foreground="{DynamicResource Next.StudioMuted}" IsHitTestVisible="False" Canvas.Left="0" Canvas.Top="484" Name="FaderLabel12" LineHeight="12"/>
+          <TextBlock Text="−60" FontSize="{DynamicResource Next.ReadoutSize}" FontFamily="{DynamicResource PlusFontFamilyMono}" Foreground="{DynamicResource Next.StudioMuted}" IsHitTestVisible="False" Canvas.Left="0" Canvas.Top="484" Name="FaderLabel12" LineHeight="12"/>
         </c:DawFader>
       </Border>
       <Border Name="ReadoutWell" CornerRadius="6" Background="{DynamicResource Next.Insert}" Grid.Row="2">
@@ -105,7 +105,7 @@
           <c:DawValueField Name="VolumeField" Minimum="-60" HorizontalAlignment="Stretch" AutomationProperties.Name="{DynamicResource controls.volume}" ToolTip.Tip="{DynamicResource controls.value.tip}" Width="64" Height="16"/>
         </Viewbox>
       </Border>
-      <TextBlock Grid.Row="3" Text="{DynamicResource routing.master}" HorizontalAlignment="Center" FontSize="10" Foreground="{DynamicResource Next.StudioMuted}"/>
+      <TextBlock Grid.Row="3" Text="{DynamicResource routing.master}" HorizontalAlignment="Center" FontSize="{DynamicResource Next.ReadoutSize}" Foreground="{DynamicResource Next.StudioMuted}"/>
     </Grid>
   </Border>
 </UserControl>

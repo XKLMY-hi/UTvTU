@@ -75,7 +75,7 @@
     <Setter Property="Foreground" Value="{DynamicResource Next.StudioMuted}"/>
   </Style>
   <Style Selector="Label TextBlock">
-    <Setter Property="FontSize" Value="12"/>
+    <Setter Property="FontSize" Value="{DynamicResource Next.CaptionSize}"/>
     <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
   </Style>
   <Style Selector="TextBox">

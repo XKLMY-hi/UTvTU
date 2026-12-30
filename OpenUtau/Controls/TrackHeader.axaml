@@ -58,22 +58,22 @@
           <StackPanel Name="ContentRows" VerticalAlignment="Center" Spacing="7">
             <Grid Name="MainRows" RowDefinitions="Auto,Auto" RowSpacing="7">
               <Grid Name="TitleRow" ColumnDefinitions="17,0,*,44,58,21" ColumnSpacing="4" Height="26">
-                <TextBlock Name="TrackNumber" LineHeight="14" Text="{Binding TrackNo, StringFormat='{}{0:00}'}" FontSize="12" VerticalAlignment="Center"
+                <TextBlock Name="TrackNumber" LineHeight="14" Text="{Binding TrackNo, StringFormat='{}{0:00}'}" FontSize="{DynamicResource Next.CaptionSize}" VerticalAlignment="Center"
                            FontFamily="{DynamicResource PlusFontFamilyMono}" Foreground="{DynamicResource Next.TrackSecondary}"/>
                 <Button Name="TrackNameButton" Grid.Column="2" Theme="{StaticResource TrackHeaderTextButtonTheme}" HorizontalAlignment="Stretch"
-                        FontSize="13" FontWeight="SemiBold" Content="{Binding TrackName}" Height="26" ToolTip.Tip="{Binding TrackName}"
+                        FontSize="{DynamicResource Next.BodySize}" FontWeight="SemiBold" Content="{Binding TrackName}" Height="26" ToolTip.Tip="{Binding TrackName}"
                         Click="TrackNameButtonClicked"/>
                 <Grid Grid.Column="3" ClipToBounds="True">
-                  <TextBlock Name="VolumeReadout" Text="{Binding VolumeLabel}" FontSize="12" TextAlignment="Right"
+                  <TextBlock Name="VolumeReadout" Text="{Binding VolumeLabel}" FontSize="{DynamicResource Next.CaptionSize}" TextAlignment="Right"
                              VerticalAlignment="Center" Padding="0,4,1,4" Background="Transparent" Foreground="{DynamicResource Next.StudioText}"
                              FontFamily="{DynamicResource PlusFontFamilyMono}" Focusable="True" Cursor="SizeWestEast" PointerPressed="ReadoutPressed" PointerMoved="ReadoutMoved" PointerReleased="ReadoutReleased" PointerCaptureLost="ReadoutCaptureLost" KeyDown="ReadoutKeyDown" ContextRequested="ReadoutContext" ToolTip.Tip="{DynamicResource track.level.volume}" AutomationProperties.Name="{DynamicResource track.level.volume}"/>
                   <TextBox Name="VolumeTextBox" MinWidth="0" MinHeight="0" MaxHeight="24" HorizontalAlignment="Stretch"
-                           IsVisible="False" IsEnabled="False" TextAlignment="Right" FontSize="11" BorderThickness="0" Padding="0" Margin="0"
+                           IsVisible="False" IsEnabled="False" TextAlignment="Right" FontSize="{DynamicResource Next.CaptionSize}" BorderThickness="0" Padding="0" Margin="0"
                            VerticalContentAlignment="Center" FontFamily="{DynamicResource PlusFontFamilyMono}"
                            KeyDown="VolumeOrPanTextBoxKeyDown" LostFocus="VolumeOrPanTextBoxLostFocus"/>
                 </Grid>
                 <StackPanel Grid.Column="4" Name="ActionRail" Orientation="Horizontal" VerticalAlignment="Center" Spacing="6">
-                  <ToggleButton Name="MuteButton" Classes="trackHeaderToggle mute" Classes.audition="{Binding Solo}" Theme="{StaticResource TrackHeaderToggleTheme}" MinHeight="0" Margin="0" Padding="0" Height="25" Width="26" HorizontalAlignment="Center" AutomationProperties.Name="{DynamicResource tracks.mute}" ToolTip.Tip="{DynamicResource tracks.mute}" IsChecked="{Binding Mute, Mode=OneWay}" Command="{Binding ToggleMute}" FontSize="12" FontWeight="SemiBold" Content="M">
+                  <ToggleButton Name="MuteButton" Classes="trackHeaderToggle mute" Classes.audition="{Binding Solo}" Theme="{StaticResource TrackHeaderToggleTheme}" MinHeight="0" Margin="0" Padding="0" Height="25" Width="26" HorizontalAlignment="Center" AutomationProperties.Name="{DynamicResource tracks.mute}" ToolTip.Tip="{DynamicResource tracks.mute}" IsChecked="{Binding Mute, Mode=OneWay}" Command="{Binding ToggleMute}" FontSize="{DynamicResource Next.CaptionSize}" FontWeight="SemiBold" Content="M">
                     <ToggleButton.ContextMenu>
                       <ContextMenu>
                         <MenuItem Classes="context" Header="{StaticResource tracks.mute}" Command="{Binding ToggleMute}"/>
@@ -83,7 +83,7 @@
                       </ContextMenu>
                     </ToggleButton.ContextMenu>
                   </ToggleButton>
-                  <ToggleButton Name="SoloButton" Classes="trackHeaderToggle solo" Theme="{StaticResource TrackHeaderToggleTheme}" MinHeight="0" Margin="0" Padding="0" Height="25" Width="26" HorizontalAlignment="Center" AutomationProperties.Name="{DynamicResource tracks.solo}" ToolTip.Tip="{DynamicResource tracks.solo}" IsChecked="{Binding Solo, Mode=OneWay}" Command="{Binding ToggleSolo}" FontSize="12" FontWeight="SemiBold" Content="S">
+                  <ToggleButton Name="SoloButton" Classes="trackHeaderToggle solo" Theme="{StaticResource TrackHeaderToggleTheme}" MinHeight="0" Margin="0" Padding="0" Height="25" Width="26" HorizontalAlignment="Center" AutomationProperties.Name="{DynamicResource tracks.solo}" ToolTip.Tip="{DynamicResource tracks.solo}" IsChecked="{Binding Solo, Mode=OneWay}" Command="{Binding ToggleSolo}" FontSize="{DynamicResource Next.CaptionSize}" FontWeight="SemiBold" Content="S">
                     <ToggleButton.ContextMenu>
                       <ContextMenu>
                         <MenuItem Classes="context" Header="{StaticResource tracks.solo.only}" Command="{Binding ToggleSolo}"/>
@@ -99,20 +99,20 @@
                 </Button>
               </Grid>
               <TextBox Name="TrackNameEditor" IsVisible="False" Height="26" MinHeight="0" MinWidth="0" Padding="5,0"
-                       FontSize="13" FontWeight="SemiBold" VerticalContentAlignment="Center"
+                       FontSize="{DynamicResource Next.BodySize}" FontWeight="SemiBold" VerticalContentAlignment="Center"
                        AutomationProperties.Name="{DynamicResource tracks.rename}"
                        KeyDown="NameEditorKeyDown" LostFocus="NameEditorLostFocus"/>
               <Grid Name="RoutingRow" Grid.Row="1" Height="24" ColumnDefinitions="85,*,43" ColumnSpacing="10">
-                <Button Name="SingerButton" Classes="source" Margin="21,0,0,0" IsVisible="{Binding ShowSinger}" Theme="{StaticResource TrackHeaderTextButtonTheme}" FontSize="12"
+                <Button Name="SingerButton" Classes="source" Margin="21,0,0,0" IsVisible="{Binding ShowSinger}" Theme="{StaticResource TrackHeaderTextButtonTheme}" FontSize="{DynamicResource Next.CaptionSize}"
                         HorizontalAlignment="Stretch" Height="22" Content="{Binding SourceLabel}" ToolTip.Tip="{Binding SourcePickerTip}"
                         Click="SingerButtonClicked" ContextRequested="SingerButtonContextRequested" Classes.trackMissing="{Binding MissingSinger}"/>
-                <Button Name="ClipSourceButton" Classes="source" Margin="21,0,0,0" IsVisible="{Binding !ShowSinger}" Theme="{StaticResource TrackHeaderTextButtonTheme}" FontSize="12"
+                <Button Name="ClipSourceButton" Classes="source" Margin="21,0,0,0" IsVisible="{Binding !ShowSinger}" Theme="{StaticResource TrackHeaderTextButtonTheme}" FontSize="{DynamicResource Next.CaptionSize}"
                         HorizontalAlignment="Stretch" Height="22" Content="{Binding SourceLabel}" ToolTip.Tip="{Binding SourcePickerTip}"
                         Click="SingerButtonClicked"/>
                 <Slider Grid.Column="1" Name="VolumeSlider" HorizontalAlignment="Stretch" VerticalAlignment="Center" Classes="trackHeaderFader" Theme="{StaticResource TrackHeaderFaderTheme}" Height="23" Minimum="-24" Maximum="12" Value="{Binding Volume}" PointerPressed="VolumeFaderPointerPressed" ValueChanged="VolumeOrPanSliderValueChanged" ContextRequested="VolumeFaderContextRequested"/>
                 <Button Name="FxButton" Grid.Column="2" Theme="{StaticResource TrackHeaderEffectsTheme}" HorizontalAlignment="Stretch"
                         Height="22" ToolTip.Tip="{DynamicResource context.track.effects}" AutomationProperties.Name="{DynamicResource context.track.effects}"
-                        Classes.fxOn="{Binding MixFxEnabled}" Command="{Binding OpenMixFxDialog}" FontSize="11"
+                        Classes.fxOn="{Binding MixFxEnabled}" Command="{Binding OpenMixFxDialog}" FontSize="{DynamicResource Next.CaptionSize}"
                         Content="{Binding EffectCount, StringFormat='FX {0}'}"/>
               </Grid>
               <Button Name="SourceSymbol" Grid.Row="1" Width="17" Theme="{StaticResource TrackHeaderActionTheme}"
@@ -125,23 +125,23 @@
             </Grid>
             <Grid Name="DetailRow" Height="24" ColumnDefinitions="1.2*,*,34,24" ColumnSpacing="5">
               <Grid ColumnDefinitions="*,*" Name="VoiceTools" IsVisible="{Binding HasVocalControls}">
-                <Button Name="RendererButton" Theme="{StaticResource TrackHeaderTextButtonTheme}" Height="20" FontSize="11"
+                <Button Name="RendererButton" Theme="{StaticResource TrackHeaderTextButtonTheme}" Height="20" FontSize="{DynamicResource Next.CaptionSize}"
                         HorizontalAlignment="Stretch" Content="{Binding Renderer, TargetNullValue={StaticResource tracks.selectrenderer}}"
                         Click="RendererButtonClicked" ContextRequested="RendererButtonContextRequested"
                         ToolTip.Tip="{DynamicResource tracks.selectrenderer}"/>
-                <Button Name="PhonemizerButton" Grid.Column="1" Theme="{StaticResource TrackHeaderTextButtonTheme}" Height="20" FontSize="11"
+                <Button Name="PhonemizerButton" Grid.Column="1" Theme="{StaticResource TrackHeaderTextButtonTheme}" Height="20" FontSize="{DynamicResource Next.CaptionSize}"
                         HorizontalAlignment="Stretch" Content="{Binding PhonemizerTag}" ToolTip.Tip="{Binding Phonemizer}"
                         Click="PhonemizerButtonClicked" ContextRequested="PhonemizerButtonContextRequested"/>
               </Grid>
               <Button Name="AddSourcePart" Theme="{StaticResource TrackHeaderTextButtonTheme}" Height="20" IsVisible="{Binding !HasVocalControls}"
-                      Content="{Binding SourceAction}" Click="AddSourceClip" HorizontalAlignment="Stretch" FontSize="11"/>
+                      Content="{Binding SourceAction}" Click="AddSourceClip" HorizontalAlignment="Stretch" FontSize="{DynamicResource Next.CaptionSize}"/>
               <Slider Grid.Column="1" Name="PanSlider" HorizontalAlignment="Stretch" VerticalAlignment="Center" Classes="trackHeaderFader" Theme="{StaticResource TrackHeaderFaderTheme}" Height="23" Minimum="-100" Maximum="100" Value="{Binding Pan}" PointerPressed="PanFaderPointerPressed" ValueChanged="VolumeOrPanSliderValueChanged" ContextRequested="PanFaderContextRequested"/>
               <Grid Grid.Column="2" ClipToBounds="True">
-                <TextBlock Name="PanReadout" Text="{Binding PanLabel}" FontSize="12" TextAlignment="Right"
+                <TextBlock Name="PanReadout" Text="{Binding PanLabel}" FontSize="{DynamicResource Next.CaptionSize}" TextAlignment="Right"
                            VerticalAlignment="Center" Padding="0,4,1,4" Background="Transparent" Foreground="{DynamicResource Next.StudioText}"
                            FontFamily="{DynamicResource PlusFontFamilyMono}" Focusable="True" Cursor="SizeWestEast" PointerPressed="ReadoutPressed" PointerMoved="ReadoutMoved" PointerReleased="ReadoutReleased" PointerCaptureLost="ReadoutCaptureLost" KeyDown="ReadoutKeyDown" ContextRequested="ReadoutContext" ToolTip.Tip="{DynamicResource track.level.pan}" AutomationProperties.Name="{DynamicResource track.level.pan}"/>
                 <TextBox Name="PanTextBox" MinWidth="0" MinHeight="0" MaxHeight="24" HorizontalAlignment="Stretch"
-                         IsVisible="False" IsEnabled="False" TextAlignment="Right" FontSize="11" BorderThickness="0" Padding="0" Margin="0"
+                         IsVisible="False" IsEnabled="False" TextAlignment="Right" FontSize="{DynamicResource Next.CaptionSize}" BorderThickness="0" Padding="0" Margin="0"
                          VerticalContentAlignment="Center" FontFamily="{DynamicResource PlusFontFamilyMono}"
                          KeyDown="VolumeOrPanTextBoxKeyDown" LostFocus="VolumeOrPanTextBoxLostFocus"/>
               </Grid>

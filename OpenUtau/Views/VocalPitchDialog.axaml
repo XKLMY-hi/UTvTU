@@ -29,7 +29,7 @@
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="views:PitchPhraseRow">
               <Grid ColumnDefinitions="184,*,92" ColumnSpacing="8" MinHeight="24" VerticalAlignment="Center">
-                <TextBlock Text="{Binding Position}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Text="{Binding Position}" FontSize="{DynamicResource Next.CaptionSize}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                 <TextBlock Grid.Column="1" Text="{Binding Lyrics}" VerticalAlignment="Center"
                            TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Lyrics}"/>
                 <TextBlock Grid.Column="2" Text="{Binding Count}" TextAlignment="Right" VerticalAlignment="Center"/>

@@ -5,10 +5,11 @@
     Title="{DynamicResource score.patch}" Width="480" Classes="refinedTool">
   <Grid RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="{DynamicResource Next.GroupGap}">
     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-      <TextBlock Name="InstrumentName" Classes="nextBody" FontSize="16" FontWeight="SemiBold"
+      <TextBlock Name="InstrumentName" Classes="nextBody" FontSize="{DynamicResource Next.PanelTitleSize}" FontWeight="SemiBold"
                  VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-      <Button Name="ShowPlugin" Grid.Column="1" Classes="nextAction compact"
-              Content="{DynamicResource instrument.panel.editor}" Click="OpenEditor"/>
+      <Button Name="ShowPlugin" Grid.Column="1" Classes="nextAction compact icon" Click="OpenEditor" AutomationProperties.Name="{DynamicResource instrument.panel.editor}" ToolTip.Tip="{DynamicResource instrument.panel.editor}">
+        <Viewbox Width="16" Height="16"><Path Width="38" Height="38" Stretch="None" Data="{StaticResource next-icon-plug-zap}" Fill="{Binding $parent[Button].Foreground}"/></Viewbox>
+      </Button>
     </Grid>
     <TextBlock Grid.Row="1" Classes="nextHint" TextWrapping="Wrap" Text="{DynamicResource score.patch.details}"/>
     <Grid Grid.Row="2" ColumnDefinitions="Auto,*" ColumnSpacing="12">

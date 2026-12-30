@@ -19,7 +19,7 @@
           <Grid RowDefinitions="Auto,96" RowSpacing="6">
             <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="10">
               <TextBlock Classes="nextHint" Text="{DynamicResource harmony.lead}"/>
-              <TextBlock Grid.Column="1" Text="{DynamicResource harmony.title}" Foreground="{DynamicResource Next.StudioAction}" FontSize="12"/>
+              <TextBlock Grid.Column="1" Text="{DynamicResource harmony.title}" Foreground="{DynamicResource Next.StudioAction}" FontSize="{DynamicResource Next.CaptionSize}"/>
               <TextBlock Grid.Column="2" Name="Summary" TextTrimming="CharacterEllipsis" TextAlignment="Right" Classes="nextHint"/>
             </Grid>
             <controls:HarmonyPreview Name="Preview" Grid.Row="1" AutomationProperties.Name="{DynamicResource harmony.preview}"/>
@@ -30,7 +30,7 @@
           <TextBox Name="TrackName" Grid.Column="1" AutomationProperties.Name="{DynamicResource harmony.name}"/>
         </Grid>
         <TextBlock Text="{DynamicResource harmony.copy}" Classes="nextHint" TextWrapping="Wrap"/>
-        <TextBlock Name="Status" IsVisible="False" TextWrapping="Wrap" Foreground="{DynamicResource Next.Warning}" FontSize="12"/>
+        <TextBlock Name="Status" IsVisible="False" TextWrapping="Wrap" Foreground="{DynamicResource Next.Warning}" FontSize="{DynamicResource Next.CaptionSize}"/>
       </StackPanel>
     </ScrollViewer>
     <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">

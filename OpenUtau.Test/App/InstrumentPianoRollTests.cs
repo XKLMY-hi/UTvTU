@@ -579,6 +579,9 @@ public sealed partial class StudioHomeTests {
             Click(piano.ScoreRecord);
             Layout();
             Assert.True(piano.ScoreRecordBar.IsEffectivelyVisible && piano.ScoreTakeStart.IsEffectivelyVisible);
+            Assert.Equal(new Size(28, 28), piano.ScoreRecord.Bounds.Size);
+            Assert.False(string.IsNullOrWhiteSpace(Avalonia.Automation.AutomationProperties.GetName(piano.ScoreRecord)));
+            Assert.NotNull(ToolTip.GetTip(piano.ScoreRecord));
             Assert.Equal(0, piano.ScoreInput.SelectedIndex);
             piano.ScoreCountIn.IsChecked = false;
             Click(piano.ScoreTakeStart);

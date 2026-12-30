@@ -93,12 +93,12 @@
       <c:SingerPicker Name="Voices" Grid.Row="1" IsVisible="False" HorizontalAlignment="Stretch"/>
       <Grid Name="Browser" Grid.Row="1" RowDefinitions="Auto,*,Auto" RowSpacing="8" Margin="0,2,0,0">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-          <TextBox Name="Query" MinWidth="0" Height="36" Classes="studioSearch" TextChanged="FilterChanged"
+          <TextBox Name="Query" MinWidth="0" Height="{DynamicResource Next.ControlHeight}" Classes="studioSearch" TextChanged="FilterChanged"
                    Background="{DynamicResource Next.StudioKey}" Foreground="{DynamicResource Next.StudioText}"
                    CornerRadius="{DynamicResource Next.ControlRadius}"/>
-          <Button Name="Reload" Classes="nextAction compact" Grid.Column="1" Width="36" Height="36" Padding="0"
+          <Button Name="Reload" Classes="nextAction icon" Grid.Column="1"
                   Theme="{StaticResource DawButtonTheme}" Click="RefreshClicked" AutomationProperties.Name="{DynamicResource frontend.library.refreshsamples}">
-            <c:DawIcon Width="15" Height="15" Data="{StaticResource icon-refresh-cw}" Fill="{Binding $parent[Button].Foreground}"/>
+            <c:DawIcon Width="{DynamicResource Next.GlyphSize}" Height="{DynamicResource Next.GlyphSize}" Data="{StaticResource icon-refresh-cw}" Fill="{Binding $parent[Button].Foreground}"/>
           </Button>
         </Grid>
         <Grid Grid.Row="1">
@@ -116,8 +116,8 @@
                   </StackPanel>
                   <TextBlock Grid.Column="2" Classes="soundName" Text="✓" IsVisible="{Binding Current}"
                              ToolTip.Tip="{DynamicResource track.sound.current}" VerticalAlignment="Center"/>
-                  <Button Grid.Column="3" Width="30" Height="30" Padding="0" Theme="{StaticResource DawButtonTheme}"
-                          Classes="nextAction compact quiet" ToolTip.Tip="{DynamicResource track.sound.preview}"
+                  <Button Grid.Column="3" Theme="{StaticResource DawButtonTheme}"
+                          Classes="nextAction compact quiet icon" ToolTip.Tip="{DynamicResource track.sound.preview}"
                           AutomationProperties.Name="{DynamicResource track.sound.preview}" Click="PreviewClicked">
                     <Panel>
                       <c:DawIcon Data="{StaticResource icon-play}" Width="13" Height="13" IsVisible="{Binding !IsPreviewing}" Fill="{Binding $parent[Button].Foreground}"/>

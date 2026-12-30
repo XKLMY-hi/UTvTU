@@ -3,9 +3,9 @@
   <Border Background="{DynamicResource Next.Insert}" Padding="8,4" CornerRadius="5">
     <Grid RowDefinitions="Auto,Auto">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-        <CheckBox Name="Connected" MinHeight="26" FontSize="12" HorizontalAlignment="Stretch"
+        <CheckBox Name="Connected" MinHeight="26" FontSize="{DynamicResource Next.CaptionSize}" HorizontalAlignment="Stretch"
                   HorizontalContentAlignment="Stretch" Click="Toggle">
-          <TextBlock Name="Caption" TextTrimming="CharacterEllipsis" FontSize="12"/>
+          <TextBlock Name="Caption" TextTrimming="CharacterEllipsis" FontSize="{DynamicResource Next.CaptionSize}"/>
         </CheckBox>
         <c:DawValueField Name="Amount" Grid.Column="1" Minimum="-60" Maximum="12" Width="74" Height="22"
                          AutomationProperties.Name="{DynamicResource routing.level}"/>

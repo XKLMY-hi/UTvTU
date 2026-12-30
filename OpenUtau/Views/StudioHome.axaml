@@ -53,7 +53,7 @@
       <Grid Name="Showcase" RowDefinitions="*,Auto,Auto" MaxWidth="700" VerticalAlignment="Center">
         <next:AlbumDeck Name="Albums" ClipToBounds="True" Height="380"/>
         <StackPanel Name="AlbumText" Grid.Row="1" Spacing="3" Margin="32,0,0,12">
-          <TextBlock Name="ActiveTitle" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+          <TextBlock Name="ActiveTitle" FontSize="{DynamicResource Next.PanelTitleSize}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                      Foreground="{DynamicResource Next.StudioText}"/>
           <TextBlock Name="AlbumSummary" Classes="nextHint" TextTrimming="CharacterEllipsis"/>
         </StackPanel>

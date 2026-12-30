@@ -47,7 +47,9 @@
                 <Grid ColumnDefinitions="*,Auto">
                   <TextBox Grid.Column="0" Name="OutputPathBox" Classes="renderInput" TextChanged="OnOptionsChanged"
                            Margin="0,0,8,0" PlaceholderText="{DynamicResource render.outputpath.placeholder}"/>
-                  <Button Grid.Column="1" Name="BrowsePathBtn" Classes="nextAction renderAction" Content="{DynamicResource button.browse}" Click="OnBrowsePath"/>
+                  <Button Grid.Column="1" Name="BrowsePathBtn" Classes="nextAction icon" Click="OnBrowsePath" AutomationProperties.Name="{DynamicResource button.browse}" ToolTip.Tip="{DynamicResource button.browse}">
+                    <Viewbox Width="16" Height="16"><Path Width="14" Height="14" Stretch="None" Data="{StaticResource next-icon-folder-open}" Fill="{Binding $parent[Button].Foreground}"/></Viewbox>
+                  </Button>
                 </Grid>
                 <TextBlock Name="StemPrefixHint" Classes="renderHint" Text="{DynamicResource render.stem.prefix}" Margin="0,6,0,0" IsVisible="False"/>
                 <Grid ColumnDefinitions="*,12,*" Margin="0,12,0,0">

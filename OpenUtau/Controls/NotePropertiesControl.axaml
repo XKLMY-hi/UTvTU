@@ -5,7 +5,7 @@
   <Grid RowDefinitions="40,*" Background="{DynamicResource Next.StudioPanel}" Name="InspectorLayout">
     <Border Name="InspectorHeading" Padding="14,0" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource Next.Line}">
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" FontSize="13" FontWeight="SemiBold"/>
+        <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" FontSize="{DynamicResource Next.BodySize}" FontWeight="SemiBold"/>
         <Button Grid.Column="1" Name="InspectorLibrary" IsVisible="False" Click="OnShowLibrary" Classes="libTab"
                 Content="{DynamicResource sidebar.library}" ToolTip.Tip="{DynamicResource sidebar.library}"/>
       </Grid>
@@ -64,8 +64,8 @@
                 <TextBox Grid.Column="2" Text="{Binding FadeOutTicks, Mode=OneWay}" Tag="FadeOutTicks" Margin="0" Classes="inspectorNumber" TextAlignment="Right" FontFamily="{DynamicResource PlusFontFamilyMono}"/>
                 <Slider Grid.Column="4" Classes="inspectorFader" Value="{Binding FadeOutTicks, Mode=OneWay}" Minimum="0" Maximum="{Binding FadeLimit}" TickFrequency="1" IsSnapToTickEnabled="True" Tag="FadeOutTicks"/>
               </Grid>
-              <TextBlock Text="{DynamicResource note.playing.mixed}" IsVisible="{Binding MixedPlaying}" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioMuted}" FontSize="11"/>
-              <TextBlock Text="{DynamicResource note.playing.fades}" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioMuted}" FontSize="11" Margin="0,2"/>
+              <TextBlock Text="{DynamicResource note.playing.mixed}" IsVisible="{Binding MixedPlaying}" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioMuted}" FontSize="{DynamicResource Next.LabelSize}"/>
+              <TextBlock Text="{DynamicResource note.playing.fades}" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioMuted}" FontSize="{DynamicResource Next.LabelSize}" Margin="0,2"/>
             </StackPanel>
             <Grid ColumnDefinitions="92,8,58,10,*" MinHeight="28" IsVisible="{Binding UsesSinger}">
               <Label Content="{DynamicResource noteproperty.tuning}" FontWeight="{Binding TuningFontWeight}"/>

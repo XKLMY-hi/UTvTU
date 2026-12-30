@@ -59,20 +59,20 @@
                     MinHeight="0" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
                     Click="ShowLyricOptions" ToolTip.Tip="{DynamicResource vocal.fill.options}">
               <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
-                <TextBlock Name="LyricTarget" FontSize="12" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                <TextBlock Name="LyricTarget" FontSize="{DynamicResource Next.CaptionSize}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                            VerticalAlignment="Center" Foreground="{Binding $parent[Button].Foreground}"/>
                 <Canvas Grid.Column="1" Width="13" Height="13" VerticalAlignment="Center">
                   <Path Data="{StaticResource VoiceDropArrow}" Fill="{Binding $parent[Button].Foreground}"/>
                 </Canvas>
               </Grid>
             </Button>
-            <TextBlock Name="LyricStatus" Grid.Column="1" FontSize="12" MaxWidth="204" TextTrimming="CharacterEllipsis"
+            <TextBlock Name="LyricStatus" Grid.Column="1" FontSize="{DynamicResource Next.CaptionSize}" MaxWidth="204" TextTrimming="CharacterEllipsis"
                        VerticalAlignment="Center" Classes="nextHint"/>
           </Grid>
           <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
             <TextBox Name="LyricInput" AutomationProperties.Name="{DynamicResource lyrics.caption}" Classes="lyricsEditor"
                      TextChanged="LyricsChanged" KeyDown="OnLyricInputKey" AcceptsReturn="True" TextWrapping="NoWrap"
-                     VerticalContentAlignment="Center" Height="32" MinHeight="0" Margin="0" Padding="8,4" FontSize="15"
+                     VerticalContentAlignment="Center" Height="32" MinHeight="0" Margin="0" Padding="8,4" FontSize="{DynamicResource Next.HeadingSize}"
                      ToolTip.Tip="{DynamicResource vocal.fill.help}"/>
             <Button Name="LyricCancel" Grid.Column="1" Content="{DynamicResource button.cancel}" Click="CancelLyrics"
                     Classes="nextAction compact" Height="32" MinHeight="0" Padding="12,0" Margin="0"/>
@@ -82,7 +82,7 @@
           </Grid>
           <ScrollViewer Grid.Row="2" Name="LyricPreviewScroll" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled"
                         PointerWheelChanged="ScrollLyricPreview" ToolTip.Tip="{DynamicResource vocal.fill.preview}">
-            <TextBlock Name="LyricPreview" VerticalAlignment="Center" FontSize="12"
+            <TextBlock Name="LyricPreview" VerticalAlignment="Center" FontSize="{DynamicResource Next.CaptionSize}"
                        Foreground="{DynamicResource Next.StudioText}"/>
           </ScrollViewer>
         </Grid>
@@ -90,13 +90,13 @@
       <Grid Grid.Column="1" Grid.ColumnSpan="4" Grid.Row="1" Name="LyricRibbon" IsVisible="False" ClipToBounds="True"
             ColumnDefinitions="64,*,Auto" Margin="0,0,12,0" ColumnSpacing="4">
         <Button Name="LyricEditButton" Height="24" Margin="0" Padding="4,0" CornerRadius="3" MinHeight="0"
-                Theme="{StaticResource DawButtonTheme}" Click="OnMenuEditLyrics" FontSize="12"
+                Theme="{StaticResource DawButtonTheme}" Click="OnMenuEditLyrics" FontSize="{DynamicResource Next.CaptionSize}"
                 Content="{DynamicResource pianoroll.menu.lyrics}" ToolTip.Tip="{DynamicResource lyrics.caption}"
                 Foreground="{DynamicResource Next.StudioMuted}" HorizontalAlignment="Stretch"/>
         <StackPanel Name="LyricWords" Grid.Column="1" Spacing="4" Background="Transparent" ClipToBounds="True"
                     VerticalAlignment="Center" Orientation="Horizontal" Height="24"/>
         <TextBlock Name="WordCount" Grid.Column="2" Foreground="{DynamicResource Next.StudioMuted}"
-                   FontSize="11" MinWidth="46" Margin="6,0,0,0" VerticalAlignment="Center" TextAlignment="Right"
+                   FontSize="{DynamicResource Next.LabelSize}" MinWidth="46" Margin="6,0,0,0" VerticalAlignment="Center" TextAlignment="Right"
                    ToolTip.Tip="{DynamicResource vocal.words.hint}"/>
       </Grid>
       <Grid Grid.Column="1" Grid.Row="2">
@@ -110,9 +110,9 @@
       <c:TrackBackground Grid.Column="1" Grid.Row="3" IsPianoRoll="True" IsKeyboard="True" ClipToBounds="True" DataContext="{Binding NotesViewModel}" TrackHeight="{Binding TrackHeight}" TrackOffset="{Binding TrackOffset}" Key="{Binding Key}" PointerWheelChanged="KeyboardPointerWheelChanged" PointerPressed="KeyboardPointerPressed" PointerMoved="KeyboardPointerMoved" PointerReleased="KeyboardPointerReleased" PointerCaptureLost="InputCaptureLost"/>
       <Grid Grid.Column="1" Grid.Row="5" Height="{Binding #ExpPanelSplitter.PanelHeight}" IsVisible="{Binding #ExpPanelSplitter.PanelShown}">
         <Grid Name="VelocityScale" IsVisible="{Binding NotesViewModel.IsInstrument}" Margin="0,4,6,4">
-          <TextBlock Text="127" VerticalAlignment="Top" HorizontalAlignment="Right" Foreground="{DynamicResource Next.StudioMuted}" FontSize="10"/>
-          <TextBlock Text="{DynamicResource note.playing.velocity}" VerticalAlignment="Center" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" FontSize="11"/>
-          <TextBlock Text="1" VerticalAlignment="Bottom" HorizontalAlignment="Right" Foreground="{DynamicResource Next.StudioMuted}" FontSize="10"/>
+          <TextBlock Text="127" VerticalAlignment="Top" HorizontalAlignment="Right" Foreground="{DynamicResource Next.StudioMuted}" FontSize="{DynamicResource Next.ReadoutSize}"/>
+          <TextBlock Text="{DynamicResource note.playing.velocity}" VerticalAlignment="Center" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" FontSize="{DynamicResource Next.LabelSize}"/>
+          <TextBlock Text="1" VerticalAlignment="Bottom" HorizontalAlignment="Right" Foreground="{DynamicResource Next.StudioMuted}" FontSize="{DynamicResource Next.ReadoutSize}"/>
         </Grid>
         <Grid IsVisible="{Binding NotesViewModel.ShowVocalTools}">
         <Grid.RowDefinitions>
@@ -391,11 +391,15 @@
                 <c:DawIcon Data="{StaticResource icon-chevron-down}" Width="10" Height="10" Fill="{Binding $parent[Button].Foreground}"/>
               </StackPanel>
             </Button>
-            <Button Name="ScorePatch" Classes="nextAction compact" Height="28" MinHeight="0" Margin="0,2,6,2"
-                    Click="OpenScorePatch" Padding="8,0" Content="{DynamicResource score.patch}" IsVisible="False"/>
-            <Button Name="ScoreRecord" Classes="nextAction compact" Height="28" MinHeight="0" Margin="0,2,6,2"
-                    Click="ToggleScoreRecorder" Padding="8,0" Content="{DynamicResource instrument.panel.record}"
-                    IsVisible="{Binding NotesViewModel.IsInstrument}" ToolTip.Tip="{DynamicResource score.record.hint}"/>
+            <Button Name="ScorePatch" Classes="nextAction compact icon" Margin="0,2,6,2"
+                    Click="OpenScorePatch" IsVisible="False" AutomationProperties.Name="{DynamicResource score.patch}" ToolTip.Tip="{DynamicResource score.patch}">
+              <Path Width="16" Height="16" Stretch="None" Data="{StaticResource next-icon-mixer}" Fill="{Binding $parent[Button].Foreground}"/>
+            </Button>
+            <Button Name="ScoreRecord" Classes="nextAction compact icon" Margin="0,2,6,2"
+                    Click="ToggleScoreRecorder"
+                    IsVisible="{Binding NotesViewModel.IsInstrument}" ToolTip.Tip="{DynamicResource score.record.hint}" AutomationProperties.Name="{DynamicResource instrument.panel.record}">
+              <Ellipse Width="13" Height="13" Fill="{DynamicResource Next.Warning}" IsHitTestVisible="False"/>
+            </Button>
             <Button Name="ScoreMidi" Classes="nextAction compact" Height="28" MinHeight="0" Margin="0,2,6,2"
                     ToolTip.Tip="{DynamicResource score.midi}" Padding="9,0" Content="MIDI"
                     IsVisible="{Binding NotesViewModel.IsInstrument}">
@@ -416,10 +420,10 @@
                     IsVisible="{Binding NotesViewModel.Part, Converter={x:Static ObjectConverters.IsNotNull}}"
                     ToolTip.Tip="{DynamicResource vocal.ref.hint}">
               <StackPanel Orientation="Horizontal" Spacing="5" VerticalAlignment="Center">
-                <TextBlock Text="{DynamicResource vocal.ref.title}" Foreground="{DynamicResource Next.StudioMuted}" FontSize="12"/>
+                <TextBlock Text="{DynamicResource vocal.ref.title}" Foreground="{DynamicResource Next.StudioMuted}" FontSize="{DynamicResource Next.CaptionSize}"/>
                 <TextBlock Name="ReferenceName" Text="{Binding NotesViewModel.Reference.Name}" FontWeight="SemiBold"
-                           MaxWidth="92" TextTrimming="CharacterEllipsis" Foreground="{Binding $parent[Button].Foreground}" FontSize="12"/>
-                <TextBlock Name="ReferenceEmpty" Text="{DynamicResource vocal.ref.empty}" FontSize="11" VerticalAlignment="Center"
+                           MaxWidth="92" TextTrimming="CharacterEllipsis" Foreground="{Binding $parent[Button].Foreground}" FontSize="{DynamicResource Next.CaptionSize}"/>
+                <TextBlock Name="ReferenceEmpty" Text="{DynamicResource vocal.ref.empty}" FontSize="{DynamicResource Next.LabelSize}" VerticalAlignment="Center"
                            IsVisible="{Binding NotesViewModel.Reference.Empty}" Foreground="{DynamicResource Next.StudioMuted}"/>
                 <Canvas Width="13" Height="13" VerticalAlignment="Center">
                   <Path Data="{StaticResource VoiceDropArrow}" Fill="{Binding $parent[Button].Foreground}"/>
@@ -432,10 +436,10 @@
                     Height="28" MinHeight="0" Padding="8,0" Margin="0,2,6,2"
                     IsVisible="{Binding NotesViewModel.HasSingingPart}"
                     Content="{DynamicResource harmony.title}" ToolTip.Tip="{DynamicResource harmony.open}"/>
-            <Button Name="VersionsButton" Classes="nextAction compact" Click="OnVocalVersionsClick"
-                    Height="28" MinHeight="0" Padding="8,0" Margin="0,2,6,2"
-                    IsVisible="{Binding NotesViewModel.HasSingingPart}"
-                    Content="{DynamicResource takes.button}" ToolTip.Tip="{DynamicResource takes.open}"/>
+            <Button Name="VersionsButton" Classes="nextAction compact icon" Click="OnVocalVersionsClick" Margin="0,2,6,2"
+                    IsVisible="{Binding NotesViewModel.HasSingingPart}" ToolTip.Tip="{DynamicResource takes.open}" AutomationProperties.Name="{DynamicResource takes.button}">
+              <c:DawIcon Data="{StaticResource icon-clock}" Width="{DynamicResource Next.GlyphSize}" Height="{DynamicResource Next.GlyphSize}" Fill="{Binding $parent[Button].Foreground}"/>
+            </Button>
             <Button Name="VocalProblemButton" Click="OnVocalProblem" Classes="nextAction compact"
                     Height="28" MinHeight="0" Margin="0,2,6,2" Padding="8,0" IsVisible="False">
               <TextBlock Name="VocalProblemLabel" MaxWidth="168" TextTrimming="CharacterEllipsis"
@@ -598,20 +602,24 @@
         <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
           <Grid RowDefinitions="Auto,*" MinWidth="480" MinHeight="200" Margin="8,4,8,8">
             <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto,Auto" Margin="0,0,0,6">
-              <Button Name="PrevSteps" Classes="nextAction compact" Content="{DynamicResource instrument.panel.prevpage}"
-                      Height="28" MinHeight="0" Padding="8,0" Click="NavigateSteps"/>
+              <Button Name="PrevSteps" Classes="nextAction compact icon" Click="NavigateSteps" AutomationProperties.Name="{DynamicResource instrument.panel.prevpage}" ToolTip.Tip="{DynamicResource instrument.panel.prevpage}">
+                <c:DawIcon Data="{StaticResource icon-chevron-left}" Width="{DynamicResource Next.GlyphSize}" Height="{DynamicResource Next.GlyphSize}" Fill="{Binding $parent[Button].Foreground}"/>
+              </Button>
               <TextBlock Name="StepNumber" Grid.Column="1" TextAlignment="Center" VerticalAlignment="Center" Margin="8,0"/>
-              <Button Name="NextSteps" Grid.Column="2" Classes="nextAction compact" Content="{DynamicResource instrument.panel.nextpage}"
-                      Height="28" MinHeight="0" Padding="8,0" Click="NavigateSteps"/>
-              <Button Name="CopySteps" Grid.Column="3" Classes="nextAction compact" Margin="8,0,0,0" Padding="8,0"
-                      Content="{DynamicResource instrument.panel.copypage}" ToolTip.Tip="{DynamicResource instrument.panel.copyhint}"
-                      Height="28" MinHeight="0" Click="NavigateSteps"/>
+              <Button Name="NextSteps" Grid.Column="2" Classes="nextAction compact icon" Click="NavigateSteps" AutomationProperties.Name="{DynamicResource instrument.panel.nextpage}" ToolTip.Tip="{DynamicResource instrument.panel.nextpage}">
+                <c:DawIcon Data="{StaticResource icon-chevron-right}" Width="{DynamicResource Next.GlyphSize}" Height="{DynamicResource Next.GlyphSize}" Fill="{Binding $parent[Button].Foreground}"/>
+              </Button>
+              <Button Name="CopySteps" Grid.Column="3" Classes="nextAction compact icon" Margin="8,0,0,0" ToolTip.Tip="{DynamicResource instrument.panel.copyhint}" Click="NavigateSteps" AutomationProperties.Name="{DynamicResource instrument.panel.copypage}">
+                <c:DawIcon Data="{StaticResource icon-copy}" Width="{DynamicResource Next.GlyphSize}" Height="{DynamicResource Next.GlyphSize}" Fill="{Binding $parent[Button].Foreground}"/>
+              </Button>
               <TextBlock Grid.Column="4" Classes="nextHint" Text="{DynamicResource score.steps.channel}"
                          VerticalAlignment="Center" Margin="10,0" TextTrimming="CharacterEllipsis"/>
               <TextBlock Grid.Column="5" Text="{DynamicResource instrument.panel.swing}" Margin="4,0,6,0" VerticalAlignment="Center"/>
               <ComboBox Grid.Column="6" Name="StepSwing" Width="86" Height="28" MinHeight="0" SelectionChanged="SwingChanged"/>
-              <Button Grid.Column="7" Name="ReturnToKeys" Height="28" MinHeight="0" Margin="8,0,0,0" Padding="8,0"
-                      Classes="nextAction compact" Click="BackToKeys" Content="{DynamicResource score.steps.back}"/>
+              <Button Grid.Column="7" Name="ReturnToKeys" Margin="8,0,0,0"
+                      Classes="nextAction compact icon" Click="BackToKeys" AutomationProperties.Name="{DynamicResource score.steps.back}" ToolTip.Tip="{DynamicResource score.steps.back}">
+                <Path Width="16" Height="16" Stretch="None" Data="{StaticResource next-icon-track-piano}" Fill="{Binding $parent[Button].Foreground}"/>
+              </Button>
             </Grid>
             <c:DrumGrid Name="StepGrid" Grid.Row="1" AutomationProperties.Name="{DynamicResource score.steps}"
                         ToolTip.Tip="{DynamicResource instrument.panel.stephint}"/>

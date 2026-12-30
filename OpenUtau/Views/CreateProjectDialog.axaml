@@ -7,8 +7,8 @@
       <Grid ColumnDefinitions="248,*" ColumnSpacing="28" Name="Fields" RowDefinitions="Auto,Auto">
         <StackPanel Spacing="12" Name="Art">
           <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
-            <Button Name="BuiltIn" Height="30" Click="OnBuiltIn" Content="{DynamicResource create.builtin}" HorizontalAlignment="Stretch"/>
-            <Button Name="Upload" Grid.Column="1" Height="30" Click="OnUpload" Content="{DynamicResource create.upload}" HorizontalAlignment="Stretch"/>
+            <Button Name="BuiltIn" Classes="nextAction" Click="OnBuiltIn" Content="{DynamicResource create.builtin}" HorizontalAlignment="Stretch"/>
+            <Button Name="Upload" Grid.Column="1" Classes="nextAction" Click="OnUpload" Content="{DynamicResource create.upload}" HorizontalAlignment="Stretch"/>
           </Grid>
           <Border Name="Sleeve" Width="248" Height="248" DragDrop.AllowDrop="True" ClipToBounds="True">
             <Grid>
@@ -26,7 +26,7 @@
           <TextBlock Text="{DynamicResource create.name}" FontWeight="SemiBold"/>
           <TextBox Name="ProjectName" Height="43" MaxLength="128" CornerRadius="8"/>
           <TextBlock Name="TitleHint" IsVisible="False" Text="{DynamicResource project.details.hint}"
-                     FontSize="12" TextWrapping="Wrap" Opacity="0.76"/>
+                     FontSize="{DynamicResource Next.CaptionSize}" TextWrapping="Wrap" Opacity="0.76"/>
           <TextBlock Text="{DynamicResource create.author}" FontWeight="SemiBold"/>
           <TextBox Name="Author" Height="43" MaxLength="256" CornerRadius="8"/>
           <CheckBox Name="ByRole" Content="{DynamicResource create.roles}"/>
@@ -59,9 +59,9 @@
         </StackPanel>
       </Grid>
     </ScrollViewer>
-    <StackPanel Grid.Row="1" Classes="dialogActions" Spacing="10">
-      <Button Name="Cancel" Classes="dialogAction" Width="94" Height="40" CornerRadius="9" Content="{DynamicResource button.cancel}" Click="OnCancel"/>
-      <Button Name="Confirm" Classes="primary dialogAction" Width="94" Height="40" CornerRadius="9" Content="{DynamicResource create.confirm}" Click="OnConfirm"/>
+    <StackPanel Grid.Row="1" Classes="dialogActions">
+      <Button Name="Cancel" Classes="dialogAction" Content="{DynamicResource button.cancel}" Click="OnCancel"/>
+      <Button Name="Confirm" Classes="primary dialogAction" Content="{DynamicResource create.confirm}" Click="OnConfirm"/>
     </StackPanel>
   </Grid>
 </c:WorkspaceToolView>

@@ -10,7 +10,7 @@
 
         <Border Grid.Row="0" Padding="0,0,0,8">
           <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
-            <TextBlock Text="{DynamicResource mixer.channels}" FontWeight="Bold" FontSize="13" VerticalAlignment="Center"
+            <TextBlock Text="{DynamicResource mixer.channels}" FontWeight="Bold" FontSize="{DynamicResource Next.BodySize}" VerticalAlignment="Center"
                        Foreground="{DynamicResource Next.StudioText}"/>
             <Button Grid.Column="2" Name="AddTrackBtn" Theme="{StaticResource DawTextButtonTheme}" Height="28" MinHeight="28" Margin="0" CornerRadius="6"
                     Padding="12,0" FontSize="{DynamicResource Md3TypeLabelSmall}" FontWeight="SemiBold"
@@ -21,7 +21,7 @@
             <TextBlock Grid.Column="1" Name="StatusText" Margin="14,0,0,0" TextTrimming="CharacterEllipsis" FontSize="{DynamicResource Md3TypeLabelTiny}" VerticalAlignment="Center"
                        Foreground="{DynamicResource Next.StudioMuted}"/>
             <Button Grid.Column="3" Name="RoutingButton" Theme="{StaticResource DawTextButtonTheme}" Click="ToggleRouting"
-                    Height="28" MinHeight="28" Padding="10,0" Margin="6,0,0,0" FontSize="12" CornerRadius="6" Content="{DynamicResource routing.title}"/>
+                    Height="28" MinHeight="28" Padding="10,0" Margin="6,0,0,0" FontSize="{DynamicResource Next.CaptionSize}" CornerRadius="6" Content="{DynamicResource routing.title}"/>
             <Button Grid.Column="4" Name="ChainToggleBtn" CornerRadius="6" Theme="{StaticResource DawTextButtonTheme}" Margin="12,0,0,0" Height="28" MinHeight="28" Click="OnToggleChainPanel" Content="{DynamicResource rack.open}"/>
 
           </Grid>
