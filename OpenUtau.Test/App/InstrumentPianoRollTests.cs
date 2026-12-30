@@ -140,4 +140,77 @@ public sealed partial class StudioHomeTests {
         Doc.Undo();
         Assert.Empty(part.notes);
     }
+
+    [AvaloniaFact]
+    public void SharedPianoRollSwitchesInPlaceWithAnEditablePolyphonicVelocityLane() {
+        using var vm = new MainWindowViewModel();
+        vm.NewProject();
+        var p = Doc.Project;
+        var part = vm.StartInstrumentPart(PianoSource, 0, p.tracks[0], notes: [
+            new() { Key = 55, Tick = 240, Length = 360, Velocity = 74, Channel = 3 },
+            new() { Key = 64, Tick = 240, Length = 240, Velocity = 105, Channel = 7 },
+        ])!;
+        Doc.SearchAllLegacyPlugins();
+        using var piano = new PianoRoll(new PianoRollViewModel());
+        piano.InitializePianoRollWindowAsync();
+        var window = new Window { Width = 1160, Height = 690, Content = piano };
+        void Layout() { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
+        var roll = piano.ViewModel.NotesViewModel;
+        try {
+            window.Show();
+            Layout();
+            piano.ViewModel.ToolIndex = 6;
+            Doc.ExecuteCmd(new LoadPartNotification(part, p, 0));
+            piano.AttachExpressions();
+            piano.ExpPanel.IsCollapsed = false;
+            Layout();
+            var lane = piano.VelocityEditor;
+            Assert.Equal(1, piano.ViewModel.ToolIndex);
+            Assert.True(lane.IsEffectivelyVisible && lane.Bounds.Height >= 50, lane.Bounds.ToString());
+            Assert.False(piano.ExpressionTools.IsEffectivelyVisible || piano.LyricRibbon.IsEffectivelyVisible ||
+                piano.HarmonyButton.IsEffectivelyVisible || piano.EditorAction3.IsEffectivelyVisible);
+            Assert.Equal("Studio Piano", piano.VoiceName.Text);
+            Assert.True(piano.PianoGlyph.IsEffectivelyVisible);
+            var handles = lane.Handles(roll).ToArray();
+            Assert.Equal(2, handles.Length);
+            Assert.Equal(new[] { 55, 64 }, handles.Select(h => h.Note.tone));
+            Assert.True(handles[1].Center.X - handles[0].Center.X >= 6);
+            Point At(int index, int velocity) => lane.TranslatePoint(new Point(handles[index].Center.X, lane.Y(velocity)), window)!.Value;
+            var start = At(1, handles[1].Note.Playing.Velocity);
+            var end = At(1, 40);
+            var before = Doc.GetUtvCopyCounts();
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(At(1, 82), RawInputModifiers.LeftMouseButton);
+            window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+            window.MouseUp(end, MouseButton.Left);
+            Layout();
+            Assert.Equal(40, handles[1].Note.Playing.Velocity);
+            Assert.Equal(74, handles[0].Note.Playing.Velocity);
+            Assert.Equal((before.Item1 + 1, 0, 0), Doc.GetUtvCopyCounts());
+            Assert.False(Doc.HasOpenUndoGroup);
+            Doc.Undo();
+            Layout();
+            Assert.Equal(105, handles[1].Note.Playing.Velocity);
+            roll.SelectAllNotes();
+            window.MouseDown(start, MouseButton.Left);
+            window.MouseMove(At(1, 55), RawInputModifiers.LeftMouseButton);
+            window.MouseUp(At(1, 55), MouseButton.Left);
+            Layout();
+            Assert.All(part.notes, n => Assert.Equal(55, n.Playing.Velocity));
+            Assert.Equal(2, roll.Selection.Count);
+            Assert.True(TrackVoiceSelection.Select(p, p.tracks[0], null));
+            Layout();
+            Assert.Same(part, roll.Part);
+            Assert.Equal(2, roll.Selection.Count);
+            Assert.Equal(6, piano.ViewModel.ToolIndex);
+            Assert.True(piano.SingerGlyph.IsEffectivelyVisible && piano.LyricRibbon.IsEffectivelyVisible &&
+                piano.ExpressionTools.IsEffectivelyVisible && piano.EditorAction3.IsEffectivelyVisible);
+            Assert.False(lane.IsEffectivelyVisible);
+            Doc.Undo();
+            Layout();
+            Assert.Same(part, roll.Part);
+            Assert.True(lane.IsEffectivelyVisible);
+            Assert.Equal(2, lane.Handles(roll).Count());
+        } finally { window.Close(); }
+    }
 }

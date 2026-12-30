@@ -215,6 +215,7 @@ namespace OpenUtau.App.Controls {
         }
 
         public void CancelActiveInput() {
+            VelocityEditor.EndDrag();
             EndWordDrag();
             FinishNoteEdit();
             FinishKeyboardPlay();
@@ -1347,6 +1348,10 @@ namespace OpenUtau.App.Controls {
                             CommandParameter = hitInfo,
                             InputGesture = new KeyGesture(Key.Delete),
                         });
+                        if (!ViewModel.NotesViewModel.ShowVocalTools) {
+                            shouldOpenNotesContextMenu = true;
+                            return;
+                        }
                         if (ViewModel.NotesViewModel.Selection.Count > 1) {
                             ViewModel.NotesContextMenuItems.Add(new MenuItemViewModel() {
                                 Header = ThemeManager.GetString("context.note.merge"),
@@ -1527,6 +1532,16 @@ namespace OpenUtau.App.Controls {
             if (noteHitInfo.hitBody && ViewModel?.NotesViewModel?.Part != null &&
                 args.KeyModifiers == KeyModifiers.None) {
                 var note = noteHitInfo.note;
+                if (!ViewModel.NotesViewModel.ShowVocalTools) {
+                    var notes = ViewModel.NotesViewModel;
+                    notes.SelectNote(note);
+                    if (CompactLocal(Bounds.Width)) {
+                        compactInspector = true;
+                        UpdateInspector(Bounds.Width);
+                    } else notes.ShowNoteParams = true;
+                    args.Handled = true;
+                    return;
+                }
                 LyricBox?.Show(ViewModel.NotesViewModel.Part, new LyricBoxNote(note), note.lyric);
             }
         }
@@ -2004,6 +2019,10 @@ namespace OpenUtau.App.Controls {
             bool isShift = args.KeyModifiers == KeyModifiers.Shift;
             bool isBoth = args.KeyModifiers == (cmdKey | KeyModifiers.Shift);
 
+            if (!notesVm.ShowVocalTools && (isNone && args.Key is Key.D5 or Key.R or Key.U or Key.I or Key.O or Key.W or Key.N ||
+                isShift && args.Key is >= Key.D1 and <= Key.D5 ||
+                isAlt && args.Key is >= Key.D0 and <= Key.D9 or Key.V || isCtrl && args.Key == Key.U)) return true;
+
             if (PluginMenu.IsSubMenuOpen && isNone) {
                 if (ViewModel.LegacyPluginShortcuts.ContainsKey(args.Key)) {
                     var plugin = ViewModel.LegacyPluginShortcuts[args.Key];
@@ -2256,7 +2275,7 @@ namespace OpenUtau.App.Controls {
                     break;
                 case Key.C:
                     if (isCtrl) {
-                        if (curveVm.IsSelected(notesVm.PrimaryKey)) {
+                        if (notesVm.ShowVocalTools && curveVm.IsSelected(notesVm.PrimaryKey)) {
                             curveVm.Copy(notesVm.Part);
                         } else {
                             notesVm.CopyNotes();
@@ -2266,7 +2285,7 @@ namespace OpenUtau.App.Controls {
                     break;
                 case Key.X:
                     if (isCtrl) {
-                        if (curveVm.IsSelected(notesVm.PrimaryKey)) {
+                        if (notesVm.ShowVocalTools && curveVm.IsSelected(notesVm.PrimaryKey)) {
                             curveVm.Cut(notesVm.Part);
                         } else {
                             notesVm.CutNotes();
@@ -2282,7 +2301,7 @@ namespace OpenUtau.App.Controls {
                     if (isCtrl) {
                         if (DocManager.Inst.NotesClipboard != null && DocManager.Inst.NotesClipboard.Count > 0) {
                             notesVm.PasteNotes();
-                        } else if (DocManager.Inst.CurvesClipboard != null) {
+                        } else if (notesVm.ShowVocalTools && DocManager.Inst.CurvesClipboard != null) {
                             var track = project.tracks[notesVm.Part.trackNo];
                             if (track.TryGetExpDescriptor(project, notesVm.PrimaryKey, out var descriptor)) {
                                 curveVm.Paste(notesVm.Part, descriptor);
@@ -2531,6 +2550,7 @@ namespace OpenUtau.App.Controls {
         Flyout? voicePicker;
         UVoicePart? visibleVoicePart;
         UTrack? visibleVoiceTrack;
+        int? suspendedPitchTool;
 
         UTrack? ActiveVoiceTrack(UProject project, UVoicePart? part) =>
             !disposed && ReferenceEquals(project, DocManager.Inst.Project) && part != null &&
@@ -2545,7 +2565,23 @@ namespace OpenUtau.App.Controls {
             visibleVoicePart = part;
             visibleVoiceTrack = track;
             VoicePickerButton.IsVisible = track != null;
+            SingerGlyph.IsVisible = track?.UsesSinger == true;
+            PianoGlyph.IsVisible = track?.IsInstrument == true;
+            SampleGlyph.IsVisible = track?.Sound?.Role == TrackSoundRole.Sample;
             RefreshVocalStatus();
+            if (track?.UsesSinger == false) {
+                if (ViewModel.ToolIndex >= 4) {
+                    suspendedPitchTool = ViewModel.ToolIndex;
+                    ViewModel.ToolIndex = 1;
+                }
+                VoiceName.Text = track.IsInstrument ? track.Sound!.Name : ThemeManager.GetString("track.sound.sample");
+                ToolTip.SetTip(VoicePickerButton, VoiceName.Text + " · " + ThemeManager.GetString("track.sound.change"));
+                return;
+            }
+            if (suspendedPitchTool is { } saved) {
+                suspendedPitchTool = null;
+                if (ViewModel.ToolIndex == 1) ViewModel.ToolIndex = saved;
+            }
             if (track == null) return;
             var singer = track.Singer;
             var name = singer?.LocalizedName;
@@ -2560,6 +2596,11 @@ namespace OpenUtau.App.Controls {
             var project = DocManager.Inst.Project;
             var part = ViewModel.NotesViewModel.Part;
             if (ActiveVoiceTrack(project, part) is not { } track) return;
+            if (!track.UsesSinger && MainWindow != null) {
+                args.Handled = true;
+                _ = MainWindow.ChooseTrackAsync(track);
+                return;
+            }
             voicePicker = SingerPicker.ShowAt(VoicePickerButton, RootWindow, track.Singer, false,
                 singer => {
                     // Conversion can finish after switching parts, moving the part or opening a project.
@@ -2578,6 +2619,7 @@ namespace OpenUtau.App.Controls {
             var project=DocManager.Inst.Project;
             var part=ViewModel.NotesViewModel.Part;
             var track = part != null && (uint)part.trackNo < project.tracks.Count ? project.tracks[part.trackNo] : null;
+            if (track?.UsesSinger == false) return;
             var bank = track?.Singer as OpenUtau.Core.UTVocal.UTVSinger;
             bool vocal = bank != null;
             var lanes = bank?.Capabilities.CurveLanes(project, track!).Take(exps.Length).ToArray() ?? [];
@@ -2608,7 +2650,7 @@ namespace OpenUtau.App.Controls {
                 CancelActiveInput();
             }
             var active = ViewModel.NotesViewModel.Part;
-            if (visibleVoiceTrack?.Singer is Core.UTVocal.UTVSinger &&
+            if (visibleVoiceTrack is { UsesSinger: true, Singer: Core.UTVocal.UTVSinger } &&
                 (cmd is CommandHistoryChangedNotification or PhonemizedNotification or ValidateProjectNotification ||
                  cmd is RebuildPhraseBlocksNotification rebuilt && rebuilt.Part == active)) QueueVocalStatus();
             if (cmd is LoadProjectNotification || cmd is RemovePartCommand removed && removed.part == active) {
@@ -2617,8 +2659,14 @@ namespace OpenUtau.App.Controls {
             }
             if (active != null && (cmd is ConfigureExpressionsCommand or SingersRefreshedNotification ||
                     cmd is TrackChangeSingerCommand singer && singer.track.TrackNo == active.trackNo ||
+                    cmd is SetTrackSoundCommand source && source.track.TrackNo == active.trackNo ||
                     cmd is MovePartCommand move && move.part == active && move.oldTrackNo != move.newTrackNo)) {
                 voicePicker?.Hide();
+                if (cmd is SetTrackSoundCommand or MovePartCommand) {
+                    CancelActiveInput();
+                    LoadWords();
+                    RefreshVoice();
+                }
                 Dispatcher.UIThread.Post(() => {
                     if (disposed || ViewModel.NotesViewModel.Part != active) return;
                     RefreshVoice();

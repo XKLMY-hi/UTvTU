@@ -31,7 +31,7 @@ namespace OpenUtau.App.Controls {
                 return;
             }
             var notes = ViewModel.NotesViewModel;
-            if (notes.Part is not { } part || !notes.Project.parts.Contains(part) ||
+            if (!notes.HasSingingPart || notes.Part is not { } part || !notes.Project.parts.Contains(part) ||
                 (uint)part.trackNo >= (uint)notes.Project.tracks.Count) return;
             if (part.notes.Count == 0) {
                 _ = MessageBox.Show(RootWindow, ThemeManager.GetString("lyrics.nonote"),

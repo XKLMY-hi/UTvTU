@@ -2394,6 +2394,8 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="note.playing.fadeout">淡出</system:String>
   <system:String x:Key="note.playing.mixed">所选音符的数值不同。只会统一你改动的那一项。</system:String>
   <system:String x:Key="note.playing.fades">淡入和淡出以 tick 计。两者之和超过时值时，播放时会按比例缩短。</system:String>
+  <system:String x:Key="note.playing.help">拖动竖条调整力度，拖动选中项可批量调整。右键重置。</system:String>
+  <system:String x:Key="note.playing.edit">调整力度</system:String>
   <system:String x:Key="instrument.panel.ready">按琴键试听。拖动绘制或移动，拖住音符右端调整时长，右键删除。</system:String>
   <system:String x:Key="instrument.panel.loading">正在加载乐器…</system:String>
   <system:String x:Key="instrument.panel.monitor">正在通过乐器试听 MIDI。</system:String>

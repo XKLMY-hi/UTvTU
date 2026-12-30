@@ -86,6 +86,12 @@
       <ScrollBar Name="VScrollBar" Classes="music" Grid.Row="3" Grid.Column="3" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Margin="1,0" Orientation="Vertical" AllowAutoHide="False" DataContext="{Binding NotesViewModel}" Maximum="{Binding VScrollBarMax, Mode=OneWay}" Value="{Binding TrackOffset}" ViewportSize="{Binding ViewportTracks}" LargeChange="{Binding ViewportTracks}" SmallChange="{Binding SmallChangeY}" PointerWheelChanged="VScrollPointerWheelChanged"/>
       <c:TrackBackground Grid.Column="1" Grid.Row="3" IsPianoRoll="True" IsKeyboard="True" ClipToBounds="True" DataContext="{Binding NotesViewModel}" TrackHeight="{Binding TrackHeight}" TrackOffset="{Binding TrackOffset}" Key="{Binding Key}" PointerWheelChanged="KeyboardPointerWheelChanged" PointerPressed="KeyboardPointerPressed" PointerMoved="KeyboardPointerMoved" PointerReleased="KeyboardPointerReleased" PointerCaptureLost="InputCaptureLost"/>
       <Grid Grid.Column="1" Grid.Row="5" Height="{Binding #ExpPanelSplitter.PanelHeight}" IsVisible="{Binding #ExpPanelSplitter.PanelShown}">
+        <Grid Name="VelocityScale" IsVisible="{Binding NotesViewModel.IsInstrument}" Margin="0,4,6,4">
+          <TextBlock Text="127" VerticalAlignment="Top" HorizontalAlignment="Right" Foreground="{DynamicResource Next.StudioMuted}" FontSize="10"/>
+          <TextBlock Text="{DynamicResource note.playing.velocity}" VerticalAlignment="Center" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" FontSize="11"/>
+          <TextBlock Text="1" VerticalAlignment="Bottom" HorizontalAlignment="Right" Foreground="{DynamicResource Next.StudioMuted}" FontSize="10"/>
+        </Grid>
+        <Grid IsVisible="{Binding NotesViewModel.ShowVocalTools}">
         <Grid.RowDefinitions>
           <RowDefinition Height="*"/>
           <RowDefinition Height="24"/>
@@ -108,6 +114,7 @@
           <c:DawIcon Width="14" Height="14" Fill="{Binding $parent[Button].Foreground}" Data="M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z"/>
         </Button>
       </Grid>
+      </Grid>
       <Canvas Name="TimelineCanvas" Grid.Row="2" Grid.Column="2" Background="Transparent" ClipToBounds="True" PointerWheelChanged="TimelinePointerWheelChanged" PointerPressed="TimelinePointerPressed" PointerMoved="TimelinePointerMoved" PointerReleased="TimelinePointerReleased" PointerCaptureLost="InputCaptureLost" DoubleTapped="TimelineDoubleTapped">
         <Path Name="PlayPos" Canvas.Left="{Binding NotesViewModel.PlayPosX}" Canvas.Top="0" ZIndex="100" IsHitTestVisible="False" Fill="{DynamicResource NeutralAccentBrushSemi}" Data="M -6.5 0 L 6.5 0 L 6.5 3 L 0 9 L -6.5 3 Z"/>
       </Canvas>
@@ -122,7 +129,7 @@
       <Canvas Name="PortraitCanvas" Grid.Row="3" Grid.Column="2" HorizontalAlignment="Stretch" IsHitTestVisible="False">
         <Image Name="PortraitImage" Source="{Binding NotesViewModel.Portrait}" OpacityMask="{Binding NotesViewModel.PortraitMask}" Stretch="None"/>
       </Canvas>
-      <Border Grid.Row="3" Grid.Column="2" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Margin="0,0,0,60" Height="60" IsHitTestVisible="False">
+      <Border IsVisible="{Binding NotesViewModel.ShowVocalTools}" Grid.Row="3" Grid.Column="2" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Margin="0,0,0,60" Height="60" IsHitTestVisible="False">
         <c:WaveformImage DataContext="{Binding NotesViewModel, Mode=OneWay}" TickWidth="{Binding TickWidth, Mode=OneWay}" TickOffset="{Binding TickOffset, Mode=OneWay}" ShowWaveform="{Binding ShowWaveform, Mode=OneWay}"/>
       </Border>
       <c:NotesCanvas Grid.Row="3" Grid.Column="2" TickWidth="{Binding NotesViewModel.TickWidth}" TrackHeight="{Binding NotesViewModel.TrackHeight}" TickOffset="{Binding NotesViewModel.TickOffset}" TrackOffset="{Binding NotesViewModel.TrackOffset}" ShowVibrato="{Binding NotesViewModel.ShowVibrato}" ShowPitch="{Binding NotesViewModel.ShowPitch}" ShowFinalPitch="{Binding NotesViewModel.ShowFinalPitch}" ShowPhonemizerTags="{Binding ShowPhonemizerTags}" ShowPlaybackNoteHighlight="{Binding NotesViewModel.ShowPlaybackNoteHighlight}" ShowPlaybackNoteBounce="{Binding NotesViewModel.ShowPlaybackNoteBounce}" PlayPosTick="{Binding NotesViewModel.PlayPosTick, Mode=OneWay}" Part="{Binding NotesViewModel.Part}" PointerPressed="NotesCanvasPointerPressed" PointerMoved="NotesCanvasPointerMoved" PointerReleased="NotesCanvasPointerReleased" PointerCaptureLost="InputCaptureLost" DoubleTapped="NotesCanvasDoubleTapped" PointerWheelChanged="NotesCanvasPointerWheelChanged">
@@ -174,12 +181,12 @@
                 </ListBoxItem>
                 <ListBoxItem Classes="railTool eraserTool" ToolTip.Tip="{DynamicResource pianoroll.tool.eraser}"/>
                 <ListBoxItem Classes="railTool knifeTool" ToolTip.Tip="{DynamicResource pianoroll.tool.knife}"/>
-                <ListBoxItem Classes="railTool pitchGroup pitchPointTool" ToolTip.Tip="{DynamicResource pianoroll.tool.pitchpoint}"/>
-                <ListBoxItem Classes="railTool drawPitchTool" ToolTip.Tip="{DynamicResource pianoroll.tool.drawpitch}"/>
-                <ListBoxItem Classes="railTool pitchLineTool" ToolTip.Tip="{DynamicResource pianoroll.tool.pitchline}"/>
-                <ListBoxItem Classes="railTool pitchSCurveTool" ToolTip.Tip="{DynamicResource pianoroll.tool.pitchscurve}"/>
-                <ListBoxItem Classes="railTool pitchSineWaveTool" ToolTip.Tip="{DynamicResource pianoroll.tool.pitchesinewave}"/>
-                <ListBoxItem Classes="railTool pitchSmoothenTool" ToolTip.Tip="{DynamicResource pianoroll.tool.pitchsmoothen}"/>
+                <ListBoxItem IsVisible="{Binding NotesViewModel.ShowVocalTools}" Classes="railTool pitchGroup pitchPointTool" ToolTip.Tip="{DynamicResource pianoroll.tool.pitchpoint}"/>
+                <ListBoxItem IsVisible="{Binding NotesViewModel.ShowVocalTools}" Classes="railTool drawPitchTool" ToolTip.Tip="{DynamicResource pianoroll.tool.drawpitch}"/>
+                <ListBoxItem IsVisible="{Binding NotesViewModel.ShowVocalTools}" Classes="railTool pitchLineTool" ToolTip.Tip="{DynamicResource pianoroll.tool.pitchline}"/>
+                <ListBoxItem IsVisible="{Binding NotesViewModel.ShowVocalTools}" Classes="railTool pitchSCurveTool" ToolTip.Tip="{DynamicResource pianoroll.tool.pitchscurve}"/>
+                <ListBoxItem IsVisible="{Binding NotesViewModel.ShowVocalTools}" Classes="railTool pitchSineWaveTool" ToolTip.Tip="{DynamicResource pianoroll.tool.pitchesinewave}"/>
+                <ListBoxItem IsVisible="{Binding NotesViewModel.ShowVocalTools}" Classes="railTool pitchSmoothenTool" ToolTip.Tip="{DynamicResource pianoroll.tool.pitchsmoothen}"/>
               </ListBox.Items>
             </ListBox>
           </ScrollViewer>
@@ -235,11 +242,11 @@
                   <MenuItem Header="{DynamicResource menu.edit.pasteplainnotes}" InputGesture="Ctrl+Shift+V" Command="{Binding PastePlain}"/>
                   <MenuItem Header="{DynamicResource menu.edit.delete}" InputGesture="Delete" Command="{Binding Delete}"/>
                   <MenuItem Header="-" Height="1"/>
-                  <MenuItem Header="{DynamicResource pianoroll.menu.searchnote}" InputGesture="Ctrl+F" Click="OnMenuSearchNote"/>
+                  <MenuItem IsVisible="{Binding NotesViewModel.ShowVocalTools}" Header="{DynamicResource pianoroll.menu.searchnote}" InputGesture="Ctrl+F" Click="OnMenuSearchNote"/>
                   <MenuItem Header="{DynamicResource menu.edit.selectall}" InputGesture="Ctrl+A" Command="{Binding SelectAll}"/>
                   <MenuItem Header="-" Height="1"/>
-                  <MenuItem Header="{DynamicResource pianoroll.menu.part.singer}" Click="OnMenuSingers"/>
-                  <MenuItem Header="{DynamicResource menu.edit.lockunselectednotes}">
+                  <MenuItem IsVisible="{Binding NotesViewModel.ShowVocalTools}" Header="{DynamicResource pianoroll.menu.part.singer}" Click="OnMenuSingers"/>
+                  <MenuItem IsVisible="{Binding NotesViewModel.ShowVocalTools}" Header="{DynamicResource menu.edit.lockunselectednotes}">
                     <MenuItem Header="{DynamicResource menu.edit.lockunselectednotes.pitchpoints}" Click="OnMenuLockPitchPoints">
                       <MenuItem.Icon>
                         <CheckBox IsChecked="{Binding LockPitchPoints}"/>
@@ -258,12 +265,12 @@
                   </MenuItem>
                 </MenuItem>
                 <MenuItem Header="{DynamicResource menu.view}">
-                  <MenuItem Header="{DynamicResource prefs.appearance.showportrait}" Click="OnMenuShowPortrait">
+                  <MenuItem IsVisible="{Binding NotesViewModel.ShowVocalTools}" Header="{DynamicResource prefs.appearance.showportrait}" Click="OnMenuShowPortrait">
                     <MenuItem.Icon>
                       <CheckBox IsChecked="{Binding ShowPortrait}"/>
                     </MenuItem.Icon>
                   </MenuItem>
-                  <MenuItem Header="{DynamicResource prefs.appearance.showicon}" Click="OnMenuShowIcon">
+                  <MenuItem IsVisible="{Binding NotesViewModel.ShowVocalTools}" Header="{DynamicResource prefs.appearance.showicon}" Click="OnMenuShowIcon">
                     <MenuItem.Icon>
                       <CheckBox IsChecked="{Binding ShowIcon}"/>
                     </MenuItem.Icon>
@@ -336,22 +343,24 @@
                     </MenuItem>
                   </MenuItem>
                 </MenuItem>
-                <MenuItem Header="{DynamicResource pianoroll.menu.batch}">
+                <MenuItem IsVisible="{Binding NotesViewModel.ShowVocalTools}" Header="{DynamicResource pianoroll.menu.batch}">
                   <MenuItem Header="{DynamicResource pianoroll.menu.notes}" ItemsSource="{Binding NoteBatchEdits}" Classes="MenuItemWithSubMenu"/>
                   <MenuItem Header="{DynamicResource pianoroll.menu.lyrics}" ItemsSource="{Binding LyricBatchEdits}" Classes="MenuItemWithSubMenu"/>
                   <MenuItem Header="{DynamicResource pianoroll.menu.reset}" ItemsSource="{Binding ResetBatchEdits}" Classes="MenuItemWithSubMenu"/>
                   <MenuItem Header="{DynamicResource pianoroll.menu.external}" ItemsSource="{Binding ExternalBatchEdits}" Classes="MenuItemWithSubMenu"/>
                   <MenuItem Header="{DynamicResource pianoroll.menu.part.legacypluginexp}" ItemsSource="{Binding LegacyPlugins}" Name="PluginMenu" Classes="MenuItemWithSubMenu"/>
                 </MenuItem>
-                <MenuItem Header="{DynamicResource pianoroll.menu.lyrics.edit}" Click="OnMenuEditLyrics"/>
-                <MenuItem Header="{DynamicResource pianoroll.menu.notedefaults}" Click="OnMenuNoteDefaults"/>
+                <MenuItem IsVisible="{Binding NotesViewModel.ShowVocalTools}" Header="{DynamicResource pianoroll.menu.lyrics.edit}" Click="OnMenuEditLyrics"/>
+                <MenuItem IsVisible="{Binding NotesViewModel.ShowVocalTools}" Header="{DynamicResource pianoroll.menu.notedefaults}" Click="OnMenuNoteDefaults"/>
               </Menu>
             </Border>
             <Button Name="VoicePickerButton" Click="OnPickVoice" Classes="nextAction compact" Margin="0,2,6,2"
                     Height="28" MinHeight="0" Padding="8,0" IsVisible="False"
-                    AutomationProperties.Name="{DynamicResource tracks.selectsinger}">
+                    AutomationProperties.Name="{DynamicResource track.sound.change}">
               <StackPanel Orientation="Horizontal" Spacing="6">
-                <c:DawIcon Data="{StaticResource icon-mic}" Width="13" Height="13" Fill="{Binding $parent[Button].Foreground}"/>
+                <c:DawIcon Name="SingerGlyph" Data="{StaticResource icon-mic}" Width="13" Height="13" Fill="{Binding $parent[Button].Foreground}"/>
+                <Viewbox Name="PianoGlyph" Width="14" Height="14" IsVisible="False"><Path Data="{StaticResource next-icon-track-piano}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/></Viewbox>
+                <Viewbox Name="SampleGlyph" Width="14" Height="14" IsVisible="False"><Path Data="{StaticResource next-icon-track-audio-lines}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/></Viewbox>
                 <TextBlock Name="VoiceName" MaxWidth="110" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
                            Foreground="{Binding $parent[Button].Foreground}"/>
                 <c:DawIcon Data="{StaticResource icon-chevron-down}" Width="10" Height="10" Fill="{Binding $parent[Button].Foreground}"/>
@@ -376,11 +385,11 @@
                        Classes="nextHint" Margin="2,0,8,0" VerticalAlignment="Center"/>
             <Button Name="HarmonyButton" Classes="nextAction compact" Click="OnHarmonyClick"
                     Height="28" MinHeight="0" Padding="8,0" Margin="0,2,6,2"
-                    IsVisible="{Binding NotesViewModel.Part, Converter={x:Static ObjectConverters.IsNotNull}}"
+                    IsVisible="{Binding NotesViewModel.HasSingingPart}"
                     Content="{DynamicResource harmony.title}" ToolTip.Tip="{DynamicResource harmony.open}"/>
             <Button Name="VersionsButton" Classes="nextAction compact" Click="OnVocalVersionsClick"
                     Height="28" MinHeight="0" Padding="8,0" Margin="0,2,6,2"
-                    IsVisible="{Binding NotesViewModel.Part, Converter={x:Static ObjectConverters.IsNotNull}}"
+                    IsVisible="{Binding NotesViewModel.HasSingingPart}"
                     Content="{DynamicResource takes.button}" ToolTip.Tip="{DynamicResource takes.open}"/>
             <Button Name="VocalProblemButton" Click="OnVocalProblem" Classes="nextAction compact"
                     Height="28" MinHeight="0" Margin="0,2,6,2" Padding="8,0" IsVisible="False">
@@ -392,12 +401,12 @@
                 <ToggleButton Classes="dawTool" Theme="{StaticResource DawTextToolToggleTheme}" Margin="0" Padding="0" Height="28" Width="28" IsChecked="{Binding NotesViewModel.ShowTips}" ToolTip.Tip="{DynamicResource pianoroll.toggle.tips}" Content="?" FontSize="{DynamicResource Next.CaptionSize}" FontWeight="SemiBold" Name="EditorAction0" MinHeight="0" CornerRadius="6">
 
             </ToggleButton>
-                <ToggleButton Classes="dawTool" Theme="{StaticResource DawToolToggleTheme}" Margin="0" Padding="0" Height="28" Width="28" IsChecked="{Binding PitchOverwrite}" ToolTip.Tip="{DynamicResource pianoroll.toggle.overwritepitch}" Name="EditorAction1" MinHeight="0" CornerRadius="6">
+                <ToggleButton IsVisible="{Binding NotesViewModel.ShowVocalTools}" Classes="dawTool" Theme="{StaticResource DawToolToggleTheme}" Margin="0" Padding="0" Height="28" Width="28" IsChecked="{Binding PitchOverwrite}" ToolTip.Tip="{DynamicResource pianoroll.toggle.overwritepitch}" Name="EditorAction1" MinHeight="0" CornerRadius="6">
                   <c:DawIcon Width="14" Height="14" Fill="{Binding $parent[ToggleButton].Foreground}" Data="M 19.540126 3.1598821 C 19.330126 2.9498825 18.969979 2.9502481 18.759981 3.1602475 L 17.740128 4.1801 L 19.820028 6.2599998 L 20.840246 5.2500134 C 21.060246 5.0300138 21.060246 4.6700018 20.840246 4.4600022 L 19.540126 3.1598821 Z  M 17.149995 4.7702332 L 11.000186 10.920042 L 11.000186 12.999942 L 13.080086 12.999942 L 19.229895 6.8501331 L 17.149995 4.7702332 Z  M 19.879589 13.222841 L 17.879714 13.222475 L 17.879714 16.222471 L 14.879718 16.222471 L 14.879718 18.222712 L 17.879714 18.222712 L 17.879714 21.222708 L 19.879955 21.222708 L 19.879955 18.222712 L 22.879951 18.222712 L 22.879585 16.222837 L 19.879589 16.222837 L 19.879589 13.222841 Z  M 10.059992 11.260237 C 8.4999952 10.230239 6.499898 9.3198861 4.6399018 9.0498865 C 3.5799038 8.8898869 2.4599531 9.1097532 2.0999539 10.259751 C 1.7799545 11.249749 2.2898688 12.249906 2.8698676 13.029906 C 4.2398648 14.859902 6.369998 15.739794 7.9599948 17.31979 C 8.2999942 17.64979 8.7100549 18.040057 8.9100545 18.500057 C 9.1200541 18.940055 9.0701879 18.969971 8.6001889 18.969971 C 7.3601913 18.969971 5.8099483 17.999985 4.7999503 17.359985 L 3.7899638 19.059861 C 5.3199608 19.999859 7.8801301 21.469991 9.7501265 20.849993 C 11.530123 20.149993 11.139771 18.220057 10.239773 17.000059 C 9.349774 15.750061 8.1202131 14.889988 6.8802155 14.05999 C 6.0002173 13.49999 5.1901443 12.79982 4.5401455 11.999822 C 4.2601461 11.669822 3.6901105 11.059774 4.2701093 10.939774 C 4.8601081 10.819776 5.880071 11.399798 6.40007 11.619798 C 7.3100682 11.999798 8.2100072 12.440113 9.0500056 12.960113 L 10.059992 11.260237 Z"/>
                 </ToggleButton>
               </StackPanel>
             </Border>
-            <Border Classes="editorGroup" Margin="0,2,6,2">
+            <Border IsVisible="{Binding NotesViewModel.ShowVocalTools}" Classes="editorGroup" Margin="0,2,6,2">
               <StackPanel Orientation="Horizontal" Spacing="2">
                 <TextBlock Text="{DynamicResource menu.view}" Classes="editorGroupLabel" Margin="6,0,4,0" VerticalAlignment="Center"/>
                 <ToggleButton Classes="dawTool" Theme="{StaticResource DawToolToggleTheme}" Margin="0" Padding="0" Height="28" Width="28" IsChecked="{Binding NotesViewModel.ShowVibrato}" ToolTip.Tip="{DynamicResource pianoroll.toggle.vibrato}" Name="EditorAction2" MinHeight="0" CornerRadius="6">
@@ -493,7 +502,7 @@
           <c:SearchBar Name="SearchBar"/>
         </Border>
       </StackPanel>
-      <c:PhonemeCanvas Grid.Row="3" Grid.Column="2" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Margin="0" Height="60" Background="{DynamicResource BackgroundBrushSemi}" TickWidth="{Binding NotesViewModel.TickWidth}" TickOffset="{Binding NotesViewModel.TickOffset}" Part="{Binding NotesViewModel.Part}" IsVisible="{Binding NotesViewModel.ShowPhoneme}" DoubleTapped="PhonemeCanvasDoubleTapped" PointerPressed="PhonemeCanvasPointerPressed" PointerMoved="PhonemeCanvasPointerMoved" PointerReleased="PhonemeCanvasPointerReleased" PointerCaptureLost="InputCaptureLost"/>
+      <c:PhonemeCanvas Grid.Row="3" Grid.Column="2" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Margin="0" Height="60" Background="{DynamicResource BackgroundBrushSemi}" TickWidth="{Binding NotesViewModel.TickWidth}" TickOffset="{Binding NotesViewModel.TickOffset}" Part="{Binding NotesViewModel.Part}" IsVisible="{Binding NotesViewModel.PhonemesVisible}" DoubleTapped="PhonemeCanvasDoubleTapped" PointerPressed="PhonemeCanvasPointerPressed" PointerMoved="PhonemeCanvasPointerMoved" PointerReleased="PhonemeCanvasPointerReleased" PointerCaptureLost="InputCaptureLost"/>
       <!-- 频谱条：音素带位置（比曲线编辑器高一点），z 序在音素带之上、35% 透明——
            音素文字依然清晰，视觉上是音素显示下方的动态背景层。仅播放时显示 -->
       <!-- 折叠处「快捷展开」（W34 ①）：表达式区在**下方**（行方向面板）⇒ 标签横向 48×14 贴这一行
@@ -510,9 +519,10 @@
       <!-- Target / IsVisible 在 code-behind 里绑到本控件的 `ExpPanel` 槽
            （XAML 里 `{Binding ExpPanel.*}` 会解析到 DataContext=ViewModel 上，那是拿不到的）。 -->
       <c:PanelSplitter Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="3" x:Name="ExpPanelSplitter" PanelRow="5" Invert="True" Min="{Binding NotesViewModel.ExpHeightMin}" Max="{Binding NotesViewModel.ExpHeightMax}" DefaultWidth="150" CenterMin="120" CollapseThreshold="80" DragCompleted="OnPanelSplitterDragCompleted"/>
-      <c:ExpressionCanvas Grid.Row="5" Grid.Column="2" Opacity="{Binding NotesViewModel.ExpShadowOpacity}" Height="{Binding #ExpPanelSplitter.PanelHeight}" IsVisible="{Binding #ExpPanelSplitter.PanelShown}" TickWidth="{Binding NotesViewModel.TickWidth}" TickOffset="{Binding NotesViewModel.TickOffset}" Part="{Binding NotesViewModel.Part}" Key="{Binding NotesViewModel.SecondaryKey}" ShowRealCurve="False"/>
-      <c:ExpressionCanvas Grid.Row="5" Grid.Column="2" Height="{Binding #ExpPanelSplitter.PanelHeight}" IsVisible="{Binding #ExpPanelSplitter.PanelShown}" Bounds="{Binding NotesViewModel.ExpBounds, Mode=OneWayToSource}" TickWidth="{Binding NotesViewModel.TickWidth}" TickOffset="{Binding NotesViewModel.TickOffset}" Part="{Binding NotesViewModel.Part}" Key="{Binding NotesViewModel.PrimaryKey}" ShowRealCurve="True" PointerPressed="ExpCanvasPointerPressed" PointerMoved="ExpCanvasPointerMoved" PointerReleased="ExpCanvasPointerReleased" PointerCaptureLost="InputCaptureLost"/>
-      <Grid Name="ExpressionTools" Grid.Row="5" Grid.Column="2" Height="{Binding #ExpPanelSplitter.PanelHeight}"
+      <Grid Grid.Row="5" Grid.Column="2" IsVisible="{Binding NotesViewModel.ShowVocalTools}">
+      <c:ExpressionCanvas Opacity="{Binding NotesViewModel.ExpShadowOpacity}" Height="{Binding #ExpPanelSplitter.PanelHeight}" IsVisible="{Binding #ExpPanelSplitter.PanelShown}" TickWidth="{Binding NotesViewModel.TickWidth}" TickOffset="{Binding NotesViewModel.TickOffset}" Part="{Binding NotesViewModel.Part}" Key="{Binding NotesViewModel.SecondaryKey}" ShowRealCurve="False"/>
+      <c:ExpressionCanvas Height="{Binding #ExpPanelSplitter.PanelHeight}" IsVisible="{Binding #ExpPanelSplitter.PanelShown}" Bounds="{Binding NotesViewModel.ExpBounds, Mode=OneWayToSource}" TickWidth="{Binding NotesViewModel.TickWidth}" TickOffset="{Binding NotesViewModel.TickOffset}" Part="{Binding NotesViewModel.Part}" Key="{Binding NotesViewModel.PrimaryKey}" ShowRealCurve="True" PointerPressed="ExpCanvasPointerPressed" PointerMoved="ExpCanvasPointerMoved" PointerReleased="ExpCanvasPointerReleased" PointerCaptureLost="InputCaptureLost"/>
+      <Grid Name="ExpressionTools" Height="{Binding #ExpPanelSplitter.PanelHeight}"
             ClipToBounds="True" IsVisible="{Binding #ExpPanelSplitter.PanelShown}">
         <ListBox HorizontalAlignment="Left" VerticalAlignment="Top" Classes="toolbar" Padding="2" SelectedIndex="{Binding CurveViewModel.CurveToolIndex}" IsVisible="{Binding NotesViewModel.ShowCurveToolbar, Mode=OneWay}">
           <ListBox.ItemsPanel>
@@ -532,6 +542,11 @@
           </ListBox.Items>
         </ListBox>
         <TextBlock Classes="tips" IsHitTestVisible="False" VerticalAlignment="Bottom" Margin="10,5" IsVisible="{Binding NotesViewModel.PrimaryKeyNotSupported}" Text="{DynamicResource tip.exps.notsupported}"/>
+      </Grid>
+      </Grid>
+      <Grid Grid.Row="5" Grid.Column="2" IsVisible="{Binding #ExpPanelSplitter.PanelShown}" Height="{Binding #ExpPanelSplitter.PanelHeight}">
+        <c:VelocityLane Name="VelocityEditor" IsVisible="{Binding NotesViewModel.IsInstrument}" ClipToBounds="True" Focusable="True"
+                        AutomationProperties.Name="{DynamicResource note.playing.velocity}" ToolTip.Tip="{DynamicResource note.playing.help}"/>
       </Grid>
       <Border Name="NoteInspector" Grid.Column="5" Grid.Row="1" Grid.RowSpan="6"
               IsVisible="False"
@@ -561,7 +576,7 @@
       </Grid>
       <Border Grid.Row="5" Grid.Column="2" HorizontalAlignment="Stretch" Height="{Binding #ExpPanelSplitter.PanelHeight}" IsVisible="{Binding #ExpPanelSplitter.PanelShown}" BoxShadow="{DynamicResource Next.CanvasInset}" ClipToBounds="True" IsHitTestVisible="False">
         <Border Classes="tips" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding NotesViewModel.ShowTips}" BoxShadow="{DynamicResource Next.HintShadow}">
-          <TextBlock Classes="tips" Grid.Column="0" Margin="10,5" Text="{DynamicResource tip.exps}"/>
+          <TextBlock Classes="tips" Grid.Column="0" Margin="10,5" IsVisible="{Binding NotesViewModel.ShowVocalTools}" Text="{DynamicResource tip.exps}"/>
         </Border>
       </Border>
 

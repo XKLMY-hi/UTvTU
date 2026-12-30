@@ -77,7 +77,8 @@ namespace OpenUtau.App.ViewModels {
                 result.note = note;
                 result.hitX = true;
                 var tone = viewModel.PointToToneDouble(point);
-                if (tone > note.AdjustedTone + 0.5 || tone < note.AdjustedTone - 0.5) {
+                double displayTone = viewModel.ShowVocalTools ? note.AdjustedTone : note.tone;
+                if (tone > displayTone + 0.5 || tone < displayTone - 0.5) {
                     continue;
                 }
                 result.hitBody = true;
@@ -109,13 +110,13 @@ namespace OpenUtau.App.ViewModels {
             double tone = viewModel.PointToToneDouble(point);
             return OtherPartAt(tick, other => other.notes.Any(note =>
                 other.position + note.position <= tick && tick <= other.position + note.End &&
-                Math.Abs(tone - note.AdjustedTone) <= 0.5));
+                Math.Abs(tone - (viewModel.ShowVocalTools ? note.AdjustedTone : note.tone)) <= 0.5));
         }
 
         /// <summary>As <see cref="HitTestOtherPartNote"/>, for a click on the phonemes at the point.</summary>
         public UVoicePart? HitTestOtherPartPhoneme(Point point) {
             var part = viewModel.Part;
-            if (part == null || !viewModel.ShowPhoneme || HitTestPhoneme(point).hit) {
+            if (part == null || !viewModel.PhonemesVisible || HitTestPhoneme(point).hit) {
                 return null;
             }
             int tick = viewModel.PointToTick(point) + part.position;
@@ -190,7 +191,7 @@ namespace OpenUtau.App.ViewModels {
         }
 
         public PitchPointHitInfo HitTestPitchPoint(Point point, bool pitchPointTool) {
-            if (viewModel.Part == null || !viewModel.ShowPitch) {
+            if (viewModel.Part == null || !viewModel.ShowVocalTools || !viewModel.ShowPitch) {
                 return default;
             }
             double leftTick = viewModel.TickOffset - 480;
@@ -341,7 +342,7 @@ namespace OpenUtau.App.ViewModels {
         }
 
         public VibratoHitInfo HitTestVibrato(Point mousePos) {
-            if (viewModel.Part == null || !viewModel.ShowVibrato) {
+            if (viewModel.Part == null || !viewModel.ShowVocalTools || !viewModel.ShowVibrato) {
                 return default;
             }
             VibratoHitInfo result = default;
@@ -400,7 +401,7 @@ namespace OpenUtau.App.ViewModels {
         }
 
         public PhonemeHitInfo HitTestPhoneme(Point mousePos) {
-            if (viewModel.Part == null || !viewModel.ShowPhoneme) {
+            if (viewModel.Part == null || !viewModel.PhonemesVisible) {
                 return default;
             }
             var timeAxis = viewModel.Project.timeAxis;
@@ -492,7 +493,7 @@ namespace OpenUtau.App.ViewModels {
         }
 
         public AliasHitInfo HitTestAlias(Point mousePos) {
-            if (viewModel.Part == null || !viewModel.ShowPhoneme) {
+            if (viewModel.Part == null || !viewModel.PhonemesVisible) {
                 return default;
             }
             AliasHitInfo result = default;

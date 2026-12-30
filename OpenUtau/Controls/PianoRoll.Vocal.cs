@@ -30,7 +30,8 @@ public partial class PianoRoll {
     internal void RefreshVocalStatus(bool recheckRuntime = false) {
         if (disposed) return;
         var part = ViewModel.NotesViewModel.Part;
-        var bank = ActiveVoiceTrack(DocManager.Inst.Project, part)?.Singer as UTVSinger;
+        var bank = ActiveVoiceTrack(DocManager.Inst.Project, part) is { UsesSinger: true, Singer: UTVSinger singer }
+                ? singer : null;
         if (recheckRuntime || !ReferenceEquals(checkedBank, bank)) {
             checkedBank = bank;
             runtimeProblem = null;
@@ -66,7 +67,7 @@ public partial class PianoRoll {
 
     async Task InspectRuntimeAsync(UTVSinger bank, int check) {
         bool Current() => !disposed && runtimeCheck == check && checkedBank == bank &&
-            ActiveVoiceTrack(DocManager.Inst.Project, ViewModel.NotesViewModel.Part)?.Singer == bank;
+            ActiveVoiceTrack(DocManager.Inst.Project, ViewModel.NotesViewModel.Part) is { UsesSinger: true } source && source.Singer == bank;
         string? result;
         try {
             result = await Task.Run(() => UTVEngines.Inspect(bank.Capabilities.Version).RenderProblem);

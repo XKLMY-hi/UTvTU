@@ -35,7 +35,7 @@ namespace OpenUtau.App.Controls {
 
         void LoadWords() {
             if (disposed) return;
-            var part = ViewModel.NotesViewModel.Part;
+            var part = ViewModel.NotesViewModel.HasSingingPart ? ViewModel.NotesViewModel.Part : null;
             if (wordPart != part) {
                 EndWordDrag();
                 firstWord = 0;

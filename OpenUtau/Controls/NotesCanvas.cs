@@ -520,6 +520,7 @@ namespace OpenUtau.App.Controls {
                     }
                     RenderNoteBody(note, viewModel, context);
                 }
+                if (!viewModel.ShowVocalTools) return;
                 if (ShowFinalPitch && !hidePitch) {
                     RenderFinalPitch(leftTick, rightTick, viewModel, context);
                 }
@@ -704,30 +705,64 @@ namespace OpenUtau.App.Controls {
             }
         }
 
+        // Pitch, note extension and UTVocal expressions are retained for a
+        // future singer. Instruments use the MIDI key and the playing envelope.
+        static void RenderPlayingNote(DrawingContext context, UNote note, Point p, Size size, IBrush ink) {
+            if (size.Width < 4 || size.Height < 5) return;
+            var playing = note.Playing;
+            double fadeIn = Math.Min(note.duration, playing.FadeInTicks);
+            double fadeOut = Math.Min(note.duration, playing.FadeOutTicks);
+            if (fadeIn + fadeOut > 0) {
+                double scale = (size.Width - 2) / Math.Max(note.duration, fadeIn + fadeOut);
+                using var opacity = context.PushOpacity(.48);
+                var pen = new Pen(ink, 1.2);
+                if (fadeIn > 0) context.DrawLine(pen, new Point(p.X + 1, p.Y + size.Height - 2),
+                    new Point(p.X + 1 + fadeIn * scale, p.Y + 2));
+                if (fadeOut > 0) context.DrawLine(pen, new Point(p.X + size.Width - 1 - fadeOut * scale, p.Y + 2),
+                    new Point(p.X + size.Width - 1, p.Y + size.Height - 2));
+            }
+            if (size.Width < 22 || size.Height < 12) return;
+            var key = MusicMath.GetToneName(note.tone);
+            int font = size.Height < 17 ? 10 : 12;
+            var text = TextLayoutCache.Get(key, ink, font, useUiFont: Preferences.Default.UseUiFontForNotes);
+            if (text.Width + 6 > size.Width) return;
+            if (size.Width >= 58) {
+                var full = TextLayoutCache.Get($"{key}  ·  {playing.Velocity}", ink, font,
+                    useUiFont: Preferences.Default.UseUiFontForNotes);
+                if (full.Width + 8 < size.Width) text = full;
+            }
+            text.Draw(context, new Point(p.X + 4, p.Y + (size.Height - text.Height) / 2));
+        }
+
         private void RenderNoteBody(UNote note, NotesViewModel viewModel, DrawingContext context) {
             // 几何走单一来源（W38 抽取）：音符体内缩口径见 NotesGeometry.NoteBodyRect
             Rect bodyRect = NotesGeometry.NoteBodyRect(
-                viewModel.TickToneToPoint(note.position, note.AdjustedTone),
+                viewModel.TickToneToPoint(note.position, viewModel.ShowVocalTools ? note.AdjustedTone : note.tone),
                 viewModel.TickToneToSize(note.duration, 1));
             Point leftTop = bodyRect.TopLeft;
             Size size = bodyRect.Size;
             leftTop += GetPlaybackBounceOffset(note);
             Point rightBottom = new Point(leftTop.X + size.Width, leftTop.Y + size.Height);
-            var ink = note.Error ? Brushes.White : noteInk;
+            bool invalid = viewModel.ShowVocalTools && note.Error;
+            var ink = invalid ? Brushes.White : noteInk;
             var brush = selectedNotes.Contains(note)
-                ? (note.Error ? ThemeManager.AccentBrush2Semi : noteSelected)
-                : (note.Error ? ThemeManager.AccentBrush1Semi : noteBody);
+                ? (invalid ? ThemeManager.AccentBrush2Semi : noteSelected)
+                : (invalid ? ThemeManager.AccentBrush1Semi : noteBody);
             if (!selectedNotes.Contains(note)) {
                 float highlight = ShowPlaybackNoteHighlight
                     ? (note == activePlaybackNote ? activeHighlight : note == fadingPlaybackNote ? fadingHighlight : 0)
                     : 0;
                 if (highlight > 0.001f) {
-                    brush = BlendBrush(brush, note.Error ? ThemeManager.AccentBrush2Semi : noteSelected, highlight);
+                    brush = BlendBrush(brush, invalid ? ThemeManager.AccentBrush2Semi : noteSelected, highlight);
                 }
             }
             context.DrawRectangle(brush, null, new Rect(leftTop, rightBottom), NotesGeometry.NoteBodyCornerRadius, NotesGeometry.NoteBodyCornerRadius);
             if (Preferences.Default.NoteHoverGlow) {
                 DrawHoverGlow(context, leftTop, size, 2, brush, GetHoverGlow(note));
+            }
+            if (!viewModel.ShowVocalTools) {
+                RenderPlayingNote(context, note, leftTop, size, ink);
+                return;
             }
             if (TrackHeight < 10 || note.lyric.Length == 0) {
                 return;
