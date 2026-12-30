@@ -265,7 +265,8 @@ namespace OpenUtau.Core.Render {
                 if (PatchPreview is { } preview && (draft != null || rack == null ||
                         !preview.Track.IsInstrument || !project.tracks.Contains(preview.Track)))
                     throw new InvalidOperationException("The patch editor target has changed.");
-                var scores = LiveInstrumentPlan.CaptureScores(project, startTick, endTick, trackNo, selected, PatchPreview?.Track);
+                var scores = LiveInstrumentPlan.CaptureScores(project, startTick, endTick, trackNo, selected,
+                    PatchPreview?.Track, rack?.Scores);
                 plans = clips.Length == 0 ? scores : scores.Length == 0 ? clips : [..clips, ..scores];
                 start = firstFrame ?? LiveInstrumentPlan.Frame(project.timeAxis, startTick);
                 if (loop.HasValue) {

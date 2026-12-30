@@ -14,22 +14,40 @@ internal sealed partial record LiveInstrumentPlan {
     // Each track drives a single synth across clip boundaries. Capture only MIDI
     // performance here. Text and singing parameters remain on the original notes.
     internal static LiveInstrumentPlan[] CaptureScores(UProject project, int startTick = 0, int endTick = -1,
-            int trackNo = -1, IReadOnlyCollection<int>? selected = null, UTrack? previewPatch = null) {
+            int trackNo = -1, IReadOnlyCollection<int>? selected = null, UTrack? previewPatch = null,
+            InstrumentScoreCache? cache = null) {
         if (!project.tracks.Any(t => t.IsInstrument)) return [];
         var axis = project.timeAxis;
         var parts = project.parts.OfType<UVoicePart>().Where(p =>
             (trackNo == -1 || p.trackNo == trackNo) && (selected == null || selected.Contains(p.trackNo)) &&
             project.tracks[p.trackNo].IsInstrument && (endTick == -1 || p.position < endTick));
         var plans = new List<LiveInstrumentPlan>();
+        var clock = InstrumentClock.Capture(axis, 0, Rate, project.resolution);
         int start = Frame(axis, startTick);
         int until = endTick == -1 ? int.MaxValue : Frame(axis, endTick);
         foreach (var group in parts.GroupBy(p => p.trackNo)) {
             var track = project.tracks[group.Key];
-            var notes = new List<InstrumentNote>();
+            bool editing = track == previewPatch;
+            var ordered = group.OrderBy(p => p.position).ToArray();
+            int count = ordered.Sum(p => p.notes.Count);
+            InstrumentScoreCache.ScoreClip[]? copy = null;
+            if (cache != null && !editing) {
+                if (count < 512) cache.Forget(track);
+                else {
+                    if (cache.Find(track, ordered, clock, project.resolution, until) is { } cached) {
+                        foreach (var layer in cached) if (layer.End > start) plans.Add(layer);
+                        continue;
+                    }
+                    copy = new InstrumentScoreCache.ScoreClip[ordered.Length];
+                }
+            }
+            var notes = new List<InstrumentNote>(count);
             Dictionary<int, InstrumentEnvelope>? fades = null;
             int first = int.MaxValue, end = 0;
-            foreach (var part in group.OrderBy(p => p.position)) {
+            for (int i = 0; i < ordered.Length; i++) {
+                var part = ordered[i];
                 lock (part) {
+                    if (copy != null) copy[i] = new InstrumentScoreCache.ScoreClip(part);
                     foreach (var note in part.notes) {
                         if (note.tone is < 0 or > 127 || note.duration <= 0)
                             throw new InvalidDataException("Invalid instrument note.");
@@ -37,7 +55,7 @@ internal sealed partial record LiveInstrumentPlan {
                         int on = Math.Max(0, Frame(axis, tick));
                         if (on >= until) break;
                         int off = Frame(axis, checked(tick + note.duration));
-                        if (off <= on) continue;
+                        if (off <= on || editing && off <= start) continue;
                         var performance = note.Playing;
                         if (performance.FadeInTicks > 0 || performance.FadeOutTicks > 0) {
                             var fade = InstrumentEnvelope.Capture(axis, tick, note.duration, on, off, performance);
@@ -52,7 +70,6 @@ internal sealed partial record LiveInstrumentPlan {
             // A patch editor is one live synth. Audition its raw sound on
             // the track before any per-note output envelopes. An empty
             // score gets a single transient key without editing the part.
-            bool editing = track == previewPatch;
             if (editing && notes.Count == 0) {
                 first = start;
                 end = checked(start + Rate / 2);
@@ -62,10 +79,16 @@ internal sealed partial record LiveInstrumentPlan {
             end = checked(end + InstrumentTiming.TailSeconds * Rate);
             if (end <= start) continue;
             if (end > int.MaxValue / 2) throw new InvalidDataException("Instrument timeline is too long.");
-            var plan = ForAssignment(project, track) with { First = first, End = end, Notes = notes.ToArray() };
-            if (editing) plans.Add(plan with { Draft = true });
-            else if (fades == null) plans.Add(plan);
-            else plans.AddRange(plan.WithFades(fades).Where(p => p.End > start));
+            var plan = new LiveInstrumentPlan(LiveSound.ForTrack(track), track.TrackNo, track.Sound!.Name!,
+                first, end, 0, 0, notes.ToArray(), clock, editing);
+            if (fades == null || editing) {
+                plans.Add(plan);
+                if (copy != null) cache!.Store(track, copy, project.resolution, until, [plan]);
+            } else {
+                var layers = plan.WithFades(fades).ToArray();
+                foreach (var layer in layers) if (layer.End > start) plans.Add(layer);
+                if (copy != null) cache!.Store(track, copy, project.resolution, until, layers);
+            }
         }
         return plans.ToArray();
     }

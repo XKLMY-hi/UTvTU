@@ -112,6 +112,75 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
     }
 
     [Fact]
+    public void DenseSharedScoreReusesOnlyUnchangedPerformanceAndRebuildsEveryExport() {
+        var project = OpenUtau.Core.Format.Ustx.Create();
+        var track = project.tracks[0];
+        track.Sound = UTrackSound.Instrument(BuiltinInstruments.Piano, "Piano");
+        UVoicePart PartAt(int origin) => InstrumentScore.CreatePart(project, 0, origin, "Keys",
+            Enumerable.Range(0, 12000).Select(i => new UInstrumentNote {
+                Tick = i * 24, Length = 12, Key = 60 + i % 12
+            }));
+        var first = PartAt(0);
+        var last = PartAt(12000 * 24);
+        project.parts.Add(first);
+        project.parts.Add(last);
+        var cache = new InstrumentScoreCache();
+        LiveInstrumentPlan Capture(bool playback, int start = 0) =>
+            LiveInstrumentPlan.CaptureScores(project, start, cache: playback ? cache : null).Single();
+        var baseline = Capture(false);
+        Assert.Equal(24000, baseline.Notes.Length);
+        var original = Capture(true);
+        Assert.Equal(baseline.Notes, original.Notes);
+        (double Ms, long Bytes) Measure(bool playback) {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            long started = Stopwatch.GetTimestamp();
+            for (int i = 0; i < 16; i++) {
+                var next = Capture(playback, start: i * 120);
+                if (playback) Assert.Same(original.Notes, next.Notes);
+                else Assert.NotSame(baseline.Notes, next.Notes);
+            }
+            return (Stopwatch.GetElapsedTime(started).TotalMilliseconds, GC.GetAllocatedBytesForCurrentThread() - before);
+        }
+        var fresh = Measure(false);
+        var cached = Measure(true);
+        log.WriteLine($"Live perf shared projection notes=24000 passes=16 fresh={fresh.Ms:F2}ms/{fresh.Bytes / 1024}KiB " +
+            $"reuse={cached.Ms:F2}ms/{cached.Bytes / 1024}KiB");
+        Assert.True(cached.Bytes < 256 * 1024, $"allocated {cached.Bytes} B");
+        var held = last.notes.Max!;
+        held.lyric = "la";
+        Assert.Same(original.Notes, Capture(true).Notes);
+        held.Performance = held.Playing with { Velocity = 72, Channel = 8 };
+        var edited = Capture(true);
+        Assert.NotSame(original.Notes, edited.Notes);
+        Assert.Equal((72 / 127f, 7), (edited.Notes[^1].Velocity, edited.Notes[^1].Channel));
+        held.Performance = held.Playing with { FadeOutTicks = 5 };
+        var fading = Capture(true);
+        Assert.True(fading.VoiceFades![^1].Release > 0);
+        Assert.Same(fading.VoiceFades, Capture(true).VoiceFades);
+        var range = LiveInstrumentPlan.CaptureScores(project, endTick: 240, cache: cache).Single();
+        Assert.Equal(10, range.Notes.Length);
+        Assert.Equal(24000, Capture(true).Notes.Length);
+        var previous = Capture(true);
+        last.position += 960;
+        var moved = Capture(true);
+        Assert.True(previous.Notes[^1].Start < moved.Notes[^1].Start);
+        project.tempos.Add(new UTempo(480, 60));
+        project.timeAxis.BuildSegments(project);
+        var slow = Capture(true);
+        Assert.True(moved.Notes[^1].Start < slow.Notes[^1].Start);
+        Assert.Equal(Capture(false).Notes, slow.Notes);
+        track.Sound = UTrackSound.Instrument("test:synth", "Synth");
+        var hosted = Capture(true);
+        Assert.Equal("test:synth", hosted.Sound.Uid);
+        Assert.NotNull(hosted.OutputFades);
+        Assert.Null(hosted.VoiceFades);
+        var silent = LiveInstrumentPlan.CaptureScores(project, startTick: last.End + 20000, cache: cache);
+        Assert.Empty(silent);
+        cache.Clear();
+        Assert.NotSame(hosted.Notes, Capture(true).Notes);
+    }
+
+    [Fact]
     public void RebuildingDenseArrangementChecksEveryNoteAndFollowsTempoChanges() {
         var project = OpenUtau.Core.Format.Ustx.Create();
         var parts = new[] { LocalSynth.Clip(project), LocalSynth.Clip(project, 12000 * 24) };
@@ -227,7 +296,13 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
     [Fact]
     public Task PacedBuiltinMixWithAutomationGroupAndTwoSends() => PacedMaster(true, routed: true);
 
-    async Task PacedMaster(bool builtin, bool routed = false) {
+    [Fact]
+    public Task PacedSharedNativeScore() => PacedMaster(false, shared: true);
+
+    [Fact]
+    public Task PacedSharedRoutedBuiltinScore() => PacedMaster(true, routed: true, shared: true);
+
+    async Task PacedMaster(bool builtin, bool routed = false, bool shared = false) {
         using var synth = builtin ? null : new LocalSynth();
         using var dispatcher = DocManagerTestSetup.EnterScopedDispatcher(installScheduler: false);
         int Setting(string name, int fallback, int min, int max) =>
@@ -259,8 +334,13 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
                 note.Key += key;
                 notes.Add(note);
             }
-            part.Load(project);
-            project.parts.Add(part);
+            if (shared) {
+                project.tracks[i].Sound = UTrackSound.Instrument(part.instrument.PluginUid, part.instrument.PluginName);
+                project.parts.Add(InstrumentScore.CreatePart(project, i, 0, "Live", notes));
+            } else {
+                part.Load(project);
+                project.parts.Add(part);
+            }
         }
         if (routed) {
             var group = UMixBus.Create("Band", MixBusKind.Group) with { GainDb = -1.5, Pan = -12 };
@@ -275,7 +355,8 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
                     [new(0, pan), new(3600, -pan), new(38400, pan)]);
             }
         }
-        var keys = project.parts.OfType<UWavePart>().Select(p => LiveSound.For(project, p)).ToArray();
+        var keys = shared ? project.tracks.Select(t => LiveSound.ForTrack(t)).ToArray() :
+            project.parts.OfType<UWavePart>().Select(p => LiveSound.For(project, p)).ToArray();
         var rack = new LiveInstrumentRack();
         CancellationTokenSource active = null!;
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(90));
@@ -323,7 +404,7 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
                 var costs = device.Microseconds;
                 var status = keys.Select(key => rack.Status(key)).ToArray();
                 int drops = status.Sum(s => s.Drops);
-                log.WriteLine($"Live perf builtin={builtin} tracks={voices} frames={frames} blocks={blocks} cold={cold.Ms:F1}ms warm={seekMs:F1}ms firstPlay={firstPlay} " +
+                log.WriteLine($"Live perf builtin={builtin} tracks={voices} frames={frames} blocks={blocks} cold={cold.Ms:F1}ms warm={seekMs:F1}ms firstPlay={firstPlay} shared={shared} " +
                     $"p50={costs[blocks / 2]:F1}us p95={costs[(int)Math.Ceiling(blocks * .95) - 1]:F1}us max={costs[^1]:F1}us " +
                     $"alloc={device.Allocated}B late={device.Late} drops={drops} short={device.Short} peak={device.Peak:F5} " +
                     $"skew={device.SkewMs:F1}ms resyncs={device.Resyncs} processCores={cores:F2} private={memory / 1048576}MiB " +

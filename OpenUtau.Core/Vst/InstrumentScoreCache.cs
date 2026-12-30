@@ -8,7 +8,7 @@ namespace OpenUtau.Core.Vst;
 // Only the playback rack retains projections. A long MIDI file is unchanged on
 // most seeks. Compare the mutable project by value before reusing a schedule.
 // Each entry is scoped to its first clip and does not keep any project alive.
-internal sealed class InstrumentScoreCache {
+internal sealed partial class InstrumentScoreCache {
     readonly record struct Note(int Tick, int Length, int Key, int Velocity, int Channel) {
         internal Note(UInstrumentNote n) : this(n.Tick, n.Length, n.Key, n.Velocity, n.Channel) { }
     }
@@ -48,5 +48,9 @@ internal sealed class InstrumentScoreCache {
         previous.AddOrUpdate(parts[0], new Entry(parts.Select(p => new Clip(p)).ToArray(), clock, resolution, score));
     }
 
-    internal void Clear() => previous.Clear();
+    internal void ClearLegacy() => previous.Clear();
+    internal void Clear() {
+        previous.Clear();
+        scores.Clear();
+    }
 }

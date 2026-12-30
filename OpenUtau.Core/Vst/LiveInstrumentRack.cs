@@ -131,7 +131,7 @@ internal sealed partial class LiveInstrumentRack {
     }
 
     internal Task Reconcile(UProject project) {
-        Scores.Clear();
+        Scores.ClearLegacy();
         if (Count == 0) return Task.CompletedTask;
         HashSet<LiveSound> keep;
         HashSet<UTrack?> layered;
@@ -141,10 +141,10 @@ internal sealed partial class LiveInstrumentRack {
                 .Where(p => p.IsLiveInstrument && p.trackNo >= 0 && p.trackNo < project.tracks.Count)
                 .Select(p => LiveSound.For(project, p)).ToHashSet();
             foreach (var track in project.tracks) {
-                if (!track.IsInstrument) continue;
+                if (!track.IsInstrument) { Scores.Forget(track); continue; }
                 keep.Add(LiveSound.ForTrack(track));
                 if (layered.Contains(track)) {
-                    foreach (var plan in LiveInstrumentPlan.CaptureScores(project, trackNo: track.TrackNo))
+                    foreach (var plan in LiveInstrumentPlan.CaptureScores(project, trackNo: track.TrackNo, cache: Scores))
                         keep.Add(plan.Sound);
                 }
             }
