@@ -312,7 +312,7 @@ namespace OpenUtau.App.ViewModels {
         public UPart? MaybeAddPart(Point point) {
             int trackNo = PointToTrackNo(point);
             var project = DocManager.Inst.Project;
-            if (trackNo >= project.tracks.Count) {
+            if (trackNo < 0 || trackNo >= project.tracks.Count) {
                 return null;
             }
             PointToLineTick(point, out int left, out int right);
@@ -323,6 +323,8 @@ namespace OpenUtau.App.ViewModels {
                 trackNo = trackNo,
                 Duration = durTick,
             };
+            if (project.tracks[trackNo].IsInstrument)
+                part.name = project.tracks[trackNo].Sound!.Name!;
             DocManager.Inst.StartUndoGroup("command.part.add");
             DocManager.Inst.ExecuteCmd(new AddPartCommand(project, part));
             DocManager.Inst.EndUndoGroup();
@@ -433,15 +435,25 @@ namespace OpenUtau.App.ViewModels {
             DeselectParts();
         }
 
-        public void CopyParts() {
-            if (SelectedParts.Count > 0) {
-                DocManager.Inst.PartsClipboard = SelectedParts.Select(part => part.Clone()).ToList();
+        // Clipboard contents may outlive their original project and the
+        // original track may have changed sounds before the next paste.
+        sealed class ScoreClipboard : List<UPart> {
+            internal readonly Dictionary<int, UTrack> Sources;
+            internal ScoreClipboard(UProject project, IEnumerable<UPart> parts) : base(parts.Select(p => p.Clone())) {
+                Sources = this.OfType<UVoicePart>().Select(p => p.trackNo).Distinct()
+                    .Where(n => (uint)n < project.tracks.Count)
+                    .ToDictionary(n => n, n => project.tracks[n].CopySound(n, project.tracks[n].TrackName));
             }
+        }
+
+        public void CopyParts() {
+            if (SelectedParts.Count > 0)
+                DocManager.Inst.PartsClipboard = new ScoreClipboard(Project, SelectedParts);
         }
 
         public void CutParts() {
             if (SelectedParts.Count > 0) {
-                DocManager.Inst.PartsClipboard = SelectedParts.Select(part => part.Clone()).ToList();
+                CopyParts();
                 DocManager.Inst.StartUndoGroup("command.part.delete");
                 var toRemove = new List<UPart>(SelectedParts);
                 SelectedParts.Clear();
@@ -459,25 +471,33 @@ namespace OpenUtau.App.ViewModels {
             var parts = DocManager.Inst.PartsClipboard
                 .Select(part => part.Clone())
                 .OrderBy(part => part.trackNo).ToList();
-            int newTrackNo = Project.parts.Count > 0 ? Project.parts.Max(part => part.trackNo) : -1;
-            int oldTrackNo = -1;
-            foreach (var part in parts) {
-                if (part.trackNo > oldTrackNo) {
-                    oldTrackNo = part.trackNo;
-                    newTrackNo++;
+            var clipboard = DocManager.Inst.PartsClipboard as ScoreClipboard;
+            bool score = clipboard?.Sources.Count > 0;
+            int first = score ? Project.tracks.Count : Project.parts.Select(p => p.trackNo + 1).DefaultIfEmpty(0).Max();
+            var groups = parts.GroupBy(part => part.trackNo).ToArray();
+            var doc = DocManager.Inst;
+            if (doc.HasOpenUndoGroup) return;
+            doc.StartUndoGroup("command.part.paste");
+            try {
+                foreach (var group in groups) {
+                    int number = first++;
+                    if (number >= Project.tracks.Count) {
+                        var track = clipboard != null && clipboard.Sources.TryGetValue(group.Key, out var source)
+                            ? source.CopySound(number, source.TrackName)
+                            : new UTrack(Project) { TrackNo = number };
+                        doc.ExecuteCmd(new AddTrackCommand(Project, track));
+                    }
+                    foreach (var clip in group) {
+                        clip.trackNo = number;
+                        doc.ExecuteCmd(new AddPartCommand(Project, clip));
+                    }
                 }
-                part.trackNo = newTrackNo;
+            } catch {
+                doc.RollBackUndoGroup();
+                throw;
+            } finally {
+                doc.EndUndoGroup();
             }
-            DocManager.Inst.StartUndoGroup("command.part.paste");
-            while (Project.tracks.Count <= newTrackNo) {
-                DocManager.Inst.ExecuteCmd(new AddTrackCommand(Project, new UTrack(Project) {
-                    TrackNo = Project.tracks.Count,
-                }));
-            }
-            foreach (var part in parts) {
-                DocManager.Inst.ExecuteCmd(new AddPartCommand(Project, part));
-            }
-            DocManager.Inst.EndUndoGroup();
             DeselectParts();
             SelectedParts.AddRange(parts);
             MessageBus.Current.SendMessage(
@@ -554,6 +574,9 @@ namespace OpenUtau.App.ViewModels {
                     } else {
                         Tracks.Remove(addTrack.track);
                     }
+                } else if (cmd is SetTrackSoundCommand sound) {
+                    foreach (var score in Project.parts.OfType<UVoicePart>().Where(p => p.trackNo == sound.track.TrackNo))
+                        MessageBus.Current.SendMessage(new PartRefreshEvent(score));
                 } else if (cmd is RemoveTrackCommand removeTrack) {
                     if (!isUndo) {
                         Tracks.Remove(removeTrack.track);

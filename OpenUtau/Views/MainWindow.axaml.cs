@@ -178,7 +178,10 @@ namespace OpenUtau.App.Views {
                     new ProgressBarNotification(0, ThemeManager.GetString("autosave.backup")))));
             autosaveTimer.Start();
 
-            EditInstrumentCommand = ReactiveCommand.CreateFromTask<UPart>(part => EditInstrumentAsync(part as UWavePart));
+            EditInstrumentCommand = ReactiveCommand.CreateFromTask<UPart>(async part => {
+                if (part is UVoicePart score) await OpenPianoRollPartAsync(score, score.position);
+                else if (part is UWavePart { instrument: not null } legacy) await EditInstrumentAsync(legacy);
+            });
             CopyMelodyCommand = ReactiveCommand.CreateFromTask<UPart>(CopyMelodyAsync);
             PartRenameCommand = ReactiveCommand.Create<UPart>(part => RenamePart(part));
             PartGotoFileCommand = ReactiveCommand.Create<UPart>(part => GotoFile(part));
@@ -2334,7 +2337,7 @@ namespace OpenUtau.App.Views {
                             CrossfadeAudioCommand = CrossfadeAudioCommand,
                             PartSplitCommand = PartSplitCommand
                         };
-                        if (partControl.part is UVoicePart voicePart) {
+                        if (menuArgs.IsVoicePart && partControl.part is UVoicePart voicePart) {
                             menuArgs.PartApplyPitchMenuItems = DocManager.Inst.Project.parts
                                 .OfType<UWavePart>()
                                 .Where(p => !p.IsLiveInstrument && !p.Missing &&

@@ -58,15 +58,19 @@ public partial class MainWindow {
             FinishPartEdit();
             pianoRoll?.CancelActiveInput();
             if (DocManager.Inst.HasOpenUndoGroup || !project.parts.Contains(part)) return;
-            var notes = part is UVoicePart song ? InstrumentMelody.FromVoice(song)
-                : InstrumentMelody.TopLine((UWavePart)part);
-            if (notes.Count == 0) {
+            var melody = part is UVoicePart polyphony && project.tracks[part.trackNo].IsInstrument
+                ? InstrumentMelody.TopLine(polyphony) : null;
+            var notes = part is UWavePart wave ? InstrumentMelody.TopLine(wave) : null;
+            if ((melody?.notes.Count ?? notes?.Count ?? ((UVoicePart)part).notes.Count) == 0) {
                 await MessageBox.Show(this, ThemeManager.GetString("studio.melody.empty"),
                     ThemeManager.GetString("studio.melody.title"), MessageBox.MessageBoxButtons.Ok);
                 return;
             }
-            if (part is UVoicePart) {
-                await EditInstrumentAsync(null, start: part.position, copy: (UVoicePart)part);
+            if (melody != null) {
+                if (viewModel.SetTrackSource(UTrackSound.Singer, null, part.position, score: melody) != null)
+                    await OpenPianoRollPartAsync(melody, melody.position);
+            } else if (part is UVoicePart voice) {
+                await EditInstrumentAsync(null, start: part.position, copy: voice);
             } else {
                 var vocal = viewModel.StartVocalPart(null, false, part.position, notes, part.Duration);
                 await OpenPianoRollPartAsync(vocal, vocal.position);

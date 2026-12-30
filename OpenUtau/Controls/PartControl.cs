@@ -220,7 +220,11 @@ namespace OpenUtau.App.Controls {
         }
 
         public void Refersh() {
-            Text = part is UWavePart { IsLiveInstrument: true }
+            var tracks = Core.DocManager.Inst.Project.tracks;
+            var source = part is UVoicePart && (uint)part.trackNo < tracks.Count ? tracks[part.trackNo].Sound : null;
+            Text = source?.Role == TrackSoundRole.Sample
+                ? ThemeManager.GetString("track.sound.inactive") + " · " + part.DisplayName
+                : source?.Role == TrackSoundRole.Instrument || part is UWavePart { IsLiveInstrument: true }
                 ? ThemeManager.GetString("instrument.live.short") + " · " + part.DisplayName
                 : needsFreeze ? ThemeManager.GetString("instrument.timing.short") + " · " + part.DisplayName : part.DisplayName;
             if (part is UWavePart wavePart) {
@@ -253,7 +257,7 @@ namespace OpenUtau.App.Controls {
             var outline = new Pen(colors.Edge, 2);
             double radius = Math.Min(8, Math.Min(clip.Width, clip.Height) / 2);
             using var clipState = context.PushClip(new RoundedRect(clip, radius));
-            if (Preferences.Default.RenderStatusInTrackBar && part is UVoicePart { notes.Count: > 0 }) {
+            if (Preferences.Default.RenderStatusInTrackBar && track?.UsesSinger != false && part is UVoicePart { notes.Count: > 0 }) {
                 using (context.PushOpacity(0.55)) {
                     context.DrawRectangle(colors.Body, null, clip);
                 }
@@ -278,7 +282,7 @@ namespace OpenUtau.App.Controls {
             double visibleLeft = Math.Max(9, -Canvas.GetLeft(this) + 9);
             if (clip.Right > visibleLeft + 8) {
                 using (context.PushClip(new Rect(visibleLeft, clip.Top, Math.Max(0, clip.Right - visibleLeft - 5), titleHeight))) {
-                    DrawKindIcon(context, colors.Ink, visibleLeft, clip.Top + titleHeight / 2);
+                    DrawKindIcon(context, colors.Ink, visibleLeft, clip.Top + titleHeight / 2, track?.IsInstrument == true);
                     var label = TextLayoutCache.Get(Text, colors.Ink, Height >= 60 ? 12 : 10, Selected);
                     label.Draw(context, new Point(visibleLeft + 16, clip.Top + (titleHeight - label.Height) / 2));
                 }
@@ -381,10 +385,9 @@ namespace OpenUtau.App.Controls {
             }
         }
 
-        void DrawKindIcon(DrawingContext context, IBrush brush, double x, double y) {
+        void DrawKindIcon(DrawingContext context, IBrush brush, double x, double y, bool instrument) {
             var pen = new Pen(brush, 1.2, lineCap: PenLineCap.Round);
-            if (part is UWavePart { instrument: not null }) {
-                // MIDI is still editable after freezing. Use a keyboard rather than a waveform.
+            if (instrument && part is UVoicePart || part is UWavePart { instrument: not null }) {
                 context.DrawRectangle(null, pen, new Rect(x, y - 4, 10, 8));
                 for (int i = 1; i <= 2; ++i) {
                     double key = x + i * 10.0 / 3;

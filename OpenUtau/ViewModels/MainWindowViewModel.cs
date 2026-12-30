@@ -23,17 +23,19 @@ using Serilog;
 namespace OpenUtau.App.ViewModels {
     public class PartsContextMenuArgs {
         public UPart? Part { get; set; }
-        public bool IsVoicePart => Part is UVoicePart;
+        UTrack? Source => Part is UVoicePart score && (uint)score.trackNo < DocManager.Inst.Project.tracks.Count
+            ? DocManager.Inst.Project.tracks[score.trackNo] : null;
+        public bool IsVoicePart => Part is UVoicePart && Source?.UsesSinger != false;
         public bool IsWavePart => Part is UWavePart;
         public bool HasWaveFile => Part is UWavePart { IsLiveInstrument: false };
         public bool HasWaveAudio => Part is UWavePart { IsLiveInstrument: false, Missing: false };
-        public bool IsInstrument => Part is UWavePart { instrument: not null };
-        public bool HasVocalNotes => Part is UVoicePart { notes.Count: > 0 };
-        public bool HasMidiNotes => Part is UWavePart { instrument.Notes.Count: > 0 };
+        public bool IsInstrument => Source?.IsInstrument == true || Part is UWavePart { instrument: not null };
+        public bool HasVocalNotes => IsVoicePart && Part is UVoicePart { notes.Count: > 0 };
+        public bool HasMidiNotes => IsInstrument && Part is UVoicePart { notes.Count: > 0 } or UWavePart { instrument.Notes.Count: > 0 };
         public ReactiveCommand<UPart, Unit>? CopyMelodyCommand { get; set; }
         public bool CanReplaceAudio => Part is UWavePart { instrument: null };
         public bool CanEditAudio => CanReplaceAudio && HasWaveAudio;
-        public bool CanSplit => IsVoicePart || CanEditAudio;
+        public bool CanSplit => Part is UVoicePart || CanEditAudio;
         public ReactiveCommand<UPart, Unit>? EditAudioCommand { get; set; }
         public ReactiveCommand<UPart, Unit>? CrossfadeAudioCommand { get; set; }
         public ReactiveCommand<UPart, Unit>? EditInstrumentCommand { get; set; }

@@ -171,11 +171,18 @@ namespace OpenUtau.Core.Ustx {
             ExpressionGraph = ExpressionGraph,
         };
 
+        /// <summary>Capture the note source without cloning sends, running effects
+        /// or automation into another project via the arrangement clipboard.</summary>
+        public UTrack CopySound(int number, string name) {
+            var result = CopyVoiceSettings(number, name);
+            result.Sound = Sound;
+            return result;
+        }
+
         /// <summary>Copy channel settings, never its running plug-ins. Native lanes
         /// and sends are immutable. Only a full track copy takes the song's lanes.</summary>
         public UTrack CopyChannel(int number, string name, bool includeAutomation = false) {
-            var result = CopyVoiceSettings(number, name);
-            result.Sound = Sound;
+            var result = CopySound(number, name);
             result.Unknown = Unknown?.Copy();
             result.Volume = Volume;
             result.Pan = Pan;

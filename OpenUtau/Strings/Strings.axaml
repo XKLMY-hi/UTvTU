@@ -1816,7 +1816,7 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="utvocal.defaults">Default voice</system:String>
   <system:String x:Key="studio.instrument.search">Find an instrument or maker</system:String>
   <system:String x:Key="studio.instrument.add">New instrument clip</system:String>
-  <system:String x:Key="studio.instrument.edit">Edit instrument and MIDI</system:String>
+  <system:String x:Key="studio.instrument.edit">Open in piano roll</system:String>
   <system:String x:Key="studio.instrument.hint">Choose a sound to start writing at the playhead.</system:String>
   <system:String x:Key="studio.instrument.none">No VST3 instruments found</system:String>
   <system:String x:Key="studio.instrument.setup">Check the plug-in folders in Preferences, then scan again.</system:String>
@@ -2268,6 +2268,7 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="note.playing.fades">Fades use ticks. When the two fades exceed the note length, they scale to fit.</system:String>
   <system:String x:Key="note.playing.help">Drag a bar to change velocity. Drag a selected bar to edit the selection. Right-click to reset.</system:String>
   <system:String x:Key="note.playing.edit">Edit velocity</system:String>
+  <system:String x:Key="track.sound.inactive">Notes muted</system:String>
   <system:String x:Key="instrument.panel.ready">Press the keys to audition. Drag to draw, move or resize. Right-click to erase.</system:String>
   <system:String x:Key="instrument.panel.loading">Starting the instrument…</system:String>
   <system:String x:Key="instrument.panel.monitor">Playing MIDI through the instrument.</system:String>

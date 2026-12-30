@@ -109,6 +109,8 @@ namespace OpenUtau.App.Views {
         public readonly UPart part;
         public readonly bool isVoice;
         private double xOffset;
+        int originTick;
+        bool dragging;
         HashSet<UPart> selection = new();
         protected override string? commandNameKey => "command.part.move";
 
@@ -124,14 +126,15 @@ namespace OpenUtau.App.Views {
         public override void Begin(IPointer pointer, Point point) {
             base.Begin(pointer, point);
             selection = tracksVm.SelectedParts.ToHashSet();
+            originTick = part.position;
+            dragging = false;
             xOffset = point.X - tracksVm.TickTrackToPoint(part.position, 0).X;
         }
         public override void Update(IPointer pointer, Point point) {
             if (!CanEdit) return;
             var delta = point - startPoint;
-            if (Math.Abs(delta.X) + Math.Abs(delta.Y) < 4) {
-                return;
-            }
+            if (!dragging && Math.Abs(delta.X) + Math.Abs(delta.Y) < 4) return;
+            dragging = true;
             var project = DocManager.Inst.Project;
             var tracksVm = this.tracksVm;
             if (!project.parts.Contains(part) || !selection.SetEquals(tracksVm.SelectedParts) ||
@@ -149,8 +152,12 @@ namespace OpenUtau.App.Views {
             }
             deltaTrack = Math.Clamp(deltaTrack, minDeltaTrack, maxDeltaTrack);
 
-            int newPos = 0;
-            if (!isVoice) {
+            int newPos;
+            // A vertical drag changes the destination only. Preserve pickup
+            // offsets and unsnapped recordings even when the grid is coarse.
+            if (Math.Abs(delta.X) < 4) {
+                newPos = originTick;
+            } else if (!isVoice) {
                 newPos = tracksVm.PointToTick(point - new Point(xOffset, 0));
             } else {
                 tracksVm.PointToLineTick(point - new Point(xOffset, 0), out int left, out int right);

@@ -213,4 +213,128 @@ public sealed partial class StudioHomeTests {
             Assert.Equal(2, lane.Handles(roll).Count());
         } finally { window.Close(); }
     }
+
+    [AvaloniaFact]
+    public async Task VerticalArrangementDragKeepsPickupLyricsAndOpenPianoRollAcrossSourcesAndHistory() {
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 1500, Height = 980 };
+        var vm = window.ViewModel;
+        void Layout() { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
+        try {
+            window.Show();
+            var project = Doc.Project;
+            var score = vm.StartVocalPart(null, true, 173);
+            var word = project.CreateNote(62, 2, 240);
+            word.lyric = "远";
+            word.tuning = -17;
+            Doc.StartUndoGroup();
+            Doc.ExecuteCmd(new AddNoteCommand(score, word));
+            Doc.EndUndoGroup();
+            var source = project.tracks[score.trackNo];
+            var instrument = vm.SetTrackSource(PianoSource, null, 0)!;
+            await window.OpenPartFromLyrics(score);
+            var timeline = window.FindControl<PartsCanvas>("partsCanvas")!;
+            var tracks = vm.TracksViewModel;
+            tracks.TickOffset = 0;
+            tracks.TrackOffset = 0;
+            tracks.TrackHeight = 64;
+            Layout();
+            var piano = Assert.Single(window.GetVisualDescendants().OfType<PianoRoll>());
+            var roll = piano.ViewModel.NotesViewModel;
+            roll.SelectNote(word);
+            var block = timeline.GetVisualDescendants().OfType<PartControl>().Single(c => c.part == score);
+            void Drag(int destination) {
+                Layout();
+                Assert.True(timeline.IsEffectivelyVisible);
+                var left = block.TranslatePoint(new Point(Math.Min(48, block.Bounds.Width / 2), block.Bounds.Height / 2), window)!.Value;
+                var right = left + new Vector(1, (destination - score.trackNo) * tracks.TrackHeight);
+                Assert.Same(block, window.InputHitTest(left));
+                Assert.True(timeline.Bounds.Height > (destination + .5) * tracks.TrackHeight, timeline.Bounds.ToString());
+                window.MouseDown(left, MouseButton.Left);
+                window.MouseMove(right, RawInputModifiers.LeftMouseButton);
+                window.MouseUp(right, MouseButton.Left);
+                Layout();
+                Assert.False(Doc.HasOpenUndoGroup);
+                Assert.Equal(destination, score.trackNo);
+                Assert.Equal(173, score.position);
+                Assert.Same(word, score.notes.First());
+                Assert.Equal(("远", -17), (word.lyric, word.tuning));
+                Assert.Same(score, roll.Part);
+            }
+            var before = Doc.GetUtvCopyCounts();
+            Drag(instrument.TrackNo);
+            Assert.True(roll.IsInstrument);
+            Assert.Contains(" · ", block.Text);
+            Assert.False(piano.LyricRibbon.IsEffectivelyVisible);
+            Assert.Equal((before.Item1 + 1, 0, 0), Doc.GetUtvCopyCounts());
+            roll.InsertNote();
+            Assert.Equal("a", score.notes.Last().lyric);
+            Drag(source.TrackNo);
+            Assert.True(roll.HasSingingPart);
+            Assert.True(piano.LyricRibbon.IsEffectivelyVisible);
+            Assert.Equal(new[] { "远", "a" }, score.notes.Select(n => n.lyric));
+            Assert.Equal((before.Item1 + 3, 0, 0), Doc.GetUtvCopyCounts());
+            var path = Path.Combine(folder.FullName, "cross-track.utv");
+            Assert.True(vm.SaveProject(path));
+            vm.OpenProject([path]);
+            var loaded = Assert.IsType<UVoicePart>(Assert.Single(Doc.Project.parts));
+            Doc.Undo();
+            Assert.Equal(instrument.TrackNo, loaded.trackNo);
+            Assert.Equal(new[] { "远", "a" }, loaded.notes.Select(n => n.lyric));
+            Doc.Undo();
+            Assert.Equal("远", Assert.Single(loaded.notes).lyric);
+            Doc.Undo();
+            Assert.Equal(source.TrackNo, loaded.trackNo);
+            Assert.Equal(173, loaded.position);
+            Assert.Equal(-17, loaded.notes.First().tuning);
+        } finally { CloseTestShell(window); }
+    }
+
+    [AvaloniaFact]
+    public async Task PastingRecreatesTheSoundButNotEffectsAndExtractingAnInstrumentTopLineKeepsItsWords() {
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false);
+        var previous = Doc.PartsClipboard;
+        try {
+            window.Show();
+            var vm = window.ViewModel;
+            var tracks = vm.TracksViewModel;
+            var p = Doc.Project;
+            var track = p.tracks[0];
+            var sound = PianoSource with { StateBase64 = "AQID" };
+            var score = vm.StartInstrumentPart(sound, 173, track, notes: [
+                new() { Key = 48, Tick = 0, Length = 720, Velocity = 30, Channel = 2 },
+                new() { Key = 64, Tick = 240, Length = 240, Velocity = 73, Channel = 7 },
+            ])!;
+            Doc.StartUndoGroup();
+            Doc.ExecuteCmd(new ChangeNoteLyricCommand(score, score.notes.Last(), "星"));
+            Doc.EndUndoGroup();
+            tracks.CopyParts();
+            Assert.True(TrackVoiceSelection.Select(p, track, null));
+            var count = Doc.GetUtvCopyCounts();
+            tracks.PasteParts();
+            Assert.Equal((count.Item1 + 1, 0, 0), Doc.GetUtvCopyCounts());
+            var pasted = Assert.IsType<UVoicePart>(Assert.Single(tracks.SelectedParts));
+            Assert.Equal(173, pasted.position);
+            Assert.Equal(sound, p.tracks[pasted.trackNo].Sound);
+            Assert.True(track.UsesSinger);
+            Assert.NotSame(score.notes.Last(), pasted.notes.Last());
+            var context = new PartsContextMenuArgs { Part = pasted };
+            Assert.True(context.IsInstrument && context.HasMidiNotes && context.CanSplit);
+            Assert.False(context.HasVocalNotes || context.IsVoicePart || context.HasWaveFile);
+            await window.CopyMelodyAsync(pasted);
+            var top = Assert.Single(p.parts.OfType<UVoicePart>().Where(s => s != score && s != pasted));
+            Assert.True(p.tracks[top.trackNo].UsesSinger);
+            Assert.Equal(new[] { (0, 48, "a"), (240, 64, "星"), (480, 48, "a") },
+                top.notes.Select(n => (n.position, n.tone, n.lyric)));
+            Assert.All(top.notes, n => Assert.Equal(240, n.duration));
+            Assert.Equal((7, 73), (top.notes.ElementAt(1).Playing.Channel, top.notes.ElementAt(1).Playing.Velocity));
+            Assert.Equal(2, pasted.notes.Count);
+            Doc.Undo();
+            Doc.Undo();
+            Assert.Same(score, Assert.Single(p.parts));
+            Assert.Single(p.tracks);
+        } finally {
+            Doc.PartsClipboard = previous;
+            CloseTestShell(window);
+        }
+    }
 }
