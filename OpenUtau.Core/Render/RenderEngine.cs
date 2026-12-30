@@ -95,7 +95,10 @@ namespace OpenUtau.Core.Render {
     internal sealed record InstrumentMixDraft(UWavePart? Previous, UWavePart Audio, InstrumentAudition? Session = null,
         bool DryTake = false);
 
+    internal sealed record InstrumentPatchPreview(UTrack Track, InstrumentAudition Session);
+
     public class RenderEngine {
+        InstrumentPatchPreview? PatchPreview { get; init; }
         readonly UProject project;
         readonly int startTick;
         readonly int endTick;
@@ -259,7 +262,10 @@ namespace OpenUtau.Core.Render {
                         (endTick == -1 || p.position < endTick) && (p.Duration <= 0 || p.End > startTick))
                     .ToArray();
                 var clips = LiveInstrumentPlan.Capture(project, parts, draft?.Audio, rack?.Scores);
-                var scores = LiveInstrumentPlan.CaptureScores(project, startTick, endTick, trackNo, selected);
+                if (PatchPreview is { } preview && (draft != null || rack == null ||
+                        !preview.Track.IsInstrument || !project.tracks.Contains(preview.Track)))
+                    throw new InvalidOperationException("The patch editor target has changed.");
+                var scores = LiveInstrumentPlan.CaptureScores(project, startTick, endTick, trackNo, selected, PatchPreview?.Track);
                 plans = clips.Length == 0 ? scores : scores.Length == 0 ? clips : [..clips, ..scores];
                 start = firstFrame ?? LiveInstrumentPlan.Frame(project.timeAxis, startTick);
                 if (loop.HasValue) {
@@ -298,7 +304,7 @@ namespace OpenUtau.Core.Render {
             }
             var signals = new List<(int Track, ISignalSource Signal)>(ready.Count + plans.Length);
             if (plans.Length > 0) {
-                var prepared = PrepareInstruments(plans, start, rack, draft?.Session, validateOnly, token)
+                var prepared = PrepareInstruments(plans, start, rack, draft?.Session ?? PatchPreview?.Session, validateOnly, token)
                     .GetAwaiter().GetResult();
                 var errors = prepared.Where(item => item.Error != null).ToArray();
                 if (errors.Length > 0) {
@@ -809,11 +815,12 @@ namespace OpenUtau.Core.Render {
         internal static Tuple<MasterAdapter, List<Fader>>? RenderPlayback(UProject project,
                 RenderCancellationLease lifetime, int startTick, int endTick, int trackNo,
                 Action<MessageCustomizableException> reportMissing, InstrumentMixDraft? draft = null,
-                LiveInstrumentRack? rack = null, int? loopStart = null, VocalMixDraft? voice = null) {
+                LiveInstrumentRack? rack = null, int? loopStart = null, VocalMixDraft? voice = null,
+                InstrumentPatchPreview? patch = null) {
             if (loopStart < 0 || loopStart > startTick || startTick >= endTick) loopStart = null;
             // Prepare the entire selection, including clips before an initial
             // mid-loop playhead. The first device sample still starts at startTick.
-            return new RenderEngine(project, loopStart ?? startTick, endTick, trackNo, phraseCache)
+            return new RenderEngine(project, loopStart ?? startTick, endTick, trackNo, phraseCache) { PatchPreview = patch }
                 .RenderProject(lifetime, reportMissing, draft, rack, loopStart.HasValue ? startTick : null, voice);
         }
 

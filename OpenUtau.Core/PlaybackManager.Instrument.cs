@@ -114,6 +114,19 @@ public partial class PlaybackManager {
             new InstrumentMixDraft(previous, draft, session), repeat, recording);
     }
 
+    /// <summary>Try a patch against the arrangement. The selected track is
+    /// driven once by the editor session, never also by the saved patch.</summary>
+    public Task AuditionPatchAsync(UProject project, UTrack track, UVoicePart part, InstrumentAudition session,
+            CancellationToken token) {
+        token.ThrowIfCancellationRequested();
+        if (IsRecording || project != DocManager.Inst.Project || !track.IsInstrument ||
+                !project.parts.Contains(part) || !project.tracks.Contains(track) || part.trackNo != track.TrackNo ||
+                part.Duration <= 0 || !session.IsAlive || session.Stream == null)
+            throw new InvalidOperationException("The instrument patch target has changed.");
+        return PlayRangeAsync(project, part.position, part.End, _ => { }, token, null, false, null,
+            patch: new InstrumentPatchPreview(track, session));
+    }
+
     /// <summary>Preview a processed clip in place, keeping the other tracks and the undo cursor intact.</summary>
     public Task AuditionAudioEditAsync(UProject project, UWavePart original, UWavePart preview, CancellationToken cancellation) {
         cancellation.ThrowIfCancellationRequested();
@@ -155,7 +168,7 @@ public partial class PlaybackManager {
 
     async Task PlayRangeAsync(UProject project, int startTick, int end,
             Action<double> reportTick, CancellationToken cancellation, InstrumentMixDraft? draft,
-            bool repeat, RecordClock? recording, VocalMixDraft? voice = null) {
+            bool repeat, RecordClock? recording, VocalMixDraft? voice = null, InstrumentPatchPreview? patch = null) {
         bool backing = draft == null && recording != null;
         var revision = DocManager.Inst.Revision;
         using var hold = HoldPreRender();
@@ -170,7 +183,7 @@ public partial class PlaybackManager {
         try {
             var result = await Task.Run(() => RenderEngine.RenderPlayback(project, lifetime, startTick,
                 end, -1, error => RenderNotificationPublisher.Queue(project, token, new ErrorMessageNotification(error)),
-                draft, LiveInstruments, repeat ? startTick : null, voice), token);
+                draft, LiveInstruments, repeat ? startTick : null, voice, patch), token);
             token.ThrowIfCancellationRequested();
             if (result == null || !IsCurrent()) return;
             var mix = result.Item1;
@@ -188,7 +201,7 @@ public partial class PlaybackManager {
             AudioOutput.Play();
             while (IsCurrent()) {
                 token.ThrowIfCancellationRequested();
-                if (draft?.Audio.IsLiveInstrument == true && draft.Session is not { IsAlive: true })
+                if (patch?.Session.IsAlive == false || draft?.Audio.IsLiveInstrument == true && draft.Session is not { IsAlive: true })
                     throw new InvalidOperationException("Instrument worker disconnected.");
                 // Some backends observe end-of-stream only when the position is polled.
                 if (AudioOutput.TryGetPlaybackPosition(out var state, out var position)) {

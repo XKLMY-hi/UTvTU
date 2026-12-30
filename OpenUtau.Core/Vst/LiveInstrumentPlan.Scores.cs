@@ -14,7 +14,7 @@ internal sealed partial record LiveInstrumentPlan {
     // Each track drives a single synth across clip boundaries. Capture only MIDI
     // performance here. Text and singing parameters remain on the original notes.
     internal static LiveInstrumentPlan[] CaptureScores(UProject project, int startTick = 0, int endTick = -1,
-            int trackNo = -1, IReadOnlyCollection<int>? selected = null) {
+            int trackNo = -1, IReadOnlyCollection<int>? selected = null, UTrack? previewPatch = null) {
         if (!project.tracks.Any(t => t.IsInstrument)) return [];
         var axis = project.timeAxis;
         var parts = project.parts.OfType<UVoicePart>().Where(p =>
@@ -49,12 +49,22 @@ internal sealed partial record LiveInstrumentPlan {
                     }
                 }
             }
+            // A patch editor is one live synth. Audition its raw sound on
+            // the track before any per-note output envelopes. An empty
+            // score gets a single transient key without editing the part.
+            bool editing = track == previewPatch;
+            if (editing && notes.Count == 0) {
+                first = start;
+                end = checked(start + Rate / 2);
+                notes.Add(new(0, first, end, 60, 0.75f, 0));
+            }
             if (notes.Count == 0) continue;
             end = checked(end + InstrumentTiming.TailSeconds * Rate);
             if (end <= start) continue;
             if (end > int.MaxValue / 2) throw new InvalidDataException("Instrument timeline is too long.");
             var plan = ForAssignment(project, track) with { First = first, End = end, Notes = notes.ToArray() };
-            if (fades == null) plans.Add(plan);
+            if (editing) plans.Add(plan with { Draft = true });
+            else if (fades == null) plans.Add(plan);
             else plans.AddRange(plan.WithFades(fades).Where(p => p.End > start));
         }
         return plans.ToArray();

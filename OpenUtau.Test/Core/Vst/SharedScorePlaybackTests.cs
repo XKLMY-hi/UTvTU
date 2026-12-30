@@ -130,4 +130,42 @@ public sealed class SharedScorePlaybackTests {
             project, options with { TrackIndices = [0] }, default));
         Assert.Contains("First sound", error.Message);
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PatchAuditionUsesOneIsolatedSynthWithoutEditingTheScore(bool empty) {
+        using var synth = new LocalSynth();
+        var project = Project(synth.Entry.Uid);
+        var track = project.tracks.Single();
+        var original = track.Sound;
+        var part = (UVoicePart)project.parts.Single();
+        if (empty) part.notes.Clear();
+        var rack = new LiveInstrumentRack();
+        CancellationTokenSource live = null!;
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        await using var session = await InstrumentAudition.OpenAsync(InstrumentScore.ToClip(track, part),
+            project, 0, timeout.Token, InstrumentOutput.Resident);
+        try {
+            using var lease = RenderCancellationLease.Replace(ref live, timeout.Token);
+            var patch = new InstrumentPatchPreview(track, session);
+            var master = RenderEngine.RenderPlayback(project, lease, 0, -1, -1, error => throw error,
+                rack: rack, patch: patch)!.Item1;
+            var buffer = new float[4096];
+            Assert.Equal(buffer.Length, master.Read(buffer, 0, buffer.Length));
+            Assert.True(buffer.All(float.IsFinite));
+            Assert.Contains(buffer, sample => Math.Abs(sample) > .0001f);
+            Assert.Equal(0, rack.Count);
+            Assert.Same(original, track.Sound);
+            Assert.Same(part, Assert.Single(project.parts));
+            Assert.Equal(empty ? 0 : 2, part.notes.Count);
+            RenderCancellationLease.Retire(ref live);
+            string? state = await session.CaptureAsync(timeout.Token);
+            Assert.NotEmpty(Convert.FromBase64String(state!));
+            Assert.Same(original, track.Sound);
+        } finally {
+            RenderCancellationLease.Retire(ref live);
+            await rack.ClearAsync();
+        }
+    }
 }
