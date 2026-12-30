@@ -45,7 +45,13 @@ public class UtvLabelTests {
             var t = p.tracks[0];
             var oldColor = t.TrackColor;
             UVoicePart Voice() => doc.Project.parts.OfType<UVoicePart>().Single();
-            UWavePart Wave() => doc.Project.parts.OfType<UWavePart>().Single();
+            UWavePart Wave() {
+                var wave = doc.Project.parts.OfType<UWavePart>().Single();
+                // Each reopen starts a new decoder. It must release its media file
+                // before the test replaces the project and deletes its directory.
+                Assert.Null(wave.WaitForSamples(default));
+                return wave;
+            }
             Apply(new RenameTrackCommand(p, t, "主唱"), new RenamePartCommand(p, Voice(), "导唱"));
             Apply(new ChangeTrackColorCommand(p, t, "Red"), new RenamePartCommand(p, Wave(), "录音"));
             Apply(new RenameTrackCommand(p, t, "A"), new RenamePartCommand(p, Voice(), "B"));
@@ -72,6 +78,7 @@ public class UtvLabelTests {
             UtvProject.SaveExisting(path, doc.Project);
             Formats.LoadProject([path]);
             Assert.Equal((1, 3, 0), doc.GetUtvCopyCounts());
+            Assert.Equal("New Part", Wave().name);
         } finally {
             doc.ExecuteCmd(new LoadProjectNotification(before.Project));
             doc.ExecuteCmd(new SetPlayPosTickNotification(before.playPosTick));
