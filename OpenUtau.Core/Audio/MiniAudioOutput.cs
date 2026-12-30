@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using NAudio.Wave;
-using NAudio.Wave.SampleProviders;
+using NAudio.Dsp;
 using OpenUtau.Core.Util;
 using Serilog;
 
@@ -92,46 +92,57 @@ namespace OpenUtau.Audio {
             }
         }
 
+        int deviceFrames = 128;
+
         public void Init(ISampleProvider sampleProvider) {
             PlaybackState = PlaybackState.Stopped;
             eof = false;
             currentTimeMs = 0;
-            this.sampleProvider = ForOutputRate(sampleProvider, sampleRate);
+            this.sampleProvider = ForOutputRate(sampleProvider, sampleRate, deviceFrames);
         }
 
-        static int preparedResampling;
-
         // Keep the device-independent path usable without opening a hardware endpoint.
-        internal static ISampleProvider ForOutputRate(ISampleProvider source, int rate) {
-            if (rate != source.WaveFormat.SampleRate) {
-                // Load and JIT WDL once on the setup thread. A separate silence
-                // source cannot consume the first note or advance recording clocks.
-                if (System.Threading.Interlocked.Exchange(ref preparedResampling, 1) == 0) {
-                    var silence = new SilenceProvider(source.WaveFormat).ToSampleProvider();
-                    var primer = new WdlResamplingSampleProvider(silence, rate);
-                    var block = new float[128 * source.WaveFormat.Channels];
-                    primer.Read(block, 0, block.Length);
-                }
-                source = new DeviceResampler(source, rate);
-            }
+        internal static ISampleProvider ForOutputRate(ISampleProvider source, int rate, int frames = 128) {
+            if (rate != source.WaveFormat.SampleRate)
+                source = new DeviceResampler(source, rate, frames);
             return source.ToStereo();
         }
 
-        // WDL can filter the beginning of the array even when given a nonzero
-        // output offset. The device itself always reads at zero. Only callers
-        // filling a subrange need an intermediate buffer.
-        sealed class DeviceResampler(ISampleProvider source, int rate) : ISampleProvider {
-            readonly WdlResamplingSampleProvider converter = new(source, rate);
-            float[] scratch = Array.Empty<float>();
-            public WaveFormat WaveFormat => converter.WaveFormat;
+        // Use NAudio's output-driven WDL settings. Prime the actual converter's
+        // filter and input buffer on silence, then clear its clock and history.
+        // This must never read the project, a keyboard preview or a recording.
+        sealed class DeviceResampler : ISampleProvider {
+            readonly WdlResampler converter = new();
+            readonly ISampleProvider source;
+            readonly int channels;
+            float[] scratch;
+            public WaveFormat WaveFormat { get; }
+
+            public DeviceResampler(ISampleProvider source, int rate, int frames) {
+                this.source = source;
+                channels = source.WaveFormat.Channels;
+                WaveFormat = WaveFormat.CreateIeeeFloatWaveFormat(rate, channels);
+                converter.SetMode(interp: true, filtercnt: 2, sinc: false);
+                converter.SetFilterParms();
+                converter.SetFeedMode(wantInputDriven: false);
+                converter.SetRates(source.WaveFormat.SampleRate, rate);
+                scratch = new float[frames * channels];
+                int silence = converter.ResamplePrepare(frames, channels, out _, out _);
+                converter.ResampleOut(scratch, 0, silence, frames, channels);
+                converter.Reset();
+            }
 
             public int Read(float[] buffer, int offset, int count) {
                 if (count == 0) return 0;
-                if (offset == 0) return converter.Read(buffer, 0, count);
                 var destination = buffer.AsSpan(offset, count);
-                if (scratch.Length < count) scratch = new float[count];
-                int n = converter.Read(scratch, 0, count);
-                scratch.AsSpan(0, n).CopyTo(destination);
+                // WDL filters from index zero. Protect the caller's existing
+                // samples when filling a nonzero offset in a larger array.
+                if (offset != 0 && scratch.Length < count) scratch = new float[count];
+                int frames = count / channels;
+                int needed = converter.ResamplePrepare(frames, channels, out var input, out var start);
+                int supplied = source.Read(input, start, needed * channels) / channels;
+                int n = converter.ResampleOut(offset == 0 ? buffer : scratch, 0, supplied, frames, channels) * channels;
+                if (offset != 0) scratch.AsSpan(0, n).CopyTo(destination);
                 return n;
             }
         }
@@ -163,6 +174,9 @@ namespace OpenUtau.Audio {
 
         float[] temp = new float[Core.SignalChain.MixBuffer.Capacity];
         private unsafe void DataCallback(float* buffer, uint channels, uint frame_count) {
+            // Reuse the last hardware period for the next playback. A size
+            // change is legal and WDL will resize on the actual read.
+            if (frame_count is > 0 and <= 8192) deviceFrames = (int)frame_count;
             int samples = (int)(channels * frame_count);
             if (temp.Length < samples) {
                 temp = new float[samples];
