@@ -299,4 +299,54 @@ public sealed partial class StudioHomeTests {
             await PlaybackManager.Inst.ReleaseInstrumentsAsync();
         }
     }
+
+    [AvaloniaFact]
+    public async Task LegacyBatchReusesEachPatchAndRestoresOriginalAudioInOneUndo() {
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 800, Height = 520 };
+        try {
+            window.Show();
+            var project = Doc.Project;
+            var lead = project.tracks[0];
+            lead.Volume = -5;
+            lead.Pan = 0.25;
+            var audio = AudioFile("old.wav");
+            var originals = new[] { BuiltinInstruments.Piano, BuiltinInstruments.Bass, BuiltinInstruments.Piano }
+                .Select((uid, i) => new UWavePart {
+                    name = "Take " + i, trackNo = 0, position = i * 960, FilePath = audio,
+                    instrument = new UInstrumentClip {
+                        PluginUid = uid, PluginName = uid, Notes = [new() { Key = 60 + i, Length = 240 }]
+                    }
+                }).ToArray();
+            foreach (var part in originals) {
+                part.Load(project);
+                await part.Peaks;
+            }
+            Doc.StartUndoGroup();
+            foreach (var part in originals) Doc.ExecuteCmd(new AddPartCommand(project, part));
+            Doc.EndUndoGroup();
+            var dialog = new InstrumentRefreshDialog(project, originals);
+            var shown = dialog.ShowDialog(window);
+            Dispatcher.UIThread.RunJobs();
+            Click(dialog.FindControl<Button>("UpdateButton")!);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(dialog.IsClosed, dialog.FindControl<TextBlock>("Status")!.Text);
+            await shown;
+            Assert.Equal([BuiltinInstruments.Piano, BuiltinInstruments.Bass],
+                project.tracks.Select(t => t.Sound!.PluginUid).ToArray());
+            Assert.All(project.tracks, t => Assert.Equal((-5d, 0.25d), (t.Volume, t.Pan)));
+            Assert.Equal([0, 1, 0], project.parts.OrderBy(part => part.position).Select(part => part.trackNo).ToArray());
+            Assert.Equal([60, 61, 62], project.parts.OfType<UVoicePart>().OrderBy(p => p.position)
+                .Select(p => Assert.Single(p.notes).tone).ToArray());
+            Assert.True(File.Exists(audio));
+            Assert.Empty(project.parts.OfType<UWavePart>());
+            Doc.Undo();
+            Assert.Null(Assert.Single(project.tracks).Sound);
+            Assert.All(originals, part => Assert.Contains(part, project.parts));
+            Doc.Redo();
+            Assert.Equal(3, project.parts.OfType<UVoicePart>().Count());
+            Assert.Equal((2, 0, 0), Doc.GetUtvCopyCounts());
+        } finally {
+            CloseTestShell(window);
+        }
+    }
 }

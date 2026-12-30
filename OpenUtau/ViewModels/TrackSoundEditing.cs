@@ -41,6 +41,50 @@ internal static class TrackSoundEditing {
         return part;
     }
 
+    // Preflight the entire selection before issuing the first command. Reuse
+    // the channel for one patch when safe. A different patch, an unselected
+    // legacy part or an existing singer must never be retimbred implicitly.
+    internal static UVoicePart[] Upgrade(UProject project, IReadOnlyList<UWavePart> selected) {
+        var doc = DocManager.Inst;
+        if (doc.Project != project || doc.HasOpenUndoGroup || selected.Count == 0 ||
+                selected.Any(p => p.instrument == null || !project.parts.Contains(p))) return [];
+        var included = selected.ToHashSet();
+        var plan = selected.Distinct().Select(wave => {
+            var clip = wave.instrument!;
+            var sound = UTrackSound.Instrument(clip.PluginUid,
+                StudioInstruments.DisplayName(clip.PluginName, null, clip.PluginUid),
+                string.IsNullOrEmpty(clip.StateBase64) ? null : clip.StateBase64);
+            return (Owner: project.tracks[wave.trackNo], Sound: sound, Wave: wave, Part: ReadLegacy(project, wave));
+        }).ToArray();
+        using var gesture = new DocumentEditGesture(project, "instrument.upgrade", deferValidate: true);
+        foreach (var channel in plan.GroupBy(item => item.Owner)) {
+            var owner = channel.Key;
+            var patches = channel.GroupBy(item => item.Sound).ToArray();
+            bool keepOriginal = project.parts.OfType<UWavePart>().Any(p =>
+                p.trackNo == owner.TrackNo && p.instrument != null && !included.Contains(p));
+            bool scored = project.parts.Any(p => p.trackNo == owner.TrackNo && p is UVoicePart);
+            var reuse = keepOriginal ? null : scored ? owner.Sound : patches[0].Key;
+            foreach (var patch in patches) {
+                var track = owner;
+                if (reuse != patch.Key) {
+                    track = owner.CopyChannel(project.tracks.Count, patch.Key.Name!, includeAutomation: true);
+                    track.Sound = patch.Key;
+                    track.Solo = owner.Solo;
+                    track.Muted = owner.Muted;
+                    if (!gesture.Execute(new AddTrackCommand(project, track))) return [];
+                } else if (track.Sound != patch.Key &&
+                        !gesture.Execute(new SetTrackSoundCommand(project, track, patch.Key))) return [];
+                foreach (var item in patch) {
+                    item.Part.trackNo = track.TrackNo;
+                    UniqueName(project, item.Part);
+                    if (!gesture.Execute(new RemovePartCommand(project, item.Wave)) ||
+                            !gesture.Execute(new AddPartCommand(project, item.Part))) return [];
+                }
+            }
+        }
+        return plan.Select(item => item.Part).ToArray();
+    }
+
     internal static void UniqueName(UProject project, UVoicePart part) {
         var names = project.parts.OfType<UVoicePart>().Where(p => p.trackNo == part.trackNo && p.position == part.position)
             .Select(p => p.name).ToHashSet();
@@ -67,11 +111,10 @@ public partial class MainWindowViewModel {
     // Add, reassign or extend a track in one undo group. A sample must be
     // readable before opening that group. The actual media stays in UTV.
     internal UTrack? SetTrackSource(UTrackSound sound, UTrack? destination, int tick,
-            bool initial = false, UVoicePart? score = null, string? sample = null, UWavePart? replace = null) {
+            bool initial = false, UVoicePart? score = null, string? sample = null) {
         var doc = DocManager.Inst;
         var project = doc.Project;
-        if (doc.HasOpenUndoGroup || destination != null && !TrackSoundEditing.Current(project, destination) ||
-                replace != null && !project.parts.Contains(replace)) return null;
+        if (doc.HasOpenUndoGroup || destination != null && !TrackSoundEditing.Current(project, destination)) return null;
         var audio = sample == null ? null : ReadAudio(project, sample, tick);
         if (destination == null && initial && CanReuseInitialTrack(project)) destination = project.tracks[0];
         var track = destination ?? new UTrack(project) { Sound = sound, TrackNo = project.tracks.Count };
@@ -83,7 +126,6 @@ public partial class MainWindowViewModel {
                 deferValidate: true)) {
             if (!gesture.CanExecute) return null;
             if (destination == null && !gesture.Execute(new AddTrackCommand(project, track))) return null;
-            if (replace != null && !gesture.Execute(new RemovePartCommand(project, replace))) return null;
             if (!TrackSoundEditing.Assign(project, track, sound, gesture)) return null;
             if (score != null) {
                 score.trackNo = track.TrackNo;
@@ -122,16 +164,12 @@ public partial class MainWindowViewModel {
 
     internal UVoicePart? UpgradeInstrumentClip(UWavePart wave) {
         var project = DocManager.Inst.Project;
-        if (wave.instrument is not { } clip || !project.parts.Contains(wave)) return null;
-        var score = TrackSoundEditing.ReadLegacy(project, wave);
-        var owner = project.tracks[wave.trackNo];
-        var sound = UTrackSound.Instrument(clip.PluginUid,
-            StudioInstruments.DisplayName(clip.PluginName, null, clip.PluginUid),
-            string.IsNullOrEmpty(clip.StateBase64) ? null : clip.StateBase64);
-        // Opening a single legacy clip must never retimbre its neighbours.
-        bool split = project.parts.Any(p => p != wave && p.trackNo == wave.trackNo &&
-            (p is UWavePart { instrument: not null } || p is UVoicePart && owner.Sound != sound));
-        return SetTrackSource(sound, split ? null : owner, wave.position, score: score, replace: wave) == null
-            ? null : score;
+        var score = TrackSoundEditing.Upgrade(project, [wave]).SingleOrDefault();
+        if (score != null && DocManager.Inst.Project == project) {
+            TracksViewModel.SelectTrack(project.tracks[score.trackNo]);
+            TracksViewModel.DeselectParts();
+            TracksViewModel.SelectPart(score);
+        }
+        return score;
     }
 }

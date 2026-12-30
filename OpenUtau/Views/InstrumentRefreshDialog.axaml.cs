@@ -1,12 +1,10 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Threading;
-using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml.MarkupExtensions;
 using OpenUtau.App.Controls;
+using OpenUtau.App.ViewModels;
 using OpenUtau.Core;
 using OpenUtau.Core.Pipeline;
 using OpenUtau.Core.Ustx;
@@ -19,7 +17,6 @@ public partial class InstrumentRefreshDialog : WorkspaceToolView {
     readonly UProject project;
     readonly DocRevision revision;
     readonly List<(CheckBox Row, UWavePart Part)> available = new();
-    CancellationTokenSource? rendering;
     static string Text(string key, params object[] values) =>
         string.Format(ThemeManager.GetString("instrument.timing." + key), values);
 
@@ -62,7 +59,7 @@ public partial class InstrumentRefreshDialog : WorkspaceToolView {
             row.IsCheckedChanged += (_, _) => UpdateSelection();
         }
         CancelButton.Click += (_, _) => RequestClose();
-        UpdateButton.Click += async (_, _) => await RunAsync();
+        UpdateButton.Click += (_, _) => Upgrade();
         UpdateSelection();
     }
 
@@ -70,54 +67,24 @@ public partial class InstrumentRefreshDialog : WorkspaceToolView {
         int count = available.Count(entry => entry.Row.IsChecked == true);
         int missing = Clips.Children.Count - available.Count;
         UpdateButton.Content = Text("apply", count);
-        UpdateButton.IsEnabled = count > 0 && rendering == null;
+        UpdateButton.IsEnabled = count > 0;
         Status.Text = missing > 0 ? Text("skipped", missing) : Text("atomic");
         Status[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("Next.StudioMuted");
     }
 
-    internal override void RequestClose() {
-        if (rendering == null) Close();
-        else rendering.Cancel();
-    }
-
-    protected override void OnClosed(EventArgs e) {
-        rendering?.Cancel();
-        base.OnClosed(e);
-    }
-
-    async Task RunAsync() {
+    void Upgrade() {
         var selected = available.Where(item => item.Row.IsChecked == true).Select(item => item.Part).ToArray();
-        if (selected.Length == 0 || IsClosed || rendering != null) return;
+        if (selected.Length == 0 || IsClosed) return;
         var doc = DocManager.Inst;
-        using var request = rendering = new CancellationTokenSource();
-        UpdateButton.IsEnabled = Clips.IsEnabled = false;
-        Status.Text = ThemeManager.GetString("instrument.busy");
         try {
-            if (doc.Project != project || doc.Revision != revision || doc.HasOpenUndoGroup)
+            if (doc.Project != project || doc.Revision != revision || doc.HasOpenUndoGroup ||
+                    TrackSoundEditing.Upgrade(project, selected).Length != selected.Length)
                 throw new InvalidOperationException(ThemeManager.GetString("instrument.changed"));
-            var progress = new Progress<(int Index, int Count)>(p => {
-                if (!IsClosed && rendering == request) Status.Text = string.Format(
-                    ThemeManager.GetString("instrument.panel.progress"), p.Index, p.Count);
-            });
-            using var batch = await InstrumentBatch.RefreshAsync(project, selected,
-                Path.Combine(PathManager.Inst.DataPath, "InstrumentAudio"), progress, request.Token);
-            request.Token.ThrowIfCancellationRequested();
-            if (IsClosed) return;
-            InstrumentDialog.PublishRefresh(project, revision, batch.Items);
-            batch.Accept();
-            Close();
-        } catch (OperationCanceledException) when (request.IsCancellationRequested) {
             Close();
         } catch (Exception error) {
-            Log.Error(error, "Refreshing frozen instruments failed");
-            if (!IsClosed) {
-                Status.Text = error is InstrumentBatch.SilentClipException
-                    ? ThemeManager.GetString("instrument.silent") : error.Message;
-                Status[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("Next.Warning");
-            }
-        } finally {
-            rendering = null;
-            if (!IsClosed) UpdateButton.IsEnabled = Clips.IsEnabled = true;
+            Log.Error(error, "Upgrading legacy instrument clips failed");
+            Status.Text = error.Message;
+            Status[!TextBlock.ForegroundProperty] = new DynamicResourceExtension("Next.Warning");
         }
     }
 }
