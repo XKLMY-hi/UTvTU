@@ -57,6 +57,7 @@ internal sealed class LiveInstrumentSource : ISignalSource {
         plan.Clock.Changes.AsSpan().SequenceEqual(next.Clock.Changes);
     internal void MoveEnd(int end) => Volatile.Write(ref scoreEnd, end);
     internal bool FromScore => plan.Sound.ScoreLane >= 0;
+    internal int BufferedFrames => ring?.BufferedFrames(generation) ?? 0;
     internal int Underruns => Volatile.Read(ref underruns);
     internal bool Failed => ring?.Failed(generation) == true;
     internal void Retire() {

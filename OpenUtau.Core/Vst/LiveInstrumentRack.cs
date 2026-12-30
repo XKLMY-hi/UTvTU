@@ -77,6 +77,10 @@ internal sealed partial class LiveInstrumentRack {
         }
     }
 
+    internal LiveInstrumentSource? CurrentSource(LiveSound key) {
+        lock (gate) return slots.GetValueOrDefault(key)?.Source;
+    }
+
     internal (int Pid, int Drops, bool Failed) Status(LiveSound key) {
         lock (gate) {
             if (!slots.TryGetValue(key, out var slot)) return default;

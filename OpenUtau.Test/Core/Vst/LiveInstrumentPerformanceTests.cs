@@ -45,6 +45,41 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
         }
     }
 
+    // Optional per-stream traces distinguish producer starvation from a
+    // long device read. Capture once before the run, avoid locking the rack
+    // or allocating on the clock thread, format only after the last block.
+    sealed class StreamTrace(LiveInstrumentSource[] sources, int count) {
+        readonly int[,] queued = new int[sources.Length, count];
+        readonly int[,] missed = new int[sources.Length, count];
+        readonly double[] skew = new double[count];
+
+        internal void Sample(int block, double skewMs) {
+            skew[block] = skewMs;
+            for (int track = 0; track < sources.Length; ++track) {
+                queued[track, block] = sources[track].BufferedFrames;
+                missed[track, block] = sources[track].Underruns;
+            }
+        }
+
+        internal void Report(ITestOutputHelper log) {
+            for (int track = 0; track < sources.Length; ++track) {
+                var order = Enumerable.Range(0, count).OrderBy(i => queued[track, i]).ToArray();
+                int min = order[0];
+                var failures = Enumerable.Range(0, count).Where(i =>
+                    missed[track, i] != (i == 0 ? 0 : missed[track, i - 1])).ToArray();
+                int center = failures.FirstOrDefault(min);
+                int start = Math.Max(0, center - 6);
+                int end = Math.Min(count, center + 5);
+                string window = string.Join(" ", Enumerable.Range(start, end - start)
+                    .Select(i => $"{queued[track, i]}/{skew[i]:F1}"));
+                log.WriteLine($"Stream track={track + 1} remainingFrames min={queued[track, min]} at={min} " +
+                    $"p01={queued[track, order[count / 100]]} p50={queued[track, order[count / 2]]} " +
+                    $"max={queued[track, order[^1]]} drops={missed[track, count - 1]} " +
+                    $"blocks={string.Join(",", failures.Take(15))} from={start} frames/skewMs {window}");
+            }
+        }
+    }
+
     // Simulated device with an independent clock. We never open or change the user's
     // audio device. A host scheduling stall is logged separately from the callback;
     // the unbounded catch-up stress test is in InstrumentStreamTests.
@@ -76,6 +111,7 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
         static ulong ThreadCycles(IntPtr thread) => QueryThreadCycleTime(thread, out ulong value)
             ? value : throw new InvalidOperationException("Device thread cycle counter unavailable.");
 
+        internal StreamTrace? Trace { get; init; }
         internal long Allocated, StartupBytes;
         internal double FirstUs;
         internal int Resyncs, Short, Late, SlowestIndex, Collections;
@@ -127,6 +163,7 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
                     if (i >= 4) Allocated += GC.GetAllocatedBytesForCurrentThread() - bytes;
                     else StartupBytes += GC.GetAllocatedBytesForCurrentThread() - bytes;
                     if (cycles != null) cycles[i] = ThreadCycles(thread) - cpuStart;
+                    Trace?.Sample(i, skew);
                     if (read != samples.Length || mix.IsWaiting) Short++;
                     Microseconds[i] = us;
                     if (us > Microseconds[SlowestIndex]) SlowestIndex = i;
@@ -418,9 +455,12 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
                 var metronome = new MetronomeEngine();
                 metronome.SetEnabled(click);
                 metronome.StartPlayback(project.timeAxis, startTick);
+                var trace = Environment.GetEnvironmentVariable("UTVTU_PERF_STREAMS") == "1"
+                    ? new StreamTrace(keys.Select(k => Assert.IsType<LiveInstrumentSource>(rack.CurrentSource(k))).ToArray(), blocks)
+                    : null;
                 long prepare = Stopwatch.GetTimestamp();
                 var device = new ClockedOutput(mix, frames, blocks, outputRate, metronome,
-                    project.timeAxis.TickPosToMsPos(startTick));
+                    project.timeAxis.TickPosToMsPos(startTick)) { Trace = trace };
                 double setupMs = Stopwatch.GetElapsedTime(prepare).TotalMilliseconds;
                 double cpu = processes.Sum(p => p.TotalProcessorTime.TotalSeconds);
                 var wall = Stopwatch.StartNew();
@@ -442,6 +482,7 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
                     $"outputSetup={setupMs:F2}ms first={device.FirstUs:F1}us startupBytes={device.StartupBytes}B " +
                     $"p99={costs[(int)Math.Ceiling(blocks * .99) - 1]:F1}us rate={outputRate} click={click} integrated={levels.Integrated:F2}LUFS tp={levels.TruePeak:F2}dBTP");
                 if (device.CycleSummary != null) log.WriteLine(device.CycleSummary);
+                trace?.Report(log);
                 Assert.NotNull(levels.TruePeak);
                 Assert.Equal(0, device.Short);
                 Assert.True(device.Peak > .0001f && float.IsFinite(device.Peak));
