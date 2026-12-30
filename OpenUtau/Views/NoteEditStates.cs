@@ -413,6 +413,53 @@ namespace OpenUtau.App.Views {
         }
     }
 
+    // Draw a preview during the drag. Only release edits the score, so a long
+    // ramp adjustment does not restart an active VST or leave a stack of edits.
+    sealed class NoteFadeEditState : NoteEditState {
+        readonly NotesCanvas canvas;
+        readonly UNote note;
+        readonly bool attack;
+        readonly NotePerformance original;
+        NotePerformance? preview;
+        protected override string commandNameKey => "command.note.edit";
+
+        public NoteFadeEditState(NotesCanvas canvas, PianoRollViewModel vm, IValueTip tip,
+                UNote note, bool attack) : base(canvas, vm, tip) {
+            this.canvas = canvas;
+            this.note = note;
+            this.attack = attack;
+            original = note.Playing;
+        }
+
+        public override void Update(IPointer pointer, Point point) {
+            var notes = vm.NotesViewModel;
+            if (!CanEditGesture || !notes.IsInstrument || notes.TickWidth <= 0) return;
+            int before = attack ? original.FadeInTicks : original.FadeOutTicks;
+            double delta = Math.Round((point.X - startPoint.X) / notes.TickWidth) * (attack ? 1 : -1);
+            int ticks = delta == 0 ? before : (int)Math.Clamp(Math.Min(note.duration, before) + delta, 0, note.duration);
+            var next = attack ? original with { FadeInTicks = ticks } : original with { FadeOutTicks = ticks };
+            if (preview == next) return;
+            preview = next;
+            canvas.PreviewFade(note, next);
+            string label = ThemeManager.GetString(attack ? "note.playing.fadein" : "note.playing.fadeout");
+            valueTip.UpdateValueTip($"{label}  {ticks} ticks");
+        }
+
+        public override void End(IPointer pointer, Point point) {
+            try {
+                var notes = vm.NotesViewModel;
+                if (preview is { } changed && changed != original && CanEditGesture && notes.IsInstrument &&
+                        notes.Part is { } part && part.notes.Contains(note) && note.Playing == original)
+                    ExecuteCmd(new SetNotePerformanceCommand(part, [note], _ => changed));
+            } finally { Cancel(); }
+        }
+
+        public override void Cancel() {
+            canvas.PreviewFade(null, null);
+            base.Cancel();
+        }
+    }
+
     class NoteResizeEditState : NoteEditState {
         public readonly UNote note;
         public readonly UNote? neighborNote;

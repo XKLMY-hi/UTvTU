@@ -1218,7 +1218,12 @@ namespace OpenUtau.App.Controls {
             var noteHitInfo = ViewModel.NotesViewModel.HitTest.HitTestNote(point.Position);
             if (noteHitInfo.hitBody) {
                 var selectedNotes = ViewModel.NotesViewModel.Selection.ToList();
-                if (noteHitInfo.hitResizeArea) {
+                if (noteHitInfo.hitFadeIn is { } attack && args.KeyModifiers == KeyModifiers.None &&
+                        tool is EditTools.CursorTool or EditTools.PenTool or EditTools.PenPlusTool &&
+                        control is NotesCanvas canvas) {
+                    editState = new NoteFadeEditState(canvas, ViewModel, this, noteHitInfo.note, attack);
+                    Cursor = ViewConstants.cursorSizeWE;
+                } else if (noteHitInfo.hitResizeArea) {
                     editState = new NoteResizeEditState(
                         control, ViewModel, this, noteHitInfo.note,
                         fromStart: noteHitInfo.hitResizeAreaFromStart);
@@ -1469,6 +1474,11 @@ namespace OpenUtau.App.Controls {
                 } else {
                     Cursor = ViewConstants.cursorHand;
                 }
+                return;
+            }
+            if (noteHitInfo.hitFadeIn.HasValue && args.KeyModifiers == KeyModifiers.None &&
+                    ViewModel.EditTool.CurrentTool is EditTools.CursorTool or EditTools.PenTool or EditTools.PenPlusTool) {
+                Cursor = ViewConstants.cursorHand;
                 return;
             }
             if (noteHitInfo.hitResizeArea) {

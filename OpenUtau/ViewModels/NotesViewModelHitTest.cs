@@ -16,6 +16,7 @@ namespace OpenUtau.App.ViewModels {
         public bool hitResizeArea;
         public bool hitResizeAreaFromStart;
         public bool hitX;
+        public bool? hitFadeIn;
     }
 
     public struct PitchPointHitInfo {
@@ -82,6 +83,15 @@ namespace OpenUtau.App.ViewModels {
                     continue;
                 }
                 result.hitBody = true;
+                if (viewModel.IsInstrument && viewModel.Selection.Contains(note)) {
+                    var body = NotesGeometry.NoteBodyRect(viewModel.TickToneToPoint(note.position, note.tone),
+                        viewModel.TickToneToSize(note.duration, 1));
+                    if (NotesGeometry.CanShowHandles(body.Size) && point.Y >= body.Top - 1 && point.Y < body.Top + 5) {
+                        var handles = NotesGeometry.FadeHandles(body, note.duration, note.Playing);
+                        if (Math.Abs(point.X - handles.Attack.X) < 5) result.hitFadeIn = true;
+                        else if (Math.Abs(point.X - handles.Release.X) < 5) result.hitFadeIn = false;
+                    }
+                }
                 double x1 = viewModel.TickToneToPoint(note.position, note.AdjustedTone).X;
                 double x2 = viewModel.TickToneToPoint(note.End, tone).X;
                 var hitLeftResizeArea = point.X >= x1 && point.X < x1 + ViewConstants.ResizeMargin;

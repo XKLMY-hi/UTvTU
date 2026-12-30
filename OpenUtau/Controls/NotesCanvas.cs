@@ -705,11 +705,19 @@ namespace OpenUtau.App.Controls {
             }
         }
 
+        UNote? fadeTarget;
+        NotePerformance? fadePreview;
+        internal void PreviewFade(UNote? note, NotePerformance? preview) {
+            fadeTarget = note;
+            fadePreview = preview;
+            InvalidateVisual();
+        }
+
         // Pitch, note extension and UTVocal expressions are retained for a
         // future singer. Instruments use the MIDI key and the playing envelope.
-        static void RenderPlayingNote(DrawingContext context, UNote note, Point p, Size size, IBrush ink) {
+        void RenderPlayingNote(DrawingContext context, UNote note, Point p, Size size, IBrush ink) {
             if (size.Width < 4 || size.Height < 5) return;
-            var playing = note.Playing;
+            var playing = note == fadeTarget ? fadePreview ?? note.Playing : note.Playing;
             double fadeIn = Math.Min(note.duration, playing.FadeInTicks);
             double fadeOut = Math.Min(note.duration, playing.FadeOutTicks);
             if (fadeIn + fadeOut > 0) {
@@ -720,6 +728,11 @@ namespace OpenUtau.App.Controls {
                     new Point(p.X + 1 + fadeIn * scale, p.Y + 2));
                 if (fadeOut > 0) context.DrawLine(pen, new Point(p.X + size.Width - 1 - fadeOut * scale, p.Y + 2),
                     new Point(p.X + size.Width - 1, p.Y + size.Height - 2));
+            }
+            if (selectedNotes.Contains(note) && NotesGeometry.CanShowHandles(size)) {
+                var handles = NotesGeometry.FadeHandles(new Rect(p, size), note.duration, playing);
+                context.DrawEllipse(ink, null, handles.Attack, 2.2, 2.2);
+                context.DrawEllipse(ink, null, handles.Release, 2.2, 2.2);
             }
             if (size.Width < 22 || size.Height < 12) return;
             var key = MusicMath.GetToneName(note.tone);

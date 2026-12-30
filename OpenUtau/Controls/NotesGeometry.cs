@@ -1,4 +1,6 @@
+using System;
 using Avalonia;
+using OpenUtau.Core.Ustx;
 using OpenUtau.App.Controls;
 
 namespace OpenUtau.App.Controls {
@@ -31,6 +33,23 @@ namespace OpenUtau.App.Controls {
             Size sz = size.WithWidth(size.Width - 1).WithHeight(System.Math.Floor(size.Height - 2));
             return new Rect(lt, new Point(lt.X + sz.Width, lt.Y + sz.Height));
         }
+
+        // Share positions between pointer hit testing and painting. Two handles
+        // stay individually reachable even on a note whose ramps meet.
+        internal static (Point Attack, Point Release) FadeHandles(Rect body, int length, NotePerformance playing) {
+            double a = Math.Min(length, playing.FadeInTicks);
+            double b = Math.Min(length, playing.FadeOutTicks);
+            double scale = (body.Width - 2) / Math.Max(1, Math.Max(length, a + b));
+            double x1 = Math.Max(body.Left + 3, body.Left + 1 + a * scale);
+            double x2 = Math.Min(body.Right - 3, body.Right - 1 - b * scale);
+            if (x2 - x1 < 10) {
+                x1 = Math.Clamp((x1 + x2) / 2 - 5, body.Left + 3, body.Right - 13);
+                x2 = x1 + 10;
+            }
+            return (new Point(x1, body.Top + 2), new Point(x2, body.Top + 2));
+        }
+
+        internal static bool CanShowHandles(Size size) => size.Width >= 28 && size.Height >= 12;
 
         // The 1px outline lies just outside the solid note. A unison still
         // shows the reference along both edges without covering its lyric.

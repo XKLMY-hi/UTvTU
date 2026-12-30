@@ -707,4 +707,72 @@ public sealed partial class StudioHomeTests {
             CloseTestShell(window);
         }
     }
+
+    [AvaloniaFact]
+    public void SelectedInstrumentNotesHaveIndependentFadeHandlesThatCommitOnlyOnMouseUp() {
+        using var vm = new MainWindowViewModel();
+        vm.NewProject();
+        var p = Doc.Project;
+        var score = vm.StartInstrumentPart(PianoSource, 0, p.tracks[0], notes: [
+            new() { Key = 60, Tick = 120, Length = 960, Channel = 9, Velocity = 45 }
+        ])!;
+        var note = score.notes.Single();
+        var initial = note.Playing;
+        Doc.SearchAllLegacyPlugins();
+        using var piano = new PianoRoll(new PianoRollViewModel());
+        piano.InitializePianoRollWindowAsync();
+        var window = new Window { Width = 1260, Height = 780, Content = piano };
+        void Layout() { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
+        try {
+            window.Show();
+            Layout();
+            Doc.ExecuteCmd(new LoadPartNotification(score, p, 0));
+            var roll = piano.ViewModel.NotesViewModel;
+            var canvas = Assert.Single(piano.GetVisualDescendants().OfType<NotesCanvas>());
+            piano.ViewModel.ToolIndex = 0;
+            roll.PlayTone = false;
+            roll.IsSnapOn = true;
+            roll.SnapDiv = 16;
+            roll.TickOffset = 0;
+            roll.TickWidth = .25;
+            roll.TrackHeight = 20;
+            roll.TrackOffset = 57;
+            roll.SelectNote(note);
+            Layout();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Layout();
+
+            void Pull(bool attack, double dx, bool cancel = false) {
+                var body = NotesGeometry.NoteBodyRect(roll.TickToneToPoint(note.position, note.tone),
+                    roll.TickToneToSize(note.duration, 1));
+                var handles = NotesGeometry.FadeHandles(body, note.duration, note.Playing);
+                var local = attack ? handles.Attack : handles.Release;
+                Assert.Equal(attack, roll.HitTest.HitTestNote(local).hitFadeIn);
+                var start = canvas.TranslatePoint(local, window)!.Value;
+                var before = note.Playing;
+                window.MouseMove(start);
+                window.MouseDown(start, MouseButton.Left);
+                window.MouseMove(start + new Point(dx, 0), RawInputModifiers.LeftMouseButton);
+                Assert.Equal(before, note.Playing);
+                if (cancel) piano.CancelActiveInput();
+                window.MouseUp(start + new Point(dx, 0), MouseButton.Left);
+                Layout();
+                Assert.False(Doc.HasOpenUndoGroup);
+                Assert.Equal((120, 960, "a"), (note.position, note.duration, note.lyric));
+            }
+            Pull(true, 43);
+            Assert.Equal(initial with { FadeInTicks = 172 }, note.Playing);
+            Pull(false, -28);
+            Assert.Equal(initial with { FadeInTicks = 172, FadeOutTicks = 112 }, note.Playing);
+            Pull(false, 80, cancel: true);
+            Assert.Equal(112, note.Playing.FadeOutTicks);
+            Doc.Undo();
+            Assert.Equal(initial with { FadeInTicks = 172 }, note.Playing);
+            Doc.Undo();
+            Assert.Equal(initial, note.Playing);
+            var tight = NotesGeometry.FadeHandles(new Rect(0, 0, 30, 15), 10,
+                initial with { FadeInTicks = 10, FadeOutTicks = 10 });
+            Assert.True(tight.Release.X - tight.Attack.X >= 10);
+        } finally { window.Close(); }
+    }
 }
