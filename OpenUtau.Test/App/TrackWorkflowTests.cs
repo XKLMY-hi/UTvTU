@@ -409,4 +409,72 @@ public sealed partial class StudioHomeTests {
             LastPatch = new UTrackPatch { PluginUid = "test", StateBase64 = "AQID" }
         } });
     }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PreviewButtonShowsStopDuringPlaybackAndTransfersTheSelectedWarmSound(bool vst) {
+        using var synth = vst ? new OpenUtau.Test.Core.Vst.LocalSynth() : null;
+        string query = vst ? "Named VST3 Preview" : "Studio Piano";
+        if (synth != null) synth.Entry.Name = query;
+        var manager = PlaybackManager.Inst;
+        var previous = manager.AudioOutput;
+        var device = new OpenUtau.Test.Core.Vst.LiveInstrumentPlaybackTests.Device();
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 1100, Height = 690 };
+        using var library = new SidebarViewModel();
+        void Layout() { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
+        try {
+            manager.AudioOutput = device;
+            window.Show();
+            Layout();
+            var vm = window.ViewModel;
+            var project = Doc.Project;
+            var picker = new TrackSoundDialog(project, null, vm.PluginBrowser, library);
+            var pending = picker.ShowDialog(window);
+            Layout();
+            Click(picker.KindInstrument);
+            picker.Query.Text = query;
+            Layout();
+            var row = Assert.IsType<TrackSoundRow>(picker.SoundList.SelectedItem);
+            Assert.Equal(query, row.Name);
+            var preview = Assert.Single(picker.SoundList.GetVisualDescendants().OfType<Button>()
+                .Where(b => b.DataContext == row && b.IsEffectivelyVisible));
+            Click(preview);
+            Layout();
+            Assert.True(row.IsPreviewing);
+            Assert.Empty(project.parts);
+            var buffer = new float[1024];
+            bool heard = false;
+            for (int i = 0; i < 900; ++i) {
+                await Task.Delay(12);
+                if (device.Output == null) continue;
+                if (device.Output.Read(buffer, 0, buffer.Length) != 0 && buffer.Any(x => Math.Abs(x) > .0001f)) {
+                    heard = true;
+                    break;
+                }
+            }
+            Assert.True(heard);
+            Assert.True(row.IsPreviewing);
+            Assert.False(Doc.GetUndoState(out _));
+            Click(picker.Confirm);
+            await pending;
+            Assert.False(row.IsPreviewing);
+            await using var selected = Assert.IsType<TrackSoundSelection>(picker.Result);
+            var session = Assert.IsType<InstrumentAudition>(selected.Session);
+            var score = vm.StartInstrumentPart(selected.Sound, 0, project.tracks[0])!;
+            var track = project.tracks[score.trackNo];
+            selected.Attach(project, track);
+            Assert.Null(selected.Session);
+            Assert.Equal(session.ProcessId, manager.LiveInstruments.Status(LiveSound.ForTrack(track)).Pid);
+            Assert.True(session.IsAlive);
+            Assert.Same(score, Assert.Single(project.parts));
+            Assert.Empty(project.parts.OfType<UWavePart>());
+        } finally {
+            foreach (var active in window.GetVisualDescendants().OfType<TrackSoundDialog>().ToArray()) active.Close();
+            manager.StopPlayback();
+            CloseTestShell(window);
+            await manager.ReleaseInstrumentsAsync();
+            manager.AudioOutput = previous;
+        }
+    }
 }

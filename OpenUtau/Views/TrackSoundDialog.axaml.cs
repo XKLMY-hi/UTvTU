@@ -19,13 +19,45 @@ using OpenUtau.Core.Vst;
 
 namespace OpenUtau.App.Views;
 
-internal sealed record TrackSoundRow(string Name, string Detail, string Badge, bool Current,
-        UTrackSound Sound, string? Sample = null) {
+internal sealed class TrackSoundRow(string name, string detail, string badge, bool current,
+        UTrackSound sound, string? sample = null) : INotifyPropertyChanged {
+    public string Name { get; } = name;
+    public string Detail { get; } = detail;
+    public string Badge { get; } = badge;
+    public bool Current { get; } = current;
+    public UTrackSound Sound { get; } = sound;
+    public string? Sample { get; } = sample;
+    public event PropertyChangedEventHandler? PropertyChanged;
+    bool playing;
+    public bool IsPreviewing {
+        get => playing;
+        set {
+            if (value == playing) return;
+            playing = value;
+            PropertyChanged?.Invoke(this, new(nameof(IsPreviewing)));
+        }
+    }
+    public bool Matches(TrackSoundRow? row) => row != null && Sound == row.Sound && Sample == row.Sample;
     public bool HasDetail => !string.IsNullOrWhiteSpace(Detail);
     public string Tooltip => Sample ?? (HasDetail ? Name + Environment.NewLine + Detail : Name);
 }
 
-internal sealed record TrackSoundSelection(UTrackSound Sound, USinger? Singer = null, string? Sample = null);
+internal sealed record TrackSoundSelection(UTrackSound Sound, USinger? Singer = null, string? Sample = null)
+        : IAsyncDisposable {
+    internal InstrumentAudition? Session { get; set; }
+    internal void Attach(UProject project, UTrack track) {
+        var manager = PlaybackManager.Inst;
+        if (Session != null && track.Sound == Sound && manager.AttachInstrument(project, track, Session))
+            Session = null; // The track now owns the session.
+        else manager.AttachInstrument(project, track);
+    }
+
+    public ValueTask DisposeAsync() {
+        var session = Session;
+        Session = null;
+        return session?.DisposeAsync() ?? ValueTask.CompletedTask;
+    }
+}
 
 /// <summary>Only returns a selection. Cancellation, switching tabs and audition
 /// must not leave a partially configured channel in the undo history.</summary>
@@ -39,6 +71,8 @@ public partial class TrackSoundDialog : WorkspaceToolView {
     TrackSoundRole? role;
     CancellationTokenSource? audition;
     TrackSoundRow? listening;
+    UTrackSound? preparedSound;
+    InstrumentAudition? prepared;
     internal TrackSoundSelection? Result { get; private set; }
     internal TrackSoundRole? Manage { get; private set; }
 
@@ -146,8 +180,14 @@ public partial class TrackSoundDialog : WorkspaceToolView {
                         : p.Vendor;
                     return new TrackSoundRow(p.Name, detail, p.Badge, current, sound);
                 }).ToArray();
+        if (listening != null) {
+            if (rows.FirstOrDefault(r => r.Matches(listening)) is { } current) {
+                listening = current;
+                current.IsPreviewing = true;
+            } else StopListening();
+        }
         SoundList.ItemsSource = rows;
-        SoundList.SelectedItem = rows.FirstOrDefault(r => r == previous) ?? rows.FirstOrDefault(r => r.Current)
+        SoundList.SelectedItem = rows.FirstOrDefault(r => r.Matches(previous)) ?? rows.FirstOrDefault(r => r.Current)
             ?? rows.FirstOrDefault(r => r.Sound.StateBase64 != null) ?? rows.FirstOrDefault();
         Confirm.IsEnabled = SoundList.SelectedItem != null;
         NoResults.IsVisible = rows.Length == 0;
@@ -206,6 +246,10 @@ public partial class TrackSoundDialog : WorkspaceToolView {
 
     void Finish(TrackSoundSelection choice) {
         if (IsClosed) return;
+        if (preparedSound == choice.Sound && prepared?.IsAlive == true) {
+            choice.Session = prepared;
+            prepared = null;
+        }
         Result = choice;
         Close();
     }
@@ -214,6 +258,7 @@ public partial class TrackSoundDialog : WorkspaceToolView {
 
     void StopListening() {
         var row = listening;
+        if (row != null) row.IsPreviewing = false;
         listening = null;
         audition?.Cancel();
         audition = null;
@@ -228,10 +273,11 @@ public partial class TrackSoundDialog : WorkspaceToolView {
     async void PreviewClicked(object? sender, RoutedEventArgs args) {
         if (sender is not Control { DataContext: TrackSoundRow row } || IsClosed) return;
         args.Handled = true;
-        bool stop = listening == row;
+        bool stop = row.Matches(listening);
         StopListening();
         if (stop) return;
         SoundList.SelectedItem = listening = row;
+        row.IsPreviewing = true;
         Summary.Text = row.Name;
         if (row.Sample is { } file) {
             PlaybackManager.Inst.PlayPreview(file);
@@ -240,14 +286,19 @@ public partial class TrackSoundDialog : WorkspaceToolView {
         }
         using var source = audition = new CancellationTokenSource();
         try {
-            var clip = new UInstrumentClip { Live = true, PluginUid = row.Sound.PluginUid!,
-                PluginName = row.Name, StateBase64 = row.Sound.StateBase64 };
-            await using var player = await InstrumentAudition.OpenAsync(clip, project, 0, source.Token);
-            int key = row.Sound.PluginUid == BuiltinInstruments.Drums ? 36 : 60;
-            await player.PressAsync(key, 92, source.Token);
-            await Task.Delay(480, source.Token);
-            await player.ReleaseAsync(key, source.Token);
-            await Task.Delay(650, source.Token);
+            if (preparedSound != row.Sound || prepared?.IsAlive != true) {
+                ReleasePrepared();
+                var clip = new UInstrumentClip { Live = true, PluginUid = row.Sound.PluginUid!,
+                    PluginName = row.Name, StateBase64 = row.Sound.StateBase64 };
+                var worker = await InstrumentAudition.OpenAsync(clip, project, 0, source.Token, InstrumentOutput.Resident);
+                if (source.IsCancellationRequested || IsClosed) {
+                    await worker.DisposeAsync();
+                    return;
+                }
+                preparedSound = row.Sound;
+                prepared = worker;
+            }
+            await PlaybackManager.Inst.PreviewInstrumentAsync(project, row.Sound, prepared, source.Token);
         } catch (OperationCanceledException) when (source.IsCancellationRequested) { }
         catch (Exception error) {
             if (!IsClosed && source == audition) await MessageBox.ShowError(WindowHost, error);
@@ -256,11 +307,23 @@ public partial class TrackSoundDialog : WorkspaceToolView {
         }
     }
 
+    void ReleasePrepared() {
+        if (prepared == null) return;
+        var previous = prepared;
+        prepared = null;
+        preparedSound = null;
+        _ = Task.Run(async () => {
+            try { await previous.DisposeAsync(); }
+            catch (Exception ex) { Serilog.Log.Warning(ex, "Failed to release a preview instrument"); }
+        });
+    }
+
     protected override void OnClosed(EventArgs e) {
         plugins.PropertyChanged -= PluginListChanged;
         PlaybackManager.Inst.PreviewChanged -= PreviewChanged;
         singers?.Dispose();
         StopListening();
+        ReleasePrepared();
         base.OnClosed(e);
     }
 }

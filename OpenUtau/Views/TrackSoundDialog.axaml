@@ -119,7 +119,10 @@
                   <Button Grid.Column="3" Width="30" Height="30" Padding="0" Theme="{StaticResource DawButtonTheme}"
                           Classes="nextAction compact quiet" ToolTip.Tip="{DynamicResource track.sound.preview}"
                           AutomationProperties.Name="{DynamicResource track.sound.preview}" Click="PreviewClicked">
-                    <c:DawIcon Data="{StaticResource icon-play}" Width="13" Height="13" Fill="{Binding $parent[Button].Foreground}"/>
+                    <Panel>
+                      <c:DawIcon Data="{StaticResource icon-play}" Width="13" Height="13" IsVisible="{Binding !IsPreviewing}" Fill="{Binding $parent[Button].Foreground}"/>
+                      <c:DawIcon Data="{StaticResource icon-stop}" Width="13" Height="13" IsVisible="{Binding IsPreviewing}" Fill="{DynamicResource Next.StudioAction}"/>
+                    </Panel>
                   </Button>
                 </Grid>
               </DataTemplate>

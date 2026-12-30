@@ -27,7 +27,10 @@ public partial class MainWindow {
         if (!SoundTargetIsCurrent(project, track)) return null;
         var picker = new TrackSoundDialog(project, track, viewModel.PluginBrowser, sidebarViewModel, role, dedicated);
         await picker.ShowDialog(this);
-        if (!SoundTargetIsCurrent(project, track)) return null;
+        if (!SoundTargetIsCurrent(project, track)) {
+            if (picker.Result != null) await picker.Result.DisposeAsync();
+            return null;
+        }
         if (picker.Manage == TrackSoundRole.Instrument) ShowPluginSettings();
         if (picker.Manage == TrackSoundRole.Singer) ShowResourceCenter(false);
         return picker.Result;
@@ -54,7 +57,7 @@ public partial class MainWindow {
                 };
             }
             int tick = Math.Max(0, DocManager.Inst.playPosTick);
-            var choice = await ChooseSoundAsync(project, track, page, dedicated: false);
+            await using var choice = await ChooseSoundAsync(project, track, page, dedicated: false);
             if (choice == null || !SoundTargetIsCurrent(project, track)) return;
             if (!await ResolveLyrics(DraftPurpose.Replace) || !await CanOpenClip(null) ||
                     !SoundTargetIsCurrent(project, track)) return;
@@ -62,10 +65,10 @@ public partial class MainWindow {
                 if (track == null) await WriteFromResourceAsync(choice.Singer);
                 else TrackVoiceSelection.Select(project, track, choice.Singer);
             } else if (choice.Sound.Role == TrackSoundRole.Instrument && track == null) {
-                await WriteInstrumentAsync(project, choice.Sound, null, tick);
+                await WriteInstrumentAsync(project, choice.Sound, null, tick, choice: choice);
             } else {
                 var changed = viewModel.SetTrackSource(choice.Sound, track, tick, sample: choice.Sample);
-                if (changed?.IsInstrument == true) PlaybackManager.Inst.AttachInstrument(project, changed);
+                if (changed?.IsInstrument == true) choice.Attach(project, changed);
             }
         } catch (Exception error) {
             if (!shellDisposed) await MessageBox.ShowError(this, error);
@@ -85,18 +88,20 @@ public partial class MainWindow {
     }
 
     async Task<UVoicePart?> WriteInstrumentAsync(UProject project, UTrackSound sound, UTrack? destination,
-            int tick, IReadOnlyList<UInstrumentNote>? notes = null, UVoicePart? copy = null) {
+            int tick, IReadOnlyList<UInstrumentNote>? notes = null, UVoicePart? copy = null,
+            TrackSoundSelection? choice = null) {
         if (!SoundTargetIsCurrent(project, destination) || copy != null && !project.parts.Contains(copy)) return null;
         var score = viewModel.StartInstrumentPart(sound, tick, destination, Home is { HasSession: false }, notes, copy);
         if (score == null) return null;
-        await ShowInstrumentScoreAsync(project, score);
+        await ShowInstrumentScoreAsync(project, score, choice);
         return score;
     }
 
-    async Task ShowInstrumentScoreAsync(UProject project, UVoicePart part) {
+    async Task ShowInstrumentScoreAsync(UProject project, UVoicePart part, TrackSoundSelection? choice = null) {
         if (project != DocManager.Inst.Project || !project.parts.Contains(part) || shellDisposed) return;
         var track = project.tracks[part.trackNo];
-        PlaybackManager.Inst.AttachInstrument(project, track);
+        if (choice != null) choice.Attach(project, track);
+        else PlaybackManager.Inst.AttachInstrument(project, track);
         HideToolWorkspace();
         HideWelcome();
         await OpenPianoRollPartAsync(part, part.position);
@@ -124,9 +129,12 @@ public partial class MainWindow {
                 var entry = viewModel.PluginBrowser.FindInstruments(null).FirstOrDefault(row => row.Uid == uid);
                 if (entry != null) sound = UTrackSound.Instrument(entry.Uid, entry.Name);
             } else if (destination?.IsInstrument == true) sound = destination.Sound;
-            sound ??= (await ChooseSoundAsync(project, destination, TrackSoundRole.Instrument, dedicated: true))?.Sound;
+            await using var choice = sound == null
+                ? await ChooseSoundAsync(project, destination, TrackSoundRole.Instrument, dedicated: true)
+                : null;
+            sound ??= choice?.Sound;
             if (sound == null) return null;
-            return await WriteInstrumentAsync(project, sound, destination, origin, notes, copy);
+            return await WriteInstrumentAsync(project, sound, destination, origin, notes, copy, choice);
         } catch (Exception error) {
             if (!shellDisposed) await MessageBox.ShowError(this, error);
             return null;
@@ -137,7 +145,7 @@ public partial class MainWindow {
         var project = DocManager.Inst.Project;
         int tick = Math.Max(0, start ?? DocManager.Inst.playPosTick);
         try {
-            var choice = await ChooseSoundAsync(project, track, TrackSoundRole.Sample, dedicated: true);
+            await using var choice = await ChooseSoundAsync(project, track, TrackSoundRole.Sample, dedicated: true);
             if (choice?.Sample == null || !SoundTargetIsCurrent(project, track)) return;
             // Adding audio is also valid on an instrument or vocal track.
             viewModel.ImportAudioFiles([choice.Sample], tick: tick, destination: track);
