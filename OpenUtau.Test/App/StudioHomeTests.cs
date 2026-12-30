@@ -228,8 +228,15 @@ public sealed partial class StudioHomeTests : IDisposable {
             Layout();
             Assert.False(editor.IsClosed);
             Assert.True(editor.HasPendingEdits);
-            UWavePart Stored() => Assert.IsType<UWavePart>(Assert.Single(OpenUtau.Core.Format.UtvProject.OpenCopy(path).parts));
-            Assert.Null(Stored().audio);
+            async Task<UWavePart> StoredAsync() {
+                var wave = Assert.IsType<UWavePart>(Assert.Single(OpenUtau.Core.Format.UtvProject.OpenCopy(path).parts));
+                // OpenCopy starts a background decoder on the extracted asset.
+                // The next save or fixture teardown may replace or remove it.
+                await wave.Peaks.WaitAsync(TimeSpan.FromSeconds(15));
+                Assert.False(wave.Missing);
+                return wave;
+            }
+            Assert.Null((await StoredAsync()).audio);
             var render = window.ResolveDraft(DraftPurpose.Render);
             Click(Prompt().Back);
             Assert.False(await render.WaitAsync(TimeSpan.FromSeconds(5)));
@@ -246,7 +253,7 @@ public sealed partial class StudioHomeTests : IDisposable {
             await save.WaitAsync(TimeSpan.FromSeconds(5));
             Layout();
             Assert.False(editor.IsClosed);
-            Assert.Null(Stored().audio);
+            Assert.Null((await StoredAsync()).audio);
             Assert.False(Doc.ChangesSaved);
             Doc.Undo();
             save = window.Save();
@@ -254,10 +261,12 @@ public sealed partial class StudioHomeTests : IDisposable {
             await save.WaitAsync(TimeSpan.FromSeconds(15));
             Layout();
             Assert.True(editor.IsClosed && Doc.ChangesSaved);
-            var stored = Stored();
+            var stored = await StoredAsync();
             Assert.Equal(-7, stored.audio!.GainDb);
             Assert.Equal(2, stored.audio.Warp!.Semitones);
-            Assert.NotSame(original, Assert.Single(Doc.Project.parts));
+            var edited = Assert.IsType<UWavePart>(Assert.Single(Doc.Project.parts));
+            Assert.NotSame(original, edited);
+            await edited.Peaks.WaitAsync(TimeSpan.FromSeconds(15));
             Doc.Undo();
             Assert.Same(original, Assert.Single(Doc.Project.parts));
             Assert.Null(original.audio);
@@ -272,7 +281,7 @@ public sealed partial class StudioHomeTests : IDisposable {
             Click(Prompt().Proceed);
             for (int i = 0; i < 100 && window.IsVisible; i++) { await Task.Delay(5); Layout(); }
             AssertShellDetached(window);
-            Assert.Null(Stored().audio);
+            Assert.Null((await StoredAsync()).audio);
         } finally {
             if (window.IsVisible) {
                 host.Shutdown();
