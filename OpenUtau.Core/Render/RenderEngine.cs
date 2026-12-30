@@ -258,7 +258,9 @@ namespace OpenUtau.Core.Render {
                         (selected == null || selected.Contains(p.trackNo)) &&
                         (endTick == -1 || p.position < endTick) && (p.Duration <= 0 || p.End > startTick))
                     .ToArray();
-                plans = LiveInstrumentPlan.Capture(project, parts, draft?.Audio, rack?.Scores);
+                var clips = LiveInstrumentPlan.Capture(project, parts, draft?.Audio, rack?.Scores);
+                var scores = LiveInstrumentPlan.CaptureScores(project, startTick, endTick, trackNo, selected);
+                plans = clips.Length == 0 ? scores : scores.Length == 0 ? clips : [..clips, ..scores];
                 start = firstFrame ?? LiveInstrumentPlan.Frame(project.timeAxis, startTick);
                 if (loop.HasValue) {
                     for (int i = 0; i < plans.Length; i++) plans[i] = plans[i] with { Loop = loop };
@@ -561,7 +563,7 @@ namespace OpenUtau.Core.Render {
             RenderPartRequest[] requests;
             UVoicePart[] parts;
             lock (project) parts = project.parts.OfType<UVoicePart>()
-                .Where(p => trackNo == -1 || p.trackNo == trackNo).ToArray();
+                .Where(p => (trackNo == -1 || p.trackNo == trackNo) && project.tracks[p.trackNo].UsesSinger).ToArray();
             // This method is called by background render/export jobs. Never hold the
             // project lock while the worker posts its result back to the UI thread.
             foreach (var part in parts) {
@@ -577,7 +579,7 @@ namespace OpenUtau.Core.Render {
                         voice.Original.trackNo != voice.Preview.trackNo))
                     throw new InvalidOperationException("takes.stale");
                 requests = project.parts.OfType<UVoicePart>()
-                    .Where(part => trackNo == -1 || part.trackNo == trackNo)
+                    .Where(part => (trackNo == -1 || part.trackNo == trackNo) && project.tracks[part.trackNo].UsesSinger)
                     .Where(part => !Preferences.Default.SkipRenderingMutedTracks || !project.tracks[part.trackNo].Muted)
                     .Select(part => (part == voice?.Original ? voice.Preview : part).GetRenderRequest())
                     .Where(request => request != null)

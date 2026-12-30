@@ -17,6 +17,15 @@ internal readonly record struct LiveSound(UTrack? Track, string Uid, string? Sta
         return new(track, clip.PluginUid, clip.StateBase64, isolated ? clip.InstanceId : Guid.Empty);
     }
 
+    // Dedicated key space so an older live wave clip on this same track
+    // cannot claim the stream that is being driven by the shared piano roll.
+    internal static LiveSound ForTrack(UTrack track, int lane = 0) {
+        if (track.Sound is not { Role: TrackSoundRole.Instrument } sound)
+            throw new InvalidOperationException("This track has no instrument.");
+        return new(track, sound.PluginUid!, sound.StateBase64,
+            new Guid(lane, 0, 0, 0, 0, 0, 0, 0x55, 0x54, 0x56, 0x49));
+    }
+
     // Presets can be megabytes. Compare strings on equality, avoid hashing pages
     // of identical base64 when rebuilding a transport on the same project.
     public override int GetHashCode() => HashCode.Combine(Track, Uid, State?.Length, Layer);
@@ -27,7 +36,7 @@ internal readonly record struct LiveSound(UTrack? Track, string Uid, string? Sta
 
 // The job is captured while the arrangement is stable. All positions, including
 // those sent to the instrument, are absolute stereo frames on the project clock.
-internal sealed record LiveInstrumentPlan(LiveSound Sound, int TrackNo, string Name, int First, int End,
+internal sealed partial record LiveInstrumentPlan(LiveSound Sound, int TrackNo, string Name, int First, int End,
         int FadeIn, int FadeOut, InstrumentNote[] Notes, InstrumentClock Clock, bool Draft, PlaybackLoop? Loop = null) {
     internal const int Rate = InstrumentRender.Rate;
     internal static int Frame(TimeAxis axis, int tick) => checked((int)(axis.TickPosToMsPos(tick) * Rate / 1000));

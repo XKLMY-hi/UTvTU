@@ -1,0 +1,55 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using OpenUtau.Core.Ustx;
+
+namespace OpenUtau.Core.Vst;
+
+internal sealed partial record LiveInstrumentPlan {
+    internal static LiveInstrumentPlan ForAssignment(UProject project, UTrack track) =>
+        new(LiveSound.ForTrack(track), track.TrackNo, track.Sound!.Name!, 0, 0, 0, 0, [],
+            InstrumentClock.Capture(project.timeAxis, 0, Rate, project.resolution), false);
+
+    // Each track drives a single synth across clip boundaries. Capture only MIDI
+    // performance here. Text and singing parameters remain on the original notes.
+    internal static LiveInstrumentPlan[] CaptureScores(UProject project, int startTick = 0, int endTick = -1,
+            int trackNo = -1, IReadOnlyCollection<int>? selected = null) {
+        if (!project.tracks.Any(t => t.IsInstrument)) return [];
+        var axis = project.timeAxis;
+        var parts = project.parts.OfType<UVoicePart>().Where(p =>
+            (trackNo == -1 || p.trackNo == trackNo) && (selected == null || selected.Contains(p.trackNo)) &&
+            project.tracks[p.trackNo].IsInstrument && (endTick == -1 || p.position < endTick));
+        var plans = new List<LiveInstrumentPlan>();
+        int start = Frame(axis, startTick);
+        int until = endTick == -1 ? int.MaxValue : Frame(axis, endTick);
+        foreach (var group in parts.GroupBy(p => p.trackNo)) {
+            var track = project.tracks[group.Key];
+            var notes = new List<InstrumentNote>();
+            int first = int.MaxValue, end = 0;
+            foreach (var part in group.OrderBy(p => p.position)) {
+                lock (part) {
+                    foreach (var note in part.notes) {
+                        if (note.tone is < 0 or > 127 || note.duration <= 0)
+                            throw new InvalidDataException("Invalid instrument note.");
+                        int tick = checked(part.position + note.position);
+                        int on = Math.Max(0, Frame(axis, tick));
+                        if (on >= until) break;
+                        int off = Frame(axis, checked(tick + note.duration));
+                        if (off <= on) continue;
+                        var performance = note.Playing;
+                        notes.Add(new(notes.Count, on, off, note.tone, performance.Velocity / 127f, performance.Channel - 1));
+                        first = Math.Min(first, on);
+                        end = Math.Max(end, off);
+                    }
+                }
+            }
+            if (notes.Count == 0) continue;
+            end = checked(end + InstrumentTiming.TailSeconds * Rate);
+            if (end <= start) continue;
+            if (end > int.MaxValue / 2) throw new InvalidDataException("Instrument timeline is too long.");
+            plans.Add(ForAssignment(project, track) with { First = first, End = end, Notes = notes.ToArray() });
+        }
+        return plans.ToArray();
+    }
+}

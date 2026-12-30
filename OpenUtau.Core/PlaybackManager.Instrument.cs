@@ -27,15 +27,37 @@ public partial class PlaybackManager {
         return true;
     }
 
+    // Warm only in response to an explicit choice, never just by opening a file.
+    public bool AttachInstrument(UProject project, UTrack track, InstrumentAudition? session = null) {
+        if (!ReferenceEquals(project, DocManager.Inst.Project) || !track.IsInstrument ||
+                !project.tracks.Contains(track) || session != null && (!session.IsAlive || session.Stream == null))
+            return false;
+        _ = LiveInstruments.WarmAsync(LiveInstrumentPlan.ForAssignment(project, track), session);
+        return true;
+    }
+
     public LiveInstrumentStatus InstrumentStatus => LiveInstruments.Snapshot();
 
     public Task ReleaseInstrumentsAsync() => LiveInstruments.ClearAsync();
+
+    static bool ChangesInstrumentScore(UCommand command) {
+        var tracks = DocManager.Inst.Project.tracks;
+        bool Plays(int index) => (uint)index < tracks.Count && tracks[index].IsInstrument;
+        return command switch {
+            SetTrackSoundCommand => true,
+            NoteCommand note => Plays(note.Part.trackNo),
+            MovePartCommand { part: UVoicePart } move => Plays(move.oldTrackNo) || Plays(move.newTrackNo),
+            ReplacePartCommand { newPart: UVoicePart next } replace => Plays(next.trackNo) || Plays(replace.part.trackNo),
+            PartCommand { part: UVoicePart score } => Plays(score.trackNo),
+            _ => false,
+        };
+    }
 
     void UpdateInstruments(UCommand command) {
         if (command is LoadProjectNotification) {
             instrumentArrangementChanged = false;
             _ = ReleaseInstrumentsAsync();
-        } else if (command is PartCommand { part: UWavePart { IsLiveInstrument: true } } ||
+        } else if (ChangesInstrumentScore(command) || command is PartCommand { part: UWavePart { IsLiveInstrument: true } } ||
                 command is ReplacePartCommand { newPart: UWavePart { IsLiveInstrument: true } } ||
                 command is TrackCommand { AffectsSynthesis: true } or ProjectCommand { ChangesTiming: true } &&
                     LiveInstruments.Count != 0) {
@@ -46,7 +68,7 @@ public partial class PlaybackManager {
             var doc = DocManager.Inst;
             if (!IsRecording && PlayingMaster) {
                 Play(doc.Project, doc.playPosTick, playingEnd, playingTrack < doc.Project.tracks.Count ? playingTrack : -1);
-            } else if (AudioOutput.PlaybackState == PlaybackState.Paused) {
+            } else if (AudioOutput?.PlaybackState == PlaybackState.Paused) {
                 // A paused graph contains its previous note schedule.
                 StopPlayback();
             }

@@ -138,6 +138,8 @@ internal sealed class LiveInstrumentRack {
             keep = project.parts.OfType<UWavePart>()
                 .Where(p => p.IsLiveInstrument && p.trackNo >= 0 && p.trackNo < project.tracks.Count)
                 .Select(p => LiveSound.For(project, p)).ToHashSet();
+            foreach (var track in project.tracks)
+                if (track.IsInstrument) keep.Add(LiveSound.ForTrack(track));
         }
         return ReleaseExcept(keep);
     }
