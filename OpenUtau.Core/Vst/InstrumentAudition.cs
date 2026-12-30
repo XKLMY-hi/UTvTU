@@ -17,7 +17,8 @@ public sealed partial class InstrumentAudition : IAsyncDisposable {
         InstrumentOutput Output = InstrumentOutput.Device);
     enum Action { Press, Release, Play, Stop, Editor, Capture, Render, Stream, UpdateScore }
     sealed record Command(Action Operation, int Key = 0, int Velocity = 0, InstrumentNote[]? Score = null, int Frames = 0,
-        InstrumentStreamRequest? Stream = null, int Generation = 0, int NoteCount = 0, int Channel = 1);
+        InstrumentStreamRequest? Stream = null, int Generation = 0, int NoteCount = 0, int Channel = 1,
+        bool RequireUpdate = false);
     sealed record Reply(bool Success = true, string? State = null, double Duration = 0, long Sequence = 0);
 
     readonly string name = "utvtu-midi-" + Guid.NewGuid().ToString("N");
@@ -151,6 +152,12 @@ public sealed partial class InstrumentAudition : IAsyncDisposable {
             Score: LiveInstrumentPlan.EditedScore(project.timeAxis, draft, notes), Generation: ticket), token);
     }
 
+    internal Task ReviseAsync(int ticket, InstrumentNote[] notes, CancellationToken token) {
+        if (ticket == 0 || ticket != Volatile.Read(ref generation))
+            return Task.FromException(new InvalidOperationException("The active instrument stream changed."));
+        return SendAsync(new Command(Action.UpdateScore, Score: notes, Generation: ticket, RequireUpdate: true), token);
+    }
+
     internal async Task<LiveInstrumentSource> PrepareAsync(LiveInstrumentPlan plan, int start, CancellationToken token,
             int key = 0, int velocity = 0, int channel = 1) {
         if (Stream == null) throw new InvalidOperationException("A resident instrument is required.");
@@ -159,7 +166,7 @@ public sealed partial class InstrumentAudition : IAsyncDisposable {
         int first = plan.Loop.HasValue ? start : Math.Max(plan.First, start);
         var source = new LiveInstrumentSource(plan, Stream, ticket, first);
         await StartStreamAsync(new(ticket, first, plan.Loop?.End ?? plan.End, plan.Notes, plan.Clock,
-            Ahead: velocity > 0 ? 1024 : plan.Draft ? 2048 : 4096, Loop: plan.Loop, Interactive: plan.Draft) {
+            Ahead: velocity > 0 ? 1024 : plan.Draft ? 2048 : 4096, Loop: plan.Loop, Interactive: plan.Draft, Revisable: plan.Revisable) {
                 VoiceFades = plan.VoiceFades
             }, token, key, velocity, channel)
             .ConfigureAwait(false);
@@ -195,7 +202,8 @@ public sealed partial class InstrumentAudition : IAsyncDisposable {
                 // channel/velocity and note length. A change always replaces it.
                 var packet = command;
                 bool reuse = command.Stream is { Interactive: false } job && cachedSchedule != null &&
-                    job.Loop == cachedSchedule.Loop && job.Notes.AsSpan().SequenceEqual(cachedSchedule.Notes);
+                    job.Revisable == cachedSchedule.Revisable && job.Loop == cachedSchedule.Loop &&
+                    job.Notes.AsSpan().SequenceEqual(cachedSchedule.Notes);
                 if (reuse) packet = command with {
                     Stream = command.Stream! with { Notes = Array.Empty<InstrumentNote>(), ReuseScore = true }
                 };

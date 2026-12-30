@@ -97,7 +97,8 @@ public sealed partial class InstrumentAudition {
                     if (job.ReuseScore) {
                         if (schedule == null || job.Interactive) return new Reply(false);
                     } else {
-                        schedule = job.Interactive ? null : new InstrumentPlayer(source, job.Notes, job.Loop);
+                        schedule = job.Interactive ? null : new InstrumentPlayer(source, job.Notes, job.Loop,
+                            editable: job.Revisable, releaseCapacity: 0);
                     }
                     producer = new InstrumentStreamWriter(stream, source, job, ReadLatency(),
                         monitor, schedule);
@@ -108,7 +109,8 @@ public sealed partial class InstrumentAudition {
                     producer.Start();
                     break;
                 case Action.UpdateScore:
-                    if (command.Score != null) producer?.UpdateScore(command.Generation, command.Score);
+                    bool changed = command.Score != null && producer?.UpdateScore(command.Generation, command.Score) == true;
+                    if (!changed && command.RequireUpdate) return new Reply(false);
                     break;
                 case Action.Capture:
                     StopStream();

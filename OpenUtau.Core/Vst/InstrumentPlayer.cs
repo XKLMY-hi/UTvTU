@@ -31,6 +31,8 @@ namespace OpenUtau.Core.Vst {
         readonly record struct Edge(long Sample, int Index, bool On);
         readonly IVstInstrumentProcessor processor;
         readonly InstrumentNote[] notes;
+        internal InstrumentNote[] Schedule => notes;
+        internal int PeakVoices { get; }
         readonly Edge[] edges;
         readonly long[] lastEnd;
         readonly InstrumentEvent[] scratch;
@@ -43,7 +45,7 @@ namespace OpenUtau.Core.Vst {
         int cursor;
 
         internal InstrumentPlayer(IVstInstrumentProcessor processor, IEnumerable<InstrumentNote> source,
-                PlaybackLoop? loop = null, bool editable = false) {
+                PlaybackLoop? loop = null, bool editable = false, int releaseCapacity = 4096) {
             this.processor = processor;
             this.loop = loop;
             // A captured piano roll is frequently already ordered. For polyphony
@@ -89,8 +91,13 @@ namespace OpenUtau.Core.Vst {
             if (editable) {
                 index = new Dictionary<int, int>(notes.Length);
                 for (int i = 0; i < notes.Length; ++i) index.Add(notes[i].Id, i);
+                int held = 0;
+                foreach (var edge in edges) {
+                    held += edge.On ? 1 : -1;
+                    PeakVoices = Math.Max(PeakVoices, held);
+                }
             }
-            scratch = new InstrumentEvent[edges.Length + (editable ? 4096 : 0)];
+            scratch = new InstrumentEvent[checked(edges.Length + (editable ? releaseCapacity : 0))];
             if (loop is { } range) {
                 // The last block excludes End. Release each still-held ID before
                 // chasing ties and retriggering notes at First. No reset of DSP/FX.

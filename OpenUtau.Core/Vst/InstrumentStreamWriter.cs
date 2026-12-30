@@ -7,7 +7,7 @@ namespace OpenUtau.Core.Vst;
 
 internal sealed record InstrumentStreamRequest(int Generation, int First, int End,
     InstrumentNote[] Notes, InstrumentClock Clock, int Ahead = 4096, PlaybackLoop? Loop = null,
-    bool Interactive = false, bool ReuseScore = false) {
+    bool Interactive = false, bool ReuseScore = false, bool Revisable = false) {
     // Only local built-in processors consume this. Keep the private VST pipe
     // and its packed MIDI records unchanged.
     internal InstrumentEnvelope[]? VoiceFades { get; init; }
@@ -32,6 +32,7 @@ internal sealed class InstrumentStreamWriter : IDisposable {
     readonly Dictionary<(long, int, int, int), int> heads = new();
     int[] next = Array.Empty<int>();
     int nextNoteId;
+    int releaseCapacity;
     readonly int latency;
     readonly float[] stereo = new float[Block * 2];
     readonly InstrumentAudioBus[] output = { new(new[] { new float[Block], new float[Block] }) };
@@ -53,19 +54,24 @@ internal sealed class InstrumentStreamWriter : IDisposable {
         this.latency = latency;
         this.processor = processor;
         this.monitor = request.Interactive ? monitor : null;
-        currentNotes = request.Notes;
-        if (request.Interactive) {
+        bool revise = request.Interactive || request.Revisable;
+        player = prepared ?? new InstrumentPlayer(processor, request.Notes, request.Loop, revise, releaseCapacity: 0);
+        // A reused packet deliberately omits the MIDI. Its held voices still
+        // have to be paired by identity when a new edit arrives.
+        currentNotes = player.Schedule;
+        releaseCapacity = player.PeakVoices;
+        if (revise) {
             foreach (var note in currentNotes) nextNoteId = Math.Max(nextNoteId, checked(note.Id + 1));
         }
-        player = prepared ?? new InstrumentPlayer(processor, currentNotes, request.Loop, request.Interactive);
         player.Rewind();
         thread = new Thread(Produce) {
             IsBackground = true, Name = "VST3 timeline", Priority = ThreadPriority.AboveNormal,
         };
     }
 
-    internal void UpdateScore(int generation, InstrumentNote[] notes) {
-        if (!request.Interactive || generation != request.Generation || stopping) return;
+    internal bool UpdateScore(int generation, InstrumentNote[] notes) {
+        if (!(request.Interactive || request.Revisable) || generation != request.Generation || stopping) return false;
+        if (request.Revisable && !thread.IsAlive) return false;
         // Deleting one event renumbers the editor's array. Retain IDs for
         // unchanged voices even after reordering, including overlapping keys.
         static (long, int, int, int) Identity(InstrumentNote n) => (n.Start, n.Key, n.Channel, n.Bus);
@@ -90,9 +96,14 @@ internal sealed class InstrumentStreamWriter : IDisposable {
             } else id = checked(nextNoteId++);
             score[i] = note with { Id = id };
         }
-        var replacement = new InstrumentPlayer(processor, score, request.Loop, editable: true);
+        var replacement = new InstrumentPlayer(processor, score, request.Loop,
+            editable: true, releaseCapacity: releaseCapacity);
+        // More than one update can arrive before the same audio block. Reserve
+        // enough release events for whichever schedule the producer is on.
+        releaseCapacity = Math.Max(releaseCapacity, replacement.PeakVoices);
         currentNotes = score;
         Interlocked.Exchange(ref pending, replacement);
+        return true;
     }
 
     internal void Start() {
@@ -168,7 +179,10 @@ internal sealed class InstrumentStreamWriter : IDisposable {
                     // Do not make Play/Seek wait for this extra reserve, and
                     // do not compete with the device callback at high priority.
                     thread.Priority = ThreadPriority.Normal;
-                    ahead = Reserve;
+                    // Keep editable track latency near two host callbacks.
+                    // If a producer ever falls behind it can still expand its
+                    // reserve, independently of every other track.
+                    ahead = request.Revisable ? request.Ahead : Reserve;
                     continue;
                 }
             }
@@ -176,7 +190,7 @@ internal sealed class InstrumentStreamWriter : IDisposable {
             // A full arrangement buffer can sleep through multiple device
             // periods. Interactive instruments still respond within a block.
             target.WaitForRead(generation, read, ahead < 2048 || Environment.TickCount64 - lastMove > 250,
-                request.Interactive ? 6 : 24);
+                request.Interactive ? 6 : request.Revisable ? 12 : 24);
         }
     }
 

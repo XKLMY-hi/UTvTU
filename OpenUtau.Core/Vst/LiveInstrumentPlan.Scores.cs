@@ -7,6 +7,10 @@ using OpenUtau.Core.Ustx;
 namespace OpenUtau.Core.Vst;
 
 internal sealed partial record LiveInstrumentPlan {
+    // Unlayered note edits can be sent to the running producer. An edit
+    // that adds a new gain layer requires a different routing graph.
+    internal bool Revisable => !Draft && Sound.ScoreLane == 0 && VoiceFades == null && OutputFades == null;
+
     internal static LiveInstrumentPlan ForAssignment(UProject project, UTrack track) =>
         new(LiveSound.ForTrack(track), track.TrackNo, track.Sound!.Name!, 0, 0, 0, 0, [],
             InstrumentClock.Capture(project.timeAxis, 0, Rate, project.resolution), false);
