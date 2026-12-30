@@ -918,4 +918,21 @@ public sealed partial class StudioHomeTests {
             Assert.Equal(40, loaded.notes.Last().Playing.FadeOutTicks);
         } finally { CloseTestShell(window); }
     }
+
+    [AvaloniaFact]
+    public void VocalOnlyExportsFollowTrackRoleWithoutLosingOriginalPartNumbers() {
+        var project = OpenUtau.Core.Format.Ustx.Create();
+        project.tracks.Add(new UTrack(project) { TrackNo = 1, Sound = PianoSource });
+        project.tracks.Add(new UTrack(project) { TrackNo = 2, Sound = UTrackSound.Sample });
+        var keys = InstrumentScore.CreatePart(project, 1, 0, "Keys", [new() { Key = 60, Length = 120 }]);
+        var voice = InstrumentScore.CreatePart(project, 0, 40, "Voice", [new() { Key = 66, Length = 120 }]);
+        project.parts.Add(keys);
+        project.parts.Add(new UVoicePart { trackNo = 0 });
+        project.parts.Add(voice);
+        Assert.Equal((2, voice), Assert.Single(MainWindow.SingingParts(project)));
+        voice.trackNo = 2;
+        Assert.Empty(MainWindow.SingingParts(project));
+        project.tracks[1].Sound = UTrackSound.Singer;
+        Assert.Equal((0, keys), Assert.Single(MainWindow.SingingParts(project)));
+    }
 }

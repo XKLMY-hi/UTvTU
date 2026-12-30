@@ -195,11 +195,18 @@ namespace OpenUtau.Core.Format {
             var track = new UTrack {
                 TrackName = source.TrackName, TrackColor = source.TrackColor,
                 Mute = source.Mute, Solo = source.Solo, Volume = source.Volume, Pan = source.Pan,
-                Singer = source.Singer, Phonemizer = source.Phonemizer, RendererSettings = source.RendererSettings,
-                VoiceColorExp = source.VoiceColorExp, TrackExpressions = source.TrackExpressions,
+                TrackExpressions = source.TrackExpressions,
                 ExpressionGraph = source.ExpressionGraph,
                 VstSlots = null!, // Serialization-only. Even an empty list emits a non-USTX key.
             };
+            // USTX has no sound role. Preserve notation without making an inactive
+            // voice or its renderer sing the instrument's chords in another editor.
+            if (source.UsesSinger) {
+                track.Singer = source.Singer;
+                track.Phonemizer = source.Phonemizer;
+                track.RendererSettings = source.RendererSettings;
+                track.VoiceColorExp = source.VoiceColorExp;
+            }
             track.BeforeSave();
             return track;
         }

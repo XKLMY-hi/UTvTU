@@ -793,10 +793,25 @@ namespace OpenUtau.App.Views {
             }
         }
 
+        internal static IEnumerable<(int Index, UVoicePart Score)> SingingParts(UProject project) {
+            for (int i = 0; i < project.parts.Count; ++i) {
+                if (project.parts[i] is UVoicePart { notes.Count: > 0 } part &&
+                        (uint)part.trackNo < project.tracks.Count && project.tracks[part.trackNo].UsesSinger)
+                    yield return (i, part);
+            }
+        }
+
+        async Task<bool> CanExportSingingParts(UProject project, string titleKey) {
+            if (SingingParts(project).Any()) return true;
+            await MessageBox.Show(this, ThemeManager.GetString("track.sound.novocals"),
+                ThemeManager.GetString(titleKey), MessageBox.MessageBoxButtons.Ok);
+            return false;
+        }
+
         async void OnMenuExportDsTo(object sender, RoutedEventArgs e) {
             var project = DocManager.Inst.Project;
-            bool allRendered = project.parts
-                .OfType<UVoicePart>()
+            if (!await CanExportSingingParts(project, "menu.file.exportds")) return;
+            bool allRendered = SingingParts(project).Select(item => item.Score)
                 .All(part => part.renderPhrases.Count > 0 &&
                     part.renderPhrases.All(phrase => {
                         var hashStr = $"{phrase.hash:x16}";
@@ -820,15 +835,11 @@ namespace OpenUtau.App.Views {
             var options = vm.BuildOptions();
             var file = await FilePicker.SaveFileAboutProject(
                 this, "menu.file.exportds", FilePicker.DS);
-            if (!string.IsNullOrEmpty(file)) {
-                for (var i = 0; i < project.parts.Count; i++) {
-                    var part = project.parts[i];
-                    if (part is UVoicePart voicePart) {
-                        var savePath = PathManager.Inst.GetPartSavePath(file, voicePart.DisplayName, i)[..^4] + ".ds";
-                        DiffSingerScript.SavePart(project, voicePart, savePath, options);
-                        DocManager.Inst.ExecuteCmd(new ProgressBarNotification(0, $"{savePath}."));
-                    }
-                }
+            if (string.IsNullOrEmpty(file) || project != DocManager.Inst.Project) return;
+            foreach (var (i, part) in SingingParts(project)) {
+                var savePath = PathManager.Inst.GetPartSavePath(file, part.DisplayName, i)[..^4] + ".ds";
+                DiffSingerScript.SavePart(project, part, savePath, options);
+                DocManager.Inst.ExecuteCmd(new ProgressBarNotification(0, $"{savePath}."));
             }
         }
 
@@ -890,34 +901,26 @@ namespace OpenUtau.App.Views {
         }
         async void OnMenuExportUst(object sender, RoutedEventArgs e) {
             var project = DocManager.Inst.Project;
-            if (await WarnToSave(project)) {
-                var name = Path.GetFileNameWithoutExtension(project.FilePath);
-                var path = Path.GetDirectoryName(project.FilePath);
-                path = Path.Combine(path!, "Export", $"{name}.ust");
-                for (var i = 0; i < project.parts.Count; i++) {
-                    var part = project.parts[i];
-                    if (part is UVoicePart voicePart) {
-                        var savePath = PathManager.Inst.GetPartSavePath(path, voicePart.DisplayName, i);
-                        Ust.SavePart(project, voicePart, savePath);
-                        DocManager.Inst.ExecuteCmd(new ProgressBarNotification(0, $"{savePath}."));
-                    }
-                }
-            }
+            if (!await CanExportSingingParts(project, "menu.file.exportust") || !await WarnToSave(project)) return;
+            var name = Path.GetFileNameWithoutExtension(project.FilePath);
+            var path = Path.GetDirectoryName(project.FilePath);
+            ExportUstParts(project, Path.Combine(path!, "Export", $"{name}.ust"));
         }
 
         async void OnMenuExportUstTo(object sender, RoutedEventArgs e) {
             var project = DocManager.Inst.Project;
+            if (!await CanExportSingingParts(project, "menu.file.exportustto")) return;
             var file = await FilePicker.SaveFileAboutProject(
                 this, "menu.file.exportustto", FilePicker.UST);
-            if (!string.IsNullOrEmpty(file)) {
-                for (var i = 0; i < project.parts.Count; i++) {
-                    var part = project.parts[i];
-                    if (part is UVoicePart voicePart) {
-                        var savePath = PathManager.Inst.GetPartSavePath(file, voicePart.DisplayName, i);
-                        Ust.SavePart(project, voicePart, savePath);
-                        DocManager.Inst.ExecuteCmd(new ProgressBarNotification(0, $"{savePath}."));
-                    }
-                }
+            if (!string.IsNullOrEmpty(file)) ExportUstParts(project, file);
+        }
+
+        static void ExportUstParts(UProject project, string path) {
+            if (project != DocManager.Inst.Project) return;
+            foreach (var (i, part) in SingingParts(project)) {
+                var savePath = PathManager.Inst.GetPartSavePath(path, part.DisplayName, i);
+                Ust.SavePart(project, part, savePath);
+                DocManager.Inst.ExecuteCmd(new ProgressBarNotification(0, $"{savePath}."));
             }
         }
 

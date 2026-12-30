@@ -2031,7 +2031,7 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="studio.transcribe.hint">识别时间选区内的音频。未选择范围时，识别剪辑内的完整音频。</system:String>
   <system:String x:Key="studio.transcribe.outside">时间选区与这段音频没有交集。请重选范围或清除选区。</system:String>
   <system:String x:Key="studio.transcribe.empty">没有识别到音符。请尝试更清晰的独唱或更长的选区。</system:String>
-  <system:String x:Key="studio.audio.copy">将已编辑的音频和实时乐器写入 USTX 副本旁的「{0}」文件夹吗？交付时请附带该文件夹和其他引用的录音。保留原 UTV 工程以便继续编辑。</system:String>
+  <system:String x:Key="studio.audio.copy">是否将已编辑的音频和旧版乐器片段写入 USTX 副本旁的「{0}」文件夹？交付时请附带该文件夹和引用的音频。乐器轨只保留乐谱。继续编辑请保留原 UTV。</system:String>
   <system:String x:Key="studio.audio.edit">编辑音频片段</system:String>
   <system:String x:Key="studio.audio.crossfade">交叉淡化重叠部分</system:String>
   <system:String x:Key="studio.audio.overlap">请将同轨两段音频的首尾叠放，再选中这两段进行交叉淡化。</system:String>
@@ -2242,7 +2242,7 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="chords.undo">编辑调性与和弦</system:String>
   <system:String x:Key="chords.midi">送到乐器</system:String>
   <system:String x:Key="chords.applyMidi">应用并送到乐器</system:String>
-  <system:String x:Key="chords.midiTip">将本区间的和弦复制到新的乐器草稿。之后编辑 MIDI 不会改动和弦。</system:String>
+  <system:String x:Key="chords.midiTip">将和弦音符复制到新乐器轨道。之后编辑音符不会改动和弦。</system:String>
   <system:String x:Key="chords.stale">编曲已经改变，请重新打开和弦编辑器。</system:String>
   <system:String x:Key="harmony.title">和声</system:String>
   <system:String x:Key="harmony.open">从选中的音节或整个片段创建和声轨</system:String>
@@ -2416,6 +2416,7 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="score.steps">步进鼓组</system:String>
   <system:String x:Key="score.steps.back">返回钢琴窗</system:String>
   <system:String x:Key="score.steps.channel">16 步 × 十六分音符  ·  新鼓点写入通道 10</system:String>
+  <system:String x:Key="track.sound.novocals">歌手轨道中没有音符。可先为乐谱选择歌手，或将乐器音符导出为 MIDI。</system:String>
   <system:String x:Key="instrument.panel.ready">按琴键试听。拖动绘制或移动，拖住音符右端调整时长，右键删除。</system:String>
   <system:String x:Key="instrument.panel.loading">正在加载乐器…</system:String>
   <system:String x:Key="instrument.panel.monitor">正在通过乐器试听 MIDI。</system:String>
@@ -2509,7 +2510,7 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="instrument.panel.sameplugin">本轨该插件的全部片段</system:String>
   <system:String x:Key="instrument.panel.applyconfirm">同时更新本轨其他 {0} 段的音色吗？将保留各自的 MIDI 和其他乐器。</system:String>
   <system:String x:Key="instrument.panel.applyall">应用并冻结</system:String>
-  <system:String x:Key="instrument.panel.progress">正在冻结第 {0} 段，共 {1} 段…</system:String>
+  <system:String x:Key="instrument.panel.progress">正在渲染第 {0} 段，共 {1} 段…</system:String>
   <system:String x:Key="instrument.panel.tracksource">沿用「{0}」的音色</system:String>
   <system:String x:Key="instrument.panel.monitorhint">点击琴键或用 A–K 弹奏。Shift 拖动框选，Ctrl+D 复制选区。</system:String>
   <system:String x:Key="instrument.panel.emptylinked">本轨没有符合范围的其他片段，只会更新本段。</system:String>
@@ -2520,13 +2521,13 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="utvocal.unavailablevoice">未找到声线 {0}</system:String>
   <system:String x:Key="render.delivery.help">工程与音频的区别</system:String>
   <system:String x:Key="render.delivery.utv">默认工作工程，保留乐器、效果与撤销历史。</system:String>
-  <system:String x:Key="render.delivery.ustx">供原版 OpenUtau 使用。乐器只保留冻结音频引用，需另附音频。不含效果或历史。</system:String>
+  <system:String x:Key="render.delivery.ustx">供 OpenUtau 使用。乐器轨仅保留乐谱，引用的音频需另附。音色、效果和历史保留在 UTV 中。</system:String>
   <system:String x:Key="render.delivery.wav">混音输出一个立体声文件。分轨按所选轨道分别输出，默认不含轨道处理。</system:String>
   <system:String x:Key="render.validation.source">不能覆盖工程引用的音频，请更换输出路径。</system:String>
   <system:String x:Key="render.replace">将替换 {0} 个现有音频文件。继续吗？</system:String>
   <system:String x:Key="render.stem.prefix">文件名作为前缀，分轨自动附加轨道编号和名称。</system:String>
   <system:String x:Key="ustx.exportclean.source">请另选文件名，不能用交付副本覆盖当前工程。</system:String>
-  <system:String x:Key="ustx.exportclean.confirm">将导出供原版 OpenUtau 使用的副本。乐器只保留冻结音频引用，需另附音频文件。副本不包含乐器 MIDI、音色、效果和撤销历史。要继续编辑，请保留 UTV 工程。继续导出吗？</system:String>
+  <system:String x:Key="ustx.exportclean.confirm">是否导出 OpenUtau 副本？乐器轨只保留音符和歌词，需另附引用的音频。演奏设置、音色、效果和撤销历史保留在 UTV 工程中。</system:String>
   <system:String x:Key="studio.track.synths">乐器</system:String>
   <system:String x:Key="studio.track.audioName">音频</system:String>
   <system:String x:Key="studio.track.midiCount">MIDI · {0}</system:String>
@@ -2604,11 +2605,11 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="instrument.panel.freezehint">生成音频以便在没有插件时播放，保留可编辑的 MIDI。</system:String>
   <system:String x:Key="instrument.panel.liveconfirm">将本轨另外 {0} 段一并切到实时播放并使用当前音色吗？各段 MIDI 将保留。</system:String>
   <system:String x:Key="instrument.live.short">实时</system:String>
-  <system:String x:Key="instrument.live.hint">双击编辑 MIDI 或调整音色。需要脱离插件播放时可以冻结音频。</system:String>
+  <system:String x:Key="instrument.live.hint">双击将旧乐器片段转为可编辑音符，在钢琴窗中打开。</system:String>
   <system:String x:Key="instrument.panel.loopmix">循环合奏</system:String>
   <system:String x:Key="instrument.panel.loophint">循环到当前草稿最后一拍。延长乐段后，重新开始合奏可更新循环范围。</system:String>
   <system:String x:Key="instrument.panel.repeating">正在循环合奏。可以直接改音符或调音色，下一轮就能听到变化。</system:String>
-  <system:String x:Key="instrument.live.copy">要把实时乐器渲染到 USTX 副本旁的「{0}」文件夹吗？交付时请附带该文件夹和其他引用的音频。保留原 UTV 工程以便继续编辑 MIDI、音色、效果和撤销历史。</system:String>
+  <system:String x:Key="instrument.live.copy">是否将旧版实时乐器片段渲染到 USTX 副本旁的「{0}」文件夹？交付时请附带该文件夹和引用的音频。乐器轨只保留乐谱。继续编辑请保留原 UTV。</system:String>
   <system:String x:Key="instrument.status.loading">加载乐器 · {0}/{1}</system:String>
   <system:String x:Key="instrument.status.loading.hint">正在加载工程乐器。停止播放后，已加载的乐器保持就绪。</system:String>
   <system:String x:Key="instrument.status.ready">实时乐器 · {0}</system:String>
@@ -2616,5 +2617,5 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="instrument.status.failed">乐器离线 · {2}</system:String>
   <system:String x:Key="instrument.status.failed.hint">{4} 未能启动或已断开。检查插件后，停止并重新播放可重试加载。</system:String>
   <system:String x:Key="instrument.status.late">乐器缺帧 · {3}</system:String>
-  <system:String x:Key="instrument.status.late.hint">{4} 未及时生成音频，本轮播放有 {3} 块音频不足。可冻结负载较高的乐器以减轻处理器压力。</system:String>
+  <system:String x:Key="instrument.status.late.hint">{4} 未及时供音，本轮播放有 {3} 块音频不足。可尝试负载较低的音色或减少同时发声的声部。</system:String>
 </ResourceDictionary>

@@ -14,6 +14,29 @@ namespace OpenUtau.Test.Format {
     public sealed class CleanUstxDeliveryTests : IDisposable {
         readonly string root = Directory.CreateTempSubdirectory("utv-delivery-").FullName;
 
+        [Fact]
+        public void SharedScoresRemainNotationWithoutWakingAnInactiveSinger() {
+            var project = OpenUtau.Core.Format.Ustx.Create();
+            var track = project.tracks[0];
+            track.Singer = USinger.CreateMissing("UTVocal/remembered-singer");
+            track.Sound = UTrackSound.Instrument("test:missing", "No local plugin");
+            var part = InstrumentScore.CreatePart(project, 0, 60, "Keys", [
+                new UInstrumentNote { Key = 59, Length = 480, Velocity = 87, Channel = 15 }
+            ]);
+            part.notes.First().lyric = "saved-lyrics";
+            project.parts.Add(part);
+            var copy = Path.Combine(root, "notes.ustx");
+            UstxCompatibility.ExportCleanUstx(copy, project);
+            string yaml = File.ReadAllText(copy);
+            Assert.DoesNotContain("remembered-singer", yaml);
+            Assert.DoesNotContain("utv_performance", yaml);
+            Assert.DoesNotContain("test:missing", yaml);
+            Assert.Contains("saved-lyrics", yaml);
+            Assert.Equal(15, part.notes.First().Playing.Channel);
+            Assert.Equal("UTVocal/remembered-singer", track.Singer!.Name);
+            Assert.True(track.IsInstrument);
+        }
+
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
