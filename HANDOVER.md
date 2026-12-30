@@ -1,8 +1,18 @@
 # HANDOVER — 新会话交接（2026-12-30）
 
-## 2026-12-30 共用乐谱与常驻乐器
+## 2026-12-30 Studio Piano、首页和偏好设置
 
-当前分支 `codex/utvocal-21`，程序提交 `d42e512a`。先核实盘符、目录、`git remote -v`、`git status --short`。本机 SDK 9.0.321、.NET 8。当前 Windows 试用版在 `work/UTvTU-Studio-Ready-Win64/OpenUtau.exe`，版本 `UTvTU-26.12.30-152129`。同目录的 `utvocal.home` 指向当前机器上的 2.1 运行环境。目录不包含外部插件、声库或 .NET 运行时。不要提交 `work/`。之前的 `Studio-Win64`、`Studio-Scores-Win64` 和 `Studio-Live-Win64` 都是旧版。
+先核实工作区、盘符、`git remote -v` 与 `git status --short`。分支 `codex/utvocal-21`，程序提交 `ee2e3991`，Windows 试用版为 `work/UTvTU-Studio-Ready-Win64/OpenUtau.exe`（`UTvTU-26.12.30-180344`）。保留同目录的用户设置、工程、音源和 `utvocal.home`。本机使用 SDK 9.0.321 构建，运行时为 .NET 8。不提交 `work/`。
+
+- 残音修复在 `OpenUtau.Core/Audio/DeviceWaveProvider.cs`。接 Windows 输出时显式隔开浮点工作区和设备字节数组，避免复用后旧样本累积。改动播放、琴键或绘制试听时，用 `StudioPianoKeyAndPencil`、`PianoReleaseTests` 与 `DeviceWaveProviderTests` 筛选回归测试，同时检查常驻乐器与播放完成后的空闲状态。
+- NEXT 默认启动经过 `NextStartup` 和主窗口的 `StudioHome`。页面对应 `docs/design/studio-workbench/index.html`。封面卡片打开当前工程、最近工程或演示。新版 UTV 的 `album_preview` 元数据可选，缺失时首页显示日期，不批量重写旧文件。
+- 录入、试听和导出偏好见 `PreferencesViewModel.Performance.cs` 与 `PreferencesView.axaml`。搜索时临时展开匹配项。新增的力度和通道默认值仅影响新输入，不能改写已有演奏数据。字号与控件规格查 `UTvTU.Next/Palette.axaml`。
+- `WorkspaceMotion` 记录触发点，`MotionSurface` 在退场首帧交还输入。页面路由检查 `Active`，因为退场期间 `IsVisible` 仍可能为真。快速重开同一页必须取消上一次清理。仅对界面导航使用动效，加载令牌和音频线程独立。
+- 交付版的六个程序模块已与回归目录逐一核对。设备缓冲模拟的 128 到 4410 帧六组均在第 2 到第 4 秒保持零输出。详见[验证记录](docs/STUDIO-VALIDATION.md)与[界面操作](docs/STUDIO-NEXT.md)。未做实体声卡监听、外接 MIDI 实测或人工视觉验收。
+
+## 2026-12-30 共用乐谱与常驻乐器（此前版本）
+
+当时分支 `codex/utvocal-21`，程序提交 `d42e512a`。先核实盘符、目录、`git remote -v`、`git status --short`。本机 SDK 9.0.321、.NET 8。当时的 Windows 试用版为 `UTvTU-26.12.30-152129`，同目录现已更新。同目录的 `utvocal.home` 指向当前机器上的 2.1 运行环境。目录不包含外部插件、声库或 .NET 运行时。不要提交 `work/`。之前的 `Studio-Win64`、`Studio-Scores-Win64` 和 `Studio-Live-Win64` 都是旧版。
 
 - 所有新歌声和乐器片段共用 `UVoicePart`、`UNote` 和原钢琴窗。`UTrack.Sound` 决定演唱、演奏或采样，未赋值的旧轨按原有内容判断。采样轨保留乐谱但停用发声，三种轨道上的音频剪辑均可播放。乐器音符默认歌词为 `a`，原有歌词等字段保留。`NotePerformance` 记录力度、通道和以刻度计的淡入淡出。UTV 按需启用第 30 版撤销历史。仅保留 USTXP 到 UTV 的迁移和 USTX、UST 基础交换。
 - 所有建轨按钮走 `MainWindow.ChooseTrackAsync` 和内嵌的 `TrackSoundDialog`。轨道头可以反复换源。乐器及采样的搜索与试听独立于素材库。乐器试听实例可交给该轨。素材库用能承载图标和文本的 `DawButtonTheme`，避免把控件名显示成乐器名。空模板也可能已有音源、路由或轨名，复用首轨只走 `TrackSoundEditing.InitialTrack`。
