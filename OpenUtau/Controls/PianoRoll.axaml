@@ -366,6 +366,19 @@
                 <c:DawIcon Data="{StaticResource icon-chevron-down}" Width="10" Height="10" Fill="{Binding $parent[Button].Foreground}"/>
               </StackPanel>
             </Button>
+            <Button Name="ScoreMidi" Classes="nextAction compact" Height="28" MinHeight="0" Margin="0,2,6,2"
+                    ToolTip.Tip="{DynamicResource score.midi}" Padding="9,0" Content="MIDI"
+                    IsVisible="{Binding NotesViewModel.IsInstrument}">
+              <Button.Flyout>
+                <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                  <MenuItem Tag="Layer" Header="{DynamicResource score.midi.layer}" Click="TransferScoreMidi"/>
+                  <MenuItem Tag="Append" Header="{DynamicResource score.midi.append}" Click="TransferScoreMidi"/>
+                  <MenuItem Tag="Replace" Header="{DynamicResource score.midi.replace}" Click="TransferScoreMidi"/>
+                  <Separator/>
+                  <MenuItem Tag="Export" Header="{DynamicResource instrument.panel.export}" Click="TransferScoreMidi"/>
+                </MenuFlyout>
+              </Button.Flyout>
+            </Button>
             <Button Name="ReferenceButton" Classes="nextAction compact" Click="OnReferenceClicked"
                     Height="28" MinHeight="0" Padding="7,0" Margin="0,2,6,2"
                     IsVisible="{Binding NotesViewModel.Part, Converter={x:Static ObjectConverters.IsNotNull}}"

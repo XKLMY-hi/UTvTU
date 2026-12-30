@@ -2398,6 +2398,10 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="note.playing.edit">调整力度</system:String>
   <system:String x:Key="track.sound.inactive">音符未发声</system:String>
   <system:String x:Key="instrument.upgrade">转换为实时乐器轨道</system:String>
+  <system:String x:Key="score.midi">导入或导出当前片段的 MIDI</system:String>
+  <system:String x:Key="score.midi.layer">导入 MIDI 并叠加…</system:String>
+  <system:String x:Key="score.midi.append">在末尾追加 MIDI…</system:String>
+  <system:String x:Key="score.midi.replace">用 MIDI 替换音符…</system:String>
   <system:String x:Key="instrument.panel.ready">按琴键试听。拖动绘制或移动，拖住音符右端调整时长，右键删除。</system:String>
   <system:String x:Key="instrument.panel.loading">正在加载乐器…</system:String>
   <system:String x:Key="instrument.panel.monitor">正在通过乐器试听 MIDI。</system:String>

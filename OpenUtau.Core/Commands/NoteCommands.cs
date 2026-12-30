@@ -46,7 +46,8 @@ namespace OpenUtau.Core {
                     throw new System.ArgumentOutOfRangeException(nameof(notes));
                 return;
             }
-            var note = notes.LastOrDefault();
+            // A chord or sustained bass may end after the last onset.
+            var note = notes.MaxBy(n => n.End);
             if (note != null) {
                 int minDurTick = part.GetMinDurTickForNoteEdit(DocManager.Inst.Project, note.End);
                 if (part.Duration < minDurTick) {
@@ -113,7 +114,7 @@ namespace OpenUtau.Core {
             DeltaPos = deltaPos;
             DeltaNoteNum = deltaNoteNum;
             OldPartDuration = part.Duration;
-            var note = notes.LastOrDefault();
+            var note = notes.MaxBy(n => n.End);
             if (note != null) {
                 int minDurTick = part.GetMinDurTickForNoteEdit(DocManager.Inst.Project, note.End + deltaPos);
                 if (part.Duration < minDurTick) {
@@ -163,7 +164,7 @@ namespace OpenUtau.Core {
         public ResizeNoteCommand(UVoicePart part, List<UNote> notes, int deltaDur) : base(part, notes) {
             DeltaDur = deltaDur;
             OldPartDuration = part.Duration;
-            var note = notes.LastOrDefault();
+            var note = notes.MaxBy(n => n.End);
             if (note != null) {
                 int minDurTick = part.GetMinDurTickForNoteEdit(DocManager.Inst.Project, note.End + deltaDur);
                 if (part.Duration < minDurTick) {

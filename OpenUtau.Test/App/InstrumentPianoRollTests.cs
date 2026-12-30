@@ -170,7 +170,7 @@ public sealed partial class StudioHomeTests {
             Assert.False(piano.ExpressionTools.IsEffectivelyVisible || piano.LyricRibbon.IsEffectivelyVisible ||
                 piano.HarmonyButton.IsEffectivelyVisible || piano.EditorAction3.IsEffectivelyVisible);
             Assert.Equal("Studio Piano", piano.VoiceName.Text);
-            Assert.True(piano.PianoGlyph.IsEffectivelyVisible);
+            Assert.True(piano.PianoGlyph.IsEffectivelyVisible && piano.ScoreMidi.IsEffectivelyVisible);
             var handles = lane.Handles(roll).ToArray();
             Assert.Equal(2, handles.Length);
             Assert.Equal(new[] { 55, 64 }, handles.Select(h => h.Note.tone));
@@ -205,7 +205,7 @@ public sealed partial class StudioHomeTests {
             Assert.Equal(6, piano.ViewModel.ToolIndex);
             Assert.True(piano.SingerGlyph.IsEffectivelyVisible && piano.LyricRibbon.IsEffectivelyVisible &&
                 piano.ExpressionTools.IsEffectivelyVisible && piano.EditorAction3.IsEffectivelyVisible);
-            Assert.False(lane.IsEffectivelyVisible);
+            Assert.False(lane.IsEffectivelyVisible || piano.ScoreMidi.IsEffectivelyVisible);
             Doc.Undo();
             Layout();
             Assert.Same(part, roll.Part);
@@ -395,5 +395,64 @@ public sealed partial class StudioHomeTests {
             Doc.Undo();
             Assert.Equal(original, score.notes.ToArray());
         } finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public void MidiInTheSharedRollLayersAppendsAndReplacesAsSingleUndoSteps() {
+        using var vm = new MainWindowViewModel();
+        vm.NewProject();
+        var project = Doc.Project;
+        var part = vm.StartInstrumentPart(PianoSource, 120, project.tracks[0],
+            notes: [new() { Key = 64, Tick = 60, Length = 300 }])!;
+        using var roll = new NotesViewModel();
+        Doc.ExecuteCmd(new LoadPartNotification(part, project, 120));
+        var first = part.notes.Single();
+        Doc.StartUndoGroup();
+        Doc.ExecuteCmd(new ChangeNoteLyricCommand(part, first, "风"));
+        Doc.EndUndoGroup();
+        var before = part.Duration;
+        var file = Path.Combine(folder.FullName, "held.mid");
+        new UInstrumentClip { PluginName = "Input", Notes = [
+            new() { Tick = 0, Length = 9630, Key = 42, Velocity = 83, Channel = 4 },
+            new() { Tick = 810, Length = 80, Key = 75, Velocity = 55, Channel = 12 }
+        ] }.ExportMidi(file, project, 120);
+        var notes = UInstrumentClip.ImportMidi(file, project.resolution);
+        var target = InstrumentEditTarget.Capture(roll)!;
+        Assert.True(target.Write(notes, InstrumentImportMode.Layer, "instrument.panel.midi"));
+        Assert.Equal(2, roll.Selection.Count);
+        Assert.True(part.Duration >= 9630);
+        Assert.False(target.Write(notes, InstrumentImportMode.Replace, "instrument.panel.midi"));
+        Assert.Equal(3, part.notes.Count);
+        Assert.Equal("风", first.lyric);
+        Assert.All(roll.Selection.ToList(), n => Assert.Equal("a", n.lyric));
+        var exported = InstrumentScore.ToClip(project.tracks[0], part);
+        exported.ExportMidi(file, project, part.position);
+        var bass = UInstrumentClip.ImportMidi(file, project.resolution).Single(n => n.Key == 42);
+        Assert.Equal((0, 9630, 83, 4), (bass.Tick, bass.Length, bass.Velocity, bass.Channel));
+        Doc.Undo();
+        Assert.Equal(before, part.Duration);
+        Assert.Same(first, part.notes.Single());
+        target = InstrumentEditTarget.Capture(roll)!;
+        Assert.True(target.Write(notes, InstrumentImportMode.Append, "instrument.panel.midi"));
+        Assert.Equal(360, part.notes.Single(n => n.tone == 42).position);
+        var both = roll.Selection.ToList();
+        Doc.StartUndoGroup();
+        Doc.ExecuteCmd(new MoveNoteCommand(part, both, 12000, 0));
+        Doc.EndUndoGroup();
+        Assert.True(part.Duration >= part.notes.Max(n => n.End));
+        Doc.Undo();
+        Doc.StartUndoGroup();
+        Doc.ExecuteCmd(new ResizeNoteCommand(part, both, 12000));
+        Doc.EndUndoGroup();
+        Assert.True(part.Duration >= part.notes.Max(n => n.End));
+        Doc.Undo();
+        Assert.True(InstrumentEditTarget.Capture(roll)!.Write(notes, InstrumentImportMode.Replace, "instrument.panel.midi"));
+        Assert.Equal(2, part.notes.Count);
+        Assert.DoesNotContain(first, part.notes);
+        Doc.Undo();
+        Assert.Equal("风", part.notes.Single(n => n.tone == 64).lyric);
+        Doc.Undo();
+        Assert.Same(first, Assert.Single(part.notes));
+        Assert.Equal(before, part.Duration);
     }
 }

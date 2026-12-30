@@ -2270,6 +2270,10 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="note.playing.edit">Edit velocity</system:String>
   <system:String x:Key="track.sound.inactive">Notes muted</system:String>
   <system:String x:Key="instrument.upgrade">Convert to instrument tracks</system:String>
+  <system:String x:Key="score.midi">Import or export this clip as MIDI</system:String>
+  <system:String x:Key="score.midi.layer">Import MIDI over existing notes…</system:String>
+  <system:String x:Key="score.midi.append">Append MIDI after the last note…</system:String>
+  <system:String x:Key="score.midi.replace">Replace notes from MIDI…</system:String>
   <system:String x:Key="instrument.panel.ready">Press the keys to audition. Drag to draw, move or resize. Right-click to erase.</system:String>
   <system:String x:Key="instrument.panel.loading">Starting the instrument…</system:String>
   <system:String x:Key="instrument.panel.monitor">Playing MIDI through the instrument.</system:String>
