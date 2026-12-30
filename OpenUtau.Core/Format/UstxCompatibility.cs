@@ -44,6 +44,10 @@ namespace OpenUtau.Core.Format {
             var decoded = ProjectYaml.Decode(text, filePath);
             tree = decoded.Tree;
             var project = decoded.Project;
+            // Only a native UTV document can assign a plug-in. Exchange files supply notes.
+            foreach (var track in project.tracks) track.Sound = null;
+            if (project.voiceParts != null) foreach (var part in project.voiceParts)
+                foreach (var note in part.notes) note.Performance = null;
             Ustx.AddDefaultExpressions(project);
             project.FilePath = filePath;
             project.Saved = true;
@@ -163,7 +167,7 @@ namespace OpenUtau.Core.Format {
                 timeSignatures = project.timeSignatures, tempos = project.tempos,
                 tracks = project.tracks.Select(CleanTrack).ToList(),
                 voiceParts = project.parts.OfType<UVoicePart>()
-                    .OrderBy(p => p.trackNo).ThenBy(p => p.position).ToList(),
+                    .OrderBy(p => p.trackNo).ThenBy(p => p.position).Select(CleanScore).ToList(),
                 waveParts = project.parts.OfType<UWavePart>()
                     .OrderBy(p => p.trackNo).ThenBy(p => p.position)
                     .Select(wave => CleanWave(project, wave, directory, rendered)).ToList(),
@@ -178,6 +182,13 @@ namespace OpenUtau.Core.Format {
                 throw new MessageCustomizableException("Choose a different file for the copy.",
                     "<translate:ustx.exportclean.source>", new IOException(filePath), false);
             }
+        }
+
+        static UVoicePart CleanScore(UVoicePart score) {
+            if (score.notes.All(n => n.Performance == null)) return score;
+            var copy = (UVoicePart)score.Clone();
+            foreach (var note in copy.notes) note.Performance = null;
+            return copy;
         }
 
         static UTrack CleanTrack(UTrack source) {

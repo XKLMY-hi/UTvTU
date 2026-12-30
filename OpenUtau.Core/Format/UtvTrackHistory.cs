@@ -47,9 +47,10 @@ namespace OpenUtau.Core.Format {
             var track = cmd.track;
             bool add = cmd is AddTrackCommand;
             int index = track.TrackNo;
-            if (cmd is TrackChangeSingerCommand or TrackChangePhonemizerCommand or TrackChangeRenderSettingCommand) {
+            if (cmd is SetTrackSoundCommand or TrackChangeSingerCommand or TrackChangePhonemizerCommand or TrackChangeRenderSettingCommand) {
                 if ((uint)index >= project.tracks.Count || !ReferenceEquals(project.tracks[index], track)) return false;
                 var kind = cmd switch {
+                    SetTrackSoundCommand => TrackSourceKind.Sound,
                     TrackChangeSingerCommand => TrackSourceKind.Singer,
                     TrackChangePhonemizerCommand => TrackSourceKind.Phonemizer,
                     _ => TrackSourceKind.Renderer,

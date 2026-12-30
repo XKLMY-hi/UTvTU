@@ -80,6 +80,15 @@ namespace OpenUtau.Core.Ustx {
         [YamlIgnore]
         public UnknownYaml? Unknown { get; set; }
 
+        private UTrackSound? sound;
+        [YamlMember(Alias = "utv_sound", ApplyNamingConventions = false)]
+        public UTrackSound? Sound {
+            get => sound;
+            set => sound = value?.Checked();
+        }
+        [YamlIgnore] public bool IsInstrument => Sound?.Role == TrackSoundRole.Instrument;
+        [YamlIgnore] public bool UsesSinger => Sound == null || Sound.Role == TrackSoundRole.Singer;
+
         public string? singer;
         public string? phonemizer;
         public URenderSettings RendererSettings { get; set; } = new URenderSettings();
@@ -166,6 +175,7 @@ namespace OpenUtau.Core.Ustx {
         /// and sends are immutable. Only a full track copy takes the song's lanes.</summary>
         public UTrack CopyChannel(int number, string name, bool includeAutomation = false) {
             var result = CopyVoiceSettings(number, name);
+            result.Sound = Sound;
             result.Unknown = Unknown?.Copy();
             result.Volume = Volume;
             result.Pan = Pan;
@@ -248,6 +258,7 @@ namespace OpenUtau.Core.Ustx {
         }
 
         public void Validate(ValidateOptions options, UProject project) {
+            if (!UsesSinger) return;
             if (Singer != null && Singer.Found) {
                 Singer.EnsureLoaded();
             }

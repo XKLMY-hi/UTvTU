@@ -10,7 +10,7 @@ using OpenUtau.Core.Ustx;
 
 namespace OpenUtau.Core.Format {
     internal sealed partial class UtvHistory {
-        const int MaxHistoryVersion = 29;
+        const int MaxHistoryVersion = 30;
         internal sealed record AutomationEdit(Guid Id, UTrackAutomation Before, UTrackAutomation After);
         internal sealed record SectionEdit(USection[] Before, USection[] After);
         internal sealed record Value(int Tick, int Pitch, string Lyric) {
@@ -217,6 +217,13 @@ namespace OpenUtau.Core.Format {
             if (recorded.Any(s => s.Graph != null)) doc = doc with { Version = 27 };
             if (recorded.Any(s => s.Definitions != null)) doc = doc with { Version = 28 };
             if (p.Master != default || recorded.Any(s => s.Master != null)) doc = doc with { Version = 29 };
+            if (p.tracks.Any(t => t.Sound != null) ||
+                    p.parts.OfType<UVoicePart>().Any(part => part.notes.Any(n => n.Performance != null)) ||
+                    recorded.Any(s => s.Source?.Kind == TrackSourceKind.Sound ||
+                        s.Parameters?.Any(e => e.Target.Kind == ParameterKind.Performance) == true ||
+                        s.Track != null && trackIds.Any(t => t.Value == s.Track.Id && t.Key.Sound != null)) ||
+                    (doc.Detached != null || doc.Inactive != null) && notes.Keys.Any(n => n.Performance != null))
+                doc = doc with { Version = 30 };
             Bind(p,doc,this); // Check identity and both replay directions before publishing a new copy.
             return doc;
         }
@@ -326,6 +333,8 @@ namespace OpenUtau.Core.Format {
                 owners.Add(entry.Id,entry.Part);
                 values.Add(entry.Id,Value.Of(note));
             }
+            if (doc.Version < 30 && (ids.trackIds.Keys.Any(t => t.Sound != null) || byNote.Values.Any(n => n.Performance != null)))
+                throw new InvalidDataException("Track sounds and note performance require UTV history v30.");
             void Verify(IEnumerable<Gesture> groups, bool forward) {
                 var timing = ImportSettings.Read(p);
                 var expressions = new Dictionary<string, UExpressionDescriptor>(p.expressions);
@@ -445,7 +454,7 @@ namespace OpenUtau.Core.Format {
                             continue;
                         }
                         if (s.Source is { } source) {
-                            if (doc.Version < 14 || !order.Contains(source.Id) || s.Part != Guid.Empty ||
+                            if (doc.Version < (source.Kind == TrackSourceKind.Sound ? 30 : 14) || !order.Contains(source.Id) || s.Part != Guid.Empty ||
                                     s.BeforeLength != 0 || s.AfterLength != 0 || s.Notes.Length != 0 || s.Wave != null ||
                                     s.Mix != null || s.Property != null || s.Membership != null || s.Track != null ||
                                     s.Insert != null || s.Voice != null || s.Parameters != null || s.Import != null || s.Move != null)
@@ -488,7 +497,7 @@ namespace OpenUtau.Core.Format {
                                     target.Validate(forward ? edit.Before : edit.After);
                                 }
                                 if (target.IsSetting) {
-                                    if (doc.Version < 25 || s.Part != target.Owner)
+                                    if (doc.Version < (target.Kind == ParameterKind.Performance ? 30 : 25) || s.Part != target.Owner)
                                         throw new InvalidDataException("Invalid UTV note setting version or owner.");
                                     target.Validate(forward ? edit.Before : edit.After);
                                 }

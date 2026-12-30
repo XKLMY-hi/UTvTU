@@ -76,7 +76,7 @@ namespace OpenUtau.Core.Ustx {
         public override int Duration { get => duration; set => duration = value; }
 
         public override int GetMinDurTick(UProject project) {
-            int endTicks = position + (notes.LastOrDefault()?.End ?? 1);
+            int endTicks = position + (notes.Count == 0 ? 1 : notes.Max(n => n.End));
             project.timeAxis.TickPosToBarBeat(endTicks, out int bar, out int beat, out int remainingTicks);
             return project.timeAxis.BarBeatToTickPos(bar, beat + 1) - position;
         }
@@ -207,7 +207,7 @@ namespace OpenUtau.Core.Ustx {
             }
             foreach (UNote note in notes) {
                 note.ExtendedDuration = note.duration;
-                if (note.Prev != null && note.Prev.End == note.position && note.lyric.StartsWith("+")) {
+                if (track.UsesSinger && note.Prev != null && note.Prev.End == note.position && note.lyric.StartsWith("+")) {
                     note.Extends = note.Prev.Extends ?? note.Prev;
                     note.Extends.ExtendedDuration = note.End - note.Extends.position;
                 } else {
@@ -216,6 +216,21 @@ namespace OpenUtau.Core.Ustx {
             }
             foreach (UNote note in notes) {
                 note.Validate(options, project, track, this);
+            }
+            if (!track.UsesSinger) {
+                // Invalidate outstanding voice jobs, without touching lyrics, curves,
+                // timing overrides or pitch. Chords and overlapping notes are legal here.
+                lock (this) {
+                    notesTimestamp = phonemesTimestamp = 0;
+                    phonemizerResponse = null;
+                    if (phonemes.Count > 0) { phonemes.Clear(); ++phonemesRevision; }
+                    renderPhrases.Clear();
+                    mix = null;
+                    ++renderRevision;
+                    phraseGate.MarkCompleted(++phraseGeneration);
+                }
+                Pipeline.DocumentSnapshotStore.Inst.RemovePart(Id);
+                return;
             }
             if (!options.SkipPhonemizer) {
                 var noteIndexes = new List<int>();

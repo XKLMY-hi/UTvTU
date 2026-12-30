@@ -22,6 +22,13 @@ namespace OpenUtau.Core.Ustx {
         public int duration;
         public int tone;
         public string lyric = NotePresets.Default.DefaultLyric;
+        private NotePerformance? performance;
+        [YamlMember(Alias = "utv_performance", ApplyNamingConventions = false)]
+        public NotePerformance? Performance {
+            get => performance;
+            set => performance = value?.Checked();
+        }
+        [YamlIgnore] public NotePerformance Playing => Performance ?? NotePerformance.Default;
         public UPitch pitch;
         public UVibrato vibrato;
         public int tuning;
@@ -107,9 +114,14 @@ namespace OpenUtau.Core.Ustx {
         }
 
         public void Validate(ValidateOptions options, UProject project, UTrack track, UVoicePart part) {
-            duration = Math.Max(10, duration);
+            // A short imported MIDI hit must survive a move to a vocal track and back.
+            duration = Math.Max(track.UsesSinger && Performance == null ? 10 : 1, duration);
             PositionMs = project.timeAxis.TickPosToMsPos(part.position + position);
             EndMs = project.timeAxis.TickPosToMsPos(part.position + End);
+            if (!track.UsesSinger) {
+                Error = OverlapError = false;
+                return;
+            }
             if (Prev != null && Prev.End > position) {
                 Error = true;
                 OverlapError = true;
@@ -291,6 +303,7 @@ namespace OpenUtau.Core.Ustx {
                 duration = duration,
                 tone = tone,
                 lyric = lyric,
+                Performance = Performance,
                 pitch = pitch.Clone(),
                 vibrato = vibrato.Clone(),
                 tuning = tuning,

@@ -26,6 +26,7 @@ namespace OpenUtau.Core.Format {
         }
 
         static string ReadSetting(ParameterKind kind, UNote note) => kind switch {
+            ParameterKind.Performance => JsonSerializer.Serialize(note.Performance),
             ParameterKind.Tuning => JsonSerializer.Serialize(note.tuning),
             ParameterKind.Phonemizer => JsonSerializer.Serialize(note.PhonemizerOverride),
             ParameterKind.Vibrato => JsonSerializer.Serialize(VibratoState.Of(note.vibrato)),
@@ -37,6 +38,9 @@ namespace OpenUtau.Core.Format {
 
         static Action<UNote> DecodeSetting(ParameterKind kind, string value) {
             switch (kind) {
+                case ParameterKind.Performance:
+                    var performance = JsonSerializer.Deserialize<NotePerformance?>(value)?.Checked();
+                    return note => note.Performance = performance;
                 case ParameterKind.Tuning:
                     int cents = JsonSerializer.Deserialize<int>(value);
                     return note => note.tuning = cents;
@@ -59,6 +63,7 @@ namespace OpenUtau.Core.Format {
         bool ExecuteNoteSetting(UCommand cmd) {
             if (cmd is not NoteCommand command || command.Notes.Length == 0) return false;
             ParameterKind? kind = cmd switch {
+                SetNotePerformanceCommand => ParameterKind.Performance,
                 ChangeNoteTuningCommand => ParameterKind.Tuning,
                 ChangeNotePhonemizerCommand => ParameterKind.Phonemizer,
                 SetVibratoCommand or VibratoFadeInCommand or VibratoFadeOutCommand or VibratoDepthCommand or

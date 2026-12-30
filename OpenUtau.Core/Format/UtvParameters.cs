@@ -43,14 +43,14 @@ namespace OpenUtau.Core.Format {
             }
         }
         // Serialized numerically. Keep existing IDs stable.
-        internal enum ParameterKind { Curve, Masked, Pitch, Effects, Vocal, Tuning, Phonemizer, Vibrato, Phonemes, Expressions }
+        internal enum ParameterKind { Curve, Masked, Pitch, Effects, Vocal, Tuning, Phonemizer, Vibrato, Phonemes, Expressions, Performance }
         sealed record Points(int[] X, int[] Y);
         sealed record Effects(UMixFx? Mix, List<UTrackEffect>? Rack);
         static readonly JsonSerializerOptions parameterJson = new() { IncludeFields = true, IgnoreReadOnlyProperties = true };
 
         internal sealed record ParameterTarget(ParameterKind Kind, Guid Owner, string Key, Guid? Note = null) {
             [JsonIgnore] internal bool IsSetting => Kind is ParameterKind.Tuning or ParameterKind.Phonemizer
-                or ParameterKind.Vibrato or ParameterKind.Phonemes;
+                or ParameterKind.Vibrato or ParameterKind.Phonemes or ParameterKind.Performance;
             [JsonIgnore] internal bool IsEffect => Kind == ParameterKind.Effects;
             internal string Read(Dictionary<Guid,UVoicePart> parts, Dictionary<Guid,UNote> notes, Dictionary<UTrack,Guid> tracks) =>
                 IsEffect ? ReadTrack(tracks.Single(t => t.Value == Owner).Key) :
