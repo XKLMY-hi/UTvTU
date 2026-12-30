@@ -2567,6 +2567,7 @@ namespace OpenUtau.App.Controls {
             VoicePickerButton.IsVisible = track != null;
             SingerGlyph.IsVisible = track?.UsesSinger == true;
             PianoGlyph.IsVisible = track?.IsInstrument == true;
+            ScorePatch.IsVisible = TrackPatchTarget.HasEditor(track);
             SampleGlyph.IsVisible = track?.Sound?.Role == TrackSoundRole.Sample;
             RefreshVocalStatus();
             if (track?.UsesSinger == false) {

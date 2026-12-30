@@ -51,3 +51,25 @@ internal sealed record InstrumentEditTarget(NotesViewModel Roll, UProject Projec
         return true;
     }
 }
+
+internal sealed record TrackPatchTarget(UProject Project, UTrack Track, UTrackSound Sound, DocRevision Revision) {
+    internal static bool HasEditor(UTrack? track) =>
+        track?.IsInstrument == true && !BuiltinInstruments.Contains(track.Sound!.PluginUid);
+
+    internal static TrackPatchTarget? Capture(UTrack track) {
+        var doc = DocManager.Inst;
+        return HasEditor(track) && !doc.HasOpenUndoGroup && TrackSoundEditing.Current(doc.Project, track)
+            ? new(doc.Project, track, track.Sound!, doc.Revision) : null;
+    }
+
+    internal bool Current => TrackSoundEditing.Current(Project, Track) && Track.Sound == Sound &&
+        DocManager.Inst.Revision == Revision && !DocManager.Inst.HasOpenUndoGroup;
+
+    internal bool Apply(string? state) {
+        if (!Current) return false;
+        if (state == Sound.StateBase64) return true;
+        var changed = UTrackSound.Instrument(Sound.PluginUid!, Sound.Name!, state);
+        using var gesture = new DocumentEditGesture(Project, "score.patch.apply", deferValidate: true);
+        return gesture.Execute(new SetTrackSoundCommand(Project, Track, changed));
+    }
+}

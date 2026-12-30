@@ -29,6 +29,13 @@ public partial class TrackHeader {
             .Select(p => (p, Describe(p))).ToArray();
     }
 
+    async void OpenTrackPatch(object? sender, RoutedEventArgs args) {
+        if (track == null || FindWindow(this) is not Views.MainWindow main) return;
+        args.Handled = true;
+        HeaderContent.ContextMenu?.Close();
+        await main.EditTrackPatchAsync(track);
+    }
+
     async void OpenTrackSources(object? sender, RoutedEventArgs args) {
         if (track == null || ViewModel == null || FindWindow(this) is not Views.MainWindow main) return;
         var owner = track;

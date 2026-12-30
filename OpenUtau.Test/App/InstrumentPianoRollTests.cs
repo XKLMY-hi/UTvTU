@@ -455,4 +455,68 @@ public sealed partial class StudioHomeTests {
         Assert.Same(first, Assert.Single(part.notes));
         Assert.Equal(before, part.Duration);
     }
+
+    [AvaloniaFact]
+    public void PatchChangesApplyToTheTrackAndRetainFullUndoAfterReopen() {
+        using var vm = new MainWindowViewModel();
+        vm.NewProject();
+        var project = Doc.Project;
+        var track = project.tracks[0];
+        using var header = new TrackHeaderViewModel(track);
+        Assert.Null(TrackPatchTarget.Capture(track));
+        var score = vm.StartInstrumentPart(PianoSource, 0, track, notes: [new()])!;
+        Assert.False(header.HasPatchEditor);
+        var sound = UTrackSound.Instrument("test:patch", "Studio Piano", "AQI=");
+        vm.SetTrackSource(sound, track, 0);
+        Assert.True(header.HasPatchEditor);
+        var before = Doc.GetUtvCopyCounts();
+        var target = TrackPatchTarget.Capture(track)!;
+        Assert.True(target.Apply("AQI="));
+        Assert.Throws<InvalidDataException>(() => target.Apply("invalid!"));
+        Assert.Equal(before, Doc.GetUtvCopyCounts());
+        Assert.True(target.Apply("BAUG"));
+        Assert.False(target.Apply(null));
+        Assert.Equal("BAUG", track.Sound!.StateBase64);
+        Assert.Same(score, Assert.Single(project.parts));
+        Assert.Equal((before.Undo + 1, 0, 0), Doc.GetUtvCopyCounts());
+        var file = Path.Combine(folder.FullName, "patch.utv");
+        Assert.True(vm.SaveProject(file));
+        vm.OpenProject([file]);
+        Assert.Equal("BAUG", Doc.Project.tracks[0].Sound!.StateBase64);
+        Doc.Undo();
+        Assert.Equal(sound, Doc.Project.tracks[0].Sound);
+        Doc.Undo();
+        Assert.Equal(PianoSource, Doc.Project.tracks[0].Sound);
+        Assert.False(target.Apply(null));
+    }
+
+    [AvaloniaFact]
+    public async Task UnavailableInstrumentEditorCanBeCancelledWithoutChangingTheTrack() {
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 1100, Height = 760 };
+        try {
+            window.Show();
+            var project = Doc.Project;
+            var track = project.tracks[0];
+            var missing = UTrackSound.Instrument("test:missing-editor", "Missing");
+            var part = window.ViewModel.StartInstrumentPart(missing, 0, track)!;
+            await window.OpenPartFromLyrics(part);
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            var before = Doc.GetUtvCopyCounts();
+            var roll = Assert.Single(window.GetVisualDescendants().OfType<PianoRoll>());
+            Assert.True(roll.ScorePatch.IsEffectivelyVisible);
+            Click(roll.ScorePatch);
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            var dialog = Assert.Single(window.GetVisualDescendants().OfType<InstrumentPatchDialog>());
+            Assert.True(dialog.CancelButton.IsEffectivelyVisible);
+            Assert.False(dialog.ApplyPatch.IsEnabled);
+            Assert.Equal("Missing", dialog.InstrumentName.Text);
+            Click(dialog.CancelButton);
+            Assert.True(dialog.IsClosed);
+            Assert.Equal(before, Doc.GetUtvCopyCounts());
+            Assert.Same(missing, track.Sound);
+            Assert.Same(part, Assert.Single(project.parts));
+        } finally { CloseTestShell(window); }
+    }
 }

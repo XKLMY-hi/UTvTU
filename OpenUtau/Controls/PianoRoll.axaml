@@ -366,6 +366,8 @@
                 <c:DawIcon Data="{StaticResource icon-chevron-down}" Width="10" Height="10" Fill="{Binding $parent[Button].Foreground}"/>
               </StackPanel>
             </Button>
+            <Button Name="ScorePatch" Classes="nextAction compact" Height="28" MinHeight="0" Margin="0,2,6,2"
+                    Click="OpenScorePatch" Padding="8,0" Content="{DynamicResource score.patch}" IsVisible="False"/>
             <Button Name="ScoreMidi" Classes="nextAction compact" Height="28" MinHeight="0" Margin="0,2,6,2"
                     ToolTip.Tip="{DynamicResource score.midi}" Padding="9,0" Content="MIDI"
                     IsVisible="{Binding NotesViewModel.IsInstrument}">

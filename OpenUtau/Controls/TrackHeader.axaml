@@ -26,6 +26,7 @@
     <ContextMenu x:Key="TrackMenuRes">
       <MenuItem Classes="context" Header="{DynamicResource studio.track.sources}" Click="OpenTrackSources" IsVisible="{Binding HasClips}"/>
       <MenuItem Classes="context" Header="{DynamicResource track.sound.change}" Click="SingerButtonClicked"/>
+      <MenuItem Classes="context" Header="{DynamicResource score.patch}" Click="OpenTrackPatch" IsVisible="{Binding HasPatchEditor}"/>
       <MenuItem Classes="context" Header="{DynamicResource tracks.selectrenderer}" IsVisible="{Binding HasVocalControls}" Click="RendererButtonClicked"/>
       <MenuItem Classes="context" Header="{DynamicResource studio.track.phone}" IsVisible="{Binding HasVocalControls}" Click="PhonemizerButtonClicked"/>
       <MenuItem Classes="context" Header="{DynamicResource dialogs.voicecolorremapping}" IsVisible="{Binding HasVocalControls}" Command="{Binding VoiceColorRemapping}"/>

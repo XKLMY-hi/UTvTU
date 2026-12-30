@@ -46,6 +46,7 @@ namespace OpenUtau.App.ViewModels {
         [Reactive] public bool Solo { get; set; }
         [Reactive] public bool IsSelected { get; set; }
         TrackSourceInfo source;
+        public bool HasPatchEditor => TrackPatchTarget.HasEditor(track);
         public bool IsInstrumentTrack => source.Kind == TrackSourceKind.Instrument;
         public bool IsAudioTrack => source.Kind == TrackSourceKind.Audio;
         public bool IsMixedTrack => source.Kind == TrackSourceKind.Mixed;
@@ -86,6 +87,7 @@ namespace OpenUtau.App.ViewModels {
             if (source == next && !singerChanged) return;
             source = next;
             this.RaisePropertyChanged(nameof(IsInstrumentTrack));
+            this.RaisePropertyChanged(nameof(HasPatchEditor));
             this.RaisePropertyChanged(nameof(IsAudioTrack));
             this.RaisePropertyChanged(nameof(IsMixedTrack));
             this.RaisePropertyChanged(nameof(HasVocalControls));
@@ -548,7 +550,7 @@ namespace OpenUtau.App.ViewModels {
                     TrackChangeSingerCommand assign => ReferenceEquals(assign.track, track),
                     _ => false,
                 };
-                if (refresh) RefreshSource(cmd is TrackChangeSingerCommand);
+                if (refresh) RefreshSource(cmd is TrackChangeSingerCommand or SetTrackSoundCommand);
             }
             if (!disposed && cmd is PackagesChangedNotification && IsCurrent) {
                 RefreshPhonemizers();

@@ -72,6 +72,18 @@ public partial class MainWindow {
         }
     }
 
+    internal async Task EditTrackPatchAsync(UTrack track, UVoicePart? part = null) {
+        var project = DocManager.Inst.Project;
+        if (!SoundTargetIsCurrent(project, track) || PlaybackManager.Inst.IsRecording) return;
+        FinishPartEdit();
+        pianoRoll?.CancelActiveInput();
+        if (TrackPatchTarget.Capture(track) is not { } target) return;
+        part ??= project.parts.OfType<UVoicePart>().Where(p => p.trackNo == track.TrackNo)
+            .OrderBy(p => Math.Abs((long)p.position - DocManager.Inst.playPosTick)).FirstOrDefault();
+        if (part != null && (!project.parts.Contains(part) || part.trackNo != track.TrackNo)) return;
+        await new InstrumentPatchDialog(target, part).ShowDialog(this);
+    }
+
     async Task<UVoicePart?> WriteInstrumentAsync(UProject project, UTrackSound sound, UTrack? destination,
             int tick, IReadOnlyList<UInstrumentNote>? notes = null, UVoicePart? copy = null) {
         if (!SoundTargetIsCurrent(project, destination) || copy != null && !project.parts.Contains(copy)) return null;

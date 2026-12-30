@@ -1,0 +1,26 @@
+<controls:WorkspaceToolView xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:OpenUtau.App.Controls"
+    x:Class="OpenUtau.App.Views.InstrumentPatchDialog"
+    Title="{DynamicResource score.patch}" Width="480" Classes="refinedTool">
+  <Grid RowDefinitions="Auto,Auto,Auto,Auto" RowSpacing="{DynamicResource Next.GroupGap}">
+    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+      <TextBlock Name="InstrumentName" Classes="nextBody" FontSize="16" FontWeight="SemiBold"
+                 VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+      <Button Name="ShowPlugin" Grid.Column="1" Classes="nextAction compact"
+              Content="{DynamicResource instrument.panel.editor}" Click="OpenEditor"/>
+    </Grid>
+    <TextBlock Grid.Row="1" Classes="nextHint" TextWrapping="Wrap" Text="{DynamicResource score.patch.details}"/>
+    <Grid Grid.Row="2" ColumnDefinitions="Auto,*" ColumnSpacing="12">
+      <Button Name="Listen" Classes="nextAction compact" Click="ListenClicked"
+              Content="{DynamicResource instrument.panel.mix}"/>
+      <TextBlock Name="Status" Grid.Column="1" Classes="nextHint" VerticalAlignment="Center"
+                 MaxLines="3" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
+    </Grid>
+    <Grid Grid.Row="3" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
+      <Button Name="ResetPlugin" Classes="text dialogAction" Content="{DynamicResource instrument.panel.reset}" Click="ResetClicked"/>
+      <Button Name="CancelButton" Grid.Column="2" Classes="text dialogAction" Content="{DynamicResource button.cancel}" Click="CancelClicked"/>
+      <Button Name="ApplyPatch" Grid.Column="3" Classes="primary dialogAction" Content="{DynamicResource score.patch.apply}" Click="ApplyClicked"/>
+    </Grid>
+  </Grid>
+</controls:WorkspaceToolView>

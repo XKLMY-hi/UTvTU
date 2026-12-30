@@ -2274,6 +2274,11 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="score.midi.layer">Import MIDI over existing notes…</system:String>
   <system:String x:Key="score.midi.append">Append MIDI after the last note…</system:String>
   <system:String x:Key="score.midi.replace">Replace notes from MIDI…</system:String>
+  <system:String x:Key="score.patch">Instrument sound</system:String>
+  <system:String x:Key="score.patch.details">Adjust the sound in the plug-in window. Audition the raw patch in the mix. Apply updates every clip on this track.</system:String>
+  <system:String x:Key="score.patch.apply">Apply sound</system:String>
+  <system:String x:Key="score.patch.ready">Open the plug-in window again if you closed it.</system:String>
+  <system:String x:Key="score.patch.unavailable">Unable to read this sound. Reopen the plug-in or reset the sound.</system:String>
   <system:String x:Key="instrument.panel.ready">Press the keys to audition. Drag to draw, move or resize. Right-click to erase.</system:String>
   <system:String x:Key="instrument.panel.loading">Starting the instrument…</system:String>
   <system:String x:Key="instrument.panel.monitor">Playing MIDI through the instrument.</system:String>

@@ -2402,6 +2402,11 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="score.midi.layer">导入 MIDI 并叠加…</system:String>
   <system:String x:Key="score.midi.append">在末尾追加 MIDI…</system:String>
   <system:String x:Key="score.midi.replace">用 MIDI 替换音符…</system:String>
+  <system:String x:Key="score.patch">乐器音色</system:String>
+  <system:String x:Key="score.patch.details">在插件窗口调节音色。合奏试听时可听到未经单音淡入淡出处理的原音色，应用后会更新本轨的所有片段。</system:String>
+  <system:String x:Key="score.patch.apply">应用音色</system:String>
+  <system:String x:Key="score.patch.ready">关闭插件窗口后可再次打开。</system:String>
+  <system:String x:Key="score.patch.unavailable">无法读取当前音色。请重新打开插件或重置音色。</system:String>
   <system:String x:Key="instrument.panel.ready">按琴键试听。拖动绘制或移动，拖住音符右端调整时长，右键删除。</system:String>
   <system:String x:Key="instrument.panel.loading">正在加载乐器…</system:String>
   <system:String x:Key="instrument.panel.monitor">正在通过乐器试听 MIDI。</system:String>

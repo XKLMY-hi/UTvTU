@@ -10,6 +10,13 @@ using OpenUtau.Core.Vst;
 namespace OpenUtau.App.Controls;
 
 public partial class PianoRoll {
+    async void OpenScorePatch(object? sender, RoutedEventArgs args) {
+        args.Handled = true;
+        CancelActiveInput();
+        if (MainWindow != null && InstrumentEditTarget.Capture(ViewModel.NotesViewModel) is { } target)
+            await MainWindow.EditTrackPatchAsync(target.Track, target.Part);
+    }
+
     async void TransferScoreMidi(object? sender, RoutedEventArgs args) {
         args.Handled = true;
         CancelActiveInput();
