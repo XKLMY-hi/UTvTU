@@ -747,19 +747,7 @@ public partial class InstrumentDialog : WorkspaceToolView {
         }
     }
 
-    internal static UTrack? InitialTrack(UProject project) {
-        var manager = DocManager.Inst;
-        if (project != manager.Project || project.Saved || !string.IsNullOrEmpty(project.FilePath) ||
-            !manager.ChangesSaved || manager.HasOpenUndoGroup || manager.GetUtvCopyCounts() != (0, 0, 0) ||
-            project.tracks.Count != 1 || project.parts.Count != 0) return null;
-        var track = project.tracks[0];
-        if (track.TrackName != "Track1" || track.TrackNo != 0 || track.Singer != null ||
-            !string.IsNullOrEmpty(track.singer) || track.Volume != 0 || track.Pan != 0 ||
-            track.Mute || track.Solo || track.MixFx != null || track.TrackColor != "Blue" ||
-            track.EffectRack?.Count > 0 || track.VstSlots.Any(slot => slot.IsLoaded || !string.IsNullOrEmpty(slot.PluginUid)) ||
-            track.TrackExpressions.Count > 0 || !string.IsNullOrEmpty(track.ExpressionGraph)) return null;
-        return track;
-    }
+    internal static UTrack? InitialTrack(UProject project) => TrackSoundEditing.InitialTrack(project);
 
     static UWavePart CreateWave(UProject project, UWavePart? old, UInstrumentClip clip, string file,
             int startTick, int target) {

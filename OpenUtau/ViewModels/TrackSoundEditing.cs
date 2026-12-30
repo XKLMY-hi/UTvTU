@@ -16,6 +16,24 @@ internal static class TrackSoundEditing {
         ReferenceEquals(project, DocManager.Inst.Project) && (uint)track.TrackNo < project.tracks.Count &&
         ReferenceEquals(project.tracks[track.TrackNo], track);
 
+    // A template can contain one named, routed or already assigned channel
+    // with no clips and a clean undo log. That channel belongs to the user.
+    internal static UTrack? InitialTrack(UProject project) {
+        var manager = DocManager.Inst;
+        if (project != manager.Project || project.Saved || !string.IsNullOrEmpty(project.FilePath) ||
+            !manager.ChangesSaved || manager.HasOpenUndoGroup || manager.GetUndoState(out _) || manager.GetRedoState(out _) ||
+            manager.GetUtvCopyCounts() != (0, 0, 0) ||
+            project.tracks.Count != 1 || project.parts.Count != 0) return null;
+        var track = project.tracks[0];
+        if (track.TrackName != "Track1" || track.TrackNo != 0 || track.Singer != null || track.Sound != null ||
+            !track.Automation.IsEmpty || !track.Routing.IsDirect ||
+            !string.IsNullOrEmpty(track.singer) || track.Volume != 0 || track.Pan != 0 ||
+            track.Mute || track.Solo || track.MixFx != null || track.TrackColor != "Blue" ||
+            track.EffectRack?.Count > 0 || track.VstSlots.Any(slot => slot.IsLoaded || !string.IsNullOrEmpty(slot.PluginUid)) ||
+            track.TrackExpressions.Count > 0 || !string.IsNullOrEmpty(track.ExpressionGraph)) return null;
+        return track;
+    }
+
     internal static UVoicePart ReadLegacy(UProject project, UWavePart wave) {
         var clip = wave.instrument ?? throw new InvalidOperationException("Missing instrument data.");
         var part = new UVoicePart {

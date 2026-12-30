@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using OpenUtau.App.ViewModels;
 using OpenUtau.Core;
 using OpenUtau.Core.SignalChain;
 using OpenUtau.Core.Ustx;
@@ -24,7 +25,7 @@ internal sealed class VoiceRecordingPlan {
         Target = target;
         track = target == null ? project.tracks.Count : project.tracks.IndexOf(target);
         if (track < 0) throw new InvalidOperationException(Text("stale"));
-        placeholder = target == null ? InstrumentDialog.InitialTrack(project) : null;
+        placeholder = target == null ? TrackSoundEditing.InitialTrack(project) : null;
         revision = DocManager.Inst.Revision;
         Selection = left >= 0 && right > left;
         Start = Selection ? left : Math.Max(0, cursor);
@@ -68,7 +69,7 @@ internal sealed class VoiceRecordingPlan {
         var doc = DocManager.Inst;
         if (doc.Project != Project || doc.HasOpenUndoGroup || doc.Revision != revision ||
             (Target == null ? Project.tracks.Count : Project.tracks.IndexOf(Target)) != track ||
-            placeholder != null && InstrumentDialog.InitialTrack(Project) != placeholder)
+            placeholder != null && TrackSoundEditing.InitialTrack(Project) != placeholder)
             throw new InvalidOperationException(Text("stale"));
     }
 
@@ -84,7 +85,7 @@ internal sealed class VoiceRecordingPlan {
         doc.StartUndoGroup("voice.record.title");
         try {
             if (Target == null) {
-                doc.ExecuteCmd(new AddTrackCommand(Project, new UTrack(Project) { TrackName = name, TrackNo = track }));
+                doc.ExecuteCmd(new AddTrackCommand(Project, new UTrack(Project) { TrackName = name, TrackNo = track, Sound = UTrackSound.Sample }));
                 if (placeholder != null) {
                     doc.ExecuteCmd(new RemoveTrackCommand(Project, placeholder));
                     part.trackNo = 0;

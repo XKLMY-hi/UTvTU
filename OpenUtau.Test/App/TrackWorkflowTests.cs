@@ -20,6 +20,55 @@ namespace OpenUtau.Test.App;
 
 public sealed partial class StudioHomeTests {
     [AvaloniaFact]
+    public async Task EmptyTrackFromTemplateIsNeverReplacedByVoiceCaptureOrHomeShortcuts() {
+        using var vm = new MainWindowViewModel();
+        var template = OpenUtau.Core.Format.Ustx.Create();
+        template.tracks[0].Sound = PianoSource;
+        var path = Path.Combine(folder.FullName, "Keys.utv");
+        OpenUtau.Core.Format.UtvProject.SaveTemplate(path, template);
+        vm.OpenTemplate(path);
+        var project = Doc.Project;
+        var assigned = Assert.Single(project.tracks);
+        Assert.Empty(project.parts);
+        Assert.Equal(PianoSource, assigned.Sound);
+        Assert.Null(TrackSoundEditing.InitialTrack(project));
+        var plan = new VoiceRecordingPlan(project, null, 0, 0, 0);
+        var take = plan.Draft(AudioFile("New take.wav"));
+        Assert.Null(take.WaitForSamples(default));
+        await take.Peaks;
+        plan.Commit(take, "Mic");
+        Assert.Equal(2, project.tracks.Count);
+        Assert.Same(assigned, project.tracks[0]);
+        Assert.Equal(PianoSource, assigned.Sound);
+        Assert.Equal(UTrackSound.Sample, project.tracks[1].Sound);
+        Assert.Equal(1, take.trackNo);
+        Doc.Undo();
+        Assert.Same(assigned, Assert.Single(project.tracks));
+        Assert.Empty(project.parts);
+    }
+
+    [AvaloniaFact]
+    public async Task HomeAudioImportBindsBothTracksAndDoesNotReinterpretAnExistingInstrument() {
+        using var vm = new MainWindowViewModel();
+        vm.NewProject();
+        var project = Doc.Project;
+        string first = AudioFile("take1.wav");
+        vm.ImportAudioFiles([first, AudioFile("take2.wav")], initial: true);
+        foreach (var audio in project.parts.Cast<UWavePart>()) await audio.Peaks;
+        Assert.Equal(2, project.tracks.Count);
+        Assert.All(project.tracks, channel => Assert.Equal(UTrackSound.Sample, channel.Sound));
+        Assert.Equal((1, 0, 0), Doc.GetUtvCopyCounts());
+        Doc.Undo();
+        Assert.Null(Assert.Single(project.tracks).Sound);
+        Doc.Redo();
+        Assert.All(project.tracks, channel => Assert.Equal(UTrackSound.Sample, channel.Sound));
+        var track = vm.SetTrackSource(PianoSource, project.tracks[1], 0)!;
+        vm.ImportAudioFiles([first], tick: 960, destination: track);
+        foreach (var audio in project.parts.Cast<UWavePart>()) await audio.Peaks;
+        Assert.Equal(PianoSource, track.Sound);
+    }
+
+    [AvaloniaFact]
     public void InstrumentLibraryPresentsRealNamesAndVendors() {
         var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 1366, Height = 800 };
         try {

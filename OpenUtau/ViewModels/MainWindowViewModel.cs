@@ -551,13 +551,7 @@ namespace OpenUtau.App.ViewModels {
         internal static void ImportAudioOnNewTrack(UProject project, string file) =>
             ImportWaveParts(project, [file], false, 0);
 
-        internal static bool CanReuseInitialTrack(UProject project) {
-            var doc = DocManager.Inst;
-            return ReferenceEquals(project, doc.Project) && !doc.HasOpenUndoGroup && doc.ChangesSaved &&
-                !doc.GetUndoState(out _) && !doc.GetRedoState(out _) && string.IsNullOrEmpty(project.FilePath) &&
-                project.parts.Count == 0 && project.tracks.Count == 1 &&
-                project.tracks[0].Sound == null && project.tracks[0].Singer == null && project.tracks[0].VstSlots.Count == 0;
-        }
+        internal static bool CanReuseInitialTrack(UProject project) => TrackSoundEditing.InitialTrack(project) != null;
 
         static UWavePart[] ImportWaveParts(UProject project, string[] files, bool initial, int tick, UTrack? destination = null) {
             var manager = DocManager.Inst;
@@ -573,11 +567,13 @@ namespace OpenUtau.App.ViewModels {
                         part.trackNo = destination.TrackNo;
                     } else if (reuse) {
                         part.trackNo = 0;
+                        manager.ExecuteCmd(new SetTrackSoundCommand(project, project.tracks[0], UTrackSound.Sample));
                         reuse = false;
                     } else {
                         part.trackNo = project.tracks.Count;
                         manager.ExecuteCmd(new AddTrackCommand(project, new UTrack(project) {
                             TrackNo = part.trackNo, TrackName = Path.GetFileNameWithoutExtension(part.FilePath),
+                            Sound = UTrackSound.Sample,
                         }));
                     }
                     manager.ExecuteCmd(new AddPartCommand(project, part));
@@ -663,8 +659,7 @@ namespace OpenUtau.App.ViewModels {
             var parts = Core.Format.MidiWriter.Load(file, project);
             DocManager.Inst.StartUndoGroup("command.import.track");
             foreach (var part in parts) {
-                var track = new UTrack(project);
-                track.TrackNo = project.tracks.Count;
+                var track = new UTrack(project) { Sound = UTrackSound.Singer, TrackNo = project.tracks.Count };
                 part.trackNo = track.TrackNo;
                 if(part.name != "New Part"){
                     track.TrackName = part.name;

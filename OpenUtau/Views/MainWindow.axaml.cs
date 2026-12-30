@@ -2789,7 +2789,7 @@ namespace OpenUtau.App.Views {
                         });
                     }
                     if (cancelled || !IsCurrent()) return;
-                    var track = new UTrack(project) { TrackNo = project.tracks.Count };
+                    var track = new UTrack(project) { TrackNo = project.tracks.Count, Sound = UTrackSound.Singer };
                     voicePart.trackNo = track.TrackNo;
                     voicePart.name = Path.GetFileNameWithoutExtension(wavePart.name);
                     doc.StartUndoGroup("command.part.transcribe");
