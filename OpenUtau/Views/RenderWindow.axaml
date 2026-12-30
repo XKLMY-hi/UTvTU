@@ -137,7 +137,7 @@
                     <ComboBoxItem Content="{DynamicResource render.processing.offline}" Tag="Offline"/>
                     <ComboBoxItem Content="{DynamicResource render.processing.realtime}" Tag="Realtime"/>
                   </ComboBox>
-                  <TextBlock Classes="renderHint" Text="{DynamicResource render.processing.hint}"/>
+                  <TextBlock Name="ProcessingHint" Classes="renderHint" TextWrapping="Wrap" Text="{DynamicResource render.processing.hint}"/>
                 </StackPanel>
                 <StackPanel>
                   <CheckBox Name="ChkVst" Classes="renderCheck" IsChecked="True" IsCheckedChanged="OnOptionsChanged" Content="{DynamicResource render.effects.vst}"/>

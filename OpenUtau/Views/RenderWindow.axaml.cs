@@ -12,6 +12,7 @@ using OpenUtau.Core;
 using OpenUtau.Core.Export;
 using OpenUtau.Core.Ustx;
 using OpenUtau.Core.Util;
+using OpenUtau.Core.Vst;
 using Serilog;
 
 namespace OpenUtau.App.Views {
@@ -21,6 +22,7 @@ namespace OpenUtau.App.Views {
         readonly UProject project;
         readonly List<(CheckBox Check, UTrack Track)> tracks = new();
         bool ready, refreshing, rendering, confirming, closed, showingMixdown = true;
+        bool manualProcessing;
         int browseVersion;
         string? deliveredDirectory;
         public event Action? JobStateChanged;
@@ -69,6 +71,7 @@ namespace OpenUtau.App.Views {
 
         public void OnOptionsChanged(object? sender, RoutedEventArgs args) {
             if (!ready || refreshing || rendering || confirming || closed) return;
+            if (sender == ProcessingModeCombo) manualProcessing = true;
             ClearStatus();
             RefreshOptions();
         }
@@ -147,6 +150,41 @@ namespace OpenUtau.App.Views {
                 }
             } finally { refreshing = false; }
         }
+        // A disabled insert switch does not bypass a track's sound source.
+        // The selection and range determine the default until the user chooses.
+        bool CheckInstruments(int start, int end, out string error) {
+            error = string.Empty;
+            bool hosted = false;
+            foreach (var part in project.parts) {
+                if (part.position >= end || (uint)part.trackNo >= tracks.Count) continue;
+                var (check, track) = tracks[part.trackNo];
+                if (check.IsChecked != true || track.Muted) continue;
+                string uid, name;
+                if (part is UVoicePart { notes.Min: { } first } && track.IsInstrument &&
+                        (long)part.position + first.position < end) {
+                    // Earlier notes can still release into a late export range.
+                    uid = track.Sound!.PluginUid!;
+                    name = track.Sound.Name!;
+                } else if (part is UWavePart { instrument: { Live: true } clip } && part.End > start) {
+                    uid = clip.PluginUid;
+                    name = clip.PluginName;
+                } else continue;
+                if (BuiltinInstruments.Contains(uid)) continue;
+                hosted = true;
+                if (VstPluginRegistry.Inst.TryGet(uid) is { Type: VstPluginType.VST3, Role: VstPluginRole.Instrument })
+                    continue;
+                error = string.Format(ThemeManager.GetString(checkingPlugins
+                    ? "render.validation.instrumentChecking" : "render.validation.instrumentMissing"), track.TrackName, name);
+                break;
+            }
+            if (refreshing) {
+                if (!manualProcessing && OS.IsWindows()) ProcessingModeCombo.SelectedIndex = hosted ? 1 : 0;
+                ProcessingHint[!TextBlock.TextProperty] = new DynamicResourceExtension(hosted
+                    ? "render.processing.instrument" : "render.processing.hint");
+            }
+            return error.Length == 0;
+        }
+
         bool TryPlan(out ExportDeliveryPlan? plan, out string error) {
             plan = null;
             error = string.Empty;
@@ -161,6 +199,7 @@ namespace OpenUtau.App.Views {
                 if (string.IsNullOrWhiteSpace(OutputPathBox.Text)) { error = ThemeManager.GetString("render.validation.path"); return false; }
                 var selected = tracks.Where(x => x.Check.IsChecked == true).Select(x => x.Track).ToArray();
                 if (!selected.Any(t => !t.Muted && project.parts.Any(p => p.trackNo == project.tracks.IndexOf(t)))) { error = ThemeManager.GetString("render.validation.tracks"); return false; }
+                if (!CheckInstruments(start, end, out error)) return false;
                 string tag = (FormatCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Wav24";
                 string rate = (SampleRateCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "44100";
                 string processing = (ProcessingModeCombo.SelectedItem as ComboBoxItem)?.Tag?.ToString() ?? "Offline";

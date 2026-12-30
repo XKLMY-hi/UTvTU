@@ -46,11 +46,18 @@ namespace OpenUtau.Core.Export {
                     string floatPath = Path.Combine(Path.GetDirectoryName(target.Path)!, ".utvtu-render-" + Guid.NewGuid().ToString("N") + ".wav");
                     try {
                         using var effects = new ExportVstSession(snapshots, options, clock, resolution, bridge, ct);
-                        options = options with { OwnedVstEffects = effects.Effects, Cancellation = ct };
+                        bool device = options.ProcessingMode == ExportProcessingMode.Realtime && plan.NeedsDevice(options);
+                        double synthShare = 0;
+                        void InstrumentProgress(double fraction) {
+                            synthShare = device ? .45 : .7;
+                            Report(synthShare * fraction, fraction < 1 ? "instruments" : "preparing");
+                        }
+                        options = options with { OwnedVstEffects = effects.Effects, Cancellation = ct,
+                            InstrumentProgress = InstrumentProgress };
                         double duration = plan.DurationSeconds + options.TailSeconds;
-                        if (options.ProcessingMode == ExportProcessingMode.Realtime && plan.NeedsDevice(options)) {
+                        if (device) {
                             await PlaybackManager.Inst.RecordExport(plan.Project, floatPath, options, plan.StartSeconds, duration,
-                                new InlineProgress<double>(p => Report(p * .9, "recording")), ct).ConfigureAwait(false);
+                                new InlineProgress<double>(p => Report(synthShare + p * (.9 - synthShare), "recording")), ct).ConfigureAwait(false);
                             ct.ThrowIfCancellationRequested();
                             plan.ValidateTargets();
                             using var input = new WaveFileReader(floatPath);
@@ -60,9 +67,10 @@ namespace OpenUtau.Core.Export {
                             using var gate = RenderGate.Enter();
                             var mix = RenderEngine.RenderExport(plan.Project, DocManager.Inst.MainScheduler, ref cancellation, options, ct);
                             plan.ValidateTargets();
-                            Report(.2, "writing");
+                            double prepared = Math.Max(.2, synthShare);
+                            Report(prepared, "writing");
                             var source = new ExportRangeProvider(mix, plan.StartSeconds, duration, options.MasterGain, ct);
-                            result = ExportWaveWriter.Write(target.Path, source, options, ct, p => Report(.2 + .8 * p, "writing"), duration, measure);
+                            result = ExportWaveWriter.Write(target.Path, source, options, ct, p => Report(prepared + (1 - prepared) * p, "writing"), duration, measure);
                         }
                         Report(1, "done");
                     } finally {

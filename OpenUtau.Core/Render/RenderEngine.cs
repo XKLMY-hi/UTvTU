@@ -312,7 +312,7 @@ namespace OpenUtau.Core.Render {
             var signals = new List<(int Track, ISignalSource Signal)>(ready.Count + plans.Length);
             if (plans.Length > 0) {
                 var prepared = PrepareInstruments(plans, start, rack, draft?.Session ?? PatchPreview?.Session,
-                    validateOnly, token, delivery?.ProcessingMode == ExportProcessingMode.Realtime)
+                    validateOnly, token, delivery)
                     .GetAwaiter().GetResult();
                 var errors = prepared.Where(item => item.Error != null).ToArray();
                 if (errors.Length > 0) {
@@ -340,8 +340,17 @@ namespace OpenUtau.Core.Render {
         sealed record PreparedInstrument(LiveInstrumentPlan Plan, LiveInstrumentSource? Source, Exception? Error);
 
         static async Task<PreparedInstrument[]> PrepareInstruments(LiveInstrumentPlan[] plans, int start,
-                LiveInstrumentRack? rack, InstrumentAudition? draft, bool validateOnly, CancellationToken token, bool realtime) {
+                LiveInstrumentRack? rack, InstrumentAudition? draft, bool validateOnly, CancellationToken token, ExportAudioOptions? delivery) {
             using var offline = new SemaphoreSlim(2);
+            bool realtime = delivery?.ProcessingMode == ExportProcessingMode.Realtime;
+            // Each worker reports frames for its own job. Publish one monotone
+            // total, including workers still queued behind the concurrency cap.
+            var report = realtime && !validateOnly ? delivery?.InstrumentProgress : null;
+            long frames = report == null ? 0 : plans.Where(p => !BuiltinInstruments.Contains(p.Sound.Uid))
+                .Sum(p => (long)p.End - p.First);
+            long finished = 0;
+            var progressGate = new object();
+            if (frames > 0) report?.Invoke(0);
             async Task<PreparedInstrument> Prepare(LiveInstrumentPlan plan) {
                 token.ThrowIfCancellationRequested();
                 try {
@@ -354,7 +363,21 @@ namespace OpenUtau.Core.Render {
                         source = await rack.PrepareAsync(plan, start, token, draft).ConfigureAwait(false);
                     } else {
                         await offline.WaitAsync(token).ConfigureAwait(false);
-                        try { source = await InstrumentRender.RenderSnapshot(plan, token, realtime, start).ConfigureAwait(false); }
+                        try {
+                            int previous = 0;
+                            void Update(int current) {
+                                if (current <= previous) return;
+                                lock (progressGate) {
+                                    finished += current - previous;
+                                    previous = current;
+                                    report?.Invoke(finished / (double)frames);
+                                }
+                            }
+                            bool measure = frames > 0 && !BuiltinInstruments.Contains(plan.Sound.Uid);
+                            source = await InstrumentRender.RenderSnapshot(plan, token, realtime, start,
+                                measure ? Update : null).ConfigureAwait(false);
+                            if (measure) Update(plan.End - plan.First);
+                        }
                         finally { offline.Release(); }
                     }
                     return new(plan, source, null);

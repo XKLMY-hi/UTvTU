@@ -26,6 +26,7 @@ namespace OpenUtau.Core.Export {
         internal IReadOnlyDictionary<int, ExportTrackParameters>? TrackParameters { get; init; }
         internal IReadOnlyDictionary<int, Vst.VstEffect[]>? OwnedVstEffects { get; init; }
         internal System.Threading.CancellationToken Cancellation { get; init; }
+        internal Action<double>? InstrumentProgress { get; init; }
 
         public void Validate() {
             if (!Enum.IsDefined(Format) || !Enum.IsDefined(ProcessingMode) || SampleRate is not (44100 or 48000 or 96000))

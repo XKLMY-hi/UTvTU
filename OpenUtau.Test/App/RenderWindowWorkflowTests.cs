@@ -99,6 +99,73 @@ namespace OpenUtau.Test.App {
             return Assert.IsType<ExportDeliveryPlan>(arguments[0]);
         }
         [AvaloniaFact]
+        public void MissingInstrumentIsRequiredEvenWithInsertsOffButOnlyForItsSelectedTrack() {
+            var project = DocManager.Inst.Project;
+            var track = new UTrack(project) { TrackNo = 1, TrackName = "Bells",
+                Sound = UTrackSound.Instrument("test:missing-bell", "Bell synth") };
+            project.tracks.Add(track);
+            var score = new UVoicePart { trackNo = 1, position = 0, Duration = 960 };
+            score.notes.Add(project.CreateNote(60, 0, 120));
+            project.parts.Add(score);
+            var render = new RenderWindow();
+            try {
+                render.Show();
+                Dispatcher.UIThread.RunJobs();
+                var mode = Field<ComboBox>(render, "ProcessingModeCombo");
+                var check = Field<StackPanel>(render, "TrackCheckPanel").Children.OfType<CheckBox>().Last();
+                var start = Field<Button>(render, "StartBtn");
+                var hint = Field<TextBlock>(render, "ValidationText");
+                Field<CheckBox>(render, "ChkVst").IsChecked = false;
+                render.CheckPluginAvailability(true);
+                Assert.False(start.IsEnabled);
+                Assert.Contains("Bell synth", hint.Text);
+                Assert.Equal(1, mode.SelectedIndex);
+                render.CheckPluginAvailability(false);
+                Assert.False(start.IsEnabled);
+                Assert.Equal(string.Format(ThemeManager.GetString("render.validation.instrumentMissing"),
+                    track.TrackName, track.Sound.Name), hint.Text);
+                check.IsChecked = false;
+                Assert.True(start.IsEnabled);
+                Assert.Equal(ExportProcessingMode.Offline, Plan(render).Audio.ProcessingMode);
+                check.IsChecked = true;
+                Assert.Equal(1, mode.SelectedIndex);
+                track.Sound = UTrackSound.Sample;
+                render.CheckPluginAvailability(false);
+                Assert.True(start.IsEnabled);
+                Assert.Equal(ExportProcessingMode.Offline, Plan(render).Audio.ProcessingMode);
+            } finally { render.Close(); }
+        }
+
+        [AvaloniaFact]
+        public void SharedVstDefaultsToRealTimeAndRespectsAnExplicitOfflineSelection() {
+            using var plugin = new OpenUtau.Test.Core.Vst.LocalSynth();
+            var project = DocManager.Inst.Project;
+            var track = project.tracks[0];
+            var score = new UVoicePart { trackNo = 0, Duration = 960 };
+            project.parts.Add(score);
+            var sound = UTrackSound.Instrument(plugin.Entry.Uid, plugin.Entry.Name);
+            track.Sound = sound;
+            var render = new RenderWindow();
+            try {
+                render.Show();
+                Dispatcher.UIThread.RunJobs();
+                var mode = Field<ComboBox>(render, "ProcessingModeCombo");
+                Assert.Equal(0, mode.SelectedIndex); // an empty assignment cannot require the plug-in
+                score.notes.Add(project.CreateNote(61, 0, 120));
+                render.CheckPluginAvailability(false);
+                var plan = Plan(render);
+                Assert.Equal(ExportProcessingMode.Realtime, plan.Audio.ProcessingMode);
+                Assert.False(plan.NeedsDevice(plan.Audio));
+                Assert.Equal(ThemeManager.GetString("render.processing.instrument"),
+                    Field<TextBlock>(render, "ProcessingHint").Text);
+                mode.SelectedIndex = 0;
+                Field<RadioButton>(render, "RadioPerTrack").IsChecked = true;
+                render.CheckPluginAvailability(false);
+                Assert.Equal(ExportProcessingMode.Offline, Plan(render).Audio.ProcessingMode);
+            } finally { render.Close(); }
+        }
+
+        [AvaloniaFact]
         public void ProcessingDefaultsToOfflineAndManualChoiceUpdatesThePlanAndSummary() {
             var window = new RenderWindow();
             try {

@@ -133,6 +133,42 @@ public sealed class InstrumentDeliveryTests {
         Assert.Empty(LiveInstrumentPlan.CaptureScores(project, 7680, 8640, delivery: true));
     }
 
+    sealed class ExportProgress : IProgress<ExportDeliveryProgress> {
+        internal readonly System.Collections.Generic.List<ExportDeliveryProgress> Stages = new();
+        public void Report(ExportDeliveryProgress update) {
+            lock (Stages) Stages.Add(update);
+        }
+    }
+
+    [Fact]
+    public async Task SimultaneousPluginWorkersReportActualFramesBeforeTheFinalMixIsWritten() {
+        using var ui = DocManagerTestSetup.EnterScopedDispatcher(installScheduler: false);
+        using var synth = new LocalSynth();
+        var project = SharedScorePlaybackTests.Project(synth.Entry.Uid);
+        project.tracks.Add(project.tracks[0].CopyChannel(1, "Second"));
+        project.parts.Add(InstrumentScore.CreatePart(project, 1, 0, "Second", [
+            new() { Tick = 120, Key = 45, Length = 360 }
+        ]));
+        project.ValidateFull();
+        var directory = Directory.CreateTempSubdirectory("progress-export-");
+        var audio = new ExportAudioOptions { EndTick = 1440, ProcessingMode = ExportProcessingMode.Realtime };
+        try {
+            var path = Path.Combine(directory.FullName, "out.wav");
+            var progress = new ExportProgress();
+            var job = new ExportDeliveryPlan(project, path, false, audio, project.tracks);
+            await new ConfiguredExportSession(job).RunAsync(progress);
+            var stages = progress.Stages;
+            Assert.True(stages.Zip(stages.Skip(1), (a, b) => a.Fraction <= b.Fraction).All(x => x));
+            Assert.Equal("preparing", stages.First().Phase);
+            Assert.Contains(stages, s => s.Phase == "instruments" && s.Fraction is > 0 and < .3);
+            Assert.Contains(stages, s => s.Phase == "instruments" && s.Fraction is > .4 and < .7);
+            Assert.Contains(stages, s => s.Phase == "writing");
+            Assert.Equal("done", stages.Last().Phase);
+            Assert.Equal(1, stages.Last().Fraction);
+            Assert.True(File.Exists(path));
+        } finally { directory.Delete(true); }
+    }
+
     [Fact]
     public async Task RealTimeChoiceReachesTheIsolatedInstrumentEvenWithoutAnInsertOrAudioDevice() {
         using var ui = DocManagerTestSetup.EnterScopedDispatcher(installScheduler: false);

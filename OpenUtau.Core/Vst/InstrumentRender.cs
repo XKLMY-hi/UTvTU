@@ -44,9 +44,9 @@ namespace OpenUtau.Core.Vst {
         }
 
         internal static async Task<LiveInstrumentSource> RenderSnapshot(LiveInstrumentPlan plan,
-                CancellationToken token, bool realtime = false, int startFrame = 0) {
+                CancellationToken token, bool realtime = false, int startFrame = 0, Action<int>? progress = null) {
             var request = DeliveryRequest(plan, realtime);
-            var result = await RunWorker(request, Path.GetTempPath(), token).ConfigureAwait(false);
+            var result = await RunWorker(request, Path.GetTempPath(), token, progress).ConfigureAwait(false);
             try {
                 token.ThrowIfCancellationRequested();
                 using var stream = new WaveFileReader(result.Wave);
@@ -66,7 +66,8 @@ namespace OpenUtau.Core.Vst {
             }
         }
 
-        internal static async Task<Result> RunWorker(Request request,string directory,CancellationToken token) {
+        internal static async Task<Result> RunWorker(Request request,string directory,CancellationToken token,
+                Action<int>? progress = null) {
             token.ThrowIfCancellationRequested();
             var folder = Path.Combine(Path.GetFullPath(directory),Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(folder);
@@ -95,7 +96,27 @@ namespace OpenUtau.Core.Vst {
                 try {
                     await JsonSerializer.SerializeAsync(proc.StandardInput.BaseStream,request,cancellationToken:timeout.Token).ConfigureAwait(false);
                     proc.StandardInput.Close();
-                    await proc.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+                    var exited = proc.WaitForExitAsync(timeout.Token);
+                    if (progress != null && request.Realtime && request.End is { } limit) {
+                        // Read actual output length, never estimate progress from elapsed
+                        // time. The child's private WAV is closed before it is consumed.
+                        while (!exited.IsCompleted) {
+                            await Task.WhenAny(exited, Task.Delay(200, timeout.Token)).ConfigureAwait(false);
+                            if (exited.IsCompleted || timeout.IsCancellationRequested) break;
+                            long bytes;
+                            try {
+                                using var handle = File.OpenHandle(wave, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                                bytes = RandomAccess.GetLength(handle);
+                            } catch (Exception e) when (e is IOException or UnauthorizedAccessException) {
+                                continue; // Loading the plug-in, or finishing the header.
+                            }
+                            // Do not count the WAV header or signal success until the
+                            // parent's format and sample-count checks have completed.
+                            long frames = (bytes - 64) / (2 * sizeof(float));
+                            if (frames > 0) progress((int)Math.Min(frames, limit - request.First - 1L));
+                        }
+                    }
+                    await exited.ConfigureAwait(false);
                 } finally {
                     if (!proc.HasExited) {
                         proc.Kill(entireProcessTree:true);
@@ -153,7 +174,8 @@ namespace OpenUtau.Core.Vst {
             long allocated = 0;
             double startup = timer.Elapsed.TotalMilliseconds;
             timer.Restart();
-            using (var stream = new FileStream(path,FileMode.CreateNew,FileAccess.ReadWrite,FileShare.None))
+            using (var stream = new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite,
+                    job.Realtime ? FileShare.Read : FileShare.None))
             using (var writer = new WaveFileWriter(stream,WaveFormat.CreateIeeeFloatWaveFormat(Rate,2))) {
                 for (int i = 0; i < latency; i += Block)
                     player.Process((long)job.First + i, Math.Min(Block, latency - i), default, outputs);

@@ -2289,6 +2289,10 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="score.steps.back">Piano roll</system:String>
   <system:String x:Key="score.steps.channel">16 sixteenths  ·  New hits on channel 10</system:String>
   <system:String x:Key="track.sound.novocals">No singer track contains notes. Choose a singer or export your instrument parts as MIDI.</system:String>
+  <system:String x:Key="render.phase.instruments">Rendering VST3 instruments…</system:String>
+  <system:String x:Key="render.processing.instrument">VST3 instruments play in real time by default. Choose Offline for a faster pass. The VST effects switch only controls inserts.</system:String>
+  <system:String x:Key="render.validation.instrumentChecking">Checking instrument “{1}” on “{0}”. Other tracks can still be exported.</system:String>
+  <system:String x:Key="render.validation.instrumentMissing">Instrument “{1}” on “{0}” is unavailable. Rescan, change the sound or deselect this track.</system:String>
   <system:String x:Key="instrument.panel.ready">Press the keys to audition. Drag to draw, move or resize. Right-click to erase.</system:String>
   <system:String x:Key="instrument.panel.loading">Starting the instrument…</system:String>
   <system:String x:Key="instrument.panel.monitor">Playing MIDI through the instrument.</system:String>

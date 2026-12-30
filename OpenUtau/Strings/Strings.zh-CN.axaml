@@ -2417,6 +2417,10 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="score.steps.back">返回钢琴窗</system:String>
   <system:String x:Key="score.steps.channel">16 步 × 十六分音符  ·  新鼓点写入通道 10</system:String>
   <system:String x:Key="track.sound.novocals">歌手轨道中没有音符。可先为乐谱选择歌手，或将乐器音符导出为 MIDI。</system:String>
+  <system:String x:Key="render.phase.instruments">正在渲染 VST3 乐器…</system:String>
+  <system:String x:Key="render.processing.instrument">VST3 乐器默认按实时速度演奏。选「离线」可加快导出。VST 效果器开关只控制插入效果。</system:String>
+  <system:String x:Key="render.validation.instrumentChecking">正在检测「{0}」的乐器「{1}」，其他轨道仍可导出。</system:String>
+  <system:String x:Key="render.validation.instrumentMissing">找不到「{0}」的乐器「{1}」。可重新扫描、更换音源或取消勾选该轨道。</system:String>
   <system:String x:Key="instrument.panel.ready">按琴键试听。拖动绘制或移动，拖住音符右端调整时长，右键删除。</system:String>
   <system:String x:Key="instrument.panel.loading">正在加载乐器…</system:String>
   <system:String x:Key="instrument.panel.monitor">正在通过乐器试听 MIDI。</system:String>
