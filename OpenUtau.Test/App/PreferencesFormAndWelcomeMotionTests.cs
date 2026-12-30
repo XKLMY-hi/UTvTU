@@ -29,7 +29,7 @@ namespace OpenUtau.Test.App {
             var window = new Window { Width = width, Height = 800, Content = view };
             try {
                 window.Show(); Settle(window);
-                foreach (string category in new[] { "Audio", "Playback", "Library", "Appearance", "Editor", "General", "Plugins", "About" }) {
+                foreach (string category in new[] { "Audio", "Playback", "Library", "Appearance", "Editor", "Render", "General", "Plugins", "About" }) {
                     Activate(view.FindControl<Button>("Nav" + category)!); Settle(window);
                     var page = view.FindControl<Control>("Page" + category)!;
                     foreach (var section in page.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("settingsSection"))) {

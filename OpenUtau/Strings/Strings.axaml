@@ -2311,6 +2311,15 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="prefs.score.exporthint">Preserves time-dependent effects. You can override this for each export.</system:String>
   <system:String x:Key="prefs.vst.startup">Check for plug-in changes at startup</system:String>
   <system:String x:Key="prefs.vst.startuphint">When off, the library uses the last scan until you rescan manually.</system:String>
+  <system:String x:Key="prefs.more.backend">Audio backend</system:String>
+  <system:String x:Key="prefs.more.metronome">Metronome pitch</system:String>
+  <system:String x:Key="prefs.more.fonts">Custom fonts</system:String>
+  <system:String x:Key="prefs.more.performance">Rendering threads and cache</system:String>
+  <system:String x:Key="prefs.more.onnx">ONNX execution and GPU</system:String>
+  <system:String x:Key="prefs.more.lyrics">Lyrics and pitch curves</system:String>
+  <system:String x:Key="prefs.more.history">Other recent file types</system:String>
+  <system:String x:Key="prefs.more.utau">UTAU renderer and tools</system:String>
+  <system:String x:Key="prefs.more.ds">DiffSinger inference</system:String>
   <system:String x:Key="instrument.panel.ready">Press the keys to audition. Drag to draw, move or resize. Right-click to erase.</system:String>
   <system:String x:Key="instrument.panel.loading">Starting the instrument…</system:String>
   <system:String x:Key="instrument.panel.monitor">Playing MIDI through the instrument.</system:String>

@@ -2,7 +2,11 @@
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
+using Avalonia.VisualTree;
+using OpenUtau.App;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Newtonsoft.Json;
@@ -17,6 +21,66 @@ using Xunit;
 namespace OpenUtau.Test.App;
 
 public sealed partial class StudioHomeTests {
+    [AvaloniaTheory]
+    [InlineData(800, 440)]
+    [InlineData(1440, 880)]
+    public void PerformanceSettingsSearchExpandsAdvancedOptionsAndRestoresManualDisclosure(int width, int height) {
+        var view = new PreferencesView { DataContext = new PreferencesViewModel() };
+        var window = new Window { Width = width, Height = height, Content = view };
+        void Layout() {
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+        }
+        try {
+            window.Show();
+            view.ShowDefaultPage();
+            Click(view.NavRender);
+            Layout();
+            Assert.False(view.OnnxDetails.IsExpanded);
+            var button = view.OnnxDetails.GetVisualDescendants().OfType<ToggleButton>()
+                .Single(item => item.Name == "PART_ToggleButton");
+            button.IsChecked = true;
+            Layout();
+            Assert.True(view.OnnxDetails.IsExpanded);
+            Assert.False(view.RenderThreadsDetails.IsExpanded);
+            string key = ThemeManager.GetString("prefs.rendering.threads.numthreads");
+            view.SettingsSearch.Focus();
+            view.SettingsSearch.Text = key;
+            Layout();
+            Assert.True(view.SettingsSearch.IsFocused);
+            Assert.True(view.RenderThreadsDetails.IsExpanded);
+            var match = view.RenderThreadsDetails.GetVisualDescendants().OfType<TextBlock>().Single(t => t.Text == key);
+            Assert.True(match.IsEffectivelyVisible);
+            var point = match.TranslatePoint(default, view.SettingsScroll)!.Value;
+            Assert.InRange(point.Y, -1, view.SettingsScroll.Bounds.Height - match.Bounds.Height + 1);
+            view.SettingsSearch.Text = "";
+            Layout();
+            Assert.True(view.OnnxDetails.IsExpanded);
+            Assert.False(view.RenderThreadsDetails.IsExpanded);
+            view.SettingsSearch.Text = ThemeManager.GetString("prefs.appearance.playbacknotebounce");
+            Layout();
+            Assert.True(view.PianoDisplayDetails.IsExpanded && view.PageAppearance.IsVisible);
+            view.SettingsSearch.Text = ThemeManager.GetString("prefs.vst.title");
+            Layout();
+            Assert.True(view.PagePlugins.IsVisible && view.VstPathsDetails.IsExpanded);
+            Assert.True(view.NewVstPath.IsEffectivelyVisible);
+            view.NewVstPath.Text = "test draft";
+            view.SettingsSearch.Text = "utvtu-no-such-setting";
+            Layout();
+            Assert.True(view.SettingsNoResults.IsVisible);
+            view.ShowPlugIns();
+            Layout();
+            Assert.False(view.VstPathsDetails.IsExpanded);
+            Assert.Equal("test draft", view.NewVstPath.Text);
+            Assert.True(view.OnnxDetails.IsExpanded);
+        } finally {
+            window.Close();
+            view.ReleaseSession();
+        }
+    }
+
     [AvaloniaFact]
     public void PerformanceSettingsPersistAndFeedTheOpenEditorWithoutRewritingExistingNotes() {
         using var vm = new MainWindowViewModel();

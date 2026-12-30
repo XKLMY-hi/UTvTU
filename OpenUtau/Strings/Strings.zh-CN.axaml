@@ -2439,6 +2439,15 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="prefs.score.exporthint">适合有实时效果的乐器。每次导出时仍可切换为离线模式。</system:String>
   <system:String x:Key="prefs.vst.startup">启动时检查插件变化</system:String>
   <system:String x:Key="prefs.vst.startuphint">关闭后使用上次的扫描结果，新增或移除插件后请手动重新扫描。</system:String>
+  <system:String x:Key="prefs.more.backend">音频后端</system:String>
+  <system:String x:Key="prefs.more.metronome">节拍器音高</system:String>
+  <system:String x:Key="prefs.more.fonts">自定义字体</system:String>
+  <system:String x:Key="prefs.more.performance">渲染线程与缓存</system:String>
+  <system:String x:Key="prefs.more.onnx">ONNX 推理与显卡</system:String>
+  <system:String x:Key="prefs.more.lyrics">歌词与音高曲线</system:String>
+  <system:String x:Key="prefs.more.history">其他可记入最近列表的格式</system:String>
+  <system:String x:Key="prefs.more.utau">UTAU 渲染器与工具</system:String>
+  <system:String x:Key="prefs.more.ds">DiffSinger 推理参数</system:String>
   <system:String x:Key="instrument.panel.ready">按琴键试听。拖动绘制或移动，拖住音符右端调整时长，右键删除。</system:String>
   <system:String x:Key="instrument.panel.loading">正在加载乐器…</system:String>
   <system:String x:Key="instrument.panel.monitor">正在通过乐器试听 MIDI。</system:String>

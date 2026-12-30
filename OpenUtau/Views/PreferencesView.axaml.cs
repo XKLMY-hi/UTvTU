@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
+using Avalonia.Threading;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -89,6 +91,7 @@ namespace OpenUtau.App.Views {
 
         public void ReleaseSession() {
             ++inspectionGeneration;
+            RestoreDisclosures();
             ObserveBrowser(null);
             KnownPlugins.ItemsSource = null;
             NewVstPath.Text = string.Empty;
@@ -191,6 +194,7 @@ namespace OpenUtau.App.Views {
             if (PageShortcuts.IsVisible && PageShortcuts.Content == null)
                 PageShortcuts.Content = new ShortcutOverviewWindow { Width = double.NaN };
             selected.BringIntoView();
+            RevealResults(SearchTerms());
         }
 
         protected override void OnKeyDown(KeyEventArgs e) {
@@ -206,25 +210,68 @@ namespace OpenUtau.App.Views {
             base.OnKeyDown(e);
         }
 
-        // Include button labels and segmented choices as well as text blocks.
-        // Search the existing localized content without creating a second catalogue.
+        // Only restore groups we opened for the search. Manual disclosure is per workspace.
+        readonly List<Expander> searchOpened = new();
+        int searchGeneration;
+
+        void RestoreDisclosures() {
+            ++searchGeneration;
+            foreach (var item in searchOpened) item.IsExpanded = false;
+            searchOpened.Clear();
+        }
+
+        string[] SearchTerms() => (SettingsSearch.Text ?? "").Split(' ',
+            StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        static string? Caption(Control control) => control switch {
+            Expander { Header: string header } => header,
+            TextBlock text => text.Text,
+            ContentControl { Content: string caption } => caption,
+            _ => null,
+        };
+
+        // Logical children remain searchable while their expander has no visible presenter.
+        static bool Matches(Control page, string label, string[] terms) {
+            string labels = ThemeManager.GetString(label) + " " + string.Join(" ",
+                page.GetLogicalDescendants().OfType<Control>().Select(Caption).Where(s => !string.IsNullOrWhiteSpace(s)));
+            return terms.All(term => labels.Contains(term, StringComparison.CurrentCultureIgnoreCase));
+        }
+
+        void RevealResults(string[] terms) {
+            RestoreDisclosures();
+            if (terms.Length == 0) return;
+            var page = Categories().FirstOrDefault(c => c.Page.IsVisible).Page;
+            if (page == null) return;
+            Control? target = null;
+            int best = 0;
+            foreach (var control in page.GetLogicalDescendants().OfType<Control>()) {
+                if (Caption(control) is not { Length: > 0 } caption) continue;
+                int score = terms.Count(t => caption.Contains(t, StringComparison.CurrentCultureIgnoreCase));
+                if (score == 0) continue;
+                var group = control as Expander ?? control.GetLogicalAncestors().OfType<Expander>().FirstOrDefault();
+                if (group is { IsExpanded: false }) {
+                    group.IsExpanded = true;
+                    searchOpened.Add(group);
+                }
+                if (score <= best) continue;
+                best = score;
+                target = control;
+            }
+            if (target == null) return;
+            int request = searchGeneration;
+            Dispatcher.UIThread.Post(() => {
+                if (request != searchGeneration || !target.IsEffectivelyVisible) return;
+                // Do not focus the hit. The next keystroke must stay in the search field.
+                target.BringIntoView();
+            }, DispatcherPriority.Loaded);
+        }
+
         private void OnSettingsSearchChanged(object? sender, TextChangedEventArgs e) {
-            string? query = SettingsSearch.Text;
-            string[] terms = (query ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var terms = SearchTerms();
             var categories = Categories();
             Button? firstMatch = null, selectedMatch = null;
             foreach (var (nav, page, label) in categories) {
-                if (terms.Length == 0) {
-                    nav.IsVisible = true;
-                } else {
-                    string labels = ThemeManager.GetString(label) + " " + string.Join(" ",
-                        page.GetLogicalDescendants().OfType<Control>().Select(control => control switch {
-                            TextBlock text => text.Text,
-                            ContentControl { Content: string caption } => caption,
-                            _ => null,
-                        }).Where(text => !string.IsNullOrWhiteSpace(text)));
-                    nav.IsVisible = terms.All(term => labels.Contains(term, StringComparison.CurrentCultureIgnoreCase));
-                }
+                nav.IsVisible = terms.Length == 0 || Matches(page, label, terms);
                 if (!nav.IsVisible) continue;
                 firstMatch ??= nav;
                 if (nav.Classes.Contains("selected")) selectedMatch = nav;
@@ -232,10 +279,13 @@ namespace OpenUtau.App.Views {
             SettingsNoResults.IsVisible = firstMatch == null;
             SettingsHeader.IsVisible = firstMatch != null;
             if (firstMatch == null) {
+                RestoreDisclosures();
                 foreach (var (_, page, _) in categories) page.IsVisible = false;
                 SettingsScroll.Offset = default;
             } else if (selectedMatch == null || !categories.Any(c => c.Page.IsVisible)) {
                 ShowPage(selectedMatch ?? firstMatch);
+            } else {
+                RevealResults(terms);
             }
         }
 
