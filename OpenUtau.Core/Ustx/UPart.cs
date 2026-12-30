@@ -110,6 +110,9 @@ namespace OpenUtau.Core.Ustx {
         public bool ContainsTick(int x) => 0 <= x && x <= Duration;
 
         public int GetMinDurTickForNoteEdit(UProject project, int noteEnd) {
+            // An edit inside a clip (including a cut or a change of key)
+            // must not silently extend its right edge into the next clip.
+            if (noteEnd <= Duration) return Duration;
             project.timeAxis.TickPosToBarBeat(position + noteEnd - 1, out int bar, out int beat, out int remainingTicks);
             return project.timeAxis.BarBeatToTickPos(bar + 2, 0) - position;
         }

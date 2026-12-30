@@ -775,4 +775,60 @@ public sealed partial class StudioHomeTests {
             Assert.True(tight.Release.X - tight.Attack.X >= 10);
         } finally { window.Close(); }
     }
+
+    [AvaloniaFact]
+    public void CuttingAnOffGridKeyPreservesItsBoundsAndPutsTheTwoFadesOnlyOnTheOutside() {
+        using var vm = new MainWindowViewModel();
+        vm.NewProject();
+        var p = Doc.Project;
+        var part = vm.StartInstrumentPart(PianoSource, 0, p.tracks[0], notes: [
+            new() { Tick = 67, Length = 494, Key = 67, Velocity = 51, Channel = 6 }
+        ])!;
+        var note = part.notes.Single();
+        Doc.StartUndoGroup();
+        Doc.ExecuteCmd(new ChangeNoteLyricCommand(part, note, "声"));
+        Doc.ExecuteCmd(new SetNotePerformanceCommand(part, [note], a => a with { FadeInTicks = 10, FadeOutTicks = 30 }));
+        Doc.EndUndoGroup();
+        var data = note.Playing;
+        int duration = part.Duration;
+        Doc.SearchAllLegacyPlugins();
+        using var piano = new PianoRoll(new PianoRollViewModel());
+        piano.InitializePianoRollWindowAsync();
+        Doc.ExecuteCmd(new LoadPartNotification(part, p, 0));
+        var roll = piano.ViewModel.NotesViewModel;
+        roll.TickOffset = 0;
+        roll.TickWidth = .25;
+        roll.IsSnapOn = true;
+        roll.SnapDiv = 16;
+        Point At(int tick) => roll.TickToneToPoint(tick, 67);
+        var cutting = new NoteSplitEditState(new Border(), piano.ViewModel, piano, note);
+        Assert.True(cutting.BeginKeyboardSplit(At(232)));
+        Assert.Equal(240, note.End);
+        cutting.MoveKeyboardSplit(At(452));
+        Assert.Equal(480, note.End);
+        cutting.MoveKeyboardSplit(At(357));
+        cutting.EndKeyboardSplit();
+        Assert.Equal((67, 360, "声"), (note.position, note.End, note.lyric));
+        var right = part.notes.Last();
+        Assert.Equal((360, 561, 67, "a"), (right.position, right.End, right.tone, right.lyric));
+        Assert.Equal(data with { FadeOutTicks = 0 }, note.Playing);
+        Assert.Equal(data with { FadeInTicks = 0 }, right.Playing);
+        Assert.Equal(duration, part.Duration);
+        Doc.Undo();
+        Assert.Same(note, Assert.Single(part.notes));
+        Assert.Equal(data, note.Playing);
+        Assert.Equal(561, note.End);
+        roll.IsSnapOn = false;
+        cutting = new NoteSplitEditState(new Border(), piano.ViewModel, piano, note);
+        Assert.True(cutting.BeginKeyboardSplit(At(197)));
+        cutting.EndKeyboardSplit();
+        Assert.Equal(197, note.End);
+        Doc.Undo();
+        Doc.StartUndoGroup();
+        var free = roll.MaybeAddNote(At(711), false, cmd => { Doc.ExecuteCmd(cmd); return true; });
+        Doc.EndUndoGroup();
+        Assert.Equal(711, free!.position);
+        Doc.Undo();
+        Assert.Same(note, Assert.Single(part.notes));
+    }
 }

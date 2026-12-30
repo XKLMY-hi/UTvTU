@@ -537,7 +537,7 @@ namespace OpenUtau.App.ViewModels {
             if (tick < 0) {
                 return null;
             }
-            int snappedTick = (int)Math.Floor((double)tick / snapUnit) * snapUnit;
+            int snappedTick = IsSnapOn ? (int)Math.Floor((double)tick / snapUnit) * snapUnit : tick;
             UNote note = CreateScoreNote(tone, snappedTick,
                 useLastLength ? _lastNoteLength : IsSnapOn ? snapUnit : 15);
             return execute(new AddNoteCommand(Part, note)) ? note : null;
@@ -917,7 +917,7 @@ namespace OpenUtau.App.ViewModels {
 
                 var project = DocManager.Inst.Project;
                 int snapUnit = project.resolution * 4 / SnapDiv;
-                int minNoteTicks = IsSnapOn ? snapUnit : 15;
+                int minNoteTicks = IsInstrument ? 1 : IsSnapOn ? snapUnit : 15;
 
                 if (smallestDuration + deltaTicks < minNoteTicks) {
                     return;
@@ -976,7 +976,7 @@ namespace OpenUtau.App.ViewModels {
         public void PasteNotes() {
             if (Part != null && DocManager.Inst.NotesClipboard != null && DocManager.Inst.NotesClipboard.Count > 0) {
                 int snapUnit = DocManager.Inst.Project.resolution * 4 / SnapDiv;
-                int left = (DocManager.Inst.playPosTick / snapUnit) * snapUnit;
+                int left = IsSnapOn ? (DocManager.Inst.playPosTick / snapUnit) * snapUnit : DocManager.Inst.playPosTick;
                 int minPosition = DocManager.Inst.NotesClipboard.Select(note => note.position).Min();
                 //If PlayPos is before the beginning of the part, don't paste.
                 if (left < Part.position) {
@@ -1017,7 +1017,7 @@ namespace OpenUtau.App.ViewModels {
 
             if (Part != null && DocManager.Inst.NotesClipboard != null && DocManager.Inst.NotesClipboard.Count > 0) {
                 int snapUnit = DocManager.Inst.Project.resolution * 4 / SnapDiv;
-                int left = (DocManager.Inst.playPosTick / snapUnit) * snapUnit;
+                int left = IsSnapOn ? (DocManager.Inst.playPosTick / snapUnit) * snapUnit : DocManager.Inst.playPosTick;
                 int minPosition = DocManager.Inst.NotesClipboard.Select(note => note.position).Min();
                 //If PlayPos is before the beginning of the part, don't paste.
                 if (left < Part.position) {

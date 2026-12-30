@@ -466,6 +466,7 @@ namespace OpenUtau.App.Views {
         public bool resizeNeighbor;
         public readonly int neighborNoteLength;
         public readonly bool fromStart;
+        bool dragged;
         protected override string? commandNameKey => "command.note.edit";
 
         public NoteResizeEditState(
@@ -488,6 +489,8 @@ namespace OpenUtau.App.Views {
             var project = DocManager.Inst.Project;
             var notesVm = vm.NotesViewModel;
             var part = notesVm.Part;
+            if (notesVm.IsInstrument && !dragged && Math.Abs(point.X - startPoint.X) < 2) return;
+            dragged = true;
             this.resizeNeighbor = altHeld;
             if (part == null) {
                 return;
@@ -503,13 +506,13 @@ namespace OpenUtau.App.Views {
             int deltaDuration = fromStart
                 ? note.position - newTick
                 : newTick - note.End;
-            int minNoteTicks = notesVm.IsSnapOn ? snapUnit : 15;
+            int minNoteTicks = notesVm.IsInstrument ? 1 : notesVm.IsSnapOn ? snapUnit : 15;
             if (deltaDuration < 0) {
                 int maxNegDelta = note.duration - minNoteTicks;
                 if (notesVm.Selection.Count > 0) {
                     maxNegDelta = notesVm.Selection.Min(n => n.duration - minNoteTicks);
                 }
-                if (notesVm.IsSnapOn && snapUnit > 0) {
+                if (!notesVm.IsInstrument && notesVm.IsSnapOn && snapUnit > 0) {
                     maxNegDelta = (int)Math.Floor((double)maxNegDelta / snapUnit) * snapUnit;
                 }
                 deltaDuration = Math.Max(deltaDuration, -maxNegDelta);
@@ -530,7 +533,8 @@ namespace OpenUtau.App.Views {
             }
             // Prevent note from moving past part start (position < 0)
             if (fromStart) {
-                deltaDuration = Math.Min(deltaDuration, note.position);
+                int earliest = notesVm.Selection.Count <= 1 ? note.position : notesVm.Selection.Min(n => n.position);
+                deltaDuration = Math.Min(deltaDuration, earliest);
             }
             if (deltaDuration == 0) {
                 valueTip.UpdateValueTip(note.duration.ToString());
@@ -641,16 +645,23 @@ namespace OpenUtau.App.Views {
                 return;
             }
             int snapUnit = project.resolution * 4 / notesVm.SnapDiv;
+            if (notesVm.IsInstrument) {
+                int cut = InstrumentCut(point, notesVm, snapUnit);
+                if (cut <= note.position || cut >= note.End) return;
+                var right = project.CreateNote(note.tone, cut, note.End - cut);
+                right.lyric = "a";
+                right.Performance = note.Playing with { FadeInTicks = 0 };
+                if (note.Playing.FadeOutTicks != 0 &&
+                        !ExecuteCmd(new SetNotePerformanceCommand(part, [note], p => p with { FadeOutTicks = 0 }))) return;
+                if (ExecuteCmd(new ResizeNoteCommand(part, note, cut - note.End)) &&
+                        ExecuteCmd(new AddNoteCommand(part, right))) newNote = right;
+                return;
+            }
             if (note.duration <= snapUnit) {
                 return;
             }
             newNote = notesVm.MaybeAddNote(point, false, ExecuteCmd);
             if (newNote == null) {
-                return;
-            }
-            if (notesVm.IsInstrument) {
-                if (note.Playing != newNote.Playing)
-                    ExecuteCmd(new SetNotePerformanceCommand(part, [newNote], _ => note.Playing));
                 return;
             }
             // 切出来的新音符**继承源音符的表达式**（上游 `59000b1c`）：按 index 升序逐条写入，
@@ -662,6 +673,15 @@ namespace OpenUtau.App.Views {
             ExecuteCmd(new ChangeNoteLyricCommand(part, newNote, NotePresets.Default.SplittedLyric));
         }
 
+        int InstrumentCut(Point point, NotesViewModel notes, int grid) {
+            int tick = notes.PointToTick(point);
+            int unit = notes.IsSnapOn ? Math.Max(1, grid) : 1;
+            int first = note.position / unit + 1;
+            int last = (note.position + oldDur - 1) / unit;
+            return last < first ? note.position :
+                Math.Clamp((int)Math.Round(tick / (double)unit), first, last) * unit;
+        }
+
         private void UpdateSplit(Point point) {
             if (!CanEditGesture) { Cancel(); return; }
             var project = DocManager.Inst.Project;
@@ -670,6 +690,19 @@ namespace OpenUtau.App.Views {
                 return;
             }
             int snapUnit = project.resolution * 4 / notesVm.SnapDiv;
+            if (notesVm.IsInstrument) {
+                // Keep both outer edges fixed even on an off-grid MIDI note.
+                // Shrink before moving to avoid temporarily extending the part.
+                int delta = InstrumentCut(point, notesVm, snapUnit) - note.End;
+                if (delta != 0 && note.duration + delta > 0 && newNote.duration > delta) {
+                    if (delta > 0) ExecuteCmd(new ResizeNoteCommand(notesVm.Part, newNote, -delta));
+                    ExecuteCmd(new MoveNoteCommand(notesVm.Part, newNote, delta, 0));
+                    if (delta < 0) ExecuteCmd(new ResizeNoteCommand(notesVm.Part, newNote, -delta));
+                    ExecuteCmd(new ResizeNoteCommand(notesVm.Part, note, delta));
+                }
+                valueTip.UpdateValueTip($"{note.duration} / {newNote.duration}");
+                return;
+            }
             int tick = notesVm.PointToTick(point);
             int roundedSnappedTick = (int)Math.Round((double)tick / snapUnit) * snapUnit;
             int deltaDuration = notesVm.IsSnapOn
