@@ -16,12 +16,28 @@ using OpenUtau.Core.Util;
 using ReactiveUI;
 
 namespace OpenUtau.App.Views {
+    static class ScoreAudition {
+        internal static IDisposable? Press(NotesViewModel vm, int tone, UNote? note = null) {
+            if (tone is < 0 or > 127) return null;
+            var player = PlaybackManager.Inst;
+            if (vm.SourceTrack is { IsInstrument: true } track) {
+                var playing = note?.Playing ?? NotePerformance.Default;
+                return player.PressInstrumentKey(vm.Project, track, tone, playing.Velocity, playing.Channel);
+            }
+            if (!vm.ShowVocalTools) return null;
+            double frequency = MusicMath.ToneToFreq(tone);
+            player.PlayTone(frequency);
+            return System.Reactive.Disposables.Disposable.Create(() => player.EndTone(frequency));
+        }
+    }
+
     class KeyboardPlayState {
         private readonly TrackBackground element;
         private readonly PianoRollViewModel vm;
         private int activeTone;
         IPointer? capturedPointer;
         bool toneStarted;
+        IDisposable? sound;
 
         public KeyboardPlayState(TrackBackground element, PianoRollViewModel vm) {
             this.element = element;
@@ -31,7 +47,7 @@ namespace OpenUtau.App.Views {
             capturedPointer = pointer;
             pointer.Capture(element);
             var tone = element.IsKeyboard ? element.KeyboardToneAt(point) : vm.NotesViewModel.PointToTone(point);
-            PlaybackManager.Inst.PlayTone(MusicMath.ToneToFreq(tone));
+            sound = ScoreAudition.Press(vm.NotesViewModel, tone);
             activeTone = tone;
             toneStarted = true;
             element.PressedTone = tone;
@@ -40,8 +56,8 @@ namespace OpenUtau.App.Views {
             if (!toneStarted) return;
             var tone = element.IsKeyboard ? element.KeyboardToneAt(point) : vm.NotesViewModel.PointToTone(point);
             if (activeTone != tone) {
-                PlaybackManager.Inst.EndTone(MusicMath.ToneToFreq(activeTone));
-                PlaybackManager.Inst.PlayTone(MusicMath.ToneToFreq(tone));
+                sound?.Dispose();
+                sound = ScoreAudition.Press(vm.NotesViewModel, tone);
                 activeTone = tone;
                 element.PressedTone = tone;
             }
@@ -55,7 +71,8 @@ namespace OpenUtau.App.Views {
             capturedPointer = null;
             if (toneStarted) {
                 toneStarted = false;
-                PlaybackManager.Inst.EndTone(MusicMath.ToneToFreq(activeTone));
+                sound?.Dispose();
+                sound = null;
             }
             element.PressedTone = null;
             if (pointer?.Captured == element) pointer.Capture(null);
@@ -192,17 +209,17 @@ namespace OpenUtau.App.Views {
         private double xOffset;
         private bool duplicated = true;
         private int? previewTone;
+        IDisposable? sound;
         private void Preview(int tone) {
             if (previewTone == tone) return;
-            if (previewTone is int previous) PlaybackManager.Inst.EndTone(MusicMath.ToneToFreq(previous));
+            sound?.Dispose();
             previewTone = tone;
-            PlaybackManager.Inst.PlayTone(MusicMath.ToneToFreq(tone));
+            sound = ScoreAudition.Press(vm.NotesViewModel, tone, note);
         }
         public override void Cancel() {
-            if (previewTone is int tone) {
-                previewTone = null;
-                PlaybackManager.Inst.EndTone(MusicMath.ToneToFreq(tone));
-            }
+            previewTone = null;
+            sound?.Dispose();
+            sound = null;
             base.Cancel();
         }
         protected override bool ShowValueTip => false;
@@ -231,7 +248,7 @@ namespace OpenUtau.App.Views {
             var notesVm = vm.NotesViewModel;
             xOffset = point.X - notesVm.TickToneToPoint(note.position, 0).X;
             if (notesVm.PlayTone) {
-                if (PlaybackManager.Inst.PlayingMaster) PlaybackManager.Inst.StopPlayback();
+                if (!notesVm.IsInstrument && PlaybackManager.Inst.PlayingMaster) PlaybackManager.Inst.StopPlayback();
                 Preview(note.tone);
             }
         }
@@ -306,6 +323,7 @@ namespace OpenUtau.App.Views {
         private bool playTone;
         private int activeTone;
         private bool toneStarted;
+        IDisposable? sound;
         protected override string? commandNameKey => "command.note.add";
 
         public NoteDrawEditState(
@@ -320,15 +338,15 @@ namespace OpenUtau.App.Views {
             if (!CanEditGesture) { Cancel(); return; }
             note = vm.NotesViewModel.MaybeAddNote(point, false, ExecuteCmd);
             if (note != null && playTone) {
-                if (PlaybackManager.Inst.PlayingMaster) {
-                    // Stop playback if playing project
+                if (!vm.NotesViewModel.IsInstrument && PlaybackManager.Inst.PlayingMaster) {
+                    // Preserve the existing vocal preview transport.
                     PlaybackManager.Inst.StopPlayback();
                 }
                 activeTone = note.tone;
-                PlaybackManager.Inst.PlayTone(MusicMath.ToneToFreq(note.tone));
+                sound = ScoreAudition.Press(vm.NotesViewModel, note.tone, note);
                 toneStarted = true;
             }
-            if (note != null) {
+            if (note != null && vm.NotesViewModel.HasSingingPart) {
                 var prev = vm.NotesViewModel.Part!.notes.FirstOrDefault(n => n.position < note.position && note.position < n.End);
                 if (prev != null) {
                     ExecuteCmd(new ResizeNoteCommand(vm.NotesViewModel.Part, prev, note.position - prev.End));
@@ -346,11 +364,10 @@ namespace OpenUtau.App.Views {
             if (part == null) {
                 return;
             }
-            int tone = notesVm.PointToTone(point);
+            int tone = Math.Clamp(notesVm.PointToTone(point), 0, ViewConstants.MaxTone - 1);
             if (toneStarted && activeTone != tone) {
-                // Tone has changed
-                PlaybackManager.Inst.EndTone(MusicMath.ToneToFreq(activeTone));
-                PlaybackManager.Inst.PlayTone(MusicMath.ToneToFreq(tone));
+                sound?.Dispose();
+                sound = ScoreAudition.Press(notesVm, tone, note);
                 activeTone = tone;
             }
             int deltaTone = tone - note.tone;
@@ -376,10 +393,10 @@ namespace OpenUtau.App.Views {
             }
             if (deltaDuration != 0) {
                 ExecuteCmd(new ResizeNoteCommand(part, note, deltaDuration));
-                if (NotePresets.Default.AutoVibratoToggle && note.duration >= NotePresets.Default.AutoVibratoNoteDuration) {
-                    ExecuteCmd(new VibratoLengthCommand(part, note, NotePresets.Default.DefaultVibrato.VibratoLength));
-                } else {
-                    ExecuteCmd(new VibratoLengthCommand(part, note, 0));
+                if (notesVm.HasSingingPart) {
+                    float length = NotePresets.Default.AutoVibratoToggle && note.duration >= NotePresets.Default.AutoVibratoNoteDuration
+                        ? NotePresets.Default.DefaultVibrato.VibratoLength : 0;
+                    ExecuteCmd(new VibratoLengthCommand(part, note, length));
                 }
             }
             valueTip.UpdateValueTip(note.duration.ToString());
@@ -387,7 +404,8 @@ namespace OpenUtau.App.Views {
         public override void Cancel() {
             if (toneStarted) {
                 toneStarted = false;
-                PlaybackManager.Inst.EndTone(MusicMath.ToneToFreq(activeTone));
+                sound?.Dispose();
+                sound = null;
             }
             base.Cancel();
         }
@@ -412,7 +430,7 @@ namespace OpenUtau.App.Views {
             if (!notesVm.Selection.Contains(note)) {
                 notesVm.DeselectNotes();
             }
-            neighborNote = fromStart ? note.Prev : note.Next;
+            neighborNote = notesVm.ShowVocalTools ? (fromStart ? note.Prev : note.Next) : null;
             neighborNoteLength = neighborNote?.duration ?? 0;
             this.fromStart = fromStart;
         }
@@ -634,7 +652,7 @@ namespace OpenUtau.App.Views {
                 ExecuteCmd(new MoveNoteCommand(notesVm.Part, newNote, note.End - newNote.position, 0));
             }
 
-            if (oldVibLength > 0) {
+            if (notesVm.HasSingingPart && oldVibLength > 0) {
                 ExecuteCmd(new VibratoDepthCommand(notesVm.Part, newNote, note.vibrato.depth));
                 ExecuteCmd(new VibratoPeriodCommand(notesVm.Part, newNote, note.vibrato.period));
 

@@ -204,7 +204,7 @@ namespace OpenUtau.Core.Render {
             var waves = PrepareWaves(newCancellation.Token, reportMissing: reportMissing,
                 hasVoice: requests.Length > 0, draft: draft, rack: rack, loop: loop, firstFrame: firstFrame);
             // 播放：内置三件套走实时包装（逐块跟随 UTrack.MixFx），VST 链在其上。
-            var trackOutputs = BuildTrackOutputs(requests, waves, MixFxMode.Live, faders);
+            var trackOutputs = BuildTrackOutputs(requests, waves, MixFxMode.Live, faders, keyboard: draft == null ? rack : null);
             if (draft != null && draft.Audio.trackNo == project.tracks.Count) {
                 // A new track has no effects yet. Use the same centre pan law and unity
                 // gain it will have on commit without adding a track just to hear it.
@@ -358,7 +358,7 @@ namespace OpenUtau.Core.Render {
         /// </summary>
         private List<ISignalSource> BuildTrackOutputs(RenderPartRequest[] requests, ILookup<int, ISignalSource> waves,
             MixFxMode mode, List<Fader> faders,
-            ExportAudioOptions export = null) {
+            ExportAudioOptions export = null, LiveInstrumentRack? keyboard = null) {
             // Every track owns its inserts. Groups and post-insert sends are mixed once below.
             // Snapshot/Live 下轨道空转（无 FX / 主开关关 / 模块全透传）原样透传。
             var trackOutputs = new List<ISignalSource>();
@@ -381,6 +381,7 @@ namespace OpenUtau.Core.Render {
                     .OfType<ISignalSource>()
                     .ToList();
                 trackSources.AddRange(waves[i]);
+                if (track.IsInstrument && keyboard != null) trackSources.Add(keyboard.KeyInput(track));
                 ISignalSource trackMix = new WaveMix(trackSources);
                 if (export != null) {
                     int end = checked((int)Math.Round(project.timeAxis.TickPosToMsPos(export.EndTick) * AudioSettings.SampleRate / 1000)) * AudioSettings.Channels;

@@ -337,4 +337,63 @@ public sealed partial class StudioHomeTests {
             CloseTestShell(window);
         }
     }
+
+    [AvaloniaFact]
+    public void DrawingOverSustainedKeysAndExtendingAToneDoesNotMoveTheOtherChordVoices() {
+        using var vm = new MainWindowViewModel();
+        vm.NewProject();
+        var p = Doc.Project;
+        var score = vm.StartInstrumentPart(PianoSource, 0, p.tracks[0], notes: [
+            new() { Key = 56, Length = 960, Channel = 4, Velocity = 80 },
+            new() { Key = 67, Tick = 600, Length = 600, Channel = 5, Velocity = 90 }
+        ])!;
+        var original = score.notes.ToArray();
+        Doc.SearchAllLegacyPlugins();
+        using var piano = new PianoRoll(new PianoRollViewModel());
+        piano.InitializePianoRollWindowAsync();
+        var window = new Window { Width = 1260, Height = 780, Content = piano };
+        void Layout() { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
+        try {
+            window.Show();
+            Layout();
+            Doc.ExecuteCmd(new LoadPartNotification(score, p, 0));
+            var roll = piano.ViewModel.NotesViewModel;
+            var canvas = Assert.Single(piano.GetVisualDescendants().OfType<NotesCanvas>());
+            piano.ViewModel.ToolIndex = 1;
+            piano.ViewModel.PenToolIndex = 0;
+            roll.PlayTone = false;
+            roll.IsSnapOn = true;
+            roll.SnapDiv = 16;
+            roll.TickOffset = 0;
+            roll.TickWidth = .18;
+            roll.TrackHeight = 18;
+            roll.TrackOffset = 57;
+            Layout();
+            Point At(int tick, int key) {
+                var at = roll.TickToneToPoint(tick, key) + new Point(0, roll.TrackHeight / 2);
+                return canvas.TranslatePoint(at, window)!.Value;
+            }
+            void Drag(Point start, Point end) {
+                Assert.Same(canvas, window.InputHitTest(start));
+                window.MouseDown(start, MouseButton.Left);
+                window.MouseMove(end, RawInputModifiers.LeftMouseButton);
+                window.MouseUp(end, MouseButton.Left);
+                Layout();
+                Assert.False(Doc.HasOpenUndoGroup);
+            }
+            Drag(At(265, 60), At(400, 60));
+            var added = Assert.Single(score.notes.Where(n => n.tone == 60));
+            Assert.Equal("a", added.lyric);
+            Assert.InRange(added.position, 1, 599);
+            Assert.Equal(960, original[0].duration);
+            Drag(At(added.End, 60) - new Point(2, 0), At(795, 60));
+            Assert.True(added.End > 600);
+            Assert.Equal((0, 960), (original[0].position, original[0].duration));
+            Assert.Equal((600, 600), (original[1].position, original[1].duration));
+            Assert.All(score.notes, note => Assert.False(note.OverlapError));
+            Doc.Undo();
+            Doc.Undo();
+            Assert.Equal(original, score.notes.ToArray());
+        } finally { window.Close(); }
+    }
 }

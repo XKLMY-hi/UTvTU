@@ -36,6 +36,24 @@ public partial class PlaybackManager {
         return true;
     }
 
+    /// <summary>Press a piano-roll key. The returned note owns its own key-up.
+    /// Playback and editor previews always use the selected output device.</summary>
+    public IDisposable? PressInstrumentKey(UProject project, UTrack track, int key, int velocity = 100, int channel = 1) {
+        if (!ReferenceEquals(project, DocManager.Inst.Project) || !track.IsInstrument ||
+                (uint)track.TrackNo >= project.tracks.Count || project.tracks[track.TrackNo] != track ||
+                IsRecording || key is < 0 or > 127) return null;
+        if (!PlayingMaster) {
+            if (AudioOutput.PlaybackState == PlaybackState.Paused) StopPlayback();
+            if (!editingOutput || !OutputActive) {
+                AudioOutput.Stop();
+                WaitForCallbackDrain();
+                InitOutput(editingMix);
+                AudioOutput.Play();
+            }
+        }
+        return LiveInstruments.Press(project, track, PlayingMaster, key, velocity, channel);
+    }
+
     public LiveInstrumentStatus InstrumentStatus => LiveInstruments.Snapshot();
 
     public Task ReleaseInstrumentsAsync() => LiveInstruments.ClearAsync();

@@ -101,6 +101,10 @@ public sealed partial class InstrumentAudition {
                     }
                     producer = new InstrumentStreamWriter(stream, source, job, ReadLatency(),
                         monitor, schedule);
+                    // Prime the first key with the interactive stream. Issuing
+                    // Press afterwards would prefill an entire queue of silence.
+                    if (job.Interactive && command.Velocity > 0)
+                        source.Press(command.Key, command.Velocity, command.Channel);
                     producer.Start();
                     break;
                 case Action.UpdateScore:

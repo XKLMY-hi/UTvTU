@@ -304,7 +304,7 @@ namespace OpenUtau.Core {
             toneGenerator = new ToneGenerator();
             metronomeEngine = new MetronomeEngine();
             metronomeEngine.SetEnabled(Preferences.Default.Metronome);
-            editingMix = new MasterAdapter(toneGenerator);
+            editingMix = new MasterAdapter(new WaveMix([toneGenerator, LiveInstruments.KeyInput(null)]));
         }
 
         public readonly ToneGenerator toneGenerator;
@@ -346,9 +346,12 @@ namespace OpenUtau.Core {
 
         // 当前 Init 的 provider 包装层——Stop 后靠它确认音频回调线程已退出在飞 Read（B1 竞态屏障）
         private Audio.CallbackTrackedSampleProvider? trackedProvider;
+        private volatile bool editingOutput;
 
         /// <summary>统一换源入口：包装 provider 供 drain 追踪。</summary>
         private void InitOutput(ISampleProvider provider, CancellationToken token = default) {
+            editingOutput = ReferenceEquals(provider, editingMix);
+            if (editingOutput == false && !PlayingMaster) LiveInstruments.EndKeys();
             var tracked = new Audio.CallbackTrackedSampleProvider(provider);
             trackedProvider = tracked;
             tracked.PreparePlayback(token);
@@ -478,6 +481,7 @@ namespace OpenUtau.Core {
         }
 
         public void EndAllTones() {
+            LiveInstruments.EndKeys();
             if (_midiTone.IsAvailable) {
                 _midiTone.EndAllTones();
                 return;
@@ -585,6 +589,7 @@ namespace OpenUtau.Core {
         }
 
         public void Play(UProject project, int tick, int endTick = -1, int trackNo = -1) {
+            LiveInstruments.EndKeys();
             if (AudioOutput.PlaybackState == PlaybackState.Paused) {
                 PlayingMaster = true;
                 metronomeEngine.StartPlayback(project.timeAxis, DocManager.Inst.playPosTick);
@@ -601,6 +606,7 @@ namespace OpenUtau.Core {
         }
 
         public void StopPlayback() {
+            LiveInstruments.EndKeys();
             Interlocked.Increment(ref renderEpoch);
             RenderCancellationLease.Retire(ref renderCancellation);
             AudioOutput.Stop();
@@ -623,6 +629,7 @@ namespace OpenUtau.Core {
         }
 
         public void PausePlayback() {
+            LiveInstruments.EndKeys();
             if (StartingToPlay) {
                 StopPlayback();
                 return;

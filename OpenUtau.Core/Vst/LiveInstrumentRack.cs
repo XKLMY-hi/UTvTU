@@ -14,7 +14,7 @@ public readonly record struct LiveInstrumentStatus(int Ready, int Loading, int F
 
 // Owns a project's resident synth processes. A playback lease owns only a stream.
 // Stopping/looping the transport must never repeat plug-in discovery or creation.
-internal sealed class LiveInstrumentRack {
+internal sealed partial class LiveInstrumentRack {
     sealed class Slot {
         internal readonly CancellationTokenSource Lifetime = new();
         internal readonly Task<InstrumentAudition> Instrument;
@@ -160,6 +160,13 @@ internal sealed class LiveInstrumentRack {
     Task ReleaseExcept(HashSet<LiveSound>? keep) {
         List<Slot>? removed = null;
         lock (gate) {
+            if (keyboard != null) {
+                var active = keyboard.Plan.Sound;
+                if (keep == null || !keep.Contains(active with { ScoreLane = 0 })) {
+                    // Let ReleaseExcept await the auxiliary slot as well.
+                    Interlocked.Exchange(ref keyboard, null)?.Stop();
+                } else keep.Add(active);
+            }
             foreach (var key in slots.Keys.ToArray()) {
                 if (keep?.Contains(key) == true) continue;
                 (removed ??= new()).Add(slots[key]);

@@ -135,9 +135,10 @@ public sealed partial class InstrumentAudition : IAsyncDisposable {
         return (await SendAsync(new Command(Action.Render, Frames: frames), token).ConfigureAwait(false)).Sequence;
     }
 
-    internal Task StartStreamAsync(InstrumentStreamRequest request, CancellationToken token) {
+    internal Task StartStreamAsync(InstrumentStreamRequest request, CancellationToken token,
+            int key = 0, int velocity = 0, int channel = 1) {
         if (Stream == null) throw new InvalidOperationException("A resident instrument is required.");
-        return SendAsync(new Command(Action.Stream, Stream: request), token);
+        return SendAsync(new Command(Action.Stream, key, velocity, Stream: request, Channel: channel), token);
     }
 
     // The editor keeps the audition range fixed for a pass. Replace future MIDI
@@ -150,16 +151,17 @@ public sealed partial class InstrumentAudition : IAsyncDisposable {
             Score: LiveInstrumentPlan.EditedScore(project.timeAxis, draft, notes), Generation: ticket), token);
     }
 
-    internal async Task<LiveInstrumentSource> PrepareAsync(LiveInstrumentPlan plan, int start, CancellationToken token) {
+    internal async Task<LiveInstrumentSource> PrepareAsync(LiveInstrumentPlan plan, int start, CancellationToken token,
+            int key = 0, int velocity = 0, int channel = 1) {
         if (Stream == null) throw new InvalidOperationException("A resident instrument is required.");
         token.ThrowIfCancellationRequested();
         int ticket = Interlocked.Increment(ref generation);
         int first = plan.Loop.HasValue ? start : Math.Max(plan.First, start);
         var source = new LiveInstrumentSource(plan, Stream, ticket, first);
         await StartStreamAsync(new(ticket, first, plan.Loop?.End ?? plan.End, plan.Notes, plan.Clock,
-            Ahead: plan.Draft ? 2048 : 4096, Loop: plan.Loop, Interactive: plan.Draft) {
+            Ahead: velocity > 0 ? 1024 : plan.Draft ? 2048 : 4096, Loop: plan.Loop, Interactive: plan.Draft) {
                 VoiceFades = plan.VoiceFades
-            }, token)
+            }, token, key, velocity, channel)
             .ConfigureAwait(false);
         // The render lease is retained by the transport until stop/replacement.
         // Registration also runs immediately if cancellation raced the prefill.
