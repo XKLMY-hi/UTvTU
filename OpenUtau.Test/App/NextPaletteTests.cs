@@ -133,6 +133,17 @@ public class NextPaletteTests {
         var window = new LaunchWindow { RequestedThemeVariant = variant };
         try {
             window.Show();
+            // The loading token has its own paper. The project browser switches to
+            // the customizable Surface role when it takes over the same window.
+            Assert.True(window.Loading.IsVisible);
+            Assert.Equal(Color.Parse("#2D2D2D"), ((ISolidColorBrush)window.Surface.Background!).Color);
+            window.RequestedThemeVariant = ThemeVariant.Light;
+            Assert.Equal(Color.Parse("#EDEDED"), ((ISolidColorBrush)window.Surface.Background!).Color);
+            window.RequestedThemeVariant = variant;
+            window.Present(new StartPage(Array.Empty<RecentProject>(), "NEXT", null, k => k,
+                () => { }, () => { }, _ => { }, () => { }, _ => { }, () => { }), reduceMotion: true);
+            Assert.False(window.Loading.IsVisible);
+            Assert.True(window.Welcome.IsVisible);
             Assert.Equal(Color.Parse("#123456"), ((ISolidColorBrush)window.Surface.Background!).Color);
             Assert.Same(window.Surface.Background, window.Brush(NextColor.Surface));
             Assert.Equal(Color.Parse("#F2F2F3"), ((ISolidColorBrush)window.Brush(NextColor.Ink)).Color);
