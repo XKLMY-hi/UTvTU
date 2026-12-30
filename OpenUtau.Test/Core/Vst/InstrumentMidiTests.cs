@@ -10,6 +10,42 @@ namespace OpenUtau.Core.Vst;
 
 public sealed class InstrumentMidiTests {
     [Fact]
+    public void WholeSongUsesTheCurrentSoundPreservesPerformanceAndKeepsDormantLyricsPrivate() {
+        string path = Path.GetTempFileName();
+        try {
+            var project = Format.Ustx.Create();
+            var track = project.tracks[0];
+            track.Sound = UTrackSound.Instrument(BuiltinInstruments.Piano, "Keys");
+            var score = InstrumentScore.CreatePart(project, 0, 173, "Shared", [
+                new UInstrumentNote { Key = 60, Tick = 19, Length = 240, Channel = 2, Velocity = 87 },
+                new UInstrumentNote { Key = 67, Tick = 19, Length = 600, Channel = 16, Velocity = 119 }
+            ]);
+            var note = score.notes.First();
+            note.lyric = "remember";
+            project.parts.Add(score);
+            MidiWriter.Save(path, project);
+            var events = MidiFile.Read(path);
+            Assert.DoesNotContain(events.GetTimedEvents(), t => t.Event is LyricEvent);
+            var notes = events.GetNotes().OrderBy(n => n.NoteNumber).ToArray();
+            Assert.Equal(new[] { (60, 192L, 240L, 2, 87), (67, 192L, 600L, 16, 119) },
+                notes.Select(n => ((int)n.NoteNumber, n.Time, n.Length, (int)n.Channel + 1, (int)n.Velocity)));
+            var imported = Assert.Single(MidiWriter.Load(path, project));
+            Assert.Equal(new[] { (60, 2, 87), (67, 16, 119) },
+                imported.notes.OrderBy(n => n.tone).Select(n => (n.tone, n.Playing.Channel, n.Playing.Velocity)));
+            track.Sound = UTrackSound.Sample;
+            MidiWriter.Save(path, project);
+            Assert.Empty(MidiFile.Read(path).GetNotes());
+            track.Sound = UTrackSound.Singer;
+            MidiWriter.Save(path, project);
+            events = MidiFile.Read(path);
+            Assert.Contains(events.GetTimedEvents(), t => t.Event is LyricEvent { Text: "remember" });
+            var sung = events.GetNotes().Single(n => n.NoteNumber == 60);
+            Assert.Equal((2, 87), ((int)sung.Channel + 1, (int)sung.Velocity));
+            Assert.Equal("remember", note.lyric);
+        } finally { File.Delete(path); }
+    }
+
+    [Fact]
     public void ProjectExportKeepsVoiceAndInstrumentTracksIncludingMovedAndLeftTrimmedClips() {
         string path = Path.GetTempFileName();
         try {

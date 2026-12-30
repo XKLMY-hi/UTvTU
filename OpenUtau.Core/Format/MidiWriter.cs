@@ -201,6 +201,12 @@ namespace OpenUtau.Core.Format {
                                 (int)(midiNote.Time * project.resolution / PPQ),
                                 (int)(midiNote.Length * project.resolution / PPQ)
                             );
+                            // Keep the input performance even on a vocal track: switching
+                            // to an instrument later must not flatten the original MIDI.
+                            note.Performance = new NotePerformance {
+                                Velocity = System.Math.Max(1, (int)midiNote.Velocity),
+                                Channel = (byte)midiNote.Channel + 1,
+                            };
                             //handle lyric import
                             bool hasLyric = lyrics.TryGetValue(midiNote.Time, out string lyric);
                             if (!hasLyric) {
@@ -264,7 +270,16 @@ namespace OpenUtau.Core.Format {
                     clip.WriteNotes(trackChunks[wave.trackNo], (long)wave.position - wave.skip,
                         System.Math.Max(0, wave.position), wave.trim > 0 && wave.Duration > 0 ? wave.End : long.MaxValue);
                 } else if (part is UVoicePart voicePart) {
+                    var track = project.tracks[voicePart.trackNo];
                     var trackChunk = trackChunks[voicePart.trackNo];
+                    if (track.IsInstrument) {
+                        // A score can carry dormant lyrics, but the played MIDI consists
+                        // of polyphonic events with their own velocities and channels.
+                        Vst.InstrumentScore.ToClip(track, voicePart).WriteNotes(
+                            trackChunk, part.position, 0, long.MaxValue);
+                        continue;
+                    }
+                    if (!track.UsesSinger) continue;
                     var partOffset = part.position;
                     using (var objectsManager = new TimedObjectsManager<TimedEvent>(trackChunk.Events)) {
                         var events = objectsManager.Objects;
@@ -278,8 +293,13 @@ namespace OpenUtau.Core.Format {
                                 lyric = "-";
                             }
                             events.Add(new TimedEvent(new LyricEvent(lyric), note.position + partOffset));
-                            events.Add(new TimedEvent(new NoteOnEvent((SevenBitNumber)(note.tone), (SevenBitNumber)45), note.position + partOffset));
-                            events.Add(new TimedEvent(new NoteOffEvent((SevenBitNumber)(note.tone), (SevenBitNumber)45), note.position + partOffset + note.duration));
+                            var key = (SevenBitNumber)note.tone;
+                            var velocity = (SevenBitNumber)(note.Performance?.Velocity ?? 45);
+                            var channel = (FourBitNumber)(note.Playing.Channel - 1);
+                            events.Add(new TimedEvent(new NoteOnEvent(key, velocity) { Channel = channel },
+                                note.position + partOffset));
+                            events.Add(new TimedEvent(new NoteOffEvent(key, (SevenBitNumber)45) { Channel = channel },
+                                note.position + partOffset + note.duration));
                         }
                     }
                 }
