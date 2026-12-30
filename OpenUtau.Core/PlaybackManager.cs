@@ -254,6 +254,14 @@ namespace OpenUtau.Core {
         }
 
         public int Read(float[] buffer, int offset, int count) {
+            int n = ReadPlayback(buffer, offset, count);
+            if (n != 0) Preview?.Mix(0, buffer, offset, n);
+            return n;
+        }
+
+        internal PreviewMonitor? Preview { get; init; }
+
+        int ReadPlayback(float[] buffer, int offset, int count) {
             if (prefix is not { } block) return ReadMusic(buffer, offset, count);
             int n = Math.Min(count, available - consumed);
             Array.Copy(block, consumed, buffer, offset, n);
@@ -304,7 +312,7 @@ namespace OpenUtau.Core {
             toneGenerator = new ToneGenerator();
             metronomeEngine = new MetronomeEngine();
             metronomeEngine.SetEnabled(Preferences.Default.Metronome);
-            editingMix = new MasterAdapter(new WaveMix([toneGenerator, LiveInstruments.KeyInput(null)]));
+            editingMix = new MasterAdapter(new WaveMix([toneGenerator, LiveInstruments.KeyInput(null), preview]));
         }
 
         public readonly ToneGenerator toneGenerator;
@@ -509,57 +517,6 @@ namespace OpenUtau.Core {
             AudioOutput.Play();
         }
 
-        // ── 独立试听通道（NAudio WaveOutEvent，不影响主 AudioOutput/工程播放）──
-
-#if WINDOWS
-        private WaveOutEvent? previewOutput;
-#endif
-        private string? previewPath;
-        /// <summary>当前试听文件（null = 无试听）。</summary>
-        public string? PreviewPath => previewPath;
-        /// <summary>试听状态变化（开始/停止/播完）——参数为当前试听文件或 null。</summary>
-        public event Action<string?>? PreviewChanged;
-
-        public void PlayPreview(string file) {
-#if WINDOWS
-            StopPreview();
-            try {
-                var playSound = Wave.OpenFile(file);
-                var output = new WaveOutEvent();
-                output.Init(playSound);
-                output.PlaybackStopped += (_, _) => {
-                    if (ReferenceEquals(previewOutput, output)) {
-                        previewOutput = null;
-                        previewPath = null;
-                        PreviewChanged?.Invoke(null);
-                    }
-                    output.Dispose();
-                };
-                previewOutput = output;
-                previewPath = file;
-                output.Play();
-                PreviewChanged?.Invoke(previewPath);
-            } catch (Exception ex) {
-                Log.Error(ex, $"Failed to play preview {file}.");
-                StopPreview();
-            }
-#else
-            DocManager.Inst.ExecuteCmd(new ErrorMessageNotification("Independent sample preview is currently available only on Windows."));
-#endif
-        }
-
-        public void StopPreview() {
-#if WINDOWS
-            if (previewOutput is { } output) {
-                previewOutput = null;
-                previewPath = null;
-                output.Stop();
-                output.Dispose();
-                PreviewChanged?.Invoke(null);
-            }
-#endif
-        }
-
         public void PlayOrPause(int tick = -1, int endTick = -1, int trackNo = -1) {
             // 导出录制中：禁止播放操作（防止打断录制通道/双渲染并发）
             if (IsRecording) return;
@@ -607,6 +564,7 @@ namespace OpenUtau.Core {
         }
 
         public void StopPlayback() {
+            StopPreview();
             LiveInstruments.EndKeys();
             Interlocked.Increment(ref renderEpoch);
             RenderCancellationLease.Retire(ref renderCancellation);
@@ -630,6 +588,7 @@ namespace OpenUtau.Core {
         }
 
         public void PausePlayback() {
+            StopPreview();
             LiveInstruments.EndKeys();
             if (StartingToPlay) {
                 StopPlayback();
@@ -661,7 +620,7 @@ namespace OpenUtau.Core {
             masterAdapter.BeginMetering();
             masterAdapter.Scale = ExportMasterGain;
             masterMix = masterAdapter;
-            InitOutput(new PlaybackOverlay(masterAdapter, metronomeEngine, startMs), token);
+            InitOutput(new PlaybackOverlay(masterAdapter, metronomeEngine, startMs) { Preview = preview }, token);
             // A stop or a newer seek can retire us during the first mix or device setup.
             token.ThrowIfCancellationRequested();
             AudioOutput.Play();

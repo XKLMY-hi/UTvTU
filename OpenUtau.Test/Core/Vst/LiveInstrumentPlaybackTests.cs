@@ -42,7 +42,7 @@ public sealed class LiveInstrumentPlaybackTests(ITestOutputHelper log) {
         public List<AudioOutputDevice> GetOutputDevices() => new();
     }
 
-    static void Load(UProject project, int position = 0) {
+    internal static void Load(UProject project, int position = 0) {
         using var ui = DocManagerTestSetup.EnterScopedDispatcher(installScheduler: false);
         DocManager.Inst.ExecuteCmd(new LoadProjectNotification(project));
         DocManager.Inst.ExecuteCmd(new SetPlayPosTickNotification(position));
