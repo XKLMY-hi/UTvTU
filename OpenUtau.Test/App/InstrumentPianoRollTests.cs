@@ -519,4 +519,102 @@ public sealed partial class StudioHomeTests {
             Assert.Same(part, Assert.Single(project.parts));
         } finally { CloseTestShell(window); }
     }
+
+    [AvaloniaFact]
+    public async Task InlineKeyboardOverdubStaysInTheOpenRollAndKeepsOneUndoOrDiscards() {
+        var player = PlaybackManager.Inst;
+        var previousAudio = player.AudioOutput;
+        var device = new OpenUtau.Test.Core.Vst.LiveInstrumentPlaybackTests.Device();
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 1280, Height = 820 };
+        PianoRoll? piano = null;
+        void Layout() { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
+        void KeyEvent(Key key, bool down = true) {
+            var args = new KeyEventArgs { RoutedEvent = down ? InputElement.KeyDownEvent : InputElement.KeyUpEvent, Key = key };
+            piano!.RaiseEvent(args);
+            Assert.True(args.Handled, key.ToString());
+        }
+        async Task Until(Func<bool> ready) {
+            for (int i = 0; i < 500 && !ready(); i++) { await Task.Delay(10); Layout(); }
+            Assert.True(ready(), piano?.ScoreTakeStatus.Text);
+        }
+        async Task Advance(int blocks) {
+            var buffer = new float[512];
+            for (int i = 0; i < blocks; i++) {
+                Assert.Equal(buffer.Length, device.Output.Read(buffer, 0, buffer.Length));
+                device.Position += buffer.Length * sizeof(float);
+            }
+            await Task.Delay(65);
+            Layout();
+        }
+        try {
+            window.Show();
+            player.AudioOutput = device;
+            var project = Doc.Project;
+            var track = project.tracks[0];
+            var part = window.ViewModel.StartInstrumentPart(PianoSource, 480, track, notes: [
+                new() { Tick = 600, Length = 960, Key = 52, Velocity = 68 }
+            ])!;
+            var original = part.notes.Single();
+            await window.OpenPartFromLyrics(part);
+            Doc.ExecuteCmd(new SetPlayPosTickNotification(720));
+            Layout();
+            piano = Assert.Single(window.GetVisualDescendants().OfType<PianoRoll>());
+            var before = Doc.GetUtvCopyCounts();
+            Click(piano.ScoreRecord);
+            Layout();
+            Assert.True(piano.ScoreRecordBar.IsEffectivelyVisible && piano.ScoreTakeStart.IsEffectivelyVisible);
+            Assert.Equal(0, piano.ScoreInput.SelectedIndex);
+            piano.ScoreCountIn.IsChecked = false;
+            Click(piano.ScoreTakeStart);
+            await Until(() => device.Started.CurrentCount == 1);
+            Assert.True(piano.ScoreTakeLayer.IsEffectivelyVisible && piano.IsTaking);
+            await Advance(8);
+            await Until(() => piano.ScoreTakeLayer.Recording?.Clock.Now != null);
+            KeyEvent(Key.A);
+            KeyEvent(Key.A);
+            KeyEvent(Key.D);
+            Assert.Equal(2, piano.ScoreTakeLayer.Recording!.Take.Active.Count);
+            await Advance(34);
+            KeyEvent(Key.A, false);
+            KeyEvent(Key.D, false);
+            Assert.Same(original, Assert.Single(part.notes));
+            KeyEvent(Key.Space);
+            await Until(() => !piano.IsTaking);
+            Assert.Equal(3, part.notes.Count);
+            Assert.Contains(original, part.notes);
+            Assert.Equal(new[] { 60, 64 }, part.notes.Except([original]).Select(n => n.tone).Order().ToArray());
+            Assert.All(part.notes.Except([original]), n => {
+                Assert.InRange(n.position, 240, 370);
+                Assert.True(n.duration > 0);
+                Assert.Equal("a", n.lyric);
+            });
+            Assert.Equal((before.Undo + 1, 0, 0), Doc.GetUtvCopyCounts());
+            Doc.Undo();
+            Assert.Same(original, Assert.Single(part.notes));
+            var undone = Doc.GetUtvCopyCounts();
+            device.Position = 0;
+            Click(piano.ScoreTakeStart);
+            await Until(() => device.Started.CurrentCount == 2);
+            await Advance(8);
+            await Until(() => piano.ScoreTakeLayer.Recording?.Clock.Now != null);
+            KeyEvent(Key.W);
+            await Advance(4);
+            KeyEvent(Key.Escape);
+            await Until(() => !piano.IsTaking);
+            Assert.Equal(undone, Doc.GetUtvCopyCounts());
+            Assert.Same(original, Assert.Single(part.notes));
+            Assert.True(TrackVoiceSelection.Select(project, track, null));
+            Layout();
+            Assert.False(piano.ScoreRecordBar.IsEffectivelyVisible || piano.ScoreRecord.IsEffectivelyVisible);
+        } finally {
+            if (piano?.IsTaking == true) {
+                Click(piano.ScoreTakeDiscard);
+                await Until(() => !piano.IsTaking);
+            }
+            player.StopPlayback();
+            await player.ReleaseInstrumentsAsync();
+            player.AudioOutput = previousAudio;
+            CloseTestShell(window);
+        }
+    }
 }

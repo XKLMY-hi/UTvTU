@@ -27,6 +27,29 @@
         <ColumnDefinition Width="48"/>
         <ColumnDefinition Width="Auto"/>
       </Grid.ColumnDefinitions>
+      <Border Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="5" Name="ScoreRecordBar" IsVisible="False"
+              Background="{DynamicResource Next.StudioPanel}" BorderBrush="{DynamicResource Next.Line}" BorderThickness="0,0,0,1"
+              Padding="8,4,8,6" ClipToBounds="True">
+        <Grid RowDefinitions="Auto,Auto" RowSpacing="4">
+          <WrapPanel Name="ScoreInputOptions" Orientation="Horizontal">
+            <ComboBox Name="ScoreInput" Width="172" MinHeight="28" Height="28" Margin="0,0,10,0"
+                      AutomationProperties.Name="{DynamicResource instrument.panel.input}"/>
+            <CheckBox Name="ScoreCountIn" IsChecked="True" VerticalAlignment="Center" Margin="0,0,12,0"
+                      Content="{DynamicResource instrument.panel.countin}"/>
+            <CheckBox Name="ScoreClick" VerticalAlignment="Center" Margin="0,0,12,0" Content="{DynamicResource instrument.panel.click}"/>
+            <CheckBox Name="ScoreQuantize" VerticalAlignment="Center" Content="{DynamicResource instrument.panel.quantize}"
+                      ToolTip.Tip="{DynamicResource instrument.panel.quantizehint}"/>
+          </WrapPanel>
+          <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+            <TextBlock Name="ScoreTakeStatus" VerticalAlignment="Center" Classes="nextHint"
+                       TextTrimming="CharacterEllipsis" ToolTip.Tip="{DynamicResource score.record.hint}"/>
+            <Button Name="ScoreTakeDiscard" Grid.Column="1" Classes="nextAction compact" Height="28" MinHeight="0"
+                    Padding="9,0" IsVisible="False" Click="DiscardScoreTake" Content="{DynamicResource instrument.panel.discardtake}"/>
+            <Button Name="ScoreTakeStart" Grid.Column="2" Classes="nextAction compact primary" Height="28" MinHeight="0"
+                    Padding="9,0" Click="ToggleScoreTake" Content="{DynamicResource instrument.panel.startrecord}"/>
+          </Grid>
+        </Grid>
+      </Border>
       <Border Name="LyricBatch" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="4" IsVisible="False"
               Padding="10,5,10,7" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Next.Line}"
               Background="{DynamicResource Next.StudioPanel}" ClipToBounds="True">
@@ -148,6 +171,8 @@
           </ContextMenu>
         </c:NotesCanvas.ContextMenu>
       </c:NotesCanvas>
+      <c:ScoreRecordingLayer Name="ScoreTakeLayer" IsVisible="False" Grid.Column="2" Grid.Row="3"
+                           ClipToBounds="True" IsHitTestVisible="False"/>
       <Border Grid.Column="4" Grid.Row="2" Background="Transparent" HorizontalAlignment="Stretch" VerticalAlignment="Top" Margin="0" Height="24" PointerWheelChanged="ViewScalerPointerWheelChanged">
         <c:ViewScaler Name="VScaler" DataContext="{Binding NotesViewModel}" Value="{Binding TrackHeight}" Min="{Binding TrackHeightMin}" Max="{Binding TrackHeightMax}"/>
       </Border>
@@ -368,6 +393,9 @@
             </Button>
             <Button Name="ScorePatch" Classes="nextAction compact" Height="28" MinHeight="0" Margin="0,2,6,2"
                     Click="OpenScorePatch" Padding="8,0" Content="{DynamicResource score.patch}" IsVisible="False"/>
+            <Button Name="ScoreRecord" Classes="nextAction compact" Height="28" MinHeight="0" Margin="0,2,6,2"
+                    Click="ToggleScoreRecorder" Padding="8,0" Content="{DynamicResource instrument.panel.record}"
+                    IsVisible="{Binding NotesViewModel.IsInstrument}" ToolTip.Tip="{DynamicResource score.record.hint}"/>
             <Button Name="ScoreMidi" Classes="nextAction compact" Height="28" MinHeight="0" Margin="0,2,6,2"
                     ToolTip.Tip="{DynamicResource score.midi}" Padding="9,0" Content="MIDI"
                     IsVisible="{Binding NotesViewModel.IsInstrument}">

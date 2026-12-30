@@ -39,15 +39,17 @@ namespace OpenUtau.App.Views {
         bool toneStarted;
         IDisposable? sound;
 
-        public KeyboardPlayState(TrackBackground element, PianoRollViewModel vm) {
+        readonly Func<int, IDisposable?> press;
+        public KeyboardPlayState(TrackBackground element, PianoRollViewModel vm, Func<int, IDisposable?>? monitor = null) {
             this.element = element;
             this.vm = vm;
+            press = monitor ?? (key => ScoreAudition.Press(vm.NotesViewModel, key));
         }
         public void Begin(IPointer pointer, Point point) {
             capturedPointer = pointer;
             pointer.Capture(element);
             var tone = element.IsKeyboard ? element.KeyboardToneAt(point) : vm.NotesViewModel.PointToTone(point);
-            sound = ScoreAudition.Press(vm.NotesViewModel, tone);
+            sound = press(tone);
             activeTone = tone;
             toneStarted = true;
             element.PressedTone = tone;
@@ -57,7 +59,7 @@ namespace OpenUtau.App.Views {
             var tone = element.IsKeyboard ? element.KeyboardToneAt(point) : vm.NotesViewModel.PointToTone(point);
             if (activeTone != tone) {
                 sound?.Dispose();
-                sound = ScoreAudition.Press(vm.NotesViewModel, tone);
+                sound = press(tone);
                 activeTone = tone;
                 element.PressedTone = tone;
             }

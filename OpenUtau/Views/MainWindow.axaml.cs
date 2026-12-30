@@ -1860,6 +1860,7 @@ namespace OpenUtau.App.Views {
         private KeyEventArgs? handledShortcutArgs;
 
         private void HandleGlobalShortcut(KeyEventArgs args) {
+            if (pianoRoll?.IsTaking == true) return;
             if (Home != null) return;
             if (ToolDialogHost.IsBlocking || ToolWorkspaceHost.IsVisible || ContextToolHost.IsKeyboardFocusWithin || renderTool?.IsRendering == true) return;
             if ((ClipEditorHost.IsKeyboardFocusWithin || pianoRoll?.TypingLyrics == true) &&

@@ -2279,6 +2279,10 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="score.patch.apply">Apply sound</system:String>
   <system:String x:Key="score.patch.ready">Open the plug-in window again if you closed it.</system:String>
   <system:String x:Key="score.patch.unavailable">Unable to read this sound. Reopen the plug-in or reset the sound.</system:String>
+  <system:String x:Key="score.record">Record MIDI notes</system:String>
+  <system:String x:Key="score.record.hint">Play A–K, the piano keys, or a MIDI input. Space to keep, Esc to discard.</system:String>
+  <system:String x:Key="score.record.ready">Preparing the instrument and backing…</system:String>
+  <system:String x:Key="score.record.discarded">Take discarded.</system:String>
   <system:String x:Key="instrument.panel.ready">Press the keys to audition. Drag to draw, move or resize. Right-click to erase.</system:String>
   <system:String x:Key="instrument.panel.loading">Starting the instrument…</system:String>
   <system:String x:Key="instrument.panel.monitor">Playing MIDI through the instrument.</system:String>

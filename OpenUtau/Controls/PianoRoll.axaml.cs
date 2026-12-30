@@ -235,8 +235,12 @@ namespace OpenUtau.App.Controls {
             if (inputWindow != null) inputWindow.Deactivated += InputWindowDeactivated;
         }
 
-        void InputWindowDeactivated(object? sender, EventArgs e) => CancelActiveInput();
+        void InputWindowDeactivated(object? sender, EventArgs e) {
+            CancelActiveInput();
+            ReleaseTakeKeys();
+        }
         void DetachInputWindow() {
+            StopScoreTake(discard: true);
             if (inputWindow != null) inputWindow.Deactivated -= InputWindowDeactivated;
             inputWindow = null;
         }
@@ -980,7 +984,7 @@ namespace OpenUtau.App.Controls {
                 return;
             }
             var element = (TrackBackground)sender;
-            keyboardPlayState = new KeyboardPlayState(element, ViewModel);
+            keyboardPlayState = new KeyboardPlayState(element, ViewModel, IsTaking ? PressTakeKey : null);
             keyboardPlayState.Begin(args.Pointer, args.GetPosition(element));
         }
 
@@ -1089,6 +1093,7 @@ namespace OpenUtau.App.Controls {
         }
 
         public void NotesCanvasPointerPressed(object sender, PointerPressedEventArgs args) {
+            if (IsTaking) { args.Handled = true; return; }
             if (keyboardSplitState != null) {
                 args.Handled = true;
                 return;
@@ -2561,7 +2566,10 @@ namespace OpenUtau.App.Controls {
             if (disposed) return;
             var part = ViewModel.NotesViewModel.Part;
             var track = ActiveVoiceTrack(DocManager.Inst.Project, part);
-            if (visibleVoicePart != part || visibleVoiceTrack != track) voicePicker?.Hide();
+            if (visibleVoicePart != part || visibleVoiceTrack != track || track?.IsInstrument != true) {
+                voicePicker?.Hide();
+                CloseScoreRecorder();
+            }
             visibleVoicePart = part;
             visibleVoiceTrack = track;
             VoicePickerButton.IsVisible = track != null;
