@@ -560,7 +560,7 @@
                           <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                             <TextBox Classes="studioSearch" Height="36" Padding="10,0" VerticalContentAlignment="Center"
                                      Text="{Binding InstrumentSearch, Mode=TwoWay}" PlaceholderText="{DynamicResource studio.instrument.search}"/>
-                            <Button Grid.Column="1" Classes="libraryAction" Width="36" Height="36" IsEnabled="{Binding !IsScanning}"
+                            <Button Grid.Column="1" Classes="libraryAction" Theme="{StaticResource DawButtonTheme}" Width="36" Height="36" IsEnabled="{Binding !IsScanning}"
                                     AutomationProperties.Name="{DynamicResource prefs.vst.rescan}" ToolTip.Tip="{DynamicResource prefs.vst.rescan}" Click="OnRescanVstFromLibrary">
                               <c:DawIcon Data="{StaticResource icon-refresh-cw}" Width="14" Height="14" Fill="{Binding $parent[Button].Foreground}"/>
                             </Button>
@@ -581,9 +581,9 @@
                               <TextBlock Text="{DynamicResource sidebar.effects.nomatch}" IsVisible="{Binding NoInstrumentMatch}" TextWrapping="Wrap" Foreground="{DynamicResource Next.StudioMuted}"/>
                               <ItemsControl ItemsSource="{Binding Instruments}">
                                 <ItemsControl.ItemTemplate>
-                                  <DataTemplate>
-                                    <Button Classes="libraryAction" Margin="0,0,0,5" Height="54" Padding="10,6" HorizontalAlignment="Stretch"
-                                            HorizontalContentAlignment="Stretch" Click="AddInstrument" ToolTip.Tip="{Binding Path}" AutomationProperties.Name="{Binding Name}">
+                                  <DataTemplate x:DataType="vm:VstPluginItem">
+                                    <Button Classes="libraryAction" Theme="{StaticResource DawButtonTheme}" Margin="0,0,0,5" Height="54" Padding="10,6" HorizontalAlignment="Stretch"
+                                            HorizontalContentAlignment="Stretch" Click="AddInstrument" ToolTip.Tip="{Binding Name}" AutomationProperties.Name="{Binding Name}">
                                       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6">
                                         <StackPanel Spacing="2" VerticalAlignment="Center">
                                           <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" Foreground="{Binding $parent[Button].Foreground}"/>

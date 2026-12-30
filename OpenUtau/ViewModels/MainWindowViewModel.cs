@@ -914,7 +914,7 @@ namespace OpenUtau.App.ViewModels {
                     .OrderBy(info => info.PluginName, StringComparer.OrdinalIgnoreCase)
                     .Select(info => (info.IsEffect, Item: new VstPluginItem {
                         Uid = info.PluginUid,
-                        Name = string.IsNullOrEmpty(info.PluginName) ? info.PluginUid : info.PluginName,
+                        Name = StudioInstruments.DisplayName(info.PluginName, info.PluginPath, info.PluginUid),
                         Vendor = info.Vendor,
                         Path = info.PluginPath,
                         Badge = BadgeFor(info.PluginType, info.IsEffect),

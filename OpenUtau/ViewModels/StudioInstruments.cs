@@ -8,6 +8,12 @@ namespace OpenUtau.App.ViewModels;
 // Present the same built-in instruments in the library and the editor. Never write
 // them to the plug-in registry or include them in VST path checks and scan counts.
 internal static class StudioInstruments {
+    internal static string DisplayName(string? name, string? path, string uid) {
+        if (!string.IsNullOrWhiteSpace(name)) return name.Trim();
+        string? file = System.IO.Path.GetFileNameWithoutExtension(path?.Trim().TrimEnd('/', '\\'));
+        return string.IsNullOrWhiteSpace(file) ? uid : file;
+    }
+
     public static IEnumerable<VstPluginEntry> Builtins {
         get {
             foreach (var sound in BuiltinInstruments.Sounds) {
