@@ -333,8 +333,14 @@ namespace OpenUtau.Core.Format {
                 owners.Add(entry.Id,entry.Part);
                 values.Add(entry.Id,Value.Of(note));
             }
-            if (doc.Version < 30 && (ids.trackIds.Keys.Any(t => t.Sound != null) || byNote.Values.Any(n => n.Performance != null)))
-                throw new InvalidDataException("Track sounds and note performance require UTV history v30.");
+            if (doc.Version < 30) {
+                // An abandoned redo branch can still have IDs in a live recorder.
+                // Validate only tracks that are actually part of this document.
+                var sounds = ids.trackIds.Where(t => t.Key.Sound != null).Select(t => t.Value).ToHashSet();
+                if (byNote.Values.Any(n => n.Performance != null) || p.tracks.Any(t => t.Sound != null) ||
+                        sounds.Count > 0 && doc.Groups.SelectMany(g => g.Steps).Any(s => s.Track != null && sounds.Contains(s.Track.Id)))
+                    throw new InvalidDataException("Track sounds and note performance require UTV history v30.");
+            }
             void Verify(IEnumerable<Gesture> groups, bool forward) {
                 var timing = ImportSettings.Read(p);
                 var expressions = new Dictionary<string, UExpressionDescriptor>(p.expressions);

@@ -137,6 +137,21 @@ public class UtvTrackSoundTests : IDisposable {
     }
 
     [Fact]
+    public void DiscardedInstrumentBranchDoesNotInvalidateVocalProject() {
+        string path = Create();
+        Apply(new AddTrackCommand(Project, new UTrack { Sound = Instrument, TrackNo = 2 }));
+        UtvProject.SaveExisting(path, Project);
+        Doc.Undo();
+        Apply(new RenameTrackCommand(Project, Project.tracks[0], "Lead"));
+        UtvProject.SaveExisting(path, Project);
+        Formats.LoadProject([path]);
+        Assert.Equal("Lead", Project.tracks[0].TrackName);
+        Assert.Equal(2, Project.tracks.Count);
+        Assert.All(Project.tracks, t => Assert.Null(t.Sound));
+        Assert.Equal((1, 0, 0), Doc.GetUtvCopyCounts());
+    }
+
+    [Fact]
     public void InvalidSoundOrPerformanceCannotBeAssigned() {
         Assert.Throws<InvalidDataException>(() => UTrackSound.Instrument("", "Piano"));
         Assert.Throws<InvalidDataException>(() => UTrackSound.Instrument("missing", "Piano", "??"));
