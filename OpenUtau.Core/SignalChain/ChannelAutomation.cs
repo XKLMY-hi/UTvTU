@@ -92,15 +92,21 @@ internal sealed class ChannelAutomation {
             next = Math.Max(0, lo - 1);
             from = points[0];
         }
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public float Read(int frame) {
+        // Limit both automation lanes to a common span. Within that span the
+        // slope does not change, so the inner loop never searches for points.
+        public int FramesUntilChange(int frame, int count) {
             while (next < points.Length && frame >= points[next].Frame) {
                 from = points[next++];
                 slope = next == points.Length ? 0 :
                     (double)(points[next].Value - from.Value) / (points[next].Frame - from.Frame);
             }
-            return (float)(from.Value + (frame - from.Frame) * slope);
+            return next < points.Length ? (int)Math.Min(count, points[next].Frame - frame) : count;
         }
+
+        internal bool Constant => slope == 0;
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public float Read(int frame) => (float)(from.Value + (frame - from.Frame) * slope);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveOptimization)]
@@ -112,17 +118,26 @@ internal sealed class ChannelAutomation {
         var normal = pan.Length == 0 ? MusicMath.PanToChannelVolumes(basePan) : default;
         int i = 0;
         while (i < input.Length) {
-            float trim = volume.Length == 0 ? 1 : Trim(db.Read(frame));
-            var (left, right) = pan.Length == 0 ? normal : Balance(basePan + balance.Read(frame));
-            if (((position + i) & 1) == 0) {
-                output[i] += input[i] * Step(ref gain, target) * trim * left;
-                i++;
+            // An odd slice may begin on the right channel or end on the left.
+            int odd = (position + i) & 1;
+            int length = db.FramesUntilChange(frame, (input.Length - i + odd + 1) / 2);
+            length = balance.FramesUntilChange(frame, length);
+            int end = Math.Min(input.Length, i + 2 * length - odd);
+            float trim = db.Constant ? Trim(db.Read(frame)) : 1;
+            var (left, right) = pan.Length == 0 ? normal :
+                balance.Constant ? Balance(basePan + balance.Read(frame)) : default;
+            for (; i < end; frame++) {
+                if (!db.Constant) trim = Trim(db.Read(frame));
+                if (!balance.Constant) (left, right) = Balance(basePan + balance.Read(frame));
+                if (((position + i) & 1) == 0) {
+                    output[i] += input[i] * Step(ref gain, target) * trim * left;
+                    i++;
+                }
+                if (i < end) {
+                    output[i] += input[i] * Step(ref gain, target) * trim * right;
+                    i++;
+                }
             }
-            if (i < input.Length) {
-                output[i] += input[i] * Step(ref gain, target) * trim * right;
-                i++;
-            }
-            frame++;
         }
     }
 

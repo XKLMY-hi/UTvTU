@@ -86,6 +86,32 @@ public sealed class ChannelAutomationTests(ITestOutputHelper log) {
     }
 
     [Fact]
+    public void DisjointBreakpointsAndHeldValuesDoNotDependOnDeviceBlockBoundaries() {
+        var project = OpenUtau.Core.Format.Ustx.Create();
+        project.tempos.Add(new UTempo(12, 144));
+        project.timeAxis.BuildSegments(project);
+        var data = new UTrackAutomation(
+            [new(2, -60), new(8, -12), new(14, -12), new(19, 4)],
+            [new(1, -100), new(6, 100), new(9, 15), new(11, 15), new(16, -32)]);
+        var automation = new ChannelAutomation(project, data);
+        var input = Enumerable.Range(0, 2583).Select(i => (i % 67 - 33) / 48f).ToArray();
+        var whole = new float[input.Length];
+        var split = new float[input.Length];
+        float initial = .25f, current = initial;
+        automation.Mix(0, input, whole, 17, .73f, ref initial);
+        int start = 0;
+        foreach (int count in new[] { 1, 481, 1, 27, 381, 802, 13, 877 }) {
+            automation.Mix(start, input.AsSpan(start, count), split.AsSpan(start, count), 17, .73f, ref current);
+            start += count;
+        }
+        Assert.Equal(input.Length, start);
+        Assert.Equal(initial, current);
+        Assert.Equal(whole, split);
+        Assert.Equal(0f, whole[0]);
+        Assert.True(Math.Abs(whole[^1]) > 0);
+    }
+
+    [Fact]
     public void EightActiveVolumeAndPanRampsStayAllocationFree() {
         var data = new UTrackAutomation([new(0, -42), new(60000, 3)], [new(0, 55), new(60000, -90)]);
         var mixer = new WaveMix(Enumerable.Range(0, 8).Select(_ => (ISignalSource)Create(data)).ToList());
