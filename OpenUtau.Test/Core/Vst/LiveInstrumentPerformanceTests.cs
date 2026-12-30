@@ -60,6 +60,22 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
 
         readonly float[] samples = new float[frames * 2];
         internal readonly double[] Microseconds = new double[count];
+
+        // Optional diagnostics on the simulated device thread. Keep the wall
+        // clock deadline authoritative, even if a slow block used few CPU cycles.
+        readonly ulong[]? cycles = Environment.GetEnvironmentVariable("UTVTU_PERF_CYCLES") == "1"
+            ? new ulong[count] : null;
+        internal string? CycleSummary { get; private set; }
+
+        [DllImport("kernel32.dll", ExactSpelling = true)]
+        static extern IntPtr GetCurrentThread();
+
+        [DllImport("kernel32.dll", ExactSpelling = true)]
+        static extern bool QueryThreadCycleTime(IntPtr thread, out ulong cycleTime);
+
+        static ulong ThreadCycles(IntPtr thread) => QueryThreadCycleTime(thread, out ulong value)
+            ? value : throw new InvalidOperationException("Device thread cycle counter unavailable.");
+
         internal long Allocated, StartupBytes;
         internal double FirstUs;
         internal int Resyncs, Short, Late, SlowestIndex, Collections;
@@ -72,12 +88,21 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
             thread.Start();
             if (!thread.Join(TimeSpan.FromSeconds(45))) throw new TimeoutException("Output did not drain.");
             if (failure != null) throw failure;
+            if (cycles != null) {
+                var slow = Enumerable.Range(0, count).OrderByDescending(i => Microseconds[i]).Take(6)
+                    .Select(i => $"{i}/{Microseconds[i]:F1}/{cycles[i]}");
+                var ordered = cycles.Order().ToArray();
+                CycleSummary = $"Device cycles median={ordered[count / 2]} p99={ordered[(int)Math.Ceiling(count * .99) - 1]} " +
+                    $"max={ordered[^1]} slowest(index/us/cycles)={string.Join(" ", slow)}";
+            }
             Array.Sort(Microseconds);
         }
 
         void Read() {
             try {
                 using var timer = new DeviceClock();
+                IntPtr thread = cycles == null ? IntPtr.Zero : GetCurrentThread();
+                if (cycles != null) ThreadCycles(thread);
                 timer.Delay(.5);
                 var elapsed = Stopwatch.StartNew();
                 int initial = GC.CollectionCount(0);
@@ -91,6 +116,7 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
                     // No real backend can play missed audio after a suspended thread
                     // wakes. Report the missed period instead of fabricating a burst.
                     if (skew > Math.Max(40, period * 3)) { adjust += skew; Resyncs++; }
+                    ulong cpuStart = cycles == null ? 0 : ThreadCycles(thread);
                     long bytes = GC.GetAllocatedBytesForCurrentThread();
                     long begin = Stopwatch.GetTimestamp();
                     int read = provider.Read(samples, 0, samples.Length);
@@ -100,6 +126,7 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
                     if (i == 0) FirstUs = us;
                     if (i >= 4) Allocated += GC.GetAllocatedBytesForCurrentThread() - bytes;
                     else StartupBytes += GC.GetAllocatedBytesForCurrentThread() - bytes;
+                    if (cycles != null) cycles[i] = ThreadCycles(thread) - cpuStart;
                     if (read != samples.Length || mix.IsWaiting) Short++;
                     Microseconds[i] = us;
                     if (us > Microseconds[SlowestIndex]) SlowestIndex = i;
@@ -414,6 +441,7 @@ public sealed class LiveInstrumentPerformanceTests(ITestOutputHelper log) {
                     $"slowestIndex={device.SlowestIndex} gen0={device.Collections} notesPerTrack={notesPerTrack} fader={fader} gain={gain:F6} routed={routed} " +
                     $"outputSetup={setupMs:F2}ms first={device.FirstUs:F1}us startupBytes={device.StartupBytes}B " +
                     $"p99={costs[(int)Math.Ceiling(blocks * .99) - 1]:F1}us rate={outputRate} click={click} integrated={levels.Integrated:F2}LUFS tp={levels.TruePeak:F2}dBTP");
+                if (device.CycleSummary != null) log.WriteLine(device.CycleSummary);
                 Assert.NotNull(levels.TruePeak);
                 Assert.Equal(0, device.Short);
                 Assert.True(device.Peak > .0001f && float.IsFinite(device.Peak));
