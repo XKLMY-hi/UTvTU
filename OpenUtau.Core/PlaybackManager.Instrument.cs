@@ -256,7 +256,8 @@ public partial class PlaybackManager {
             masterMix = mix;
             faders = result.Item2;
             var input = recording == null ? null : new RecordOutput(provider, mix, recording);
-            InitOutput((ISampleProvider?)input ?? provider);
+            InitOutput((ISampleProvider?)input ?? provider, token,
+                liveInstruments: mix.HasLiveInstruments || monitor != null || patch != null || draft != null);
             if (monitor != null) {
                 await LiveInstruments.ArmKeyboard(project, monitor, token);
                 if (!IsCurrent()) return;

@@ -49,6 +49,58 @@ public sealed class LiveInstrumentPlaybackTests(ITestOutputHelper log) {
         Assert.Same(project, DocManager.Inst.Project);
     }
 
+#if WINDOWS
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public async Task WindowsFirstDeviceQueueFitsThePreparedEditableInstrument(bool system, bool vst) {
+        using var synth = vst ? new LocalSynth() : null;
+        var project = SharedScorePlaybackTests.Project(synth?.Entry.Uid ?? BuiltinInstruments.Pad);
+        var player = PlaybackManager.Inst;
+        var doc = DocManager.Inst;
+        var previous = (doc.Project, doc.playPosTick, doc.Recovered, doc.EnableUtvRecovery, player.AudioOutput);
+        var device = new Device();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(45));
+        try {
+            doc.EnableUtvRecovery = false;
+            player.AudioOutput = device;
+            Load(project);
+            player.Play(project, 0);
+            await device.Started.WaitAsync(timeout.Token);
+            while (player.StartingToPlay) await Task.Delay(1, timeout.Token);
+            // Shared WASAPI fills the endpoint before Start. WaveOut queues
+            // both buffers back-to-back before waiting on the first event.
+            var output = device.Output;
+            var (latency, buffers) = OpenUtau.App.NAudioOutput.OutputQueue(output, system);
+            Assert.Equal(system ? (200, 1) : (300, 2), OpenUtau.App.NAudioOutput.OutputQueue(
+                new CallbackTrackedSampleProvider(output), system));
+            var format = output.WaveFormat;
+            int bytes = format.ConvertLatencyToByteSize((latency + buffers - 1) / buffers);
+            var samples = new float[bytes / sizeof(float)];
+            float peak = 0;
+            for (int i = 0; i < buffers; ++i) {
+                Assert.Equal(samples.Length, output.Read(samples, 0, samples.Length));
+                peak = Math.Max(peak, samples.Max(Math.Abs));
+            }
+            var status = player.LiveInstruments.Status(LiveSound.ForTrack(project.tracks[0]));
+            log.WriteLine($"Initial queue system={system} vst={vst} total={buffers * samples.Length / 2} frames drops={status.Drops} peak={peak:F5}");
+            Assert.False(status.Failed);
+            Assert.Equal(0, status.Drops);
+            Assert.InRange(buffers * samples.Length / 2, 1, 1024);
+            Assert.True(peak > .0001f);
+        } finally {
+            player.StopPlayback();
+            await player.ReleaseInstrumentsAsync();
+            player.AudioOutput = previous.AudioOutput;
+            Load(previous.Project, previous.playPosTick);
+            doc.Recovered = previous.Recovered;
+            doc.EnableUtvRecovery = previous.EnableUtvRecovery;
+        }
+    }
+#endif
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

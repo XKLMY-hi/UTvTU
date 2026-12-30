@@ -61,6 +61,7 @@ public sealed class InstrumentKeysTests(ITestOutputHelper log) {
             var watch = Stopwatch.StartNew();
             var down = player.PressInstrumentKey(project, track, 67, 94, 1);
             Assert.NotNull(down);
+            Assert.True(Assert.IsType<OpenUtau.Audio.CallbackTrackedSampleProvider>(device.Output).NeedsShortBuffer);
             // Releasing before the producer launches must still produce a short audition.
             down.Dispose();
             await device.Started.WaitAsync(token);
@@ -74,6 +75,7 @@ public sealed class InstrumentKeysTests(ITestOutputHelper log) {
             await device.Started.WaitAsync(token);
             while (player.StartingToPlay) await Task.Delay(1, token);
             var output = device.Output;
+            Assert.True(Assert.IsType<OpenUtau.Audio.CallbackTrackedSampleProvider>(output).NeedsShortBuffer);
             var stops = device.Stops;
             Assert.True(player.PlayingMaster);
             Assert.Equal(buffer.Length, output.Read(buffer, 0, buffer.Length));
@@ -142,6 +144,7 @@ public sealed class InstrumentKeysTests(ITestOutputHelper log) {
             if (recording.IsCompleted) await recording;
             timeout.Token.ThrowIfCancellationRequested();
             var output = device.Output;
+            Assert.True(Assert.IsType<OpenUtau.Audio.CallbackTrackedSampleProvider>(output).NeedsShortBuffer);
             var buffer = new float[512];
             Assert.True(player.IsRecording);
             Assert.Null(player.PressInstrumentKey(project, other, 60));

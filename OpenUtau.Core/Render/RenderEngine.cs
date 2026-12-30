@@ -219,7 +219,12 @@ namespace OpenUtau.Core.Render {
             // master 峰值由 MasterAdapter.Read 统计（主推子 Scale 应用之后 = 实际输出）
             ISignalSource bus = new WaveMix(trackOutputs);
             if (loop.HasValue) bus = new LoopingSource(bus, loop.Value);
-            var master = new MasterAdapter(bus);
+            var master = new MasterAdapter(bus) {
+                // Even an empty instrument track can receive live keyboard
+                // input while this graph is running. Include legacy streams.
+                HasLiveInstruments = project.tracks.Any(t => t.IsInstrument) ||
+                    waves.Any(group => group.Any(source => source is LiveInstrumentSource)),
+            };
             master.SetPosition(firstFrame * SignalChain.AudioSettings.Channels);
 
             // 两批渲染：等批 1 完成即返回（播放头前方数据必在）；批 2 后台继续

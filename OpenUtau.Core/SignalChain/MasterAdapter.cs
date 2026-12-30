@@ -11,6 +11,7 @@ namespace OpenUtau.Core.SignalChain {
         private int position;
         internal PlaybackLoop? Loop => (source as LoopingSource)?.Loop;
         internal int Position => position;
+        internal bool HasLiveInstruments { get; init; }
 
         public WaveFormat WaveFormat => waveFormat;
         public int Waited { get; private set; }

@@ -357,10 +357,13 @@ namespace OpenUtau.Core {
         private volatile bool editingOutput;
 
         /// <summary>统一换源入口：包装 provider 供 drain 追踪。</summary>
-        private void InitOutput(ISampleProvider provider, CancellationToken token = default) {
+        private void InitOutput(ISampleProvider provider, CancellationToken token = default,
+                bool liveInstruments = false) {
             editingOutput = ReferenceEquals(provider, editingMix);
             if (editingOutput == false && !PlayingMaster) LiveInstruments.EndKeys();
-            var tracked = new Audio.CallbackTrackedSampleProvider(provider);
+            var tracked = new Audio.CallbackTrackedSampleProvider(provider) {
+                NeedsShortBuffer = liveInstruments || editingOutput || ReferenceEquals(provider, preview),
+            };
             trackedProvider = tracked;
             tracked.PreparePlayback(token);
             token.ThrowIfCancellationRequested();
@@ -620,7 +623,8 @@ namespace OpenUtau.Core {
             masterAdapter.BeginMetering();
             masterAdapter.Scale = ExportMasterGain;
             masterMix = masterAdapter;
-            InitOutput(new PlaybackOverlay(masterAdapter, metronomeEngine, startMs) { Preview = preview }, token);
+            InitOutput(new PlaybackOverlay(masterAdapter, metronomeEngine, startMs) { Preview = preview },
+                token, liveInstruments: masterAdapter.HasLiveInstruments);
             // A stop or a newer seek can retire us during the first mix or device setup.
             token.ThrowIfCancellationRequested();
             AudioOutput.Play();

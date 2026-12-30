@@ -20,6 +20,10 @@ namespace OpenUtau.Audio {
 
         public WaveFormat WaveFormat => inner.WaveFormat;
 
+        // Set before the output is opened. A device may queue all its buffers
+        // before the first frame plays, not just one engine processing block.
+        public bool NeedsShortBuffer { get; internal init; }
+
         /// <summary>True while the audio callback thread is inside Read.</summary>
         public bool InCallback => Volatile.Read(ref inCallback) != 0;
 

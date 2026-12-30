@@ -90,9 +90,19 @@ namespace OpenUtau.App {
             } finally { System.Threading.Monitor.Exit(lockObj); }
         }
 
+        // 20 ms at the project rate is 882 frames, inside the shortest
+        // keyboard prefill (1024). A 200/300 ms initial queue can run past
+        // even an editable track's 4096 frames before the device starts.
+        internal static (int Milliseconds, int Buffers) OutputQueue(ISampleProvider provider, bool system) {
+            bool interactive = provider is CallbackTrackedSampleProvider { NeedsShortBuffer: true };
+            return (interactive ? 20 : system ? 200 : 300, system ? 1 : 2);
+        }
+
         public void Init(ISampleProvider sampleProvider) {
             lock (lockObj) {
-                if (Preferences.Default.UseSystemDefaultAudioDevice) {
+                bool system = Preferences.Default.UseSystemDefaultAudioDevice;
+                var queue = OutputQueue(sampleProvider, system);
+                if (system) {
                     // Re-register notification client if Stop() previously unregistered it.
                     if (notificationClient == null && mmEnumerator != null) {
                         notificationClient = new DefaultDeviceNotificationClient(() => Task.Run(() => PlaybackManager.Inst.StopPlayback()));
@@ -103,7 +113,7 @@ namespace OpenUtau.App {
                         wasapiOut.Stop();
                         wasapiOut.Dispose();
                     }
-                    wasapiOut = new WasapiOut(AudioClientShareMode.Shared, 200);
+                    wasapiOut = new WasapiOut(AudioClientShareMode.Shared, queue.Milliseconds);
                     wasapiOut.PlaybackStopped += OnWasapiPlaybackStopped;
                     wasapiOut.Init(sampleProvider);
                 } else {
@@ -112,6 +122,8 @@ namespace OpenUtau.App {
                         waveOutEvent.Dispose();
                     }
                     waveOutEvent = new WaveOutEvent() {
+                        DesiredLatency = queue.Milliseconds,
+                        NumberOfBuffers = queue.Buffers,
                         DeviceNumber = deviceNumber,
                     };
                     waveOutEvent.Init(sampleProvider);
