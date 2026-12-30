@@ -139,11 +139,16 @@ public partial class TrackSoundDialog : WorkspaceToolView {
             : plugins.FindInstruments(query).Where(p => !string.IsNullOrWhiteSpace(p.Uid))
                 .DistinctBy(p => p.Uid).Select(p => {
                     var current = track?.Sound?.PluginUid == p.Uid;
-                    var sound = current ? track!.Sound! : UTrackSound.Instrument(p.Uid, p.Name);
-                    return new TrackSoundRow(p.Name, p.Vendor, p.Badge, current, sound);
+                    var sound = current ? track!.Sound! :
+                        UTrackSound.Instrument(p.Uid, p.Name).SwitchingFrom(track?.Sound);
+                    var detail = !current && sound.StateBase64 != null
+                        ? string.Join("  ·  ", new[] { p.Vendor, Text("saved") }.Where(s => !string.IsNullOrWhiteSpace(s)))
+                        : p.Vendor;
+                    return new TrackSoundRow(p.Name, detail, p.Badge, current, sound);
                 }).ToArray();
         SoundList.ItemsSource = rows;
-        SoundList.SelectedItem = rows.FirstOrDefault(r => r == previous) ?? rows.FirstOrDefault(r => r.Current) ?? rows.FirstOrDefault();
+        SoundList.SelectedItem = rows.FirstOrDefault(r => r == previous) ?? rows.FirstOrDefault(r => r.Current)
+            ?? rows.FirstOrDefault(r => r.Sound.StateBase64 != null) ?? rows.FirstOrDefault();
         Confirm.IsEnabled = SoundList.SelectedItem != null;
         NoResults.IsVisible = rows.Length == 0;
         NoResults.Text = Text(sample && library.Samples.Count == 0 ? "sample.empty" : "nomatch");

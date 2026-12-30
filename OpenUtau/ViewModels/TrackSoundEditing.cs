@@ -92,12 +92,31 @@ internal static class TrackSoundEditing {
         for (int i = 2; names.Contains(part.name); i++) part.name = $"{name} ({i})";
     }
 
-    internal static bool Assign(UProject project, UTrack track, UTrackSound sound, DocumentEditGesture edit) {
+    // Only follow a generated source name. Keep custom and numbered track
+    // names unchanged when a different sound is chosen for the same part.
+    internal static bool UpdateTitle(UProject project, UTrack track, string? next, DocumentEditGesture edit) {
+        var previous = track.Sound?.Role switch {
+            TrackSoundRole.Instrument => track.Sound.Name,
+            TrackSoundRole.Singer => track.Singer?.LocalizedName,
+            TrackSoundRole.Sample => project.parts.OfType<UWavePart>().FirstOrDefault(x =>
+                x.trackNo == track.TrackNo && x.instrument == null) is { } wave
+                ? Path.GetFileNameWithoutExtension(wave.FilePath) : null,
+            _ => null,
+        };
+        if (string.IsNullOrWhiteSpace(previous) || track.TrackName != previous) return true;
+        if (string.IsNullOrWhiteSpace(next)) next = $"Track{track.TrackNo + 1}";
+        return next == previous || edit.Execute(new RenameTrackCommand(project, track, next));
+    }
+
+    internal static bool Assign(UProject project, UTrack track, UTrackSound sound, DocumentEditGesture edit,
+            string? title = null) {
         if (!edit.CanExecute || !Current(project, track)) return false;
         var legacy = project.parts.OfType<UWavePart>()
             .Where(p => p.trackNo == track.TrackNo && p.instrument != null)
             .Select(p => (Wave: p, Score: ReadLegacy(project, p))).ToArray();
-        if (track.Sound != sound && !edit.Execute(new SetTrackSoundCommand(project, track, sound))) return false;
+        sound = sound.SwitchingFrom(track.Sound);
+        if (track.Sound != sound && (!UpdateTitle(project, track, title ?? sound.Name, edit) ||
+                !edit.Execute(new SetTrackSoundCommand(project, track, sound)))) return false;
         foreach (var (wave, score) in legacy) {
             UniqueName(project, score);
             if (!Current(project, track) || !edit.Execute(new RemovePartCommand(project, wave)) ||
@@ -126,7 +145,7 @@ public partial class MainWindowViewModel {
                 deferValidate: true)) {
             if (!gesture.CanExecute) return null;
             if (destination == null && !gesture.Execute(new AddTrackCommand(project, track))) return null;
-            if (!TrackSoundEditing.Assign(project, track, sound, gesture)) return null;
+            if (!TrackSoundEditing.Assign(project, track, sound, gesture, Path.GetFileNameWithoutExtension(sample))) return null;
             if (score != null) {
                 score.trackNo = track.TrackNo;
                 TrackSoundEditing.UniqueName(project, score);

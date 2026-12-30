@@ -48,7 +48,9 @@ internal static class TrackVoiceSelection {
         if (!assignSound && track.Singer == singer) return true;
         using (var edit = new DocumentEditGesture(project, "command.track.singer")) {
             if (!edit.CanExecute) return false;
-            if (assignSound && !TrackSoundEditing.Assign(project, track, UTrackSound.Singer, edit)) return false;
+            if (assignSound) {
+                if (!TrackSoundEditing.Assign(project, track, UTrackSound.Singer, edit, singer?.LocalizedName)) return false;
+            } else if (!TrackSoundEditing.UpdateTitle(project, track, singer?.LocalizedName, edit)) return false;
             if (track.Singer == singer) return true;
             var phonemizer = singer != null ? PhonemizerFor(singer) : null;
             if (!Current() || !edit.Execute(new TrackChangeSingerCommand(project, track,

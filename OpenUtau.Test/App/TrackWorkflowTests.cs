@@ -349,4 +349,57 @@ public sealed partial class StudioHomeTests {
             CloseTestShell(window);
         }
     }
+
+    [AvaloniaFact]
+    public void SwitchingAwayAndBackRecallsOnlyTheSamePluginAndRespectsCustomTrackNames() {
+        using var vm = new MainWindowViewModel();
+        vm.NewProject();
+        var p = Doc.Project;
+        var patch = UTrackSound.Instrument("test:lead", "First lead", "AQID");
+        var track = vm.SetTrackSource(patch, null, 0)!;
+        Assert.Equal("First lead", track.TrackName);
+        var other = UTrackSound.Instrument("test:bass", "Second sound");
+        Assert.Same(track, vm.SetTrackSource(other, track, 0));
+        Assert.Equal("Second sound", track.TrackName);
+        Doc.Undo();
+        Assert.Equal("First lead", track.TrackName);
+        Assert.Equal(patch, track.Sound);
+        Doc.StartUndoGroup();
+        Doc.ExecuteCmd(new RenameTrackCommand(p, track, "副歌"));
+        Doc.EndUndoGroup();
+        Assert.True(TrackVoiceSelection.Select(p, track, null));
+        Assert.True(track.UsesSinger);
+        Assert.Equal("AQID", track.Sound!.LastPatch!.StateBase64);
+        Assert.Same(track, vm.SetTrackSource(UTrackSound.Sample, track, 0));
+        Assert.False(track.IsInstrument);
+        Assert.Equal("副歌", track.TrackName);
+        var path = Path.Combine(folder.FullName, "remember.utv");
+        Assert.True(vm.SaveProject(path));
+        vm.OpenProject([path]);
+        track = Doc.Project.tracks[1];
+        Assert.Null(track.Sound!.PluginUid);
+        Assert.Equal("test:lead", track.Sound.LastPatch!.PluginUid);
+        Assert.Null(other.SwitchingFrom(track.Sound).StateBase64);
+        Assert.Same(track, vm.SetTrackSource(patch with { StateBase64 = null }, track, 0));
+        Assert.Equal(patch, track.Sound);
+        Assert.Equal("副歌", track.TrackName);
+        Assert.True(vm.SaveProject(path));
+        vm.OpenProject([path]);
+        track = Doc.Project.tracks[1];
+        Doc.Undo();
+        Assert.Equal(TrackSoundRole.Sample, track.Sound!.Role);
+        Doc.Undo();
+        Assert.True(track.UsesSinger);
+        Doc.Undo();
+        Assert.Equal(patch, track.Sound);
+        Assert.Equal("副歌", track.TrackName);
+        Doc.Undo();
+        Assert.Equal("First lead", track.TrackName);
+        Assert.Throws<InvalidDataException>(() => new UTrack { Sound = UTrackSound.Sample with {
+            LastPatch = new UTrackPatch { PluginUid = "test", StateBase64 = "???" }
+        } });
+        Assert.Throws<InvalidDataException>(() => new UTrack { Sound = patch with {
+            LastPatch = new UTrackPatch { PluginUid = "test", StateBase64 = "AQID" }
+        } });
+    }
 }
