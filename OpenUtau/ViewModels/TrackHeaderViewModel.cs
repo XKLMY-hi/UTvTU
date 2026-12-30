@@ -67,6 +67,7 @@ namespace OpenUtau.App.ViewModels {
             }
         }
 
+        public string SourcePickerTip => SourceLabel + " · " + ThemeManager.GetString("track.sound.change");
         public string SourceDetails => HasClips
             ? string.Format(ThemeManager.GetString("studio.track.sourcesTip"), SourceLabel, source.Count)
             : ThemeManager.GetString("track.sound.change");
@@ -93,6 +94,7 @@ namespace OpenUtau.App.ViewModels {
             this.RaisePropertyChanged(nameof(HasClips));
             this.RaisePropertyChanged(nameof(ClipCount));
             this.RaisePropertyChanged(nameof(SourceLabel));
+            this.RaisePropertyChanged(nameof(SourcePickerTip));
             this.RaisePropertyChanged(nameof(SourceDetails));
             this.RaisePropertyChanged(nameof(SourceAction));
             this.RaisePropertyChanged(nameof(SymbolResource));

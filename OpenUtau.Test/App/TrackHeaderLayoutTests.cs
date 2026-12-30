@@ -96,7 +96,7 @@ namespace OpenUtau.Test.App {
                 var more = Assert.IsType<ContextMenu>(header.HeaderContent.ContextMenu);
                 Pump();
                 Assert.True(more.IsOpen);
-                foreach (string key in new[] { "tracks.selectsinger", "tracks.selectrenderer", "studio.track.phone",
+                foreach (string key in new[] { "track.sound.change", "tracks.selectrenderer", "studio.track.phone",
                     "tracks.tracksettings", "studio.track.pan", "tracks.mixfx", "studio.track.midiHere", "studio.track.audioHere" }) {
                     Assert.Single(more.Items.OfType<MenuItem>().Where(m => m.IsVisible &&
                         m.Header?.ToString() == OpenUtau.App.ThemeManager.GetString(key)));

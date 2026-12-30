@@ -25,7 +25,7 @@
     </ContextMenu>
     <ContextMenu x:Key="TrackMenuRes">
       <MenuItem Classes="context" Header="{DynamicResource studio.track.sources}" Click="OpenTrackSources" IsVisible="{Binding HasClips}"/>
-      <MenuItem Classes="context" Header="{DynamicResource tracks.selectsinger}" Click="SingerButtonClicked"/>
+      <MenuItem Classes="context" Header="{DynamicResource track.sound.change}" Click="SingerButtonClicked"/>
       <MenuItem Classes="context" Header="{DynamicResource tracks.selectrenderer}" IsVisible="{Binding HasVocalControls}" Click="RendererButtonClicked"/>
       <MenuItem Classes="context" Header="{DynamicResource studio.track.phone}" IsVisible="{Binding HasVocalControls}" Click="PhonemizerButtonClicked"/>
       <MenuItem Classes="context" Header="{DynamicResource dialogs.voicecolorremapping}" IsVisible="{Binding HasVocalControls}" Command="{Binding VoiceColorRemapping}"/>
@@ -103,11 +103,11 @@
                        KeyDown="NameEditorKeyDown" LostFocus="NameEditorLostFocus"/>
               <Grid Name="RoutingRow" Grid.Row="1" Height="24" ColumnDefinitions="85,*,43" ColumnSpacing="10">
                 <Button Name="SingerButton" Classes="source" Margin="21,0,0,0" IsVisible="{Binding ShowSinger}" Theme="{StaticResource TrackHeaderTextButtonTheme}" FontSize="12"
-                        HorizontalAlignment="Stretch" Height="22" Content="{Binding SourceLabel}" ToolTip.Tip="{Binding SourceLabel}"
+                        HorizontalAlignment="Stretch" Height="22" Content="{Binding SourceLabel}" ToolTip.Tip="{Binding SourcePickerTip}"
                         Click="SingerButtonClicked" ContextRequested="SingerButtonContextRequested" Classes.trackMissing="{Binding MissingSinger}"/>
                 <Button Name="ClipSourceButton" Classes="source" Margin="21,0,0,0" IsVisible="{Binding !ShowSinger}" Theme="{StaticResource TrackHeaderTextButtonTheme}" FontSize="12"
-                        HorizontalAlignment="Stretch" Height="22" Content="{Binding SourceLabel}" ToolTip.Tip="{Binding SourceDetails}"
-                        Click="OpenTrackSources"/>
+                        HorizontalAlignment="Stretch" Height="22" Content="{Binding SourceLabel}" ToolTip.Tip="{Binding SourcePickerTip}"
+                        Click="SingerButtonClicked"/>
                 <Slider Grid.Column="1" Name="VolumeSlider" HorizontalAlignment="Stretch" VerticalAlignment="Center" Classes="trackHeaderFader" Theme="{StaticResource TrackHeaderFaderTheme}" Height="23" Minimum="-24" Maximum="12" Value="{Binding Volume}" PointerPressed="VolumeFaderPointerPressed" ValueChanged="VolumeOrPanSliderValueChanged" ContextRequested="VolumeFaderContextRequested"/>
                 <Button Name="FxButton" Grid.Column="2" Theme="{StaticResource TrackHeaderEffectsTheme}" HorizontalAlignment="Stretch"
                         Height="22" ToolTip.Tip="{DynamicResource context.track.effects}" AutomationProperties.Name="{DynamicResource context.track.effects}"

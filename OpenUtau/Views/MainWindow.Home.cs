@@ -147,9 +147,7 @@ public partial class MainWindow {
         await OpenPianoRollPartAsync(part, part.position);
     }
 
-    async Task StartInstrumentAsync() {
-        if (await EditInstrumentAsync(null) != null) ExitStudioHome(resetView: true);
-    }
+    Task StartInstrumentAsync() => EditInstrumentAsync(null);
 
     async Task ImportHomeAudioAsync() {
         var paths = await FilePicker.OpenFilesAboutProject(this, "menu.file.importaudio", FilePicker.AudioFiles);

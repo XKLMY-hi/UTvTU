@@ -68,7 +68,10 @@ namespace OpenUtau.App.Controls {
         }
 
         private void ButtonClicked(object sender, RoutedEventArgs e) {
-            (DataContext as TracksViewModel)?.AddTrack();
+            if (Views.MainWindow.SoundOwner(this) is { } shell) {
+                e.Handled = true;
+                _ = shell.ChooseTrackAsync();
+            }
         }
     }
 }

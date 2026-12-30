@@ -11,7 +11,7 @@ public partial class MainWindow {
         Path.GetExtension(paths[0]).ToLowerInvariant() is ".mid" or ".midi";
 
     // Preserve the existing vocal parser for scores. Instrument notes remain polyphonic and are
-    // held outside the project until the user actually freezes a sound.
+    // held outside the project until the user chooses a track sound.
     internal async Task OpenMidiAsync(string path, MidiEntry entry) {
         if (shellDisposed || ToolDialogHost.HasDialogs || renderTool?.IsRendering == true) return;
         var doc = DocManager.Inst;
@@ -25,10 +25,7 @@ public partial class MainWindow {
                 var notes = await Task.Run(() => UInstrumentClip.ImportMidi(path, project.resolution));
                 if (shellDisposed || doc.Project != project) return;
                 if (notes.Count == 0) throw new InvalidDataException(ThemeManager.GetString("instrument.empty"));
-                if (await EditInstrumentAsync(null, start: origin, notes: notes) != null) {
-                    HideWelcome();
-                    viewModel.ViewSwitcher.SwitchToWorkspace();
-                }
+                await EditInstrumentAsync(null, start: origin, notes: notes);
                 break;
             case MidiDestination.VocalTracks:
                 await ImportProjectTracks([path]);

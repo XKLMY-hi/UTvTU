@@ -1817,7 +1817,7 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="studio.instrument.search">Find an instrument or maker</system:String>
   <system:String x:Key="studio.instrument.add">New instrument clip</system:String>
   <system:String x:Key="studio.instrument.edit">Edit instrument and MIDI</system:String>
-  <system:String x:Key="studio.instrument.hint">Choose a sound to write or import MIDI at the playhead.</system:String>
+  <system:String x:Key="studio.instrument.hint">Choose a sound to start writing at the playhead.</system:String>
   <system:String x:Key="studio.instrument.none">No VST3 instruments found</system:String>
   <system:String x:Key="studio.instrument.setup">Check the plug-in folders in Preferences, then scan again.</system:String>
   <system:String x:Key="studio.instrument.paths">Plug-in settings</system:String>
@@ -2374,14 +2374,14 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="studio.track.audioName">Audio</system:String>
   <system:String x:Key="studio.track.midiCount">MIDI · {0}</system:String>
   <system:String x:Key="studio.track.audioCount">Audio · {0}</system:String>
-  <system:String x:Key="studio.track.newMidi">+ MIDI</system:String>
-  <system:String x:Key="studio.track.newAudio">+ Audio</system:String>
-  <system:String x:Key="studio.track.midiHere">Add MIDI to this track…</system:String>
+  <system:String x:Key="studio.track.newMidi">+ Notes</system:String>
+  <system:String x:Key="studio.track.newAudio">+ Sample</system:String>
+  <system:String x:Key="studio.track.midiHere">Write instrument notes on this track…</system:String>
   <system:String x:Key="utvocal.phrase21">Sings the written lyrics. Phoneme groups set timing. Separate phrases with rests every {0} seconds or less. A standalone + group cannot be sung.</system:String>
   <system:String x:Key="studio.bankremoved">This voice is no longer available. Select another voice or reinstall the bank.</system:String>
   <system:String x:Key="studio.midi.choose">How do you want to use this MIDI file?</system:String>
   <system:String x:Key="studio.midi.instrument">Play with an instrument</system:String>
-  <system:String x:Key="studio.midi.instrumentHint">Combine the notes into one clip at the playhead using the project tempo. Keeps chords, velocity and channels. Controller and program changes are omitted.</system:String>
+  <system:String x:Key="studio.midi.instrumentHint">Choose a sound and open these notes in the piano roll. Chords, velocity and channels are kept. Controllers and preset changes are skipped.</system:String>
   <system:String x:Key="studio.midi.voice">Add vocal tracks</system:String>
   <system:String x:Key="studio.midi.voiceHint">Bring the vocal notes and lyrics into this arrangement.</system:String>
   <system:String x:Key="studio.midi.project">Open as a vocal project</system:String>

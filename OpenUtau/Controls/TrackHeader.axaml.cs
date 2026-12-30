@@ -336,8 +336,13 @@ namespace OpenUtau.App.Controls {
                 singerFlyout?.Hide();
                 if (ViewModel == null) return;
                 var owner = FindWindow(this);
-                var anchor = ReferenceEquals(sender, SingerButton) ? SingerButton : OverflowButton;
                 HeaderContent.ContextMenu?.Close();
+                if (owner is Views.MainWindow shell && track != null) {
+                    args.Handled = true;
+                    _ = shell.ChooseTrackAsync(track);
+                    return;
+                }
+                var anchor = ReferenceEquals(sender, SingerButton) ? SingerButton : OverflowButton;
                 singerFlyout = SingerPicker.ShowAt(anchor, owner, ViewModel.Singer, false,
                     singer => ViewModel?.SelectSingerCommand.Execute(singer!).Subscribe(),
                     () => { if (owner is Views.MainWindow main) _ = main.OpenSingersWindowAsync(); },

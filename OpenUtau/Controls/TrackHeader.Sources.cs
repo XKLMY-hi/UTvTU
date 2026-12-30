@@ -20,6 +20,7 @@ public partial class TrackHeader {
                 UWavePart { instrument: { } clip } => clip.PluginName + " · " +
                     ThemeManager.GetString(clip.Live ? "studio.track.live" : "studio.track.frozen"),
                 UWavePart => ThemeManager.GetString("studio.track.audioName"),
+                _ when track.IsInstrument => track.Sound!.Name!,
                 _ => track.Singer?.Name ?? ThemeManager.GetString("studio.track.vocal"),
             };
             return $"{bar + 1:00}.{beat + 1}    {part.DisplayName}    ·    {source}";

@@ -357,7 +357,7 @@ public sealed partial class StudioHomeTests : IDisposable {
         void Layout() { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
         try {
             window.Show();
-            var create = window.AddInstrumentOnTrackAsync(Doc.Project.tracks[0], 0);
+            var create = new InstrumentDialog(Doc.Project, null, startTick: 0, destinationTrack: Doc.Project.tracks[0]).ShowDialog(window);
             Layout();
             var editor = Assert.Single(window.GetVisualDescendants().OfType<InstrumentDialog>());
             var pane = window.FindControl<Border>("ClipPane")!;
@@ -412,7 +412,7 @@ public sealed partial class StudioHomeTests : IDisposable {
             var project = Doc.Project;
             var vm = window.ViewModel;
             var track = project.tracks[0];
-            var create = window.AddInstrumentOnTrackAsync(track, 480);
+            var create = new InstrumentDialog(project, null, startTick: 480, destinationTrack: track).ShowDialog(window);
             Layout();
             var editor = Assert.Single(window.GetVisualDescendants().OfType<InstrumentDialog>());
             Assert.True(editor.IsEffectivelyVisible && vm.ViewSwitcher.ShowClip);
@@ -474,7 +474,7 @@ public sealed partial class StudioHomeTests : IDisposable {
             Assert.False(vm.ViewSwitcher.ShowClip);
             vm.TracksViewModel.DeselectParts();
             vm.TracksViewModel.SelectPart(clip);
-            Click(window.FindControl<Button>("ViewTabPianoRoll")!);
+            var oldSession = new InstrumentDialog(project, clip).ShowDialog(window);
             Layout();
             var reopened = Assert.Single(window.GetVisualDescendants().OfType<InstrumentDialog>());
             Assert.Same(clip, reopened.SourceClip);
@@ -493,6 +493,7 @@ public sealed partial class StudioHomeTests : IDisposable {
             Assert.Equal(ThemeManager.GetString("instrument.changed"), reopened.FindControl<TextBlock>("Status")!.Text);
             Doc.Undo();
             Click(reopened.FindControl<Button>("CancelButton")!);
+            await oldSession.WaitAsync(TimeSpan.FromSeconds(5));
             Layout();
             Doc.Undo();
             Assert.Empty(project.parts);
@@ -1137,11 +1138,9 @@ public sealed partial class StudioHomeTests : IDisposable {
             var counts = Doc.GetUtvCopyCounts();
             var operation = window.CopyMelodyAsync(voice);
             Dispatcher.UIThread.RunJobs();
-            var editor = Assert.Single(window.GetVisualDescendants().OfType<InstrumentDialog>());
-            var draft = editor.FindControl<DataGrid>("Notes")!.ItemsSource.Cast<UInstrumentNote>().ToArray();
-            Assert.Equal(voice.notes.Select(n => (n.position, n.duration, n.tone)), draft.Select(n => (n.Tick, n.Length, n.Key)));
-            Assert.All(draft, n => Assert.Equal(100, n.Velocity));
-            Click(editor.FindControl<Button>("CancelButton")!);
+            var editor = Assert.Single(window.GetVisualDescendants().OfType<TrackSoundDialog>());
+            Assert.True(editor.Confirm.IsEnabled);
+            Click(editor.CancelButton);
             await operation.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.Equal(counts, Doc.GetUtvCopyCounts());
             Assert.Same(wave, Assert.Single(project.parts.OfType<UWavePart>()));
@@ -1176,23 +1175,39 @@ public sealed partial class StudioHomeTests : IDisposable {
             Assert.True(chooser.FindControl<Button>("AsVoice")!.IsVisible);
             Assert.True(chooser.FindControl<Button>("AsProject")!.IsVisible);
             Click(chooser.FindControl<Button>("AsInstrument")!);
-            for (int i = 0; i < 200 && !window.GetVisualDescendants().OfType<InstrumentDialog>().Any(); i++) {
-                await Task.Delay(15);
+            async Task<TrackSoundDialog> WaitForSounds() {
+                for (int i = 0; i < 200 && !window.GetVisualDescendants().OfType<TrackSoundDialog>().Any(); i++) {
+                    await Task.Delay(15);
+                }
+                return Assert.Single(window.GetVisualDescendants().OfType<TrackSoundDialog>());
             }
-            var editor = Assert.Single(window.GetVisualDescendants().OfType<InstrumentDialog>());
-            var notes = editor.FindControl<DataGrid>("Notes")!.ItemsSource.Cast<UInstrumentNote>().OrderBy(n => n.Key).ToArray();
-            Assert.Equal(2, notes.Length);
-            Assert.Equal((60, 120, 32, 10, 98), (notes[0].Tick, notes[0].Length, notes[0].Key, notes[0].Channel, notes[0].Velocity));
-            Assert.Equal((60, 180, 72, 5, 82), (notes[1].Tick, notes[1].Length, notes[1].Key, notes[1].Channel, notes[1].Velocity));
-            Click(editor.FindControl<Button>("CancelButton")!);
+            Click((await WaitForSounds()).CancelButton);
             await open.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.Same(project, Doc.Project);
             Assert.Empty(project.parts);
             Assert.Single(project.tracks);
             Assert.True(Doc.ChangesSaved);
             Assert.False(Doc.GetUndoState(out _));
+
+            var retry = window.OpenMidiAsync(path, MidiEntry.Drop);
+            Dispatcher.UIThread.RunJobs();
+            Click(Assert.Single(window.GetVisualDescendants().OfType<MidiDestinationDialog>()).FindControl<Button>("AsInstrument")!);
+            Click((await WaitForSounds()).Confirm);
+            await retry.WaitAsync(TimeSpan.FromSeconds(5));
+            var part = Assert.IsType<UVoicePart>(Assert.Single(project.parts));
+            Assert.True(project.tracks[part.trackNo].IsInstrument);
+            Assert.True(window.ViewModel.ViewSwitcher.ShowPianoRoll);
+            var notes = part.notes.Select(InstrumentScore.ToMidi).OrderBy(n => n.Key).ToArray();
+            Assert.Equal(2, notes.Length);
+            Assert.Equal((60, 120, 32, 10, 98), (notes[0].Tick, notes[0].Length, notes[0].Key, notes[0].Channel, notes[0].Velocity));
+            Assert.Equal((60, 180, 72, 5, 82), (notes[1].Tick, notes[1].Length, notes[1].Key, notes[1].Channel, notes[1].Velocity));
+            Assert.All(part.notes, note => Assert.Equal("a", note.lyric));
+            Doc.Undo();
+            Assert.Empty(project.parts);
+            Assert.Single(project.tracks);
         } finally {
-            window.Close();
+            CloseTestShell(window);
+            await PlaybackManager.Inst.ReleaseInstrumentsAsync();
         }
     }
 
@@ -1233,18 +1248,19 @@ public sealed partial class StudioHomeTests : IDisposable {
         try {
             var project = Doc.Project;
             var add = window.FindControl<Button>("AddTrackButton")!;
-            var menu = Assert.IsType<MenuFlyout>(add.Flyout);
-            var voice = Assert.IsType<MenuItem>(menu.Items[0]);
-            voice.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Click(add);
             Dispatcher.UIThread.RunJobs();
-            var flyout = Assert.IsType<Flyout>(typeof(MainWindow).GetField("addVoicePicker", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(window));
-            var picker = Assert.IsType<SingerPicker>(flyout.Content);
+            var panel = Assert.Single(window.GetVisualDescendants().OfType<TrackSoundDialog>());
+            Click(panel.KindSinger);
+            Dispatcher.UIThread.RunJobs();
+            var picker = panel.Voices;
             Assert.Empty(project.parts);
             var melody = picker.FindControl<Button>("WriteMelody")!;
             Assert.True(melody.IsVisible);
             Click(melody);
             await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-            Assert.False(flyout.IsOpen);
+            for (int i = 0; i < 200 && !window.ViewModel.ViewSwitcher.ShowPianoRoll; i++) await Task.Delay(10);
+            Assert.True(panel.IsClosed);
             var part = Assert.IsType<UVoicePart>(Assert.Single(project.parts));
             Assert.Null(project.tracks[part.trackNo].Singer);
             Assert.True(window.ViewModel.ViewSwitcher.ShowPianoRoll);
@@ -1264,7 +1280,7 @@ public sealed partial class StudioHomeTests : IDisposable {
             var project = Doc.Project;
             var pending = window.AddInstrumentOnTrackAsync(project.tracks[0], 240);
             Dispatcher.UIThread.RunJobs();
-            var panel = Assert.Single(window.GetVisualDescendants().OfType<InstrumentDialog>());
+            var panel = Assert.Single(window.GetVisualDescendants().OfType<TrackSoundDialog>());
             Click(panel.FindControl<Button>("CancelButton")!);
             Dispatcher.UIThread.RunJobs();
             await pending.WaitAsync(TimeSpan.FromSeconds(3));

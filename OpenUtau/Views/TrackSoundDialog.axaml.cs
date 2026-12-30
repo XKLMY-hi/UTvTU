@@ -42,7 +42,7 @@ public partial class TrackSoundDialog : WorkspaceToolView {
     internal TrackSoundSelection? Result { get; private set; }
     internal TrackSoundRole? Manage { get; private set; }
 
-    internal TrackSoundDialog(UProject project, UTrack? track, PluginBrowserViewModel plugins,
+    public TrackSoundDialog(UProject project, UTrack? track, PluginBrowserViewModel plugins,
             SidebarViewModel library, TrackSoundRole? start = null, bool dedicated = false) {
         this.project = project;
         this.track = track;

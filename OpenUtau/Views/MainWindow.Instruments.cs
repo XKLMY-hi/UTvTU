@@ -66,7 +66,7 @@ public partial class MainWindow {
                 return;
             }
             if (part is UVoicePart) {
-                await EditInstrumentAsync(null, start: part.position, notes: notes);
+                await EditInstrumentAsync(null, start: part.position, copy: (UVoicePart)part);
             } else {
                 var vocal = viewModel.StartVocalPart(null, false, part.position, notes, part.Duration);
                 await OpenPianoRollPartAsync(vocal, vocal.position);

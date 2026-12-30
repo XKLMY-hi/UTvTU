@@ -305,16 +305,7 @@
                       <Button Name="SectionsButton" Grid.Column="2" Classes="panelToggle" Height="24" MinHeight="24"
                               Padding="3,0" MaxWidth="60" Content="{DynamicResource section.title}" ToolTip.Tip="{DynamicResource section.hint}"
                               Click="OpenSections"/>
-                      <Button Name="AddTrackButton" Grid.Column="3" Classes="panelToggle" Width="24" Height="24" MinHeight="24" AutomationProperties.Name="{DynamicResource command.track.add}" ToolTip.Tip="{DynamicResource command.track.add}">
-                        <Button.Flyout>
-                          <MenuFlyout Placement="BottomEdgeAlignedLeft">
-                            <MenuItem Header="{DynamicResource studio.track.vocal}" Click="OnWriteVocalTrack"/>
-                            <MenuItem Header="{DynamicResource studio.track.instrument}" Click="AddInstrument"/>
-                            <MenuItem Header="{DynamicResource studio.track.audio}" Click="OnMenuImportAudio"/>
-                            <Separator/>
-                            <MenuItem Header="{DynamicResource studio.track.blank}" Click="OnAddTrack"/>
-                          </MenuFlyout>
-                        </Button.Flyout>
+                      <Button Name="AddTrackButton" Click="OnAddTrack" Grid.Column="3" Classes="panelToggle" Width="24" Height="24" MinHeight="24" AutomationProperties.Name="{DynamicResource command.track.add}" ToolTip.Tip="{DynamicResource command.track.add}">
                         <c:DawIcon Data="{StaticResource icon-plus}" Width="12" Height="12" Fill="{Binding $parent[Button].Foreground}"/>
                       </Button>
                       <Button Grid.Column="4" Width="24" Classes="panelToggle" Click="OnCollapseTracksPanel" AutomationProperties.Name="{DynamicResource panel.collapse.tracks}" ToolTip.Tip="{DynamicResource panel.collapse.tracks}">

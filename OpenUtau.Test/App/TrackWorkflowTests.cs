@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using OpenUtau.App.Controls;
 using OpenUtau.App.ViewModels;
 using OpenUtau.App.Views;
 using OpenUtau.Core;
@@ -199,5 +200,103 @@ public sealed partial class StudioHomeTests {
             Assert.Empty(Doc.Project.parts);
             Assert.False(Doc.GetUndoState(out _));
         } finally { CloseTestShell(window); }
+    }
+
+    [AvaloniaFact]
+    public async Task NewInstrumentOpensTheSharedRollAndTheSameHeaderCanBecomeAVocalOrSampleTrack() {
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 1366, Height = 800 };
+        void Layout() { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); }
+        async Task WaitFor(Func<bool> state) {
+            for (int i = 0; i < 200 && !state(); i++) { await Task.Delay(10); Layout(); }
+            Assert.True(state());
+            Layout();
+        }
+        TrackSoundDialog Select() {
+            Layout();
+            return Assert.Single(window.GetVisualDescendants().OfType<TrackSoundDialog>());
+        }
+        try {
+            window.Show();
+            Layout();
+            var project = Doc.Project;
+            Click(window.FindControl<Button>("AddTrackButton")!);
+            var picker = Select();
+            Assert.True(picker.Kinds.IsEffectivelyVisible);
+            Click(picker.KindInstrument);
+            picker.Query.Text = "studio piano";
+            Layout();
+            Click(picker.Confirm);
+            await WaitFor(() => window.ViewModel.ViewSwitcher.ShowPianoRoll);
+            var part = Assert.IsType<UVoicePart>(Assert.Single(project.parts));
+            var track = project.tracks[part.trackNo];
+            Assert.True(track.IsInstrument);
+            Assert.Single(window.GetVisualDescendants().OfType<PianoRoll>());
+            Assert.Empty(window.GetVisualDescendants().OfType<InstrumentDialog>());
+            var header = window.GetVisualDescendants().OfType<TrackHeader>()
+                .Single(h => h.DataContext is TrackHeaderViewModel vm && vm.TrackNo == track.TrackNo + 1);
+            Assert.True(header.ClipSourceButton.IsVisible);
+            Assert.Equal("Studio Piano", header.ClipSourceButton.Content);
+            Click(header.ClipSourceButton);
+            picker = Select();
+            Assert.True(picker.TabSinger.IsVisible);
+            Click(picker.TabSinger);
+            Layout();
+            Click(picker.Voices.FindControl<Button>("WriteMelody")!);
+            await WaitFor(() => track.UsesSinger);
+            Assert.True(header.SingerButton.IsVisible);
+            Click(header.SingerButton);
+            picker = Select();
+            Click(picker.TabSample);
+            Layout();
+            Assert.True(picker.Hint.IsEffectivelyVisible);
+            Click(picker.EmptySample);
+            await WaitFor(() => track.Sound == UTrackSound.Sample);
+            Assert.Same(part, Assert.Single(project.parts));
+            Assert.True(header.ClipSourceButton.IsVisible);
+            Doc.Undo();
+            Assert.True(track.UsesSinger);
+            Doc.Undo();
+            Assert.Equal(BuiltinInstruments.Piano, track.Sound?.PluginUid);
+            Doc.Undo();
+            Assert.Single(project.tracks);
+            Assert.Empty(project.parts);
+        } finally {
+            foreach (var dlg in window.GetVisualDescendants().OfType<TrackSoundDialog>().ToArray()) dlg.Close();
+            CloseTestShell(window);
+            await PlaybackManager.Inst.ReleaseInstrumentsAsync();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task CopyingToAnInstrumentPreservesPerformanceAndPronunciationWithoutSharingNotes() {
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false);
+        try {
+            window.Show();
+            var project = Doc.Project;
+            var voice = window.ViewModel.StartVocalPart(null, false, 480);
+            var word = project.CreateNote(60, 60, 360);
+            word.lyric = "好";
+            word.Performance = new NotePerformance { Channel = 7, Velocity = 93, FadeInTicks = 5 };
+            Doc.StartUndoGroup();
+            Doc.ExecuteCmd(new AddNoteCommand(voice, word));
+            Doc.EndUndoGroup();
+            var operation = window.CopyMelodyAsync(voice);
+            Dispatcher.UIThread.RunJobs();
+            var picker = Assert.Single(window.GetVisualDescendants().OfType<TrackSoundDialog>());
+            Click(picker.Confirm);
+            await operation.WaitAsync(TimeSpan.FromSeconds(5));
+            var copy = project.parts.OfType<UVoicePart>().Single(p => p != voice);
+            Assert.True(project.tracks[copy.trackNo].IsInstrument);
+            Assert.Equal(voice.position, copy.position);
+            var note = Assert.Single(copy.notes);
+            Assert.NotSame(word, note);
+            Assert.Equal((word.lyric, word.position, word.duration, word.tone, word.Playing),
+                (note.lyric, note.position, note.duration, note.tone, note.Playing));
+            Doc.Undo();
+            Assert.Same(voice, Assert.Single(project.parts));
+        } finally {
+            CloseTestShell(window);
+            await PlaybackManager.Inst.ReleaseInstrumentsAsync();
+        }
     }
 }

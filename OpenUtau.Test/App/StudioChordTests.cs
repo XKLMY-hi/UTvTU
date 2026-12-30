@@ -112,37 +112,37 @@ public sealed partial class StudioHomeTests {
             Assert.False(dialog.FindControl<Button>("Apply")!.IsEnabled);
             var current = Doc.Revision;
             Click(dialog.FindControl<Button>("Midi")!);
-            await Until(() => window.GetVisualDescendants().OfType<InstrumentDialog>().Any());
-            var instrument = Tool<InstrumentDialog>();
+            await Until(() => window.GetVisualDescendants().OfType<TrackSoundDialog>().Any());
+            var instrument = Tool<TrackSoundDialog>();
             Assert.Equal(current, Doc.Revision);
-            var notes = instrument.NewClip().Notes;
-            Assert.Equal(10, notes.Count);
-            Assert.Equal(new[] { 0, 1280 }, notes.Select(n => n.Tick).Distinct());
-            Assert.All(notes, n => Assert.Equal(640, n.Length));
-            Assert.True(await instrument.ApplyDraft());
+            Click(instrument.Confirm);
             await send.WaitAsync(TimeSpan.FromSeconds(10));
             Layout();
-            var clip = Assert.IsType<UWavePart>(Assert.Single(project.parts));
-            Assert.True(clip.IsLiveInstrument);
+            var clip = Assert.IsType<UVoicePart>(Assert.Single(project.parts));
+            Assert.True(project.tracks[clip.trackNo].IsInstrument);
+            Assert.True(window.ViewModel.ViewSwitcher.ShowPianoRoll);
             Assert.Equal(240, clip.position);
-            Assert.Equal(10, clip.instrument!.Notes.Count);
+            var notes = clip.notes;
+            Assert.Equal(10, notes.Count);
+            Assert.Equal(new[] { 0, 1280 }, notes.Select(n => n.position).Distinct());
+            Assert.All(notes, n => Assert.Equal(640, n.duration));
             var remove = window.EditChordsAsync(250, useSelection: false);
             dialog = Tool<ChordDialog>();
             Click(dialog.FindControl<Button>("Erase")!);
             Click(dialog.FindControl<Button>("Apply")!);
             await remove.WaitAsync(TimeSpan.FromSeconds(5));
             Assert.Single(project.Harmony.Events);
-            Assert.Equal(10, clip.instrument.Notes.Count);
+            Assert.Equal(10, clip.notes.Count);
             var path = Path.Combine(folder.FullName, "chart.utv");
             Assert.True(window.ViewModel.SaveProject(path));
             var copy = UtvProject.OpenCopy(path);
             Assert.True(copy.Harmony.Same(project.Harmony));
-            Assert.Equal(10, copy.parts.OfType<UWavePart>().Single().instrument!.Notes.Count);
+            Assert.Equal(10, copy.parts.OfType<UVoicePart>().Single().notes.Count);
             Doc.Undo();
             Assert.Equal(2, project.Harmony.Events.Count);
         } finally {
             foreach (var dialog in window.GetVisualDescendants().OfType<WorkspaceToolView>().Where(
-                         v => v is ChordDialog or InstrumentDialog or ClipDecisionDialog).ToArray()) dialog.Close();
+                         v => v is ChordDialog or TrackSoundDialog or InstrumentDialog or ClipDecisionDialog).ToArray()) dialog.Close();
             CloseTestShell(window);
         }
     }
@@ -159,7 +159,7 @@ public sealed partial class StudioHomeTests {
             window.Show();
             Layout();
             var project = Doc.Project;
-            var create = window.AddInstrumentOnTrackAsync(project.tracks[0], 480);
+            var create = new InstrumentDialog(project, null, startTick: 480, destinationTrack: project.tracks[0]).ShowDialog(window);
             var instrument = Tool<InstrumentDialog>();
             Click(instrument.FindControl<Button>("ListView")!);
             Click(instrument.FindControl<Button>("Add")!);
@@ -206,7 +206,7 @@ public sealed partial class StudioHomeTests {
             Assert.Single(result.instrument!.Notes);
         } finally {
             foreach (var dialog in window.GetVisualDescendants().OfType<WorkspaceToolView>().Where(
-                         v => v is ChordDialog or InstrumentDialog or ClipDecisionDialog).ToArray()) dialog.Close();
+                         v => v is ChordDialog or TrackSoundDialog or InstrumentDialog or ClipDecisionDialog).ToArray()) dialog.Close();
             CloseTestShell(window);
         }
     }

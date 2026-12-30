@@ -527,6 +527,11 @@ namespace OpenUtau.App.Views {
         async void OnInstrumentClip(object? sender, RoutedEventArgs args) {
             var project = DocManager.Inst.Project;
             var selection = viewModel.TracksViewModel.SelectedParts;
+            if (selection.Count == 1 && selection[0] is UVoicePart score && project.parts.Contains(score) &&
+                    project.tracks[score.trackNo].IsInstrument) {
+                await OpenPianoRollPartAsync(score, score.position);
+                return;
+            }
             var wave = selection.Count == 1 && selection[0] is UWavePart { instrument: not null } part &&
                 project.parts.Contains(part) ? part : null;
             await EditInstrumentAsync(wave);
@@ -550,47 +555,6 @@ namespace OpenUtau.App.Views {
             if (part is UVoicePart voice) await OpenPianoRollPartAsync(voice, voice.position);
             else if (part is UWavePart { instrument: not null } instrument) await EditInstrumentAsync(instrument);
             else await EditAudioClip(part);
-        }
-
-        internal async Task AddAudioOnTrackAsync(UTrack track, int? start = null) {
-            var project = DocManager.Inst.Project;
-            if (!project.tracks.Contains(track) || shellDisposed || renderTool?.IsRendering == true) return;
-            int tick = start ?? DocManager.Inst.playPosTick;
-            try {
-                var file = await FilePicker.OpenFileAboutProject(this, "menu.file.importaudio", FilePicker.AudioFiles);
-                if (file == null || shellDisposed || project != DocManager.Inst.Project || !project.tracks.Contains(track)) return;
-                viewModel.ImportAudioFiles([file], tick: tick, destination: track);
-            } catch (Exception e) {
-                if (!shellDisposed) await MessageBox.ShowError(this, e);
-            }
-        }
-
-        private async Task<UWavePart?> EditInstrumentAsync(UWavePart? existing, string? uid = null,
-                UTrack? destination = null, int? start = null, IReadOnlyList<UInstrumentNote>? notes = null) {
-            var project = DocManager.Inst.Project;
-            if (shellDisposed || ToolDialogHost.HasDialogs || renderTool?.IsRendering == true ||
-                (destination != null && !project.tracks.Contains(destination)) ||
-                (existing != null && (existing.instrument == null || !project.parts.Contains(existing)))) return null;
-            if (!await CanOpenClip(existing) || project != DocManager.Inst.Project ||
-                (destination != null && !project.tracks.Contains(destination)) ||
-                (existing != null && !project.parts.Contains(existing))) return null;
-            FinishPartEdit();
-            pianoRoll?.CancelActiveInput();
-            ++pianoRollOpenGeneration;
-            try {
-                var dialog = new InstrumentDialog(project, existing, uid, Math.Max(0, start ?? DocManager.Inst.playPosTick),
-                    reuseInitialTrack: Home is { HasSession: false }, destinationTrack: destination, initialNotes: notes);
-                await dialog.ShowDialog(this);
-                if (shellDisposed || project != DocManager.Inst.Project) return null;
-                if (dialog.CommittedPart is { } result && project.parts.Contains(result)) {
-                    viewModel.TracksViewModel.DeselectParts();
-                    viewModel.TracksViewModel.SelectPart(result);
-                    return result;
-                }
-            } catch (Exception error) {
-                if (!shellDisposed) await MessageBox.ShowError(this, error);
-            }
-            return null;
         }
 
         private void OnInstrumentSettings(object? sender, RoutedEventArgs e) => ShowPluginSettings();
@@ -1430,30 +1394,6 @@ namespace OpenUtau.App.Views {
         }
 
         // ── 素材库（右侧 296：音源 / 音频 / MIDI / 效果器） ──────────────────
-
-        /// <summary>表头「＋」：新增轨道。</summary>
-        Flyout? addVoicePicker;
-
-        private void OnWriteVocalTrack(object? sender, RoutedEventArgs e) {
-            var project = DocManager.Inst.Project;
-            // A menu item closes its own flyout first. Anchor the picker to the persistent toolbar.
-            Dispatcher.UIThread.Post(() => {
-                if (shellDisposed || project != DocManager.Inst.Project || IsWelcomeVisible ||
-                        !AddTrackButton.IsEffectivelyVisible || ToolDialogHost.HasDialogs) return;
-                addVoicePicker?.Hide();
-                addVoicePicker = SingerPicker.ShowAt(AddTrackButton, this, null, true,
-                    singer => {
-                        if (project == DocManager.Inst.Project && !shellDisposed && !IsWelcomeVisible)
-                            _ = WriteFromResourceAsync(singer);
-                    },
-                    () => ShowResourceCenter(false),
-                    closed => { if (ReferenceEquals(addVoicePicker, closed)) addVoicePicker = null; });
-            });
-        }
-
-        private void OnAddTrack(object? sender, RoutedEventArgs e) {
-            viewModel.TracksViewModel.AddTrack();
-        }
 
         /// <summary>页签选中态（同组内互斥）。</summary>
         private static void SetTabSelected(Button selected, Button[] group) {
@@ -3201,7 +3141,6 @@ namespace OpenUtau.App.Views {
         }
 
         void OnShellClosed(object? sender, EventArgs e) {
-            addVoicePicker?.Hide();
             if (shellDisposed) return;
             shellDisposed = true;
             Home?.Dispose();

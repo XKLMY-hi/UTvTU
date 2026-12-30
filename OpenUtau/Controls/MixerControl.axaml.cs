@@ -334,6 +334,10 @@ public partial class MixerControl : UserControl
 
     private void OnAddTrackClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
-        ViewModel.AddTrack();
+        if (Views.MainWindow.SoundOwner(this) is { } shell) {
+            e.Handled = true;
+            shell.Activate();
+            _ = shell.ChooseTrackAsync();
+        }
     }
 }
