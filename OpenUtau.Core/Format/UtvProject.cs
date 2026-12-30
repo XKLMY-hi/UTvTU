@@ -84,7 +84,12 @@ namespace OpenUtau.Core.Format {
         }
 
         // The launch screen reads only this small, optional index, never the history or media.
-        public static (string Name, int Template, string Jpeg)? ReadAlbum(string path) {
+        public static (string Name, int Template, string Jpeg)? ReadAlbum(string path) => ReadAlbum(path, out _);
+
+        public readonly record struct AlbumStats(int Tracks, double Bpm, int Beats, int Unit);
+
+        public static (string Name, int Template, string Jpeg)? ReadAlbum(string path, out AlbumStats? stats) {
+            stats = null;
             if (!path.EndsWith(".utv", StringComparison.OrdinalIgnoreCase)) return null;
             try {
                 using var db = new Database(path, 1);
@@ -92,8 +97,18 @@ namespace OpenUtau.Core.Format {
                 var json = db.Read("SELECT data FROM album_preview WHERE length(data) <= 524288 LIMIT 1");
                 using var doc = JsonDocument.Parse(json);
                 var value = doc.RootElement;
-                return (value.GetProperty("name").GetString() ?? "",
+                var art = (value.GetProperty("name").GetString() ?? "",
                     value.GetProperty("template").GetInt32(), value.GetProperty("coverJpeg").GetString() ?? "");
+                // A missing or damaged optional summary must not suppress a valid older cover.
+                if (value.TryGetProperty("score", out var score) && score.ValueKind == JsonValueKind.Object &&
+                        score.TryGetProperty("tracks", out var t) && t.ValueKind == JsonValueKind.Number && t.TryGetInt32(out int tracks) &&
+                        score.TryGetProperty("bpm", out var b) && b.ValueKind == JsonValueKind.Number && b.TryGetDouble(out double bpm) &&
+                        score.TryGetProperty("beats", out var m) && m.ValueKind == JsonValueKind.Number && m.TryGetInt32(out int beats) &&
+                        score.TryGetProperty("unit", out var u) && u.ValueKind == JsonValueKind.Number && u.TryGetInt32(out int unit) &&
+                        tracks >= 0 && double.IsFinite(bpm) && bpm > 0 && beats > 0 && unit > 0) {
+                    stats = new AlbumStats(tracks, bpm, beats, unit);
+                }
+                return art;
             } catch (Exception e) when (e is IOException or InvalidDataException or JsonException or
                 InvalidOperationException or KeyNotFoundException or FormatException) {
                 return null;

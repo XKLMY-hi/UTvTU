@@ -37,6 +37,60 @@ public sealed class HomeLayoutTests {
     static void Activate(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
 
     [AvaloniaTheory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void HomePresentationUsesTheCorrectRecordAndSharedActions(bool hasRecent, bool hasSession) {
+        using var home = new StudioHome();
+        var window = new Window { Width = 1366, Height = 740, Content = home };
+        string action = "";
+        var recent = new RecentProject("Rain.utv", "D:/Rain.utv", "Today") {
+            Album = ("Rain at dusk", 2, ""), Summary = "5 · 98 BPM · 3/4"
+        };
+        try {
+            home.SetSession(hasSession ? "* Current" : null, "NEXT", [], _ => { });
+            home.ReturnToProject = () => action = "resume";
+            home.ManageSettings = () => action = "settings";
+            home.ManageVoices = () => action = "library";
+            home.ShowProjects(new StartPage(hasRecent ? [recent] : [], "NEXT", null, ThemeManager.GetString,
+                () => action = "new", () => action = "open", path => action = path, () => { }, _ => { }, () => action = "demo"), true);
+            window.Show();
+            Settle(window);
+            Assert.True(home.Open.IsVisible != hasSession);
+            Assert.Equal(hasSession, home.Resume.IsVisible);
+            Assert.Equal(hasSession ? "* Current" : hasRecent ? "Rain at dusk" : "UTvTU", home.ActiveTitle.Text);
+            if (hasRecent && !hasSession) Assert.Equal(recent.Summary, home.AlbumSummary.Text);
+            Assert.Equal(3, home.Albums.Children.Count);
+            var front = Assert.IsType<AlbumSleeve>(Assert.Single(home.Albums.Children.Where(c => c.IsHitTestVisible)));
+            Assert.Equal(99, front.Extension);
+            Assert.InRange(home.Albums.JacketSize, 309, 312);
+            Assert.Equal(405, home.Vocal.Bounds.Width);
+            Assert.Equal(49, home.Vocal.Bounds.Height);
+            Assert.Equal(45, home.Instrument.Bounds.Height);
+            Assert.Equal(25, home.ActionTitle.FontSize);
+            Assert.True(Inside(home.Albums, window).Right < Inside(home.Vocal, window).Left);
+            Activate(front.GetVisualDescendants().OfType<Button>().Single());
+            Assert.Equal(hasSession ? "resume" : hasRecent ? recent.Path : "demo", action);
+            if (!hasSession) {
+                Activate(home.Open);
+                Assert.Equal("open", action);
+            }
+            Activate(home.Settings);
+            Assert.Equal("settings", action);
+            Activate(home.Manage);
+            Assert.Equal("library", action);
+            window.Width = 800; window.Height = 412;
+            Settle(window);
+            Assert.Equal(38, home.Vocal.Bounds.Height);
+            Assert.Equal(38, home.Instrument.Bounds.Height);
+            Assert.Equal(20, home.ActionTitle.FontSize);
+            Assert.True(Inside(home.Albums, window).Right < Inside(home.Vocal, window).Left);
+            Assert.True(Inside(home.Settings, window).Bottom <= Inside(home.Footer, window).Top);
+            Assert.Same(front, home.Albums.Children[0]);
+        } finally { window.Close(); }
+    }
+
+    [AvaloniaTheory]
     [InlineData(800, 412)]
     [InlineData(800, 480)]
     [InlineData(800, 538)]

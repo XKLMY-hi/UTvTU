@@ -29,7 +29,16 @@ public static partial class UtvProject {
             if (exists) db.Run("DELETE FROM album_preview");
             return;
         }
-        string data = JsonSerializer.Serialize(new { project.name, album.template, album.coverJpeg });
+        // Only the opening tempo and meter are shown on the sleeve. Keep these in
+        // the optional index so startup never needs to open a revision or load media.
+        var meter = project.timeSignatures.Count > 0 ? project.timeSignatures[0] : null;
+        var score = meter != null && project.tempos.Count > 0 ? new {
+            tracks = project.tracks.Count,
+            project.tempos[0].bpm,
+            beats = meter.beatPerBar,
+            unit = meter.beatUnit,
+        } : null;
+        string data = JsonSerializer.Serialize(new { project.name, album.template, album.coverJpeg, score });
         if (!exists) {
             db.Run("CREATE TABLE album_preview(data TEXT)");
         } else {

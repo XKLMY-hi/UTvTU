@@ -96,9 +96,13 @@ internal sealed class NextStartup {
             await Initialize(index => window.SetStage(index, ThemeManager.GetString("next.loading" + index)), startup.Token);
             if (!window.IsVisible) return;
             var file = StartupFile(Environment.GetCommandLineArgs());
+            var catalog = file == null ? ReadRecentAsync(Preferences.Default.RecentFiles.ToArray()) : null;
+            // Let the last token frame render before constructing the editor on the UI thread.
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            if (!window.IsVisible) return;
             var main = new MainWindow(skipWelcome: true);
             desktop.MainWindow = main;
-            if (file == null) main.ShowStudioHome(initial: true);
+            if (file == null) main.ShowStudioHome(initial: true, catalog: catalog);
             main.Show();
             _ = main.ViewModel.PluginBrowser.RefreshAtStartupAsync();
             LoadingWindow.InitializeLoadingWindow();
@@ -118,7 +122,9 @@ internal sealed class NextStartup {
     internal static async Task<RecentProject[]> ReadRecentAsync(string[] files) {
         var rows = await Task.Run(() => AvailableProjects(files).Select((path, index) => {
             var info = new ViewModels.RecentFileInfo(path);
-            return (Info: info, Album: index < 5 ? Core.Format.UtvProject.ReadAlbum(path) : null);
+            Core.Format.UtvProject.AlbumStats? stats = null;
+            var album = index == 0 ? Core.Format.UtvProject.ReadAlbum(path, out stats) : null;
+            return (Info: info, Album: album, Stats: stats);
         }).ToArray());
         string DisplayDate(DateTime date) {
             int days = (DateTime.Today - date.Date).Days;
@@ -128,8 +134,14 @@ internal sealed class NextStartup {
                 : date.ToString("yyyy-MM-dd");
         }
         return rows.Select(row => new RecentProject(row.Info.Name, row.Info.PathName,
-            DisplayDate(row.Info.LastWriteTime)) { Album = row.Album }).ToArray();
+            DisplayDate(row.Info.LastWriteTime)) {
+                Album = row.Album,
+                Summary = row.Stats is { } score ? AlbumSummary(score) : null,
+            }).ToArray();
     }
+
+    internal static string AlbumSummary(Core.Format.UtvProject.AlbumStats score) =>
+        string.Format(ThemeManager.GetString("studio.album.summary"), score.Tracks, score.Bpm, score.Beats, score.Unit);
 
     // Preferences stores most recently opened first, independently of file modification time.
     internal static string[] AvailableProjects(System.Collections.Generic.IEnumerable<string> recent) =>

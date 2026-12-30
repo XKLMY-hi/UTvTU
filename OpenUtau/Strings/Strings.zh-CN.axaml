@@ -2448,6 +2448,13 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="prefs.more.history">其他可记入最近列表的格式</system:String>
   <system:String x:Key="prefs.more.utau">UTAU 渲染器与工具</system:String>
   <system:String x:Key="prefs.more.ds">DiffSinger 推理参数</system:String>
+  <system:String x:Key="studio.open">打开工程</system:String>
+  <system:String x:Key="studio.addvoice">添加歌声</system:String>
+  <system:String x:Key="studio.addinstrument">添加乐器</system:String>
+  <system:String x:Key="studio.manage">管理声库与插件</system:String>
+  <system:String x:Key="studio.recent">最近工程</system:String>
+  <system:String x:Key="studio.album.summary">{0} 轨　·　{1:0.##} BPM　·　{2}/{3}</system:String>
+  <system:String x:Key="studio.album.demo">演示工程　·　UTvTU.utv</system:String>
   <system:String x:Key="instrument.panel.ready">按琴键试听。拖动绘制或移动，拖住音符右端调整时长，右键删除。</system:String>
   <system:String x:Key="instrument.panel.loading">正在加载乐器…</system:String>
   <system:String x:Key="instrument.panel.monitor">正在通过乐器试听 MIDI。</system:String>
@@ -2479,10 +2486,10 @@ Syntax: prefix,suffix</system:String>-->
   <system:String x:Key="studio.home">工程首页</system:String>
   <system:String x:Key="studio.resources">资源中心</system:String>
   <system:String x:Key="studio.resume">返回工程</system:String>
-  <system:String x:Key="studio.begin">从声音开始</system:String>
+  <system:String x:Key="studio.begin">开始创作</system:String>
   <system:String x:Key="studio.add">添加到当前工程</system:String>
   <system:String x:Key="studio.sing">写歌声</system:String>
-  <system:String x:Key="studio.play">弹乐器</system:String>
+  <system:String x:Key="studio.play">写乐器</system:String>
   <system:String x:Key="studio.audio">导入音频</system:String>
   <system:String x:Key="studio.choose">选择歌手</system:String>
   <system:String x:Key="studio.writeFirst">先写旋律</system:String>

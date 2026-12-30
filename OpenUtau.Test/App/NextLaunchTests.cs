@@ -111,6 +111,7 @@ public class NextLaunchTests {
             welcome.Show();
             NextStartup.RetireAfterFirstFrame(token, welcome);
             Assert.True(token.IsVisible);
+            Assert.Equal(new CornerRadius(25), token.Surface.CornerRadius);
             Assert.Equal(444, token.Surface.Bounds.Width);
             Assert.Equal(175, token.Surface.Bounds.Height);
             for (int i = 0; i < 40 && token.IsVisible; i++) {
@@ -366,7 +367,8 @@ public class NextLaunchProjectTests {
             Assert.Equal("测试", copy.album!.author);
             Assert.Equal("A", copy.album.composer);
             Assert.Equal("YWJj", copy.album.coverJpeg);
-            Assert.Equal(("UTvTU", 2, "YWJj"), OpenUtau.Core.Format.UtvProject.ReadAlbum(path)!.Value);
+            Assert.Equal(("UTvTU", 2, "YWJj"), OpenUtau.Core.Format.UtvProject.ReadAlbum(path, out var stats)!.Value);
+            Assert.Equal(new OpenUtau.Core.Format.UtvProject.AlbumStats(1, demo.tempos[0].bpm, 4, 4), stats);
             Assert.Equal(16, Assert.IsType<OpenUtau.Core.Ustx.UVoicePart>(Assert.Single(copy.parts)).notes.Count);
             var other = Path.Combine(temp.FullName, "other.utv");
             File.WriteAllText(other, "");

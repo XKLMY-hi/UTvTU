@@ -1,7 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="UTvTU.Next.ProjectBrowser" Foreground="{DynamicResource Next.Ink}">
-  <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" MaxHeight="620" RowSpacing="10">
-    <Grid ColumnDefinitions="*,Auto" Height="34">
+  <Grid Name="Layout" RowDefinitions="Auto,Auto,Auto,Auto,*" MaxHeight="620" RowSpacing="10">
+    <Grid Name="TopBar" ColumnDefinitions="*,Auto" Height="34">
       <ContentControl Name="RestoreSlot" HorizontalAlignment="Left"/>
       <TextBlock Name="StartTitle" Grid.Column="1" Foreground="{DynamicResource Next.Ink}" VerticalAlignment="Center" FontSize="17" FontWeight="Bold"/>
     </Grid>

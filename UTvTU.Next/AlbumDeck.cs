@@ -20,6 +20,32 @@ public sealed class AlbumDeck : Panel {
     internal readonly record struct Pose(double X, double Y, double Angle);
     readonly Stopwatch deal = new();
     Spread spread;
+    bool featured;
+    internal double JacketSize { get; private set; }
+
+    public AlbumDeck() {
+        AttachedToVisualTree += (_, _) => {
+            if (Dealing) BeginDeal();
+        };
+    }
+
+    // Studio home presents one actionable record. The two sleeves behind it
+    // are decoration, not links to a different project under the same pointer.
+    public void ShowFeatured(string file, (string Name, int Template, string Jpeg)? album, Action open, bool reduceMotion) {
+        Children.Clear();
+        featured = true;
+        reduced = reduceMotion;
+        for (int i = 0; i < 3; ++i) {
+            Children.Add(new AlbumSleeve(file, i == 0 ? open : null, reduceMotion, album, i) { ZIndex = 3 - i });
+        }
+        BeginDeal();
+    }
+
+    void BeginDeal() {
+        Dealing = !reduced;
+        deal.Restart();
+        if (Dealing) TopLevel.GetTopLevel(this)?.RequestAnimationFrame(Animate);
+    }
     bool reduced;
     internal bool Dealing { get; private set; }
 
@@ -41,6 +67,7 @@ public sealed class AlbumDeck : Panel {
     public void ShowProjects(StartPage page, bool reduceMotion) {
         Children.Clear();
         reduced = reduceMotion;
+        featured = false;
         // A single demo gets a small stack of plain backing sleeves.
         spread = page.Projects.Count == 0 ? Spread.Stack : (Spread)Random.Shared.Next(3);
         int count = Math.Clamp(page.Projects.Count, 3, 5);
@@ -52,14 +79,12 @@ public sealed class AlbumDeck : Panel {
             card.ZIndex = count - i;
             Children.Add(card);
         }
-        Dealing = !reduced;
-        deal.Restart();
-        if (Dealing) TopLevel.GetTopLevel(this)?.RequestAnimationFrame(Animate);
+        BeginDeal();
     }
 
     void Animate(TimeSpan _) {
         if (!this.IsAttachedToVisualTree()) return;
-        Dealing = deal.ElapsedMilliseconds < 800;
+        Dealing = deal.ElapsedMilliseconds < (featured ? 430 : 800);
         PositionCards(Bounds.Size);
         if (Dealing) TopLevel.GetTopLevel(this)?.RequestAnimationFrame(Animate);
         else foreach (AlbumSleeve sleeve in Children) sleeve.Ready();
@@ -78,6 +103,17 @@ public sealed class AlbumDeck : Panel {
     }
 
     void PositionCards(Size size) {
+        if (featured) {
+            // 0/14/28% fan with a shared 14% optical offset. Reserve the actual
+            // rotated corners, hover travel and soft shadow at every scale.
+            JacketSize = Math.Max(0, Math.Min(size.Width / 1.56, size.Height / 1.28));
+            for (int i = 0; i < Children.Count; ++i) {
+                var pose = new Pose((i - 1) * .14, i == 2 ? .01 : 0, (i == 0 ? -5 : i == 1 ? 4 : 10) * Math.PI / 180);
+                double t = Dealing ? Math.Clamp((deal.Elapsed.TotalMilliseconds - (2 - i) * 45) / 340, 0, 1) : 1;
+                ((AlbumSleeve)Children[i]).Move(pose, JacketSize, 1 - Math.Pow(1 - t, 3));
+            }
+            return;
+        }
         // Include the full record travel, the corners of the rotating jacket and its shadow.
         double halfWidth = .5, halfHeight = .5;
         for (int i = 0; i < Children.Count; i++) {
@@ -112,10 +148,13 @@ internal sealed class AlbumSleeve : Grid {
     readonly MatrixTransform pose = new();
     readonly TranslateTransform slide = new();
     readonly bool reduced;
+    readonly bool featured;
+    readonly TranslateTransform travel = new();
     int generation;
     internal double Extension => slide.X;
 
-    internal AlbumSleeve(string file, Action? open, bool reduceMotion, (string Name, int Template, string Jpeg)? album = null) {
+    internal AlbumSleeve(string file, Action? open, bool reduceMotion, (string Name, int Template, string Jpeg)? album = null, int layer = -1) {
+        featured = layer >= 0;
         reduced = reduceMotion;
         RenderTransformOrigin = RelativePoint.Center;
         RenderTransform = pose;
@@ -124,7 +163,11 @@ internal sealed class AlbumSleeve : Grid {
             BorderThickness = new(1),
             BoxShadow = BoxShadows.Parse("2 6 13 #31000000, 0 1 2 #40000000")
         };
-        if (album == null || open == null)
+        if (featured) {
+            jacket.Background = Brush.Parse(layer switch { 2 => "#A7AEAB", 1 => "#C5C7BE", _ => "#B4C6C6" });
+            jacket.BorderThickness = new Thickness(0);
+            jacket.BoxShadow = BoxShadows.Parse("0 7 20 #33000000, 0 1 4 #22000000");
+        } else if (album == null || open == null)
             jacket[!Border.BackgroundProperty] = new DynamicResourceExtension(open == null ? "Next.Back" : "Next.Paper");
         if (open == null) {
             IsHitTestVisible = false;
@@ -136,6 +179,14 @@ internal sealed class AlbumSleeve : Grid {
         if (album is { Name.Length: > 0 } saved) title = saved.Name;
         string initial = title.Length == 0 ? "♪" : StringInfo.GetNextTextElement(title).ToUpperInvariant();
         var disc = Vinyl(initial);
+        if (featured) {
+            disc.Width = disc.Height = 288;
+            disc.CornerRadius = new CornerRadius(144);
+            disc.Background = Brush.Parse("#171717");
+            disc.BoxShadow = BoxShadows.Parse("0 7 20 #33000000, 0 1 4 #22000000");
+            slide.X = 99;
+            slide.Y = 8.6;
+        }
         disc.RenderTransform = slide;
         disc.PointerPressed += (_, e) => {
             if (e.GetCurrentPoint(disc).Properties.IsLeftButtonPressed) open();
@@ -143,7 +194,8 @@ internal sealed class AlbumSleeve : Grid {
         Children.Add(disc);
         var face = new Grid();
         IBrush? ink = album is { } cover ? AlbumColors.Ink(cover.Template) : null;
-        var letter = Label(initial, 150, FontWeight.SemiBold, fixedInk: ink);
+        if (featured && ink == null) ink = Brush.Parse("#213336");
+        var letter = Label(initial, featured ? 158 : 150, featured ? FontWeight.Bold : FontWeight.SemiBold, fixedInk: ink);
         letter.HorizontalAlignment = HorizontalAlignment.Center;
         letter.Margin = new Thickness(12, 0, 12, 18);
         if (album is { } art) {
@@ -174,27 +226,52 @@ internal sealed class AlbumSleeve : Grid {
             }
         }
         face.Children.Add(letter);
-        var imprint = Label("UTvTU   /   NEXT", 10, FontWeight.SemiBold, "Next.Muted", ink);
-        imprint.VerticalAlignment = VerticalAlignment.Top;
-        imprint.Margin = new Thickness(18, 15);
-        face.Children.Add(imprint);
-        var band = new Grid {
-            ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12, Height = 40
-        };
-        var caption = Label(title, 15, FontWeight.Medium, fixedInk: ink);
-        band.Children.Add(caption);
-        var format = Label(Path.GetExtension(file).TrimStart('.').ToUpperInvariant(), 11, FontWeight.Bold, "Next.Muted", ink);
-        Grid.SetColumn(format, 1);
-        band.Children.Add(format);
-        face.Children.Add(new Border {
-            [!Border.BorderBrushProperty] = new DynamicResourceExtension("Next.Line"),
-            BorderThickness = new(0, 1, 0, 0), Margin = new Thickness(18, 0, 18, 4),
-            VerticalAlignment = VerticalAlignment.Bottom, Child = band
-        });
+        if (featured) {
+            letter.Margin = new Thickness(8, 0);
+            face.Children.Add(new Border {
+                Background = new LinearGradientBrush {
+                    StartPoint = new RelativePoint(0, .3, RelativeUnit.Relative),
+                    EndPoint = new RelativePoint(1, .7, RelativeUnit.Relative),
+                    GradientStops = {
+                        new GradientStop(Color.Parse("#42FFFFFF"), 0),
+                        new GradientStop(Color.Parse("#02FFFFFF"), .42)
+                    }
+                }
+            });
+            var edition = Label("UTvTU　/　01", 11, FontWeight.Medium, fixedInk: ink);
+            edition.LetterSpacing = 2;
+            edition.VerticalAlignment = VerticalAlignment.Bottom;
+            edition.Margin = new Thickness(21, 0, 0, 15);
+            face.Children.Add(edition);
+        } else {
+            var imprint = Label("UTvTU   /   NEXT", 10, FontWeight.SemiBold, "Next.Muted", ink);
+            imprint.VerticalAlignment = VerticalAlignment.Top;
+            imprint.Margin = new Thickness(18, 15);
+            face.Children.Add(imprint);
+            var band = new Grid {
+                ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12, Height = 40
+            };
+            var caption = Label(title, 15, FontWeight.Medium, fixedInk: ink);
+            band.Children.Add(caption);
+            var format = Label(Path.GetExtension(file).TrimStart('.').ToUpperInvariant(), 11, FontWeight.Bold, "Next.Muted", ink);
+            Grid.SetColumn(format, 1);
+            band.Children.Add(format);
+            face.Children.Add(new Border {
+                [!Border.BorderBrushProperty] = new DynamicResourceExtension("Next.Line"),
+                BorderThickness = new(0, 1, 0, 0), Margin = new Thickness(18, 0, 18, 4),
+                VerticalAlignment = VerticalAlignment.Bottom, Child = band
+            });
+        }
         jacket.Child = face;
+        if (featured) jacket.RenderTransform = travel;
         Children.Add(jacket);
         var button = ActionButton(file, new Panel(), 300, 300, open, radius: 0, kind: ButtonKind.Album);
         Children.Add(button);
+        if (featured) {
+            button.RenderTransform = travel;
+            button.GotFocus += (_, _) => Reveal(true);
+            button.LostFocus += (_, _) => Reveal(IsPointerOver);
+        }
         var light = new RadialGradientBrush {
             RadiusX = new RelativeScalar(.62, RelativeUnit.Relative),
             RadiusY = new RelativeScalar(.62, RelativeUnit.Relative),
@@ -208,6 +285,7 @@ internal sealed class AlbumSleeve : Grid {
             IsHitTestVisible = false, IsVisible = false
         };
         highlight.Child = new Border { Background = light, Opacity = .09 };
+        if (featured) highlight.RenderTransform = travel;
         Children.Add(highlight);
         void Illuminate(PointerEventArgs e) {
             if (Parent is AlbumDeck { Dealing: true }) return;
@@ -224,11 +302,15 @@ internal sealed class AlbumSleeve : Grid {
         };
         PointerExited += (_, _) => {
             highlight.IsVisible = false;
-            Reveal(false);
+            Reveal(featured && button.IsFocused);
         };
     }
 
     internal void Move(AlbumDeck.Pose p, double side, double progress) {
+        if (featured && IsHitTestVisible) {
+            slide.X = 99 * progress;
+            slide.Y = 8.6 * progress;
+        }
         pose.Matrix = Matrix.CreateScale(side / 300, side / 300) * Matrix.CreateRotation(p.Angle * progress)
             * Matrix.CreateTranslation(p.X * side * progress, p.Y * side * progress);
     }
@@ -239,14 +321,16 @@ internal sealed class AlbumSleeve : Grid {
 
     void Reveal(bool show) {
         if (Parent is AlbumDeck { Dealing: true }) return;
-        double from = slide.X;
-        double to = show ? 100 : 0;
+        var motion = featured ? travel : slide;
+        double from = motion.X;
+        double to = show ? (featured ? -12 : 100) : 0;
+        if (featured && reduced) return;
         int token = ++generation;
         var clock = Stopwatch.StartNew();
         void Frame(TimeSpan _) {
             if (token != generation || !this.IsAttachedToVisualTree()) return;
-            double t = reduced ? 1 : AlbumDeck.Ease(clock.Elapsed.TotalMilliseconds / (show ? 300 : 600));
-            slide.X = from + (to - from) * t;
+            double t = reduced ? 1 : AlbumDeck.Ease(clock.Elapsed.TotalMilliseconds / (featured ? 185 : show ? 300 : 600));
+            motion.X = from + (to - from) * t;
             if (t < 1) TopLevel.GetTopLevel(this)?.RequestAnimationFrame(Frame);
         }
         Frame(default);

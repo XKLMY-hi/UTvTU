@@ -1051,7 +1051,6 @@ namespace OpenUtau.App.Views {
             WorkspaceHeader.PageMode = page;
             EditorMenu.IsVisible = !home;
             AppMenuButton.IsVisible = !home;
-            HomeCommands.IsVisible = home;
             ScreenTitle.IsVisible = !home || Home!.HasSession;
             EditorToolsLayout.IsVisible = ShellStatusRow.IsVisible = editing;
             TransportGroup.IsVisible = !home && (page || chrome.ShowTransport);

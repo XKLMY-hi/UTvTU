@@ -19,7 +19,7 @@ public partial class MainWindow {
     internal StudioHome? Home => StudioHomeHost.Content as StudioHome;
     bool homeBusy;
 
-    internal void ShowStudioHome(bool initial = false) {
+    internal void ShowStudioHome(bool initial = false, Task<RecentProject[]>? catalog = null) {
         if (shellDisposed || homeBusy || ToolDialogHost.IsBlocking || OverlayLayer.IsVisible ||
                 renderTool?.IsRendering == true || Home != null) return;
         if (PreferencesHost.IsVisible && !PreferencesHost.TryLeavePage()) return;
@@ -34,6 +34,8 @@ public partial class MainWindow {
             StartVoice = singer => RunHome(() => WriteVocalAsync(singer)),
             StartInstrument = () => RunHome(StartInstrumentAsync),
             ImportAudio = () => RunHome(ImportHomeAudioAsync),
+            OpenProject = () => RunHome(PickHomeProject),
+            ManageSettings = ShowPreferences,
             ManageVoices = () => ShowResourceCenter(false),
             ManageEngines = ShowEngineSettings,
             ManagePlugins = ShowPluginSettings,
@@ -41,19 +43,20 @@ public partial class MainWindow {
         };
         StudioHomeHost.Content = home;
         home.SetSession(initial ? null : viewModel.ProjectTitle, viewModel.AppVersion,
-            viewModel.TemplateFiles.Select(t => t.PathName), path => RunHome(() => OpenHomeFiles([path], template: true)));
+            viewModel.TemplateFiles.Select(t => t.PathName), path => RunHome(() => OpenHomeFiles([path], template: true)),
+            initial ? null : DocManager.Inst.Project);
         SetChromeForView(viewModel.ViewSwitcher.Chrome);
         StudioHomeHost.Focus();
-        _ = FillHomeAsync(home);
+        _ = FillHomeAsync(home, catalog);
     }
 
-    async Task FillHomeAsync(StudioHome home) {
+    async Task FillHomeAsync(StudioHome home, Task<RecentProject[]>? catalog) {
         var prefs = Preferences.Default;
         // A live project's current incremental log is not an abandoned session.
         string? recovery = !home.HasSession && File.Exists(prefs.RecoveryPath) ? prefs.RecoveryPath : null;
         RecentProject[] recent;
         try {
-            recent = await NextStartup.ReadRecentAsync(prefs.RecentFiles.ToArray());
+            recent = await (catalog ?? NextStartup.ReadRecentAsync(prefs.RecentFiles.ToArray()));
         } catch (Exception error) {
             Log.Warning(error, "Recent projects could not be read");
             recent = Array.Empty<RecentProject>();

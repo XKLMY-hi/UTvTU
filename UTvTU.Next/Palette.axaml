@@ -72,7 +72,8 @@
       <SolidColorBrush x:Key="Next.StudioTool" Color="#FFFFFF"/>
       <SolidColorBrush x:Key="Next.StudioTab" Color="#CDCDCD"/>
       <SolidColorBrush x:Key="Next.StudioAction" Color="#252525"/>
-      <SolidColorBrush x:Key="Next.Surface" Color="#DFE0E1"/>
+      <SolidColorBrush x:Key="Next.LoadingPaper" Color="#EDEDED"/>
+    <SolidColorBrush x:Key="Next.Surface" Color="#DFE0E1"/>
       <SolidColorBrush x:Key="Next.Ink" Color="#17181A"/>
       <SolidColorBrush x:Key="Next.Muted" Color="#53565B"/>
       <SolidColorBrush x:Key="Next.Line" Color="#30000000"/>
@@ -137,7 +138,8 @@
       <SolidColorBrush x:Key="Next.StudioTool" Color="#383838"/>
       <SolidColorBrush x:Key="Next.StudioTab" Color="#424242"/>
       <SolidColorBrush x:Key="Next.StudioAction" Color="#DCDCDC"/>
-      <SolidColorBrush x:Key="Next.Surface" Color="#1C1D20"/>
+      <SolidColorBrush x:Key="Next.LoadingPaper" Color="#2D2D2D"/>
+    <SolidColorBrush x:Key="Next.Surface" Color="#1C1D20"/>
       <SolidColorBrush x:Key="Next.Ink" Color="#F2F2F3"/>
       <SolidColorBrush x:Key="Next.Muted" Color="#B2B5BC"/>
       <SolidColorBrush x:Key="Next.Line" Color="#25FFFFFF"/>

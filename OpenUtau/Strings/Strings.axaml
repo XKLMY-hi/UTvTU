@@ -2320,6 +2320,13 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="prefs.more.history">Other recent file types</system:String>
   <system:String x:Key="prefs.more.utau">UTAU renderer and tools</system:String>
   <system:String x:Key="prefs.more.ds">DiffSinger inference</system:String>
+  <system:String x:Key="studio.open">Open project</system:String>
+  <system:String x:Key="studio.addvoice">Add vocals</system:String>
+  <system:String x:Key="studio.addinstrument">Add instrument</system:String>
+  <system:String x:Key="studio.manage">Voices &amp; plug-ins</system:String>
+  <system:String x:Key="studio.recent">Recent projects</system:String>
+  <system:String x:Key="studio.album.summary">{0} tracks   ·   {1:0.##} BPM   ·   {2}/{3}</system:String>
+  <system:String x:Key="studio.album.demo">Demo project   ·   UTvTU.utv</system:String>
   <system:String x:Key="instrument.panel.ready">Press the keys to audition. Drag to draw, move or resize. Right-click to erase.</system:String>
   <system:String x:Key="instrument.panel.loading">Starting the instrument…</system:String>
   <system:String x:Key="instrument.panel.monitor">Playing MIDI through the instrument.</system:String>
@@ -2351,10 +2358,10 @@ Range {2}–{3} s · Tail {4} s
   <system:String x:Key="studio.home">Project home</system:String>
   <system:String x:Key="studio.resources">Resources</system:String>
   <system:String x:Key="studio.resume">Return to project</system:String>
-  <system:String x:Key="studio.begin">Start with a sound</system:String>
+  <system:String x:Key="studio.begin">Start creating</system:String>
   <system:String x:Key="studio.add">Add to this project</system:String>
   <system:String x:Key="studio.sing">Write vocals</system:String>
-  <system:String x:Key="studio.play">Instrument</system:String>
+  <system:String x:Key="studio.play">Write instrument</system:String>
   <system:String x:Key="studio.audio">Import audio</system:String>
   <system:String x:Key="studio.choose">Choose a singer</system:String>
   <system:String x:Key="studio.writeFirst">Write without a singer</system:String>

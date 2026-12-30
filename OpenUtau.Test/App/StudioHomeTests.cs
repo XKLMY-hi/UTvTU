@@ -1802,6 +1802,39 @@ public sealed partial class StudioHomeTests : IDisposable {
     }
 
     [AvaloniaFact]
+    public async Task StudioHomeStartupBindsAReadyCatalogBeforeShowingAndReturnsFromTheActualCover() {
+        var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 1180, Height = 700 };
+        try {
+            var recent = new RecentProject("Singer.utv", "D:/Singer.utv", "Today") { Summary = "98 BPM" };
+            window.ShowStudioHome(initial: true, catalog: Task.FromResult(new[] { recent }));
+            window.Show();
+            await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+            var initial = Assert.IsType<StudioHome>(window.Home);
+            Assert.True(initial.IsEffectivelyVisible && initial.Open.IsVisible);
+            Assert.Equal("Singer", initial.ActiveTitle.Text);
+            Click(initial.Settings);
+            Assert.True(window.FindControl<PreferencesView>("PreferencesHost")!.IsEffectivelyVisible);
+            window.HidePreferences();
+            Assert.Same(initial, window.Home);
+            window.ExitStudioHome();
+            var project = Doc.Project;
+            var part = window.ViewModel.StartInstrumentPart(PianoSource, 0, project.tracks[0], notes: [new()])!;
+            window.ShowStudioHome(catalog: Task.FromResult(new[] { recent }));
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            var current = Assert.IsType<StudioHome>(window.Home);
+            Assert.True(current.Resume.IsVisible);
+            Assert.Equal(window.ViewModel.ProjectTitle, current.ActiveTitle.Text);
+            Assert.Contains("BPM", current.AlbumSummary.Text);
+            Click(current.Albums.GetVisualDescendants().OfType<Button>().Single());
+            Assert.Null(window.Home);
+            Assert.Same(part, Assert.Single(project.parts));
+            Doc.Undo();
+            Assert.Empty(project.parts);
+        } finally { CloseTestShell(window); }
+    }
+
+    [AvaloniaFact]
     public async Task HomeStatusLinksOpenTheRightSettingsAndReturnToTheSameSession() {
         var window = new MainWindow(skipWelcome: true, checkForUpdates: false) { Width = 800, Height = 480 };
         try {

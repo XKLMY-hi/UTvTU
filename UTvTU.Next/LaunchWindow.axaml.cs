@@ -15,6 +15,7 @@ namespace UTvTU.Next;
 
 public record RecentProject(string Name, string Path, string Date) {
     public (string Name, int Template, string Jpeg)? Album { get; init; }
+    public string? Summary { get; init; }
 }
 public record StartPage(IReadOnlyList<RecentProject> Projects, string Version, string? Recovery,
     Func<string, string> Text, Action New, Action Open, Action<string> Load, Action More, Action<string[]> Drop, Action Demo);
@@ -72,6 +73,7 @@ public partial class LaunchWindow : Window {
         var center = source.Position + PixelPoint.FromPoint(new Point(source.Width / 2, source.Height / 2), scaling);
         WindowStartupLocation = WindowStartupLocation.Manual;
         Loading.IsVisible = false;
+        Surface[!Border.BackgroundProperty] = new DynamicResourceExtension("Next.Surface");
         CanResize = true;
         MinWidth = Math.Min(480, 1200 * scale);
         MinHeight = Math.Min(540, 750 * scale);
@@ -146,7 +148,7 @@ public partial class LaunchWindow : Window {
         bool normal = WindowState != WindowState.Maximized;
         Frame.Margin = new Thickness(normal ? ShadowMargin : 0);
         Frame.BoxShadow = normal ? Shadow : default;
-        Frame.CornerRadius = Surface.CornerRadius = new CornerRadius(normal ? 8 : 0);
+        Frame.CornerRadius = Surface.CornerRadius = new CornerRadius(!normal ? 0 : Loading.IsVisible ? 25 : 8);
     }
 
     void TitlePressed(object? sender, PointerPressedEventArgs e) {

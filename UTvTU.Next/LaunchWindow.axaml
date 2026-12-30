@@ -9,8 +9,8 @@
       <SolidColorBrush x:Key="Next.Vinyl" Color="#232323"/>
     </ResourceDictionary>
   </Window.Resources>
-  <Border Name="Frame" CornerRadius="8">
-  <Border Name="Surface" Background="{DynamicResource Next.Surface}" CornerRadius="8" ClipToBounds="True">
+  <Border Name="Frame" CornerRadius="25">
+  <Border Name="Surface" Background="{DynamicResource Next.LoadingPaper}" CornerRadius="25" ClipToBounds="True">
     <Grid>
       <Canvas Name="Loading" Width="444" Height="175">
         <TextBlock Name="Status" Canvas.Left="29" Canvas.Top="131" FontSize="8" FontWeight="Light" Foreground="{DynamicResource Next.Ink}"/>

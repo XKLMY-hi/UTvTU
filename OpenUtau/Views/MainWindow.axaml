@@ -20,10 +20,6 @@
                         AutomationProperties.Name="{DynamicResource studio.home}" ToolTip.Tip="{DynamicResource studio.home}">
                   <c:DawIcon Data="{StaticResource icon-home}" Width="16" Height="16" Fill="{Binding $parent[Button].Foreground}"/>
                 </Button>
-                <StackPanel x:Name="HomeCommands" Orientation="Horizontal" Spacing="6" IsVisible="False">
-                  <Button Classes="nextAction quiet" Content="{DynamicResource studio.resources}" Click="OnOpenResources"/>
-                  <Button Classes="nextAction quiet" Content="{DynamicResource menu.tools.prefs}" Click="OnMenuPreferences"/>
-                </StackPanel>
                 <Menu x:Name="EditorMenu" Classes="studioMenu" Opened="OnMainMenuOpened" VerticalAlignment="Center">
                   <MenuItem Header="{DynamicResource menu.file}" x:Name="FileMenu">
                     <MenuItem Header="{DynamicResource menu.file.new}" InputGesture="Ctrl+N" Click="OnMenuNew"/>

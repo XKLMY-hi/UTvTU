@@ -6,61 +6,58 @@
   </UserControl.Resources>
   <UserControl.Styles>
     <Style Selector="Button.source">
-      <Setter Property="Height" Value="62"/>
-      <Setter Property="Padding" Value="4,6"/>
+      <Setter Property="Padding" Value="12,0"/>
+      <Setter Property="CornerRadius" Value="9"/>
       <Setter Property="HorizontalAlignment" Value="Stretch"/>
-      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="FontSize" Value="{DynamicResource Next.HeadingSize}"/>
+    </Style>
+    <Style Selector="Button.source:not(.primary)">
+      <Setter Property="Background" Value="{DynamicResource Next.StudioPanel}"/>
     </Style>
     <Style Selector="Button.source TextBlock">
-      <Setter Property="Foreground" Value="{Binding $parent[Button].Foreground}"/>
+      <Setter Property="FontSize" Value="{DynamicResource Next.HeadingSize}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="FontSize" Value="{DynamicResource Next.BodySize}"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+    </Style>
+    <Style Selector="Button.source Path, Button.source c|DawIcon">
+      <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
     <Style Selector="Button.statusLink">
-      <Setter Property="Height" Value="40"/>
+      <Setter Property="Padding" Value="10,0"/>
       <Setter Property="HorizontalAlignment" Value="Stretch"/>
       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
       <Setter Property="Background" Value="{DynamicResource Next.StudioPanel}"/>
       <Setter Property="Foreground" Value="{DynamicResource Next.StudioText}"/>
     </Style>
+    <Style Selector="Button.statusLink, Button.homeLink">
+      <Setter Property="FontSize" Value="{DynamicResource Next.CaptionSize}"/>
+      <Setter Property="FontWeight" Value="Medium"/>
+    </Style>
+    <Style Selector="Button.homeLink">
+      <Setter Property="Padding" Value="5,0"/>
+      <Setter Property="MinWidth" Value="0"/>
+      <Setter Property="HorizontalAlignment" Value="Stretch"/>
+      <Setter Property="Foreground" Value="{DynamicResource Next.StudioMuted}"/>
+    </Style>
+    <Style Selector="Button.homeLink TextBlock">
+      <Setter Property="FontSize" Value="{DynamicResource Next.CaptionSize}"/>
+      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
   </UserControl.Styles>
-  <!-- Keep the viewport finite. The recent-project list and singer list own their scroll areas. -->
-  <Grid RowDefinitions="*,Auto" Margin="26,6,26,16" MaxWidth="1420" RowSpacing="12">
-    <Grid ColumnDefinitions="*,*" ColumnSpacing="28">
-      <Grid Name="StartColumn" RowDefinitions="Auto,*,Auto" RowSpacing="12" MaxWidth="590">
-        <Button Name="Resume" Classes="nextAction" Click="OnResume" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
-                Height="52" Padding="16,0" IsVisible="False">
-          <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-            <TextBlock Name="ActiveTitle" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" Foreground="{Binding $parent[Button].Foreground}"/>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-              <TextBlock Text="{DynamicResource studio.resume}" Foreground="{Binding $parent[Button].Foreground}"/>
-              <c:DawIcon Width="14" Height="14" Data="{StaticResource icon-chevron-right}" Fill="{Binding $parent[Button].Foreground}"/>
-            </StackPanel>
-          </Grid>
-        </Button>
-        <next:AlbumDeck Name="Albums" Grid.Row="1" ClipToBounds="True" MaxHeight="520"/>
-        <StackPanel Grid.Row="2" Spacing="10" MaxWidth="512">
-          <TextBlock Name="ActionTitle" Classes="nextHeading" Text="{DynamicResource studio.begin}"/>
-          <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
-            <Button Name="Vocal" Classes="nextAction source" Click="OnVocal" AutomationProperties.Name="{DynamicResource studio.sing}">
-              <StackPanel Spacing="5">
-                <c:DawIcon Data="{StaticResource icon-mic}" Width="18" Height="18" HorizontalAlignment="Center" Fill="{Binding $parent[Button].Foreground}"/>
-                <TextBlock Text="{DynamicResource studio.sing}" HorizontalAlignment="Center"/>
-              </StackPanel>
-            </Button>
-            <Button Name="Instrument" Grid.Column="1" Classes="nextAction source" Click="OnInstrument" AutomationProperties.Name="{DynamicResource studio.play}">
-              <StackPanel Spacing="5">
-                <c:DawIcon Data="{StaticResource icon-music}" Width="18" Height="18" HorizontalAlignment="Center" Fill="{Binding $parent[Button].Foreground}"/>
-                <TextBlock Text="{DynamicResource studio.play}" HorizontalAlignment="Center"/>
-              </StackPanel>
-            </Button>
-            <Button Name="Audio" Grid.Column="2" Classes="nextAction source" Click="OnAudio" AutomationProperties.Name="{DynamicResource studio.audio}">
-              <StackPanel Spacing="5">
-                <c:DawIcon Data="{StaticResource icon-headphones}" Width="18" Height="18" HorizontalAlignment="Center" Fill="{Binding $parent[Button].Foreground}"/>
-                <TextBlock Text="{DynamicResource studio.audio}" HorizontalAlignment="Center"/>
-              </StackPanel>
-            </Button>
-          </Grid>
+  <Grid RowDefinitions="*,Auto" Margin="24,6,24,12" RowSpacing="6">
+    <Grid Name="Body" ColumnDefinitions="*,Auto" ColumnSpacing="48" MaxWidth="1240" HorizontalAlignment="Center">
+      <!-- The jacket, metadata and live engine links share the same optical centre. -->
+      <Grid Name="Showcase" RowDefinitions="*,Auto,Auto" MaxWidth="700" VerticalAlignment="Center">
+        <next:AlbumDeck Name="Albums" ClipToBounds="True" Height="380"/>
+        <StackPanel Name="AlbumText" Grid.Row="1" Spacing="3" Margin="32,0,0,12">
+          <TextBlock Name="ActiveTitle" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                     Foreground="{DynamicResource Next.StudioText}"/>
+          <TextBlock Name="AlbumSummary" Classes="nextHint" TextTrimming="CharacterEllipsis"/>
+        </StackPanel>
+        <Grid Name="Status" Grid.Row="2" MaxWidth="405">
           <Grid ColumnDefinitions="3*,2*" ColumnSpacing="{DynamicResource Next.Gap}">
             <Button Name="EngineSettings" Classes="nextAction compact statusLink" Click="OnEngines"
                     AutomationProperties.Name="{DynamicResource prefs.next.general}">
@@ -81,26 +78,75 @@
               </Grid>
             </Button>
           </Grid>
-        </StackPanel>
-      </Grid>
-      <Grid Name="VoiceColumn" IsVisible="False" RowDefinitions="Auto,*,Auto" MaxWidth="440" RowSpacing="10">
-        <StackPanel Spacing="4">
-          <TextBlock Classes="nextTitle" Text="{DynamicResource studio.choose}"/>
-          <TextBlock Classes="nextHint" TextWrapping="Wrap" Text="{DynamicResource studio.singerhint}"/>
-        </StackPanel>
-        <c:SingerPicker Grid.Row="1" Name="Picker" HorizontalAlignment="Stretch"/>
-        <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto">
-          <Button Classes="nextAction quiet" Click="OnBack" Content="{DynamicResource button.cancel}"/>
-          <Button Name="Unassigned" Grid.Column="2" Classes="nextAction" Click="OnUnassigned" Content="{DynamicResource studio.writeFirst}"/>
         </Grid>
       </Grid>
-      <Grid Grid.Column="1" RowDefinitions="*,Auto" MaxWidth="488" RowSpacing="8">
-        <TextBlock Name="Loading" Text="{DynamicResource studio.catalog}" Classes="nextHint" VerticalAlignment="Center" HorizontalAlignment="Center"/>
-        <ContentControl Name="BrowserHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Center"/>
-        <WrapPanel Grid.Row="1" ItemSpacing="{DynamicResource Next.Gap}" LineSpacing="4">
-          <Button Name="Templates" Classes="nextAction quiet" Content="{DynamicResource studio.templates}" IsVisible="False"/>
-          <Button Name="Demo" Classes="nextAction quiet" Content="{DynamicResource next.demo}" Click="OnDemo" IsVisible="False"/>
-        </WrapPanel>
+
+      <Grid Name="Welcome" Grid.Column="1" Width="405">
+        <Grid Name="StartColumn" RowDefinitions="Auto,Auto,Auto,*,Auto" VerticalAlignment="Center">
+          <TextBlock Name="ActionTitle" FontWeight="Bold" Foreground="{DynamicResource Next.StudioText}" Text="{DynamicResource studio.begin}"/>
+          <Grid Name="Quick" Grid.Row="1" RowDefinitions="Auto,Auto" ColumnDefinitions="*,*" ColumnSpacing="10" RowSpacing="10">
+            <Button Name="Vocal" Grid.ColumnSpan="2" Classes="nextAction source primary" Click="OnVocal" Padding="16,0"
+                    AutomationProperties.Name="{Binding #VocalLabel.Text}">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                <Viewbox Width="19" Height="19">
+                  <Path Data="{StaticResource next-icon-track-mic-vocal}" Width="16" Height="16" Stretch="None" Fill="{Binding $parent[Button].Foreground}"/>
+                </Viewbox>
+                <TextBlock Name="VocalLabel" Grid.Column="1" Text="{DynamicResource studio.sing}" Foreground="{Binding $parent[Button].Foreground}"/>
+                <c:DawIcon Grid.Column="2" Width="15" Height="15" Data="{StaticResource icon-chevron-right}" Fill="{Binding $parent[Button].Foreground}"/>
+              </Grid>
+            </Button>
+            <Button Name="Instrument" Grid.Row="1" Classes="nextAction source" Click="OnInstrument" AutomationProperties.Name="{Binding #InstrumentLabel.Text}">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9" HorizontalAlignment="Center">
+                <Viewbox Width="19" Height="19">
+                  <Path Data="{StaticResource next-icon-track-piano}" Width="16" Height="16" Stretch="None" Fill="{Binding $parent[Button].Foreground}"/>
+                </Viewbox>
+                <TextBlock Name="InstrumentLabel" Grid.Column="1" Text="{DynamicResource studio.play}" Foreground="{Binding $parent[Button].Foreground}"/>
+              </Grid>
+            </Button>
+            <Button Name="Open" Grid.Row="1" Grid.Column="1" Classes="nextAction source" Click="OnOpen" AutomationProperties.Name="{DynamicResource studio.open}">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9" HorizontalAlignment="Center">
+                <c:DawIcon Data="{StaticResource icon-folder-open}" Width="19" Height="19" Fill="{Binding $parent[Button].Foreground}"/>
+                <TextBlock Grid.Column="1" Text="{DynamicResource studio.open}" Foreground="{Binding $parent[Button].Foreground}"/>
+              </Grid>
+            </Button>
+            <Button Name="Resume" Grid.Row="1" Grid.Column="1" Classes="nextAction source" Click="OnResume" IsVisible="False">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9" HorizontalAlignment="Center">
+                <c:DawIcon Data="{StaticResource icon-chevron-right}" Width="19" Height="19" Fill="{Binding $parent[Button].Foreground}"/>
+                <TextBlock Grid.Column="1" Text="{DynamicResource studio.resume}" Foreground="{Binding $parent[Button].Foreground}"/>
+              </Grid>
+            </Button>
+          </Grid>
+          <Grid Name="Extras" Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,4,0,6">
+            <Button Name="Audio" Classes="nextAction quiet homeLink" Click="OnAudio" HorizontalContentAlignment="Left"
+                    AutomationProperties.Name="{DynamicResource studio.audio}">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6">
+                <Path Data="{StaticResource next-icon-track-audio-lines}" Width="16" Height="16" Stretch="None" VerticalAlignment="Center" Fill="{Binding $parent[Button].Foreground}"/>
+                <TextBlock Grid.Column="1" Text="{DynamicResource studio.audio}" Foreground="{Binding $parent[Button].Foreground}"/>
+              </Grid>
+            </Button>
+            <Button Name="Templates" Grid.Column="1" Classes="nextAction quiet homeLink" Content="{DynamicResource studio.templates}" IsVisible="False"/>
+            <Button Name="Demo" Grid.Column="2" Classes="nextAction quiet homeLink" Content="{DynamicResource next.demo}" Click="OnDemo" IsVisible="False"/>
+          </Grid>
+          <TextBlock Name="Loading" Grid.Row="3" Text="{DynamicResource studio.catalog}" Classes="nextHint" VerticalAlignment="Center"/>
+          <ContentControl Name="BrowserHost" Grid.Row="3" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+          <Grid Name="More" Grid.Row="4" ColumnDefinitions="*,Auto" ColumnSpacing="10" Margin="0,15,0,0">
+            <Button Name="Manage" Classes="nextAction quiet compact homeLink" Click="OnManage" HorizontalContentAlignment="Left"
+                    Content="{DynamicResource studio.manage}"/>
+            <Button Name="Settings" Grid.Column="1" Classes="nextAction quiet compact homeLink" Click="OnSettings"
+                    Content="{DynamicResource prefs.caption}"/>
+          </Grid>
+        </Grid>
+        <Grid Name="VoiceColumn" IsVisible="False" RowDefinitions="Auto,*,Auto" MaxWidth="440" RowSpacing="10">
+          <StackPanel Spacing="4">
+            <TextBlock Classes="nextTitle" Text="{DynamicResource studio.choose}"/>
+            <TextBlock Classes="nextHint" TextWrapping="Wrap" Text="{DynamicResource studio.singerhint}"/>
+          </StackPanel>
+          <c:SingerPicker Grid.Row="1" Name="Picker" HorizontalAlignment="Stretch"/>
+          <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto">
+            <Button Classes="nextAction quiet" Click="OnBack" Content="{DynamicResource button.cancel}"/>
+            <Button Name="Unassigned" Grid.Column="2" Classes="nextAction" Click="OnUnassigned" Content="{DynamicResource studio.writeFirst}"/>
+          </Grid>
+        </Grid>
       </Grid>
     </Grid>
     <Grid Name="Footer" Grid.Row="1" ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
