@@ -53,6 +53,29 @@ public sealed class InstrumentDeliveryTests {
     }
 
     [Fact]
+    public void PluginEffectsRemainActiveThroughTheLastBarAndIntoALaterExportRange() {
+        const int rate = InstrumentRender.Rate;
+        var project = SharedScorePlaybackTests.Project("test:long-delay");
+        var score = (UVoicePart)project.parts.Single();
+        score.Duration = 9600;
+        var plan = Assert.Single(LiveInstrumentPlan.CaptureScores(project));
+        Assert.Equal(rate, plan.Notes.Max(n => n.End));
+        Assert.Equal(10 * rate, plan.End);
+        var delivered = plan.ForDelivery(12 * rate, rate / 2);
+        Assert.Equal(12 * rate + rate / 2, delivered.End);
+        Assert.Same(plan.Notes, delivered.Notes);
+        // A seek at 8 seconds cannot reconstruct an echo of the note at
+        // zero. Export can, by processing the same input as the whole song.
+        Assert.Empty(LiveInstrumentPlan.CaptureScores(project, 7680, 8640));
+        var late = Assert.Single(LiveInstrumentPlan.CaptureScores(project, 7680, 8640, delivery: true));
+        Assert.Equal(0, late.First);
+        Assert.Equal(9 * rate, late.End);
+        Assert.Equal(plan.Notes, late.Notes);
+        project.tracks[0].Sound = UTrackSound.Instrument(BuiltinInstruments.Piano, "Piano");
+        Assert.Empty(LiveInstrumentPlan.CaptureScores(project, 7680, 8640, delivery: true));
+    }
+
+    [Fact]
     public async Task RealTimeChoiceReachesTheIsolatedInstrumentEvenWithoutAnInsertOrAudioDevice() {
         using var ui = DocManagerTestSetup.EnterScopedDispatcher(installScheduler: false);
         using var synth = new LocalSynth();

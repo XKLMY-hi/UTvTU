@@ -267,7 +267,7 @@ namespace OpenUtau.Core.Render {
                         !preview.Track.IsInstrument || !project.tracks.Contains(preview.Track)))
                     throw new InvalidOperationException("The patch editor target has changed.");
                 var scores = LiveInstrumentPlan.CaptureScores(project, startTick, endTick, trackNo, selected,
-                    PatchPreview?.Track, rack?.Scores);
+                    PatchPreview?.Track, rack?.Scores, delivery: delivery != null);
                 if (delivery != null && scores.Length > 0 && endTick >= 0) {
                     int cut = LiveInstrumentPlan.Frame(project.timeAxis, endTick);
                     int tail = (int)Math.Ceiling(delivery.TailSeconds * LiveInstrumentPlan.Rate);
@@ -516,7 +516,7 @@ namespace OpenUtau.Core.Render {
 
         // Validate the whole selection before replacing the first file of a multi-stem delivery.
         internal static void ValidateExportWaves(UProject project, ExportAudioOptions options, CancellationToken token) {
-            new RenderEngine(project, options.StartTick, options.EndTick).PrepareWaves(token, options.TrackIndices, validateOnly: true);
+            new RenderEngine(project, options.StartTick, options.EndTick).PrepareWaves(token, options.TrackIndices, validateOnly: true, delivery: options);
         }
 
         public List<WaveMix?> RenderTracks(TaskScheduler uiScheduler, ref CancellationTokenSource cancellation) =>
